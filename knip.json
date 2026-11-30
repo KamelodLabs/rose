@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": ["docs/scripts/run-service.mjs"],
+  "ignore": ["docs/scripts/run-service.mjs", "design-system/kamelod/**"],
   "workspaces": {
     "@rose/webRose": {
       "entry": [

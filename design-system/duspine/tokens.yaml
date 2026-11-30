@@ -1,0 +1,213 @@
+schema-version: '1.0'
+id: duspine
+status: product-specification
+source:
+  product-manifest: ../../kamelod.product.yaml
+  kdl: ../kamelod
+  kdl-version: 2.0.0-dev.1
+  palette: ../kamelod/dist/css/native.css
+identity:
+  name: Duspine
+  tagline: Obra bajo control
+  personality:
+    - precise
+    - calm
+    - field-grade
+    - transparent
+    - operational
+  verbal:
+    default-locale: es-MX
+    register: direct, specific, no marketing claims
+    avoid:
+      - construction clichés
+      - startup gradients
+      - invented precision
+primitive:
+  typography:
+    family:
+      display: Space Grotesk, Instrument Sans, ui-sans-serif, system-ui, sans-serif
+      interface: Instrument Sans, ui-sans-serif, system-ui, sans-serif
+      technical: Source Code Pro, ui-monospace, SFMono-Regular, monospace
+  spacing:
+    step-1: 4px
+    step-2: 8px
+    step-3: 12px
+    step-4: 16px
+    step-5: 24px
+    step-6: 32px
+    step-7: 48px
+    step-8: 64px
+  radius:
+    control: 10px
+    container: 14px
+    overlay: 20px
+  motion:
+    duration:
+      instant: 0ms
+      press: 80ms
+      state: 180ms
+      enter: 220ms
+      transition: 280ms
+      navigation: 360ms
+    easing:
+      standard: cubic-bezier(0.2, 0, 0, 1)
+      enter: cubic-bezier(0.16, 1, 0.3, 1)
+      exit: cubic-bezier(0.3, 0, 1, 1)
+  layout:
+    web:
+      max-width: 1440px
+      sidebar: 248px
+      topbar: 64px
+      content-gutter: 32px
+    mobile:
+      side-padding: 16px
+      target-min: 44px
+      tabbar: 64px
+semantic:
+  light:
+    color:
+      canvas: '#F1F3F4'
+      surface: '#FFFFFF'
+      raised: '#FBFCFD'
+      inset: '#E1E3E4'
+      ink: '#191C1D'
+      muted: '#444748'
+      line: '#C4C7C8'
+      control-line: '#747879'
+      primary: '#E4002B'
+      primary-hover: '#C20025'
+      primary-pressed: '#9F001E'
+      on-primary: '#FFFFFF'
+      context: '#E3F3FF'
+      on-context: '#001E2C'
+      focus: '#1F4B61'
+      chart-physical: '#9F001E'
+      chart-financial: '#1F4B61'
+      danger: '#BA1A1A'
+      danger-bg: '#FCE8E6'
+      warning: '#8C5000'
+      warning-bg: '#FFF1D6'
+      success: '#146C2E'
+      success-bg: '#E5F4E8'
+      info: '#001E2C'
+      info-bg: '#E3F3FF'
+  dark:
+    color:
+      canvas: '#191C1D'
+      surface: '#2E3132'
+      raised: '#393C3D'
+      inset: '#0B0D0E'
+      ink: '#F1F3F4'
+      muted: '#C4C7C8'
+      line: '#444748'
+      control-line: '#9EA2A3'
+      primary: '#FF7186'
+      primary-hover: '#FFB3BA'
+      primary-pressed: '#FFDAD7'
+      on-primary: '#50000F'
+      context: '#003549'
+      on-context: '#E3F3FF'
+      focus: '#9CC6E0'
+      chart-physical: '#FFB3BA'
+      chart-financial: '#9CC6E0'
+      danger: '#FFB4AB'
+      danger-bg: '#410E0B'
+      warning: '#FFCF80'
+      warning-bg: '#442A00'
+      success: '#8DD99B'
+      success-bg: '#123C22'
+      info: '#E3F3FF'
+      info-bg: '#003549'
+typography:
+  role:
+    display-lg:
+      $type: typography
+      $value:
+        fontFamily: '{primitive.typography.family.display}'
+        fontSize: 48px
+        fontWeight: 700
+        lineHeight: 1.05
+        letterSpacing: -0.04em
+    headline-lg:
+      $type: typography
+      $value:
+        fontFamily: '{primitive.typography.family.display}'
+        fontSize: 32px
+        fontWeight: 600
+        lineHeight: 1.18
+        letterSpacing: -0.025em
+    headline-md:
+      $type: typography
+      $value:
+        fontFamily: '{primitive.typography.family.display}'
+        fontSize: 24px
+        fontWeight: 600
+        lineHeight: 1.25
+        letterSpacing: -0.025em
+    title-lg:
+      $type: typography
+      $value:
+        fontFamily: '{primitive.typography.family.interface}'
+        fontSize: 20px
+        fontWeight: 600
+        lineHeight: 1.4
+        letterSpacing: -0.01em
+    body-md:
+      $type: typography
+      $value:
+        fontFamily: '{primitive.typography.family.interface}'
+        fontSize: 16px
+        fontWeight: 400
+        lineHeight: 1.5
+        letterSpacing: 0em
+    body-sm:
+      $type: typography
+      $value:
+        fontFamily: '{primitive.typography.family.interface}'
+        fontSize: 14px
+        fontWeight: 400
+        lineHeight: 1.43
+        letterSpacing: 0em
+    label-md:
+      $type: typography
+      $value:
+        fontFamily: '{primitive.typography.family.interface}'
+        fontSize: 13px
+        fontWeight: 500
+        lineHeight: 1.38
+        letterSpacing: 0.015em
+    caption:
+      $type: typography
+      $value:
+        fontFamily: '{primitive.typography.family.interface}'
+        fontSize: 12px
+        fontWeight: 400
+        lineHeight: 1.5
+        letterSpacing: 0em
+    metric-xl:
+      $type: typography
+      $value:
+        fontFamily: '{primitive.typography.family.display}'
+        fontSize: 56px
+        fontWeight: 700
+        lineHeight: 1
+        letterSpacing: -0.04em
+        fontVariantNumeric: tabular-nums
+    metric-md:
+      $type: typography
+      $value:
+        fontFamily: '{primitive.typography.family.display}'
+        fontSize: 28px
+        fontWeight: 600
+        lineHeight: 1.2
+        letterSpacing: -0.01em
+        fontVariantNumeric: tabular-nums
+    data-md:
+      $type: typography
+      $value:
+        fontFamily: '{primitive.typography.family.technical}'
+        fontSize: 13px
+        fontWeight: 400
+        lineHeight: 1.5
+        letterSpacing: 0em
+        fontVariantNumeric: tabular-nums
