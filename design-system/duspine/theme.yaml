@@ -1,0 +1,15 @@
+id: duspine
+name: Duspine
+affinity: A2
+appearances:
+  - light
+  - dark
+status: interim-base-palette
+brand: native
+custom-visual-identity: deferred
+product-manifest: ../../kamelod.product.yaml
+palette-source: ../kamelod/dist/css/native.css
+note: >-
+  Duspine temporarily uses the KDL Native light and dark colors. This is a
+  local palette mapping, not a resolved A2 theme or a brand endorsement.
+  Both apps follow system appearance locally. Custom visual identity is deferred.

@@ -1,0 +1,3 @@
+[submodule "design-system/kamelod"]
+	path = design-system/kamelod
+	url = https://github.com/KamelodLabs/kamelod-design-system.git
