@@ -4,6 +4,7 @@ import { Card } from '@/shared/ui/card';
 import { DemoAction } from '@/shared/ui/demo-action';
 import { Icon, type IconName } from '@/shared/ui/icon';
 import { PageHeader } from '@/shared/ui/page-header';
+import type { FieldTask } from '../model/field-task';
 import { FieldBoard } from './field-board';
 
 const reportCapabilities: Array<{ icon: IconName; title: string; detail: string }> = [
@@ -67,16 +68,21 @@ function ReportPanel() {
   );
 }
 
-export function FieldPage() {
+type FieldPageProps = {
+  projectName: string;
+  tasks: FieldTask[];
+};
+
+export function FieldPage({ projectName, tasks }: FieldPageProps) {
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       <PageHeader
         title="Campo"
-        description="Tareas operativas, evidencia y bloqueos activos de Torre Alba Norte. Datos locales de demostración."
+        description={`Tareas operativas, evidencia y bloqueos activos de ${projectName}. Datos locales de demostración.`}
         meta={
           <span className="inline-flex items-center gap-1.5">
             <Icon name="users" size={13} />
-            Turno del 29 nov · 12 tareas · 4 cuadrillas
+            Turno del 29 nov · {tasks.length} tareas · 4 cuadrillas
           </span>
         }
         actions={
@@ -94,7 +100,7 @@ export function FieldPage() {
         }
       />
 
-      <FieldBoard />
+      <FieldBoard tasks={tasks} />
       <ReportPanel />
     </div>
   );

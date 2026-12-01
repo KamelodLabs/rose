@@ -1,18 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  evidenceLabel,
-  fieldTasks,
-  taskStatusLabel,
-  type EvidenceKind,
-  type FieldTask,
-  type TaskStatus,
-} from '@/shared/fixtures/demo-data';
 import { cn } from '@/shared/lib/cn';
 import { Badge, type BadgeTone } from '@/shared/ui/badge';
 import { Card } from '@/shared/ui/card';
 import { Icon, type IconName } from '@/shared/ui/icon';
+import {
+  evidenceLabel,
+  filterByEvidence,
+  taskStatusLabel,
+  type EvidenceKind,
+  type FieldTask,
+  type TaskStatus,
+} from '../model/field-task';
 
 type FilterValue = EvidenceKind | 'all';
 
@@ -142,10 +142,9 @@ function BoardColumn({ status, tasks }: { status: TaskStatus; tasks: FieldTask[]
   );
 }
 
-export function FieldBoard() {
+export function FieldBoard({ tasks }: { tasks: FieldTask[] }) {
   const [filter, setFilter] = useState<FilterValue>('all');
-  const filtered =
-    filter === 'all' ? fieldTasks : fieldTasks.filter((task) => task.evidence.includes(filter));
+  const filtered = filterByEvidence(tasks, filter);
 
   return (
     <section aria-labelledby="tablero-campo-title" className="flex flex-col gap-4">

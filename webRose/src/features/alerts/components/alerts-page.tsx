@@ -1,25 +1,11 @@
-import { alerts, alertSeverityLabel, type Alert } from '@/shared/fixtures/demo-data';
-import { Badge, type BadgeTone } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/badge';
 import { ButtonLink } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Icon } from '@/shared/ui/icon';
 import { PageHeader } from '@/shared/ui/page-header';
+import { isOpen, severityLabel, severityTone, targetSegments, type Alert } from '../model/alert';
 import { AlertComposer } from './alert-composer';
-
-const severityTone: Record<string, BadgeTone> = {
-  critical: 'danger',
-  high: 'warning',
-  info: 'info',
-};
-
-const targetSegments = [
-  'Toda la obra',
-  'Residencia de obra',
-  'Superintendencia',
-  'Cuadrillas y capataces',
-  'Gerencia central',
-];
 
 function AlertItem({ alert }: { alert: Alert }) {
   return (
@@ -29,7 +15,7 @@ function AlertItem({ alert }: { alert: Alert }) {
           tone={severityTone[alert.severity]}
           icon={alert.severity === 'critical' ? 'alert-triangle' : 'info'}
         >
-          {alertSeverityLabel[alert.severity]}
+          {severityLabel[alert.severity]}
         </Badge>
         <Badge tone={alert.status === 'Resuelta' ? 'success' : 'neutral'}>{alert.status}</Badge>
         <span className="numeric ml-auto font-mono text-[11px] text-muted">{alert.time}</span>
@@ -48,8 +34,10 @@ function AlertItem({ alert }: { alert: Alert }) {
   );
 }
 
-function ActiveAlerts() {
-  const active = alerts.filter((alert) => alert.status !== 'Resuelta');
+type AlertsProps = { alerts: Alert[] };
+
+function ActiveAlerts({ alerts }: AlertsProps) {
+  const active = alerts.filter(isOpen);
   return (
     <Card className="p-5 xl:col-span-7" aria-labelledby="alertas-activas-title">
       <div className="flex items-start justify-between gap-3">
@@ -70,8 +58,8 @@ function ActiveAlerts() {
   );
 }
 
-function ResolvedAlerts() {
-  const resolved = alerts.filter((alert) => alert.status === 'Resuelta');
+function ResolvedAlerts({ alerts }: AlertsProps) {
+  const resolved = alerts.filter((alert) => !isOpen(alert));
   return (
     <Card className="p-5 xl:col-span-7" aria-labelledby="alertas-resueltas-title">
       <div className="flex items-start justify-between gap-3">
@@ -92,7 +80,7 @@ function ResolvedAlerts() {
   );
 }
 
-function SegmentsCard() {
+function SegmentsCard({ alerts }: AlertsProps) {
   return (
     <Card className="p-5" aria-labelledby="segmentos-title">
       <h2 id="segmentos-title" className="text-base font-semibold text-ink">
@@ -114,8 +102,8 @@ function SegmentsCard() {
   );
 }
 
-export function AlertsPage() {
-  const active = alerts.filter((alert) => alert.status !== 'Resuelta').length;
+export function AlertsPage({ alerts }: AlertsProps) {
+  const active = alerts.filter(isOpen).length;
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       <PageHeader
@@ -136,12 +124,12 @@ export function AlertsPage() {
 
       <div className="grid gap-6 xl:grid-cols-12">
         <div className="flex flex-col gap-6 xl:col-span-7">
-          <ActiveAlerts />
-          <ResolvedAlerts />
+          <ActiveAlerts alerts={alerts} />
+          <ResolvedAlerts alerts={alerts} />
         </div>
         <div className="flex flex-col gap-6 xl:col-span-5">
           <AlertComposer />
-          <SegmentsCard />
+          <SegmentsCard alerts={alerts} />
           <EmptyState
             icon="clock"
             title="Sin alertas programadas"

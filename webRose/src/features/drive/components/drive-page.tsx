@@ -1,25 +1,18 @@
-import {
-  activeProject,
-  documents,
-  folders,
-  recentActivity,
-  type DocumentItem,
-  type Folder,
-} from '@/shared/fixtures/demo-data';
 import { cn } from '@/shared/lib/cn';
-import { Badge, type BadgeTone } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/badge';
 import { ButtonLink } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { DemoAction } from '@/shared/ui/demo-action';
 import { Icon } from '@/shared/ui/icon';
 import { PageHeader } from '@/shared/ui/page-header';
 import { Table, Td, Th, Tr } from '@/shared/ui/table';
-
-const permissionTone: Record<string, BadgeTone> = {
-  Privado: 'neutral',
-  Lectura: 'info',
-  Editable: 'warning',
-};
+import {
+  permissionTone,
+  type ActivityItem,
+  type DocumentItem,
+  type DriveIndex,
+  type Folder,
+} from '../model/drive';
 
 function FolderCard({ folder, featured = false }: { folder: Folder; featured?: boolean }) {
   return (
@@ -79,7 +72,13 @@ function DocumentRow({ document }: { document: DocumentItem }) {
   );
 }
 
-function DocumentsSection() {
+function DocumentsSection({
+  projectName,
+  documents,
+}: {
+  projectName: string;
+  documents: DocumentItem[];
+}) {
   return (
     <Card
       id="documentos"
@@ -91,11 +90,9 @@ function DocumentsSection() {
           <h2 id="documentos-title" className="text-base font-semibold text-ink">
             Documentos recientes
           </h2>
-          <p className="mt-1 text-xs text-muted">
-            Planos, evidencia y actas de {activeProject.name}.
-          </p>
+          <p className="mt-1 text-xs text-muted">Planos, evidencia y actas de {projectName}.</p>
         </div>
-        <Badge tone="neutral">6 archivos</Badge>
+        <Badge tone="neutral">{documents.length} archivos</Badge>
       </div>
       <div className="px-5 pb-2">
         <Table caption="Documentos recientes con versión, responsable, permiso y actualización">
@@ -131,7 +128,7 @@ function DocumentsSection() {
   );
 }
 
-function ActivitySection() {
+function ActivitySection({ activity }: { activity: ActivityItem[] }) {
   return (
     <Card className="p-5 xl:col-span-4" aria-labelledby="actividad-title">
       <div className="flex items-start justify-between gap-3">
@@ -144,14 +141,14 @@ function ActivitySection() {
         <Icon name="clock" size={16} className="text-muted" />
       </div>
       <ul className="mt-4 divide-y divide-line/80">
-        {recentActivity.map((activity) => (
-          <li key={activity.id} className="py-3 first:pt-0 last:pb-0">
+        {activity.map((item) => (
+          <li key={item.id} className="py-3 first:pt-0 last:pb-0">
             <p className="text-[12px] leading-relaxed text-ink">
-              <span className="font-medium">{activity.actor}</span>{' '}
-              <span className="text-muted">{activity.action}</span>{' '}
-              <span className="font-medium text-ink">{activity.target}</span>
+              <span className="font-medium">{item.actor}</span>{' '}
+              <span className="text-muted">{item.action}</span>{' '}
+              <span className="font-medium text-ink">{item.target}</span>
             </p>
-            <p className="mt-1 text-[11px] text-muted">{activity.time}</p>
+            <p className="mt-1 text-[11px] text-muted">{item.time}</p>
           </li>
         ))}
       </ul>
@@ -168,12 +165,17 @@ function ActivitySection() {
   );
 }
 
-export function DrivePage() {
+type DrivePageProps = {
+  projectName: string;
+  drive: DriveIndex;
+};
+
+export function DrivePage({ projectName, drive }: DrivePageProps) {
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       <PageHeader
         title="Drive de obra"
-        description="Planos contractuales, evidencia de campo y actas de Torre Alba Norte. Permisos y actividad locales de demostración."
+        description={`Planos contractuales, evidencia de campo y actas de ${projectName}. Permisos y actividad locales de demostración.`}
         meta={
           <span className="inline-flex items-center gap-1.5">
             <Icon name="folder" size={13} />
@@ -203,18 +205,18 @@ export function DrivePage() {
             </h2>
             <p className="mt-1 text-xs text-muted">Estructura de documentos de la obra.</p>
           </div>
-          <Badge tone="neutral">5 carpetas</Badge>
+          <Badge tone="neutral">{drive.folders.length} carpetas</Badge>
         </div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {folders.map((folder, index) => (
+          {drive.folders.map((folder, index) => (
             <FolderCard key={folder.id} folder={folder} featured={index === 0} />
           ))}
         </div>
       </section>
 
       <div className="grid gap-6 xl:grid-cols-12">
-        <DocumentsSection />
-        <ActivitySection />
+        <DocumentsSection projectName={projectName} documents={drive.documents} />
+        <ActivitySection activity={drive.activity} />
       </div>
     </div>
   );

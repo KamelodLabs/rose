@@ -35,7 +35,7 @@ pnpm exec turbo run build --filter=@rose/webRose
 | `src/__tests__/`      | app-level Vitest tests                                                                                            |
 | `public/`             | static assets                                                                                                     |
 | `next.config.ts`      | standalone output, cache components, Tailwind                                                                     |
-| `vitest.config.mts`   | jsdom, `@` alias, test include                                                                                    |
+| `vitest.config.mts`   | jsdom, `@` alias, test include, `vitest.setup.ts` cleanup                                                         |
 | `tsconfig.json`       | extends `../tsconfig.base.json`                                                                                   |
 
 Alias: `@/*` resolves to `webRose/src/*`.
@@ -53,6 +53,35 @@ Alias: `@/*` resolves to `webRose/src/*`.
 - Small features collapse layers. Never create empty folders or a `package.json` inside `src`.
 
 Full standard: [09-modularization.md](./09-modularization.md). Run `pnpm modularity`.
+
+## Data flow
+
+Every feature reads its data through its own `api/` module. Today those functions resolve typed demo
+fixtures; when apiRose exposes an endpoint, only the `api/` function changes.
+
+```text
+src/app/<route>/page.tsx      async Server Component: await feature api, pass data as props
+  -> @/features/<f>           public index exports getX() and <XPage />
+       api/<f>-api.ts         getX(): Promise<Model>  (port; today fromFixture(fixture))
+       api/fixtures.ts        typed demo data, only imported by api/
+       model/                 types, tones, labels and business rules
+       components/            pure UI: data arrives by props, no fetching
+```
+
+- **Components never import fixtures or call `api/`.** Routes in `src/app` await the feature's public
+  `get*()` functions and pass the result down. Client components receive serializable props.
+- **Cross-feature screens compose in `src/app`.** The overview takes other features' UI as
+  `ReactNode` slots (`criticalPath`, `alerts`, `insight`, `portfolio`). The root layout fills
+  `AppShell`'s `projectSwitcher` and `notifications` slots and its `navBadges` (the open-alert
+  count on `/alertas`). No feature imports another.
+- **`shared/lib/mock-api.ts`** (`fromFixture`) resolves a fixture asynchronously as an independent
+  copy, like a network response. Add the shared HTTP client in `shared/lib` with the first real
+  endpoint, not before.
+- **Streaming and errors.** `src/app/loading.tsx` is the route skeleton and `src/app/error.tsx` the
+  route error boundary (`retry()`, Next 16). Layout data that may be slow is wrapped in `<Suspense>`
+  so the shell renders immediately; this matters once `cacheComponents` meets real I/O.
+- The active project is `getActiveProject()` from `@/features/projects`; routes stay flat (`/campo`,
+  `/programa`, …) and pass `projectName` to the pages that need it.
 
 ## Commands
 
@@ -86,10 +115,13 @@ the image with `load: true` and smoke-tests `GET /` on host port 13000 before th
 ## Testing
 
 Vitest + jsdom + Testing Library. `vitest.config.mts` sets `environment: 'jsdom'`, maps the `@` alias
-to `src`, and includes `src/**/*.test.{ts,tsx}`.
+to `src`, includes `src/**/*.test.{ts,tsx}`, and loads `vitest.setup.ts`, which unmounts rendered trees
+after each test (Testing Library only auto-cleans with Vitest globals).
 
-`src/__tests__/home.test.tsx` is the starter test. It mocks `next/image` with a plain `<img>` because
-there is no Next image optimizer under jsdom; keep that stub in tests that render images.
+- Feature tests live in `src/features/<feature>/__tests__/` and import the public index plus `model/`
+  rules. Feed components with the feature's own `get*()` so tests follow the fixtures.
+- `src/__tests__/home.test.tsx` renders the composed overview route with `render(await HomePage())`
+  and the shell with stub slots. It mocks `next/navigation` and `next/link` for jsdom.
 
 | Task     | Command                                  |
 | -------- | ---------------------------------------- |
