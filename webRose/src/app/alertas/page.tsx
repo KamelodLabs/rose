@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
-import { AlertsPage } from '@/features/alerts';
+import { AlertsPage, getAlerts } from '@/features/alerts';
 
 export const metadata: Metadata = {
   title: 'Alertas',
 };
 
-export default function AlertasPage() {
-  return <AlertsPage />;
+export default async function AlertasPage() {
+  const alerts = await getAlerts();
+  return <AlertsPage alerts={alerts} />;
 }

@@ -1,35 +1,24 @@
-import {
-  activeProject,
-  costRows,
-  criticalPath,
-  curingWindow,
-  materialRows,
-  milestones,
-  sCurve,
-} from '@/shared/fixtures/demo-data';
-import { Badge, type BadgeTone } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/badge';
 import { Card } from '@/shared/ui/card';
 import { DemoAction } from '@/shared/ui/demo-action';
 import { Icon } from '@/shared/ui/icon';
 import { PageHeader } from '@/shared/ui/page-header';
 import { Progress } from '@/shared/ui/progress';
-import { SCurveChart } from '@/shared/ui/s-curve-chart';
+import { SCurveChart, type CurvePoint } from '@/shared/ui/s-curve-chart';
 import { Table, Td, Th, Tr } from '@/shared/ui/table';
+import {
+  criticalTone,
+  milestoneTone,
+  varianceClass,
+  type CostRow,
+  type CriticalPathItem,
+  type CuringWindow,
+  type MaterialRow,
+  type Milestone,
+  type Schedule,
+} from '../model/schedule';
 
-const milestoneTone: Record<string, BadgeTone> = {
-  Completado: 'success',
-  'En curso': 'primary',
-  'En riesgo': 'danger',
-  Pendiente: 'neutral',
-};
-
-const criticalTone: Record<string, BadgeTone> = {
-  Crítico: 'danger',
-  'En riesgo': 'warning',
-  'En curso': 'primary',
-};
-
-function CurveCard() {
+function CurveCard({ curve }: { curve: CurvePoint[] }) {
   return (
     <Card className="p-5 sm:p-6 xl:col-span-7" aria-labelledby="programa-curva-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -44,13 +33,13 @@ function CurveCard() {
         <Badge tone="warning">Brecha -3.5 pp</Badge>
       </div>
       <div className="mt-4">
-        <SCurveChart points={sCurve} />
+        <SCurveChart points={curve} />
       </div>
     </Card>
   );
 }
 
-function CuringCard() {
+function CuringCard({ curing }: { curing: CuringWindow }) {
   return (
     <Card tone="accent" className="p-5 sm:p-6 xl:col-span-5" aria-labelledby="curado-title">
       <div className="flex items-center gap-2 text-on-context">
@@ -58,9 +47,9 @@ function CuringCard() {
         <span className="text-xs font-semibold uppercase tracking-[0.08em]">Tiempo crítico</span>
       </div>
       <h2 id="curado-title" className="mt-3 text-lg font-semibold text-ink">
-        {curingWindow.title}
+        {curing.title}
       </h2>
-      <p className="mt-2 max-w-[58ch] text-sm leading-relaxed text-ink/85">{curingWindow.body}</p>
+      <p className="mt-2 max-w-[58ch] text-sm leading-relaxed text-ink/85">{curing.body}</p>
       <dl className="mt-5 grid grid-cols-3 gap-2 border-t border-line pt-4">
         <div>
           <dt className="text-[11px] text-muted">Fraguado</dt>
@@ -77,13 +66,19 @@ function CuringCard() {
       </dl>
       <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-muted">
         <Icon name="info" size={14} className="mt-0.5 shrink-0 text-info" />
-        {curingWindow.detail}
+        {curing.detail}
       </p>
     </Card>
   );
 }
 
-function MasterSchedule() {
+function MasterSchedule({
+  projectName,
+  milestones,
+}: {
+  projectName: string;
+  milestones: Milestone[];
+}) {
   return (
     <Card className="overflow-hidden" aria-labelledby="programa-maestro-title">
       <div className="flex flex-col gap-2 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -91,7 +86,7 @@ function MasterSchedule() {
           <h2 id="programa-maestro-title" className="text-base font-semibold text-ink">
             Programa maestro
           </h2>
-          <p className="mt-1 text-xs text-muted">{activeProject.name} · revisión 18</p>
+          <p className="mt-1 text-xs text-muted">{projectName} · revisión 18</p>
         </div>
         <Badge tone="danger">2 hitos con holgura negativa</Badge>
       </div>
@@ -141,7 +136,7 @@ function MasterSchedule() {
   );
 }
 
-function CriticalPathCard() {
+function CriticalPathCard({ items }: { items: CriticalPathItem[] }) {
   return (
     <Card className="p-5 xl:col-span-5" aria-labelledby="programa-ruta-title">
       <div className="flex items-start justify-between gap-3">
@@ -151,10 +146,10 @@ function CriticalPathCard() {
           </h2>
           <p className="mt-1 text-xs text-muted">Secuencia que limita la entrega.</p>
         </div>
-        <Badge tone="neutral">4 actividades</Badge>
+        <Badge tone="neutral">{items.length} actividades</Badge>
       </div>
       <ol className="mt-4 divide-y divide-line/80">
-        {criticalPath.map((item, index) => (
+        {items.map((item, index) => (
           <li key={item.id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
             <span className="numeric font-mono text-[11px] leading-5 text-muted">
               {String(index + 1).padStart(2, '0')}
@@ -176,7 +171,7 @@ function CriticalPathCard() {
   );
 }
 
-function CostCard() {
+function CostCard({ rows }: { rows: CostRow[] }) {
   return (
     <Card className="overflow-hidden xl:col-span-7" aria-labelledby="costos-title">
       <div className="flex items-start justify-between gap-3 p-5">
@@ -200,7 +195,7 @@ function CostCard() {
             </tr>
           </thead>
           <tbody>
-            {costRows.map((row) => (
+            {rows.map((row) => (
               <Tr key={row.concept}>
                 <Td className="min-w-[13rem] text-[13px] font-medium text-ink">{row.concept}</Td>
                 <Td className="text-[12px] text-muted">{row.unit}</Td>
@@ -210,12 +205,7 @@ function CostCard() {
                 <Td numeric className="text-right">
                   {row.committed}
                 </Td>
-                <Td
-                  numeric
-                  className={
-                    row.tone === 'negative' ? 'text-right text-danger' : 'text-right text-success'
-                  }
-                >
+                <Td numeric className={varianceClass(row.tone)}>
                   {row.variance}
                 </Td>
               </Tr>
@@ -227,7 +217,7 @@ function CostCard() {
   );
 }
 
-function MaterialsCard() {
+function MaterialsCard({ rows }: { rows: MaterialRow[] }) {
   return (
     <Card className="overflow-hidden" aria-labelledby="insumos-title">
       <div className="flex flex-col gap-2 p-5 sm:flex-row sm:items-start sm:justify-between">
@@ -252,7 +242,7 @@ function MaterialsCard() {
             </tr>
           </thead>
           <tbody>
-            {materialRows.map((row) => (
+            {rows.map((row) => (
               <Tr key={row.material}>
                 <Td className="min-w-[12rem] text-[13px] font-medium text-ink">{row.material}</Td>
                 <Td numeric className="text-right">
@@ -261,12 +251,7 @@ function MaterialsCard() {
                 <Td numeric className="text-right">
                   {row.consumed}
                 </Td>
-                <Td
-                  numeric
-                  className={
-                    row.tone === 'negative' ? 'text-right text-danger' : 'text-right text-success'
-                  }
-                >
+                <Td numeric className={varianceClass(row.tone)}>
                   {row.variance}
                 </Td>
               </Tr>
@@ -278,7 +263,12 @@ function MaterialsCard() {
   );
 }
 
-export function SchedulePage() {
+type SchedulePageProps = {
+  projectName: string;
+  schedule: Schedule;
+};
+
+export function SchedulePage({ projectName, schedule }: SchedulePageProps) {
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       <PageHeader
@@ -301,18 +291,18 @@ export function SchedulePage() {
       />
 
       <div className="grid gap-6 xl:grid-cols-12">
-        <CurveCard />
-        <CuringCard />
+        <CurveCard curve={schedule.curve} />
+        <CuringCard curing={schedule.curing} />
       </div>
 
-      <MasterSchedule />
+      <MasterSchedule projectName={projectName} milestones={schedule.milestones} />
 
       <div className="grid gap-6 xl:grid-cols-12">
-        <CriticalPathCard />
-        <CostCard />
+        <CriticalPathCard items={schedule.criticalPath} />
+        <CostCard rows={schedule.costs} />
       </div>
 
-      <MaterialsCard />
+      <MaterialsCard rows={schedule.materials} />
     </div>
   );
 }

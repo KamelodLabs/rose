@@ -25,7 +25,7 @@ describe('Duspine mobile shell', () => {
   it('renders the field greeting, project summary and critical alert', async () => {
     await render(<HomeScreen />);
 
-    expect(screen.getByRole('header', { name: 'Buenos días, Mariana' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Buenos días, Uzi' })).toBeTruthy();
     expect(screen.getByText('Torre Alba Norte')).toBeTruthy();
     expect(screen.getByText('Sin conexión')).toBeTruthy();
     expect(screen.getByText('Colado N-04 sin evidencia completa')).toBeTruthy();

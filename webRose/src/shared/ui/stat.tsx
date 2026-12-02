@@ -1,6 +1,6 @@
 import { cn } from '@/shared/lib/cn';
 
-type StatTone = 'primary' | 'accent' | 'danger' | 'neutral';
+export type StatTone = 'primary' | 'accent' | 'danger' | 'neutral';
 
 const valueTone: Record<StatTone, string> = {
   primary: 'text-chart-physical',
