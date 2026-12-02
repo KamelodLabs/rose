@@ -37,13 +37,14 @@ describe('Duspine home', () => {
     const colado = screen.getByRole('button', { name: 'Colado N-04' });
     expect(colado.getAttribute('title')).toBe('Explica qué falta en el colado N-04');
     expect(screen.queryByRole('heading', { name: 'Indicadores del corte' })).toBeNull();
-    // The composer holds the question and the send button, nothing else.
+    // The composer holds the question over its tools: attach and send (dictation only shows where
+    // the browser can recognise speech, which jsdom cannot).
     const composer = screen.getByRole('textbox', { name: 'Pregunta al asistente' }).closest('form');
     expect(
       within(composer!)
         .getAllByRole('button')
         .map((button) => button.ariaLabel),
-    ).toEqual(['Enviar pregunta']);
+    ).toEqual(['Adjuntar archivos', 'Enviar pregunta']);
   });
 });
 
@@ -108,6 +109,39 @@ describe('Duspine shell', () => {
     expect(dosp.querySelector('svg')).toBeNull();
     expect(orbs).toHaveLength(2);
     expect(orbs.every((orb) => orb.classList.contains('text-ink'))).toBe(true);
+  });
+
+  it('boxes the current route’s icon, not its row, and runs grain through the rail labels', () => {
+    renderShell('/programa');
+
+    const rail = screen.getByRole('navigation', { name: 'Navegación principal' }).closest('aside')!;
+    const tabs = screen.getByRole('navigation', { name: 'Navegación móvil' });
+    // Every mark sits in a box, which globals.css shows on the current route (`aria-current`); the
+    // row itself takes no fill and no hue, only the text colour.
+    for (const nav of [rail, tabs]) {
+      const links = within(nav).getAllByRole('link');
+      expect(links.every((link) => link.firstElementChild?.classList.contains('nav-box'))).toBe(
+        true,
+      );
+      const current = within(nav).getByRole('link', { name: 'Programa' });
+      expect(current.querySelector('.nav-box > svg')).not.toBeNull();
+      expect(current.className).not.toMatch(/\bbg-/);
+      expect(current.classList.contains('text-ink')).toBe(true);
+      expect(within(nav).getByRole('link', { name: 'Resumen' }).classList).toContain('text-muted');
+    }
+    const current = within(rail).getByRole('link', { name: 'Programa' });
+    // Every rail label takes a ramp of grain in its letters; no halo is drawn round the marks.
+    const labels = [...rail.querySelectorAll('a [data-ramp]')];
+    expect(labels).toHaveLength(6);
+    expect(labels.every((label) => label.classList.contains('nav-label'))).toBe(true);
+    expect(within(current).getByText('Programa').hasAttribute('data-ramp')).toBe(true);
+    const canvases = [...rail.querySelectorAll('canvas')];
+    expect(canvases.filter((canvas) => !canvas.closest('.agent-orb'))).toHaveLength(0);
+    // The wordmark's parts carry the text their grain copies draw.
+    const parts = [...rail.querySelectorAll('.brand-grain')].map((part) =>
+      part.getAttribute('data-text'),
+    );
+    expect(parts).toEqual(['D', 'uspine']);
   });
 
   it('shows counts on navigation links', () => {

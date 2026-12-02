@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { primaryNavigation, type NavigationItem } from '@/shared/config/navigation';
 import { cn } from '@/shared/lib/cn';
 import { AgentOrb } from '@/shared/ui/agent-orb';
 import { BrandMark } from '@/shared/ui/brand-mark';
+import { useGrainScreens } from '@/shared/ui/grain-screen';
 import { Icon } from '@/shared/ui/icon';
 
 function isActive(pathname: string, href: string): boolean {
@@ -21,15 +22,27 @@ const railText =
   'whitespace-nowrap opacity-0 transition-opacity delay-100 duration-200 group-hover/rail:opacity-100 group-hover/rail:delay-150 group-has-[:focus-visible]/rail:opacity-100 group-has-[:focus-visible]/rail:delay-0';
 
 /**
- * A link's mark: its glyph, or for Dosp the orb itself in black and white. At this size the orb is
- * a still frame; it faces the user, so the whole ball reads. It is 2px wider than a glyph and gives
- * the space back, so labels stay aligned.
+ * The current route takes the text colour and boxes its mark (`.nav-box`, globals.css), with no
+ * hue; the other links lift their text under the pointer and show the box faintly.
  */
-function NavMark({ icon }: { icon: NavigationItem['icon'] }) {
-  return icon === 'agent' ? (
-    <AgentOrb size={20} state="listening" label="" className="-mx-px text-ink" />
-  ) : (
-    <Icon name={icon} size={18} className="shrink-0" />
+function navTone(active: boolean): string {
+  return active ? 'text-ink' : 'text-muted hover:text-ink';
+}
+
+/**
+ * A link's mark in its box: its glyph, or for Dosp the orb itself in black and white. At this size
+ * the orb is a still frame lit from the upper left, so its gradient runs across the ball from the
+ * glint into the night side. The rail's marks and boxes are larger than the tab bar's.
+ */
+function NavMark({ icon, large = false }: { icon: NavigationItem['icon']; large?: boolean }) {
+  return (
+    <span className={cn('nav-box', large ? 'size-10 rounded-control' : 'size-8 rounded-lg')}>
+      {icon === 'agent' ? (
+        <AgentOrb size={large ? 28 : 20} state="idle" label="" className="text-ink" />
+      ) : (
+        <Icon name={icon} size={large ? 24 : 18} className="shrink-0" />
+      )}
+    </span>
   );
 }
 
@@ -58,6 +71,11 @@ type SidebarLinkProps = {
   badge?: ReactNode;
 };
 
+/**
+ * A rail link: its mark in a 40px box, then its label. Under the pointer or a keyboard, Glacial
+ * grain runs through the label and gathers at its end, a gradient in the letters from their grey
+ * (`.nav-label`, globals.css; the ramp is shared/ui/grain-screen.ts's, `data-ramp`).
+ */
 function SidebarLink({ href, label, icon, badge }: SidebarLinkProps) {
   const pathname = usePathname();
   const active = isActive(pathname, href);
@@ -66,14 +84,39 @@ function SidebarLink({ href, label, icon, badge }: SidebarLinkProps) {
       href={href}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'relative flex min-h-10 items-center gap-3 rounded-control px-[11px] text-sm font-medium transition-colors duration-200',
-        active ? 'bg-context text-on-context' : 'text-muted hover:bg-raised hover:text-ink',
+        'relative flex min-h-11 items-center gap-2 rounded-control px-0.5 text-sm font-medium transition-colors duration-200',
+        navTone(active),
       )}
     >
-      <NavMark icon={icon} />
-      <span className={railText}>{icon === 'agent' ? <DospName /> : label}</span>
-      {badge ? <span className="absolute left-[22px] top-1">{badge}</span> : null}
+      <NavMark icon={icon} large />
+      <span className={railText}>
+        <span data-ramp="" className="nav-label">
+          {icon === 'agent' ? <DospName /> : label}
+        </span>
+      </span>
+      {badge ? <span className="absolute left-[25px] top-0.5">{badge}</span> : null}
     </Link>
+  );
+}
+
+/**
+ * The logo is the name alone: its initial while the rail is closed, the word once it opens, on one
+ * line. Each part stands in the text colour over grain copies of itself in Glacial and steel grey
+ * (`.brand-grain`, globals.css). Each part is a box of its own, so the initial keeps the same
+ * letter whether the rest shows or not.
+ */
+function Wordmark() {
+  return (
+    <span className="whitespace-nowrap font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-ink">
+      <span className="brand-grain" data-text="D">
+        D
+      </span>
+      <span className={railText}>
+        <span className="brand-grain" data-text="uspine">
+          uspine
+        </span>
+      </span>
+    </span>
   );
 }
 
@@ -121,6 +164,8 @@ export function AppShell({
   const pathname = usePathname();
   // The home is the conversation, so its top bar keeps its controls but drops the bar.
   const floating = pathname === '/';
+  const railRef = useRef<HTMLElement>(null);
+  useGrainScreens(railRef);
 
   return (
     <div className="min-h-dvh bg-canvas">
@@ -133,19 +178,20 @@ export function AppShell({
 
       {/*
        * A 64px rail that floats 12px inside the viewport with rounded corners and opens to 248px
-       * over the content, so the page keeps its width.
+       * over the content, so the page keeps its width. It is a material of its own (`.rail`,
+       * globals.css): a dark graphite with a lit rim.
        */}
-      <aside className="group/rail fixed inset-y-3 left-3 z-30 hidden w-16 flex-col overflow-hidden rounded-overlay border border-line bg-surface transition-[width,box-shadow] delay-100 duration-220 ease-[cubic-bezier(0.2,0,0,1)] hover:w-[248px] hover:shadow-raised hover:delay-150 has-[:focus-visible]:w-[248px] has-[:focus-visible]:shadow-raised has-[:focus-visible]:delay-0 lg:flex">
-        {/* The logo is the name alone: its initial while the rail is closed, the word once open. */}
-        <div className="flex h-16 shrink-0 items-center border-b border-line pl-6">
-          <span className="font-display text-xl font-semibold leading-none tracking-[-0.03em] text-ink">
-            D<span className={railText}>uspine</span>
-          </span>
+      <aside
+        ref={railRef}
+        className="rail group/rail fixed inset-y-3 left-3 z-30 hidden w-16 flex-col overflow-hidden rounded-overlay transition-[width,box-shadow] delay-100 duration-220 ease-[cubic-bezier(0.2,0,0,1)] hover:w-[248px] hover:delay-150 has-[:focus-visible]:w-[248px] has-[:focus-visible]:delay-0 lg:flex"
+      >
+        <div className="rail-rule flex h-16 shrink-0 items-center border-b pl-[22px]">
+          <Wordmark />
         </div>
 
         <nav
           aria-label="Navegación principal"
-          className="flex-1 overflow-y-auto overflow-x-hidden px-[11px] py-4"
+          className="flex-1 overflow-y-auto overflow-x-hidden px-[9px] py-4"
         >
           <ul className="flex flex-col gap-1">
             {primaryNavigation.map((item) => (
@@ -161,11 +207,11 @@ export function AppShell({
           </ul>
         </nav>
 
-        <div className="shrink-0 border-t border-line px-[13px] py-3">
+        <div className="rail-rule shrink-0 border-t px-[13px] py-3">
           <div className="flex items-center gap-2.5 py-1">
             <span
               aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-line bg-context text-xs font-semibold text-on-context"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-ink/10 bg-ink/5 text-xs font-semibold text-ink"
             >
               MQ
             </span>
@@ -201,7 +247,7 @@ export function AppShell({
               <span className="lg:hidden">
                 <span
                   aria-hidden="true"
-                  className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-line bg-context text-xs font-semibold text-on-context"
+                  className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-ink/10 bg-ink/5 text-xs font-semibold text-ink"
                 >
                   MQ
                 </span>
@@ -233,9 +279,7 @@ export function AppShell({
                   aria-current={active ? 'page' : undefined}
                   className={cn(
                     'relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-control text-[9.5px] font-medium leading-none transition-colors duration-200',
-                    active
-                      ? 'bg-context text-on-context'
-                      : 'text-muted hover:bg-raised hover:text-ink',
+                    navTone(active),
                   )}
                 >
                   <NavMark icon={item.icon} />

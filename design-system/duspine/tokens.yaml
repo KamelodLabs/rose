@@ -91,12 +91,12 @@ semantic:
       success-bg: '#E5F4E8'
       info: '#001E2C'
       info-bg: '#E3F3FF'
-  dark:
+  amoled:
     color:
-      canvas: '#191C1D'
-      surface: '#2E3132'
-      raised: '#393C3D'
-      inset: '#0B0D0E'
+      canvas: '#000000'
+      surface: '#0B0D0E'
+      raised: '#16191B'
+      inset: '#000000'
       ink: '#F1F3F4'
       muted: '#C4C7C8'
       line: '#444748'

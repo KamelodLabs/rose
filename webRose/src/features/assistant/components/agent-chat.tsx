@@ -1,22 +1,14 @@
 'use client';
 
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type CSSProperties,
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactNode,
-  type Ref,
-} from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type Ref } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { AgentOrb, type OrbHandle, type OrbState } from '@/shared/ui/agent-orb';
 import { Icon } from '@/shared/ui/icon';
 import { useAgentConversation } from '../hooks/use-agent-conversation';
-import type { AgentReply, ChatLink } from '../model/conversation';
+import type { AgentReply, ChatFile, ChatLink } from '../model/conversation';
 import { AgentMessage, MessageLink, RichText, ThinkingStage, UserMessage } from './chat-messages';
+import { Composer } from './composer';
+import type { HorizonHandle } from './grain-horizon';
 
 const stateLabel: Record<OrbState, string> = {
   idle: 'en espera',
@@ -69,79 +61,6 @@ function SuggestionChips({
           {label}
         </button>
       ))}
-    </div>
-  );
-}
-
-type ComposerProps = {
-  draft: string;
-  onDraftChange: (value: string) => void;
-  onSend: (prompt: string) => void;
-  /** While Dosp works on a question the field keeps its draft but does not send it. */
-  busy: boolean;
-  /** Fades the replies that scroll under the docked composer; off while nothing has been said. */
-  fade: boolean;
-  /** Shown under the field, such as the opening suggestions. */
-  children?: ReactNode;
-};
-
-/** The field the user asks in: the question and the send button, nothing else. */
-function Composer({ draft, onDraftChange, onSend, busy, fade, children }: ComposerProps) {
-  const fieldId = useId();
-  const canSend = draft.trim().length > 0 && !busy;
-
-  function submit(event?: FormEvent<HTMLFormElement>) {
-    event?.preventDefault();
-    if (!canSend) return;
-    onSend(draft);
-    onDraftChange('');
-  }
-
-  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      submit();
-    }
-  }
-
-  return (
-    <div
-      className="rise sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 mt-10 lg:bottom-6"
-      style={riseAt(3)}
-    >
-      {fade ? (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -top-10 -bottom-6 -z-10 bg-gradient-to-t from-canvas from-60% to-transparent"
-        />
-      ) : null}
-      <form
-        onSubmit={submit}
-        className="relative flex items-end gap-2 rounded-[26px] border border-line bg-surface p-2 pl-5 shadow-raised transition-[border-color,box-shadow] duration-200 focus-within:border-control-line focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--chart-financial)_16%,transparent)]"
-      >
-        <label htmlFor={fieldId} className="sr-only">
-          Pregunta al asistente
-        </label>
-        <textarea
-          id={fieldId}
-          value={draft}
-          onChange={(event) => onDraftChange(event.target.value)}
-          onKeyDown={handleKeyDown}
-          rows={1}
-          maxLength={320}
-          placeholder="Pregunta sobre la obra…"
-          className="block max-h-48 min-h-10 flex-1 resize-none self-center bg-transparent py-2 text-base leading-relaxed text-ink outline-none [field-sizing:content] placeholder:text-muted/75 sm:text-[15px]"
-        />
-        <button
-          type="submit"
-          aria-label="Enviar pregunta"
-          disabled={!canSend}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-agent text-on-agent transition-[background-color,color,transform] duration-200 hover:-translate-y-px active:translate-y-px disabled:translate-y-0 disabled:bg-raised disabled:text-muted"
-        >
-          <Icon name="send" size={18} />
-        </button>
-      </form>
-      {children}
     </div>
   );
 }
@@ -204,27 +123,36 @@ type AgentChatProps = {
 
 /**
  * Home conversation with the assistant: orb, opening reading, composer and replies. The orb at the
- * top listens while the user types, and hears every key; it nods when a question is sent. Dosp
- * thinks on a stage in the conversation itself, where the answer will appear, because the top
- * scrolls away as the conversation grows.
+ * top listens while the user types or dictates, and hears every key and every word dictated; it
+ * nods when a question is sent. Dosp thinks on a stage in the conversation itself, where the answer
+ * will appear, because the top scrolls away as the conversation grows.
  */
 export function AgentChat({ greeting, intro, introLink, replies }: AgentChatProps) {
   const { messages, phase, steps, busy, send } = useAgentConversation(replies);
   const [draft, setDraft] = useState('');
+  const [dictating, setDictating] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const orbRef = useRef<OrbHandle>(null);
-  const orb: OrbState = draft.trim() ? 'listening' : 'idle';
+  const horizonRef = useRef<HorizonHandle>(null);
+  const orb: OrbState = draft.trim() || dictating ? 'listening' : 'idle';
 
-  // Every key typed flicks the orb round and spreads its halo; clearing the field once a question
-  // is sent does not.
+  // Every key typed or word dictated flicks the orb round, spreads its halo and stirs the horizon
+  // under the field; clearing the field once a question is sent does not.
   function changeDraft(value: string) {
-    if (value) orbRef.current?.hear();
+    if (value) {
+      orbRef.current?.hear();
+      horizonRef.current?.stir();
+    }
     setDraft(value);
   }
 
-  function ask(prompt: string) {
-    if (!busy && prompt.trim()) orbRef.current?.nod();
-    send(prompt);
+  // A question sent: the orb nods and a pulse runs along the horizon.
+  function ask(prompt: string, files?: ChatFile[]) {
+    if (!busy && prompt.trim()) {
+      orbRef.current?.nod();
+      horizonRef.current?.surge();
+    }
+    send(prompt, files);
   }
   const asked = new Set(messages.filter((m) => m.role === 'user').map((m) => m.text));
   const suggestions = replies.filter((reply) => !asked.has(reply.prompt));
@@ -246,7 +174,7 @@ export function AgentChat({ greeting, intro, introLink, replies }: AgentChatProp
       >
         {messages.map((message, index) =>
           message.role === 'user' ? (
-            <UserMessage key={message.id} text={message.text} />
+            <UserMessage key={message.id} text={message.text} files={message.files} />
           ) : (
             <AgentMessage
               key={message.id}
@@ -267,12 +195,21 @@ export function AgentChat({ greeting, intro, introLink, replies }: AgentChatProp
         ) : null}
       </section>
 
-      <Composer draft={draft} onDraftChange={changeDraft} onSend={ask} busy={busy} fade={started}>
+      <Composer
+        draft={draft}
+        onDraftChange={changeDraft}
+        onSend={ask}
+        busy={busy}
+        fade={started}
+        horizonRef={horizonRef}
+        onListenChange={setDictating}
+      >
+        {/* Positioned, so the chips paint over the horizon where a short screen brings it up. */}
         {started ? null : (
           <SuggestionChips
             suggestions={suggestions}
             onSend={ask}
-            className="mt-4 sm:justify-center"
+            className="rise relative mt-4 sm:justify-center [--rise:3]"
           />
         )}
       </Composer>

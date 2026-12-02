@@ -104,7 +104,7 @@ const type = {
   metric: 34,
 } as const;
 
-// Interim palette: pinned KDL dist/css/native.css (Native light and dark).
+// Interim palette: pinned KDL dist/css/native.css (Native light; a dark system gets Native AMOLED).
 const lightColors: ThemeColors = {
   canvas: '#F1F3F4',
   surface: '#FFFFFF',
@@ -133,11 +133,11 @@ const lightColors: ThemeColors = {
   infoBg: '#E3F3FF',
 };
 
-const darkColors: ThemeColors = {
-  canvas: '#191C1D',
-  surface: '#2E3132',
-  raised: '#393C3D',
-  inset: '#0B0D0E',
+const amoledColors: ThemeColors = {
+  canvas: '#000000',
+  surface: '#0B0D0E',
+  raised: '#16191B',
+  inset: '#000000',
   ink: '#F1F3F4',
   muted: '#C4C7C8',
   line: '#444748',
@@ -173,7 +173,7 @@ export const themes: Record<ColorScheme, Theme> = {
   },
   dark: {
     scheme: 'dark',
-    colors: darkColors,
+    colors: amoledColors,
     fonts,
     spacing,
     radii,

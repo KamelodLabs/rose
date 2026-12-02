@@ -29,7 +29,7 @@
           "image": "./assets/images/placeholder-mark.png",
           "imageWidth": 104,
           "dark": {
-            "backgroundColor": "#191C1D",
+            "backgroundColor": "#000000",
             "image": "./assets/images/placeholder-mark.png"
           }
         }

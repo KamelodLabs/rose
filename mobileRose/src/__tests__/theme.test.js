@@ -35,9 +35,12 @@ const aliases = {
   'info-bg': 'feedback-info-background',
 };
 
+// The KDL appearance each system scheme selects.
+const appearances = { light: 'light', dark: 'amoled' };
+
 const chartTokens = {
   light: ['racing-700', 'glacial-700'],
-  dark: ['racing-300', 'glacial-300'],
+  amoled: ['racing-300', 'glacial-300'],
 };
 
 function colorsIn(source, pattern) {
@@ -60,8 +63,10 @@ function contrast(fg, bg) {
 }
 
 describe('Duspine mobile theme', () => {
-  it.each(['light', 'dark'])('matches the pinned %s palette on both platforms', (scheme) => {
-    const kdlSelector = scheme === 'light' ? ':root, [data-theme=light]{' : '[data-theme=dark]{';
+  it.each(['light', 'dark'])('maps system %s to its pinned palette on both apps', (scheme) => {
+    const appearance = appearances[scheme];
+    const kdlSelector =
+      appearance === 'light' ? ':root, [data-theme=light]{' : `[data-theme=${appearance}]{`;
     const kdl = colorsIn(
       kdlCss.split(kdlSelector)[1].split('}')[0],
       /--kdl-([\w-]+): (#[\da-f]{6});/gi,
@@ -70,12 +75,12 @@ describe('Duspine mobile theme', () => {
     expect(web).toContain(`color-scheme: ${scheme};`);
     const yaml =
       productTokens.match(
-        new RegExp(`^  ${scheme}:\\r?\\n    color:\\r?\\n((?: {6}[^\\r\\n]+\\r?\\n)+)`, 'm'),
+        new RegExp(`^  ${appearance}:\\r?\\n    color:\\r?\\n((?: {6}[^\\r\\n]+\\r?\\n)+)`, 'm'),
       )?.[1] ?? '';
     const expected = Object.fromEntries(
       Object.entries(aliases).map(([key, token]) => [key, kdl[`semantic-color-${token}`]]),
     );
-    const [physical, financial] = chartTokens[scheme];
+    const [physical, financial] = chartTokens[appearance];
     expected['chart-physical'] = kdl[`primitive-color-${physical}`];
     expected['chart-financial'] = kdl[`primitive-color-${financial}`];
     expect(Object.values(expected)).not.toContain(undefined);

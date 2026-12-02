@@ -26,11 +26,19 @@ export type AgentReply = {
   steps?: AgentStep[];
 };
 
+/** A file attached to a question. The demo keeps its name and kind only; nothing is uploaded. */
+export type ChatFile = {
+  name: string;
+  kind: 'image' | 'file';
+};
+
 export type ChatMessage = {
   id: string;
   role: 'agent' | 'user';
   text: string;
   link?: ChatLink;
+  /** Files the user attached to the question. */
+  files?: ChatFile[];
 };
 
 export const fallbackReply: Pick<ChatMessage, 'text' | 'link'> = {

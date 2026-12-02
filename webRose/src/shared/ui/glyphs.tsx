@@ -81,6 +81,21 @@ const handcrafted = {
       <path d="M6.5 11 12 5.5l5.5 5.5" />
     </g>
   ),
+  /** Composer attach: a plus that turns a quarter, ending where it started. */
+  attach: (
+    <g data-m="turn">
+      <path d="M5.5 12h13" />
+      <path d="M12 5.5v13" />
+    </g>
+  ),
+  /** Composer dictation: a microphone whose capsule perks up while its cradle draws in under it. */
+  mic: (
+    <>
+      <rect x="9" y="3.25" width="6" height="11" rx="3" data-m="hop" />
+      <path d="M5.75 11.25a6.25 6.25 0 0 0 12.5 0" pathLength={1} data-m="draw" style={at(1)} />
+      <path d="M12 17.5v3.25" />
+    </>
+  ),
   'arrow-right': (
     <g data-m="nudge">
       <path d="M5 12h14" />

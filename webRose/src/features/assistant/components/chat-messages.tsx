@@ -7,7 +7,8 @@ import type { LensPath } from '@/shared/ui/grain-reading';
 import { restingBottom } from '@/shared/ui/grain-sphere';
 import { Icon } from '@/shared/ui/icon';
 import type { AgentPhase } from '../hooks/use-agent-conversation';
-import type { AgentStep, ChatLink } from '../model/conversation';
+import type { AgentStep, ChatFile, ChatLink } from '../model/conversation';
+import { FileChip } from './file-chip';
 import { DIP_WIDTH, FlatSign, pressOf, ROW_PITCH, ROWS, STEEL_Y } from './flat-sign';
 import { StateSign } from './state-sign';
 
@@ -118,10 +119,20 @@ export function AgentMessage({ text, link, state = 'idle' }: AgentMessageProps) 
   );
 }
 
-export function UserMessage({ text }: { text: string }) {
+/** A question, with the files attached to it over it. */
+export function UserMessage({ text, files = [] }: { text: string; files?: ChatFile[] }) {
   return (
-    <article className="rise flex justify-end">
+    <article className="rise flex flex-col items-end gap-2">
       <p className="sr-only">Tú:</p>
+      {files.length > 0 ? (
+        <ul aria-label="Archivos adjuntos" className="flex max-w-[85%] flex-wrap justify-end gap-2">
+          {files.map((file, index) => (
+            <li key={`${file.name}-${index}`}>
+              <FileChip file={file} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <p className="max-w-[85%] rounded-[20px] rounded-br-md border border-line bg-raised px-4 py-2.5 text-[15px] leading-relaxed text-ink">
         {text}
       </p>

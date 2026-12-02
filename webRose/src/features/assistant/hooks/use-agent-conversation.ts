@@ -5,6 +5,7 @@ import {
   findReply,
   type AgentReply,
   type AgentStep,
+  type ChatFile,
   type ChatMessage,
 } from '../model/conversation';
 
@@ -25,7 +26,8 @@ export type AgentPhase = 'idle' | 'thinking' | AgentStep | 'landing' | 'speaking
 
 /**
  * Local demo conversation. Answers come from hand-written replies after a short pause; nothing is
- * sent anywhere. Swap `findReply` for the assistant endpoint when apiRose exposes one.
+ * sent anywhere. Files attached to a question stay with it, by name, and do not change the answer.
+ * Swap `findReply` for the assistant endpoint when apiRose exposes one.
  */
 export function useAgentConversation(replies: AgentReply[]) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -46,7 +48,7 @@ export function useAgentConversation(replies: AgentReply[]) {
   }, []);
 
   const send = useCallback(
-    (prompt: string) => {
+    (prompt: string, files: ChatFile[] = []) => {
       const text = prompt.trim();
       if (text.length === 0 || busy) return;
       // A new question cancels the previous reply's "back to idle" timer.
@@ -68,7 +70,8 @@ export function useAgentConversation(replies: AgentReply[]) {
         setPhase(step);
         later(() => run(index + 1), STEP_MS[step]);
       };
-      setMessages((current) => [...current, { id: id(), role: 'user', text }]);
+      const attached = files.length > 0 ? { files } : {};
+      setMessages((current) => [...current, { id: id(), role: 'user', text, ...attached }]);
       setSteps(work);
       setPhase('thinking');
       later(() => run(0), THINKING_MS);

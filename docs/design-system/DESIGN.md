@@ -1,8 +1,8 @@
 # Duspine product design authority
 
-`webRose` and `mobileRose` temporarily use the **Kamelod Design Language (KDL) Native light and dark
-palette** and follow system appearance. Duspine's custom visual identity is deferred. The product
-name, Spanish UI copy and route names remain Duspine's own.
+`webRose` and `mobileRose` temporarily use the **Kamelod Design Language (KDL) Native light and
+AMOLED palette** and follow system appearance: a dark system selects AMOLED. Duspine's custom
+visual identity is deferred. The product name, Spanish UI copy and route names remain Duspine's own.
 
 To verify palette changes, run `pnpm --filter @rose/mobileRose test --runInBand theme.test.js`
 from the repo root. The test compares both apps and the product tokens with the pinned KDL
@@ -24,7 +24,9 @@ groups:
 Backend behavior is out of scope. Every project, task, document, alert and assistant insight in the
 product is local demo data: web keeps it in each feature's `api/fixtures.ts`
 (`webRose/src/features/<feature>/api`) and mobile in `mobileRose/src/shared/fixtures`. No API, persistence, upload, notification delivery, transcription
-or AI generation is claimed. Actions that need a backend are marked as demo actions in the UI.
+or AI generation is claimed. Actions that need a backend are marked as demo actions in the UI. The
+home's composer keeps attached files in the page, by name, and dictates with the browser's own
+speech recognition, which Chrome and Edge run on their vendor's service; neither reaches apiRose.
 Open problems, such as the sign of the progress deviation, are listed in
 [known-issues.md](./known-issues.md).
 
@@ -35,6 +37,8 @@ Brand line: **Duspine, obra bajo control.**
 Personality: precise, calm, field-grade, transparent, operational. The interface should read like a
 site instrument panel: quiet surfaces, strong numeric hierarchy, explicit states and no decorative
 noise. It avoids construction clichés (hard hats, cones, blueprint grids) and startup gradients.
+The one picture of the work is the site itself, drawn in grain on the conversation's horizon (4.7):
+the project's tower in frame and its cranes, as they would stand on the day.
 
 ## 3. Affinity and visual identity
 
@@ -47,12 +51,13 @@ signature, endorsement, or claim of ownership or certification. The house glyph 
 ### 4.1 Palette
 
 Use the [Native CSS distribution](../../design-system/kamelod/dist/css/native.css) as the color
-reference. It is derived from the pinned `themes/brands/native/{light,dark}.json` and token sets.
+reference. It is derived from the pinned `themes/brands/native/{light,amoled}.json` and token sets.
 The [product tokens](../../design-system/duspine/tokens.yaml) record the complete local mapping.
 
-| Role                                    | Light                 | Dark                  |
+| Role                                    | Light                 | AMOLED (system dark)  |
 | --------------------------------------- | --------------------- | --------------------- |
-| Canvas (also browser chrome and splash) | `#F1F3F4`             | `#191C1D`             |
+| Canvas (also browser chrome and splash) | `#F1F3F4`             | `#000000`             |
+| Surface / raised                        | `#FFFFFF` / `#FBFCFD` | `#0B0D0E` / `#16191B` |
 | Primary action / on-primary             | `#E4002B` / `#FFFFFF` | `#FF7186` / `#50000F` |
 | Selection and navigation / on-context   | `#E3F3FF` / `#001E2C` | `#003549` / `#E3F3FF` |
 | Focus                                   | `#1F4B61`             | `#9CC6E0`             |
@@ -61,9 +66,20 @@ The [product tokens](../../design-system/duspine/tokens.yaml) record the complet
 
 Charts use local aliases to KDL Racing and Glacial tones, not action or feedback roles. Series
 retain labels plus solid/dashed lines on web and fixed left/right positions in the mobile chart.
+The grain details (4.7) paint with KDL's three anchors: Polar as the text colour (so Carbon on the
+light canvas), Glacial as `chart-financial`, and Racing as the anchor itself, `#E4002B`
+(racing-500), on both canvases, because AMOLED's primary reads pink in specks. Racing stays a few
+points of light there (a crane's warning lights, a welder's sparks), never near a danger state. The
+web rail leaves Racing out: its grain pairs Glacial with a steel grey from KDL's neutrals
+(neutral-500 `#747879`, neutral-400 `#9EA2A3` on the light rail).
 Status badges pair KDL foregrounds with their feedback backgrounds and retain text labels. Numeric
 data uses tabular figures. Native launcher and favicon assets use the same house placeholder as
 web. The native splash uses the KDL canvas for each appearance and a neutral mark readable on both.
+
+AMOLED differs from Native Dark only in its four surfaces. Its true black leaves OLED pixels off,
+which spares the battery of phones carried on site all day and keeps the screen dim in night
+shifts, basements and enclosed floors. Shadows do not show on black, so elevation comes from the
+surface steps and the 1px borders. A light system keeps Light, which reads better in direct sun.
 
 ### 4.2 Typography
 
@@ -102,8 +118,9 @@ the brightest area stays a field of dots. The light is the assistant's gaze. Sta
 lets it drift around the upper left, `listening` and `speaking` bring it round to the front so more of
 the ball lights up (`speaking` also swells it with the voice), and `thinking` looks away and circles
 the light round the sphere, then unwinds to face the user again. One WebGL context draws every
-orb on the page and each orb copies its frame into its own canvas. The orb is the product's only
-animated canvas and it pauses off screen. The home shows it at 184px inside a halo (`halo={2.1}`):
+orb on the page and each orb copies its frame into its own canvas. The orb and the grain horizon
+(4.7) are the product's only animated canvases, and both pause off screen. The home shows it at
+184px inside a halo (`halo={2.1}`):
 the light scatters into a coarser haze of grain around the ball, one dot per four-grain cell at a
 random place in it, densest on the lit side and shimmering with the relief, so the gaze shows in
 the air too: it circles the ball while thinking and swells with the voice. The halo spills behind
@@ -115,9 +132,10 @@ pool of grain on the floor, in the halo's dots, tightens as it comes down and sp
 it rides up; on the light canvas it reads as a shadow. Avatars of 64px or less are still frames of
 the state's pose with no halo or body, all motion stops under reduced motion, and without WebGL
 the orb is a plain lit disc in the same colour. In the navigation the orb is Dosp's mark and is
-drawn in black and white, in the text colour (`ink`), as a still `listening` frame that faces the
-user so the whole ball reads: 20px as the home link's icon and 10px as the o of its name, set as
-D·orb·sp.
+drawn in black and white, in the text colour (`ink`). As the home link's icon it is a still `idle`
+frame, lit from the upper left, so its gradient runs across the ball from the glint into the night
+side: 28px on the desktop rail and 20px in the tab bar. As the o of its name, set as D·orb·sp, it
+is 10px and a still `listening` frame that faces the user, so the small ball reads as a letter.
 
 Wherever it has room to move, the orb lives between and within its states (`grain-life.ts`). Its
 halo breathes with the float: as the ball rises the haze reaches further out and thickens, and as
@@ -213,9 +231,21 @@ the flat sign's well with no turn, drop or bounce, and a still frame of building
 finished and the hammer raised. The live region says "Dosp está leyendo los archivos" or "Dosp está
 construyendo".
 
-The composer holds only the question and the send button, with no light, grain or toolbar on it:
-a quiet border, a soft shadow and, on focus, a faint Glacial ring. The send button is the only
-filled control in the agent colour (the `agent` alias, Glacial), never the primary red.
+The composer, as in a chat composer, is a box with the question on top, at least a line tall and
+growing with it, and its tools on a row under it. It is cut from the rail's graphite (4.7), with
+20px corners; focused, a faint Glacial ring comes round it, and a press anywhere on the box that
+is not a control writes in the field. Attach (`attach`) sits on the left and opens the file picker:
+the files show as chips inside the box over the question, each with a button that takes it off, go
+with the question and show over it once it is sent; the demo keeps their names only. On the right
+come dictation (`mic`), only where the browser can recognise speech, and send. Dictation listens in
+Spanish (es-MX) and writes what it hears after what is already written, as it hears it; while it
+listens its button stays pressed, the hint says "Te escucho…" and the orb listens, hearing each
+word. Typing or sending takes over from the voice, and a press again ends it, letting the last
+words in. What stops it (the microphone refused or missing, no connection, silence) is said in the
+toolbar's free middle. The send button is the only filled control in the agent colour (the `agent`
+alias, Glacial), never the primary red. Dosp's grain lives inside the box (4.7): the placeholder
+set in grain, a sent question rising as grain, and the voice while dictating. No light runs on its
+edge.
 
 ### 4.5 Motion
 
@@ -223,9 +253,13 @@ Motion is feedback and presence, never noise: it says something changed or that 
 there. Durations: 80ms press, 180ms state, 220ms enter, 280ms transition, 360ms navigation, and up
 to 900ms for a glyph's motion. Easing is `cubic-bezier(0.2, 0, 0, 1)` for standard state and
 `cubic-bezier(0.16, 1, 0.3, 1)` for entry. Animate transform and opacity. The exceptions are the web
-navigation rail, which widens over the content without reflowing the page, glyph strokes that draw
-themselves (`stroke-dashoffset`), and the blur a reply's words clear as they flow in. The home
-opens with a staggered rise (the `rise` utility, `--rise` orders it) and each question rises in.
+navigation rail, which widens over the content without reflowing the page, the grain that runs
+through its labels (`background-position`), glyph strokes that draw
+themselves (`stroke-dashoffset`), and the blur a reply's words clear as they flow in. The home opens with a
+staggered rise (the `rise` utility, `--rise` orders it) and each question rises in; the composer's
+parts rise, not its sticky wrapper, which would otherwise hold the horizon's fixed box. Its grain
+(4.7) lifts away as typing starts, gathers back when the field empties, and rises from a question
+sent.
 Each step of a turn has its own transition (see 4.4): the thinking stage pops in, its sign's
 letters drop into place one after another (`cubic-bezier(0.34, 1.4, 0.64, 1)`, a slight overshoot,
 so they land with weight), each step swaps the last sign for its own as its work pops out of the
@@ -248,21 +282,115 @@ and solid grain dots, the orb's grain, as the signature accent. Glyphs take the 
 control that holds them; their lines are never tinted (no Glacial or amber strokes), and an
 accent, such as the danger dot on the alerts bell, is a separate mark. `Icon` renders them inline
 so CSS can move their parts. A moving part carries `data-m` with its motion (draw, twinkle, pop, slide, hop,
-squash, drop, swing, lift, nudge, dip, flow, grow or blink) and `--i` to stagger it; the rules live in
+squash, drop, swing, lift, nudge, dip, turn, flow, grow or blink) and `--i` to stagger it; the rules live in
 `globals.css`. A glyph plays while the link or button holding it is hovered or focused, once when a
 navigation link becomes current, and on mount with `play` (the alerts bell swings once while
 something is open). Every motion ends on the resting drawing, so reduced motion shows the full
 glyph. The navigation uses `summary`, `gantt`, `site`, `folder` and `bell`, and the orb itself
-for Dosp (see 4.4); the
-prepared questions use `pour`, `facade`, `logbook` and `report`. Utility glyphs keep Lucide geometry
+for Dosp (see 4.4), at 24px on the desktop rail and 18px in the tab bar; the prepared questions use `pour`, `facade`, `logbook` and `report`; the composer's tools
+use `attach` (a plus that turns a quarter, ending where it started), `mic` (its capsule hops while
+its cradle draws in under it) and `send` (an arrow that lifts). Utility glyphs keep Lucide geometry
 (ISC) until they are redrawn. No icon package is added.
+
+### 4.7 Grain details
+
+The orb's grain is the product's identity, and three details carry it, with the three anchors,
+past the orb (4.1): the horizon, the composer's grain and the rail.
+
+The grain horizon (`features/assistant/components/grain-horizon.tsx`, drawn by
+`lib/grain-horizon.ts` on a 2D canvas) is the site of the work, low along the foot of the screen in
+the conversation: a 128px band right of the desktop rail, on the tab bar on small screens. Left of
+the middle stands the project's tower, closed in up its lower floors behind a light screen of
+glass and a bare frame above, with rebar on its top slab; its tower crane slings a beam at the
+stack by its mast, lifts it clear of the tower, runs it out and sets it on the top slab, and comes
+back for the next (18s a cycle, easing in and out of every move). Right of the middle a lower frame
+rises beside a smaller crane whose trolley runs slowly out and back, and older blocks fade into the
+distance at both ends. The middle is left to a thin line of dust on the horizon, under the
+conversation. Each anchor has its own part: the structures are Glacial grain ordered like the orb's
+(8 x 8 Bayer, at most a dot per CSS pixel, with `shared/lib/dither.ts`); a few windows are lit in
+Polar, glowing and dimming slowly; the cranes' warning lights are Racing and blink, and a welder's
+sparks fall from the top slab every seven seconds. The dust is drawn like the orb's halo (one dot
+per cell at a random place, fading in and out as broad patches drift). Small lives keep the site
+going, each a few CSS pixel dots: a flock of four crosses the sky every 34s, one way or the other,
+beating its wings and now and then gliding; two birds sit on the tower crane's jib near its tip,
+turning about; three hands at work, in Polar, walk the tower's top slab and a floor of the frame,
+pausing at each end; the hook swings a little under its trolley. Typing makes the crane work
+faster and lifts the dust; a question sent runs a pulse of light from the middle to both ends of
+the horizon line and startles the birds off the jib, low past the band's end, to come back and
+settle about 16 seconds later. Wider screens show the site at full size; narrower ones draw it smaller, down to
+a little over half, and let the far blocks fall off the ends. Once the composer docks, the site
+stands behind it at half strength. It paints at 30 frames a second, draws what stands still once
+per size, fades in with its first frame, pauses off screen and holds a still frame under reduced
+motion, the beam in the air over the tower. It is decoration: hidden from assistive tech and from
+the pointer.
+
+The composer's grain (`features/assistant/components/composer-grain.tsx`, drawn by
+`lib/composer-grain.ts` on a 2D canvas laid over the box, under the field's text, and reaching
+112px above it) is Dosp's grain inside the field. Its grains are a CSS pixel each, so they read
+inside a letter like a rail label's, on whole device pixels:
+
+- The hint. The placeholder is set in grain: the field's own letters through an 8 x 8 Bayer screen
+  that lets 80% of a letter's grain through, in the placeholder's grey, with Glacial grain mixing
+  into its end. Focus runs the Glacial ramp in from the start, as the pointer does on a rail label
+  (520ms). The first key typed lifts the grains off the line like dust, those at the start first,
+  out of the way of the words coming in (0.36s); when the field empties they gather back into the
+  letters (0.7s), and on the opening screen they gather once the composer has risen in. The field's
+  own placeholder stays for assistive tech, and shows wherever the grain cannot draw.
+- A question sent. Its words turn to grain where they stood, in the text colour, and rise out of
+  the box, those at the start first, swaying and drawn a little towards the middle, turning Glacial
+  as they go and thinning out within about a second; the hint waits for them, then gathers back.
+- The voice. While the user dictates, the toolbar's free middle holds a line of single Glacial dots
+  that stands up in columns, mirrored about the line, as loud as the voice, and flows left as it is
+  heard (a column every 3px, 40px a second). The level comes from a meter on the microphone, on the
+  device (Web Audio); where the microphone cannot be metered, each word heard bumps the line.
+
+Grains come and go by thinning out, each near its own threshold, never by going translucent
+together. The canvas paints only while something moves, pauses off screen and holds still under
+reduced motion: the hint stands in place, a question sent simply goes, and the voice is a still
+line. It is decoration: hidden from assistive tech and from the pointer.
+
+The web rail (`.rail` in `globals.css`) is a material of its own rather than the canvas, graphite,
+which the home's composer shares (`.composer`): a dark
+graphite a step over the canvas that darkens a little more towards its foot (the raised tone at
+its top, 35% of the way from surface to raised at its foot), with no light on its top. A rim of
+light runs round its edge, the text colour at 30% along the top, 7% down the sides and a Glacial
+tint at the foot, over a black outline, with a glint inside its top edge and rules in the text
+colour at 8%; open, it casts a shadow over the content. A light system gets a white rail with a
+soft shadow. Its colour is its grain, in two places, both of them images painted once by
+`shared/ui/grain-screen.ts` from 8 x 8 Bayer screens and laid one image pixel per device pixel, so
+the grain stays on the device pixels like the orb's:
+
+- The wordmark (`.brand-grain`) stands in the text colour over two copies of itself pushed down and
+  to the right, as if lit from the upper left like the orb: a dense screen of Glacial grain (70%)
+  1.5px out, and behind it a sparse one of steel grey (40%) 3px out. The offsets are whole device
+  pixels; until the rail has its grain, the name is plain. The initial and the rest of the name are
+  boxes of their own, so the D keeps the same letter whether the rest shows or not.
+- The labels (`.nav-label`): their letters are painted by their background, their grey (the text
+  colour on the current route) under a ramp of Glacial grain as wide as the label, in grains of a
+  CSS pixel so they read inside a letter: none for the first 8% of the label, then mixing in, the
+  whole of it from 82% on. The ramp waits past the label's end. Under the pointer, or a keyboard on
+  the link, it runs in from the label's start and settles over it (520ms, easing out), so the
+  letters pass from grey into Glacial through a mix of grains; when the pointer leaves it runs on
+  out past the end (320ms). Until the rail has its grain the labels are plain text, and under
+  reduced motion the ramp is simply there or not. The grain stays in the letters: none gathers round
+  the icons.
+
+The current route boxes its mark (`.nav-box`): a flat square round the icon alone, not the whole
+row, filled with the text colour at 9% and edged by a hairline of it at 20%, with no hue, glint or
+shadow; 40px with 10px corners on the rail, 32px with 8px corners in the tab bar. Its icon and label
+take the text colour. Under the pointer, the other links show their box at 5% and lift their icon.
+Labels fade in as the rail opens, 8px after the box, in line with the name in the rail's foot.
 
 ## 5. Platform expressions
 
 Web is the office and management surface. It uses a 64px navigation rail of icons (KDL's collapsed
-sidebar), a panel with 20px corners that floats 12px inside the viewport, that opens to 248px with
-labels over the content: on hover after a short pause, and at once when a keyboard user tabs into
-it. Its logo is the name alone, with no mark: the D while the rail is closed, Duspine once it opens.
+sidebar), a graphite panel with 20px corners that floats 12px inside the viewport (4.7), that opens
+to 248px with labels over the content: on hover after a short pause, and at once when a keyboard
+user tabs into it. Under the pointer a label's letters pass from grey into Glacial through grain
+(4.7). The current route, on the rail and in the tab bar, boxes its icon in a flat square with a
+hairline and no hue, not the context tone. Its logo is the name alone, with no mark, over
+grain copies of itself in Glacial and steel grey: the D while the rail is closed, Duspine once it
+opens.
 Its first link, Dosp, is the home; the Alertas link carries the open-alert count. A 64px topbar
 holds the project switcher (the project's name over a native select), the demo-mode badge (the
 shell's only demo notice) and the open alerts (a bell with a danger dot whose menu drops below; on
@@ -270,10 +398,10 @@ small screens it spans the screen under the bar). There is no search field: on t
 is the way to ask about the project. The home `/` (Dosp) is a conversation with the assistant, and
 its topbar floats over the canvas without a bar, border or blur, so the controls stay at the top and
 the middle is left to the assistant: orb and halo, greeting, a one-line opening reading whose key
-figure is set in bold (`**…**` in the assistant's text) with an inline link to `/resumen`, the bare
-composer, and prepared questions as short chips with their glyphs under it (each chip asks its full
-prompt; on small screens they stay on one line that scrolls sideways). Once the conversation starts,
-the chips left follow the last reply. Indicator cards and alert lists stay on their own pages. The
+figure is set in bold (`**…**` in the assistant's text) with an inline link to `/resumen`, the
+composer with its tools and its grain (4.4), and prepared questions as short chips with their glyphs under it (each chip asks its full
+prompt; on small screens they stay on one line that scrolls sideways), over the grain horizon along
+the foot of the screen (4.7). Once the conversation starts, the chips left follow the last reply. Indicator cards and alert lists stay on their own pages. The
 navigation lists `/`, `/resumen` (the dashboard grid), `/programa`, `/campo`, `/drive` and
 `/alertas`; `/asistente` is reached from the conversation. Mobile is the field surface. It uses five
 tabs (Inicio, Programa, Campo, Drive, Asistente) and prioritizes offline and sync status, large
@@ -328,8 +456,10 @@ colors locally. This is not resolver output or accessibility certification.
 ## 9. Unresolved decisions
 
 - Whether Duspine ultimately stays on A2 or moves to A3 once KDL resolves independent product themes.
-- Whether the dark palette becomes a user-selectable preference or remains system-only.
+- Whether a dark system keeps Native AMOLED, now on trial, or returns to Native Dark, and whether
+  the dark palette becomes a user-selectable preference or remains system-only.
 - Real project identity, branding assets and app icons; current app icons are placeholders.
-- Backend contracts for uploads, alerts, transcription and assistant responses.
+- Backend contracts for uploads, alerts, transcription and assistant responses, and the
+  speech-to-text provider for dictation (the demo uses the browser's own recognition).
 - Final chart library or KDL data-visualization implementation for production analytics.
 - Formal accessibility and visual evidence beyond the automated checks in this change.
