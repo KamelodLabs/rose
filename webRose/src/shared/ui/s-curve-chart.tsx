@@ -1,5 +1,10 @@
-import type { CurvePoint } from '@/shared/fixtures/demo-data';
 import { cn } from '@/shared/lib/cn';
+
+export type CurvePoint = {
+  label: string;
+  physical: number;
+  financial: number;
+};
 
 const WIDTH = 760;
 const HEIGHT = 260;

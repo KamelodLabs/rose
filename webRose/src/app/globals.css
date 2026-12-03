@@ -24,7 +24,7 @@
   font-display: swap;
 }
 
-/* Interim palette: pinned KDL dist/css/native.css (Native light and dark). */
+/* Interim palette: pinned KDL dist/css/native.css (Native light; a dark system gets Native AMOLED). */
 :root {
   color-scheme: light;
   --canvas: #f1f3f4;
@@ -57,10 +57,10 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --canvas: #191c1d;
-    --surface: #2e3132;
-    --raised: #393c3d;
-    --inset: #0b0d0e;
+    --canvas: #000000;
+    --surface: #0b0d0e;
+    --raised: #16191b;
+    --inset: #000000;
     --ink: #f1f3f4;
     --muted: #c4c7c8;
     --line: #444748;
@@ -111,6 +111,9 @@
   --color-success-bg: var(--success-bg);
   --color-info: var(--info);
   --color-info-bg: var(--info-bg);
+  /* The assistant's colour: KDL Glacial, the orb's grain. */
+  --color-agent: var(--chart-financial);
+  --color-on-agent: var(--canvas);
   --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Space Grotesk', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Source Code Pro', ui-monospace, SFMono-Regular, monospace;
@@ -123,8 +126,14 @@
 }
 
 @layer base {
+  /* No scrollbar on the page, so Dosp's notch meets the screen's own edge; it still scrolls. */
   html {
     scroll-behavior: smooth;
+    scrollbar-width: none;
+  }
+
+  html::-webkit-scrollbar {
+    display: none;
   }
 
   body {
@@ -181,4 +190,1233 @@
 @utility numeric {
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
+}
+
+/*
+ * Assistant orb, see shared/ui/agent-orb.tsx and grain-sphere.ts. The canvas draws grain in the orb's
+ * `color`, KDL Glacial: light dots on the dark canvas, ink dots like an engraving on the light one.
+ */
+@layer components {
+  .agent-orb {
+    color: var(--chart-financial);
+  }
+
+  .agent-orb canvas {
+    opacity: 0;
+    transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .agent-orb canvas[data-render] {
+    opacity: 1;
+  }
+
+  /* Without WebGL: a plain lit disc in the same colour, the size of the ball inside any halo. */
+  .agent-orb canvas[data-render='fallback'] {
+    background: radial-gradient(
+        circle at 34% 30%,
+        color-mix(in srgb, currentColor 80%, transparent),
+        color-mix(in srgb, currentColor 18%, transparent) 64%,
+        transparent 71%
+      )
+      center / calc(100% / var(--halo, 1)) no-repeat;
+  }
+
+  /*
+   * The palette's anchors as the grain details paint them (DESIGN.md 4.7): the grain horizon at the
+   * foot of the conversation, see features/assistant/components/grain-horizon.tsx, and the web
+   * rail's wordmark and labels. Polar, only on the horizon, is the text colour, so on the light
+   * canvas it draws in Carbon. Racing, only on the horizon too, is the anchor itself on both
+   * canvases (KDL racing-500): AMOLED's primary is a lighter coral that reads pink in specks. The
+   * rail's second colour is a steel grey from KDL's neutrals (neutral-500, neutral-400 on the light
+   * rail). The horizon fades in once its first frame is painted. The composer's grain (see
+   * features/assistant/components/composer-grain.tsx) sets its hint in the placeholder's grey and
+   * starts a sent question in the text colour.
+   */
+  .grain-horizon,
+  .rail,
+  .composer-grain {
+    --grain-glacial: var(--chart-financial);
+  }
+
+  .composer-grain {
+    --grain-hint: var(--muted);
+    --grain-ink: var(--ink);
+  }
+
+  .grain-horizon {
+    --grain-polar: var(--ink);
+    --grain-racing: #e4002b;
+    opacity: 0;
+    transition: opacity 900ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .grain-horizon[data-render] {
+    opacity: 1;
+  }
+
+  .rail {
+    --grain-steel: #747879;
+  }
+
+  @media (prefers-color-scheme: light) {
+    .rail {
+      --grain-steel: #9ea2a3;
+    }
+  }
+}
+
+/*
+ * Graphite, the material of the web rail (shared/ui/app-shell.tsx) and of the home's composer
+ * (features/assistant/components/composer.tsx): a dark graphite a step over the canvas that darkens
+ * a little more towards its foot, with no light on its top. A rim of light runs round its edge,
+ * brightest along the top and cooling to a Glacial tint at the foot, over a black outline. A light
+ * system keeps a white panel with a soft shadow.
+ *
+ * The rail, open, casts a shadow over the content. The current route boxes its mark: a flat square
+ * of the text colour round the icon, edged by a hairline, with no hue, glint or shadow; under the
+ * pointer the other links show the box faintly. The composer, focused, takes a faint Glacial ring.
+ */
+@layer components {
+  .rail,
+  .composer {
+    --graphite-top: var(--raised);
+    --graphite-foot: color-mix(in oklab, var(--raised) 35%, var(--surface));
+    --graphite-rim: color-mix(in oklab, var(--ink) 30%, transparent);
+    --graphite-rim-side: color-mix(in oklab, var(--ink) 7%, transparent);
+    --graphite-rim-foot: color-mix(in oklab, var(--chart-financial) 16%, transparent);
+    --graphite-glint: color-mix(in oklab, var(--ink) 12%, transparent);
+    --graphite-outline: #000000;
+    --graphite-shadow: rgb(0 0 0 / 0.9);
+    border: 1px solid transparent;
+    background:
+      linear-gradient(to bottom, var(--graphite-top), var(--graphite-foot)) padding-box,
+      linear-gradient(
+          170deg,
+          var(--graphite-rim),
+          var(--graphite-rim-side) 22%,
+          var(--graphite-rim-side) 60%,
+          var(--graphite-rim-foot)
+        )
+        border-box;
+    box-shadow:
+      inset 0 1px 0 var(--graphite-glint),
+      0 0 0 1px var(--graphite-outline);
+  }
+
+  .rail:is(:hover, :has(:focus-visible)) {
+    box-shadow:
+      inset 0 1px 0 var(--graphite-glint),
+      0 0 0 1px var(--graphite-outline),
+      0 24px 48px -12px var(--graphite-shadow);
+  }
+
+  .rail-rule {
+    border-color: color-mix(in oklab, var(--ink) 8%, transparent);
+  }
+
+  /* A link's box round its mark, sized by NavMark in shared/ui/app-shell.tsx. */
+  .nav-box {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    transition:
+      background-color 200ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* Like Tailwind's `hover:`, only where a pointer can hover, so a tap leaves no box behind. */
+  @media (hover: hover) {
+    a:hover .nav-box {
+      background-color: color-mix(in oklab, var(--ink) 5%, transparent);
+    }
+  }
+
+  a[aria-current='page'] .nav-box {
+    background-color: color-mix(in oklab, var(--ink) 9%, transparent);
+    border-color: color-mix(in oklab, var(--ink) 20%, transparent);
+  }
+
+  @media (prefers-color-scheme: light) {
+    .rail,
+    .composer {
+      --graphite-top: var(--surface);
+      --graphite-foot: color-mix(in oklab, var(--ink) 3%, var(--surface));
+      --graphite-rim: color-mix(in oklab, var(--ink) 9%, transparent);
+      --graphite-rim-side: color-mix(in oklab, var(--ink) 12%, transparent);
+      --graphite-rim-foot: color-mix(in oklab, var(--chart-financial) 24%, transparent);
+      --graphite-glint: #ffffff;
+      --graphite-outline: transparent;
+      --graphite-shadow: color-mix(in oklab, var(--ink) 16%, transparent);
+      box-shadow:
+        inset 0 1px 0 var(--graphite-glint),
+        0 1px 2px color-mix(in oklab, var(--ink) 6%, transparent),
+        0 10px 28px -14px var(--graphite-shadow);
+    }
+
+    .rail:is(:hover, :has(:focus-visible)) {
+      box-shadow:
+        inset 0 1px 0 var(--graphite-glint),
+        0 1px 2px color-mix(in oklab, var(--ink) 6%, transparent),
+        0 24px 48px -16px var(--graphite-shadow);
+    }
+  }
+}
+
+/*
+ * The home's composer, see features/assistant/components/composer.tsx: a box of graphite with the
+ * question on top and its tools under it. Focused, a faint Glacial ring comes round it. Its
+ * placeholder is the field's own until the grain draws it (`data-grain` on the field), then it
+ * steps aside for the hint in grain.
+ */
+@layer components {
+  .composer {
+    --composer-ring: 0 0 0 4px color-mix(in oklab, var(--chart-financial) 16%, transparent);
+    transition: box-shadow 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .composer:focus-within {
+    box-shadow:
+      inset 0 1px 0 var(--graphite-glint),
+      0 0 0 1px var(--graphite-outline),
+      var(--composer-ring);
+  }
+
+  .composer textarea::placeholder {
+    color: color-mix(in oklab, var(--muted) 75%, transparent);
+  }
+
+  .composer textarea[data-grain]::placeholder {
+    color: transparent;
+  }
+
+  @media (prefers-color-scheme: light) {
+    .composer:focus-within {
+      box-shadow:
+        inset 0 1px 0 var(--graphite-glint),
+        0 1px 2px color-mix(in oklab, var(--ink) 6%, transparent),
+        var(--composer-ring);
+    }
+  }
+}
+
+/*
+ * The wordmark's grain, see Wordmark in shared/ui/app-shell.tsx: each part of the name stands in
+ * the text colour over two copies of itself pushed down and to the right, as if lit from the upper
+ * left like the orb, a dense screen of Glacial grain and behind it a sparse one of steel grey. The
+ * screens are shared/ui/grain-screen.ts's, laid one grain per device pixel (`--grain-px`), and the
+ * offsets are whole device pixels; until the rail has them (`data-grain`), the name is plain. The
+ * copies are decoration, with no alternative text.
+ */
+@layer components {
+  /* A box of its own, so its copies share its baseline and the font draws the same letters. */
+  .brand-grain {
+    position: relative;
+    display: inline-block;
+    isolation: isolate;
+  }
+
+  .brand-grain::before,
+  .brand-grain::after {
+    content: attr(data-text) / '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  [data-grain] .brand-grain::before,
+  [data-grain] .brand-grain::after {
+    --grain-cell: calc(var(--grain-px) * 8);
+    opacity: 1;
+    translate: round(var(--grain-lift), var(--grain-px)) round(var(--grain-lift), var(--grain-px));
+    -webkit-mask: var(--grain-screen) 0 0 / var(--grain-cell) var(--grain-cell);
+    mask: var(--grain-screen) 0 0 / var(--grain-cell) var(--grain-cell);
+    transition: opacity 600ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  [data-grain] .brand-grain::before {
+    --grain-lift: 1.5px;
+    --grain-screen: var(--grain-dense);
+    color: var(--grain-glacial);
+  }
+
+  [data-grain] .brand-grain::after {
+    --grain-lift: 3px;
+    --grain-screen: var(--grain-sparse);
+    color: var(--grain-steel);
+  }
+}
+
+/*
+ * A rail label's grain, see SidebarLink in shared/ui/app-shell.tsx: its letters are painted by its
+ * background (`background-clip: text`), its own grey under a ramp of Glacial grain
+ * (shared/ui/grain-screen.ts) that waits past its end. Under the pointer or a keyboard the ramp runs
+ * in from its start and settles over it, so the letters pass from grey into Glacial through a mix
+ * of grains, and when the pointer leaves it runs on out past the end. On the current route the
+ * letters start from the text colour. Until the rail has its grain (`data-grain`), a label is plain.
+ */
+@layer components {
+  .nav-label {
+    --label-colour: var(--muted);
+    display: inline-block;
+  }
+
+  [aria-current='page'] .nav-label {
+    --label-colour: var(--ink);
+  }
+
+  [data-grain] .nav-label {
+    color: transparent;
+    background:
+      var(--ramp, none) var(--ramp-width, 0px) 0 / var(--ramp-width, 0px) var(--ramp-height, 0px)
+        repeat-y,
+      linear-gradient(var(--label-colour), var(--label-colour));
+    -webkit-background-clip: text;
+    background-clip: text;
+    image-rendering: pixelated;
+    transition: background-position 320ms cubic-bezier(0.4, 0, 1, 1);
+  }
+
+  /* Without a transition here, the animation alone brings the ramp in, from the start. */
+  [data-grain] a:is(:hover, :focus-visible) .nav-label {
+    background-position:
+      0 0,
+      0 0;
+    transition: none;
+    animation: label-grain-in 520ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  @keyframes label-grain-in {
+    from {
+      background-position:
+        calc(-1 * var(--ramp-width, 0px)) 0,
+        0 0;
+    }
+  }
+}
+
+/*
+ * Dosp's state sign, see features/assistant/components/state-sign.tsx: a brutalist sign of heavy
+ * silver capitals on a ring round the orb. Each slot stands on the ring (`--i` of `--n`; the
+ * radius follows from the slot's width), and each glyph is a face of brushed steel over plates
+ * pushed back in depth, so the ring is solid and its far side shows the bare backs of the letters.
+ * The ring leans towards the user and turns slowly. Opacity rides on `--sign-alpha`, read by the
+ * leaves, because opacity on a 3D container would flatten it.
+ */
+@property --sign-alpha {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+@layer components {
+  /* The steel of every sign, the ring's and the flat one's. */
+  .state-sign,
+  .flat-sign {
+    --sign-hi: #ffffff;
+    --sign-mid: #b9bfc3;
+    --sign-low: #6f777d;
+    --sign-near: #a3aaaf;
+    --sign-far: #30353a;
+    --sign-shadow: rgb(0 0 0 / 0.5);
+  }
+
+  .state-sign {
+    --sign-slot: 0.78em;
+    --sign-radius: calc(var(--n) * var(--sign-slot) / 6.2832);
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    transform-style: preserve-3d;
+    pointer-events: none;
+    font-family: var(--font-mono);
+    font-size: 1.375rem;
+    font-weight: 900;
+    line-height: 1;
+    user-select: none;
+  }
+
+  /* On the light canvas bright silver vanishes, so the steel is darker and its plates go light. */
+  @media (prefers-color-scheme: light) {
+    .state-sign,
+    .flat-sign {
+      --sign-hi: #aab1b6;
+      --sign-mid: #687076;
+      --sign-low: #30363b;
+      --sign-near: #3b4146;
+      --sign-far: #b3b9bd;
+      --sign-shadow: rgb(16 24 32 / 0.16);
+    }
+
+    /* The flat sign's letters are large on the light ground, so its steel goes darker still. */
+    .flat-sign {
+      --sign-hi: #8d959b;
+      --sign-mid: #4f575d;
+      --sign-low: #1e2327;
+    }
+  }
+
+  .state-sign__ring {
+    position: relative;
+    width: 0;
+    height: 0;
+    transform: rotateZ(-8deg) rotateX(-16deg) rotateY(0deg);
+    transform-style: preserve-3d;
+    animation: sign-turn 14s linear infinite;
+  }
+
+  .state-sign__slot {
+    position: absolute;
+    top: -0.5em;
+    left: calc(var(--sign-slot) / -2);
+    width: var(--sign-slot);
+    height: 1em;
+    transform: rotateY(calc(var(--i) * 360deg / var(--n))) translateZ(var(--sign-radius));
+    transform-style: preserve-3d;
+  }
+
+  .state-sign__glyph {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    animation: sign-in 640ms cubic-bezier(0.34, 1.4, 0.64, 1)
+      calc(var(--sign-delay, 0ms) + var(--i) * 24ms) both;
+  }
+
+  .state-sign__face,
+  .state-sign__plate {
+    position: absolute;
+    inset: 0;
+    opacity: var(--sign-alpha);
+    text-align: center;
+  }
+
+  /* Brushed steel: a bright top and a dark band across the middle, like a reflected horizon. */
+  .state-sign__face {
+    background: linear-gradient(
+        to bottom,
+        var(--sign-hi) 18%,
+        var(--sign-mid) 44%,
+        var(--sign-low) 52%,
+        var(--sign-hi) 64%,
+        var(--sign-mid) 100%
+      )
+      text;
+    color: transparent;
+  }
+
+  .state-sign__plate {
+    color: color-mix(in oklab, var(--sign-near), var(--sign-far) var(--t));
+    transform: translateZ(calc(var(--z) * -0.045em));
+  }
+
+  .state-sign[data-leaving] .state-sign__glyph {
+    animation: sign-fall 460ms cubic-bezier(0.5, 0, 0.75, 0) calc(var(--i) * 6ms) both;
+  }
+}
+
+@keyframes sign-turn {
+  to {
+    transform: rotateZ(-8deg) rotateX(-16deg) rotateY(-360deg);
+  }
+}
+
+@keyframes sign-in {
+  from {
+    --sign-alpha: 0;
+    transform: translateY(-1.6em);
+  }
+}
+
+@keyframes sign-fall {
+  70% {
+    --sign-alpha: 0.4;
+  }
+  to {
+    --sign-alpha: 0;
+    transform: translateY(2.4em) rotateX(-60deg);
+  }
+}
+
+/*
+ * Dosp's flat sign, see features/assistant/components/flat-sign.tsx: a poster of heavy capitals
+ * on the wall behind the orb, the word in brushed steel between two outlined echoes, its steel row
+ * resting `--steel-y` pixels below the orb's middle, behind the ball. The ball sinks the sign by
+ * `--press`: how far its bottom (`--orb-bottom`, sent by the stage on every frame, or `--orb-rest`)
+ * sinks past the line where the sign gives (`--give-line`). Each letter sinks by its `--bell` of
+ * the press and leans along the slope, `--lean` for each pixel of it, so the word bends down into
+ * the ball from either side and follows it. The steel stands a little proud of the wall, a darker
+ * edge under it, and casts a soft shadow on the page; the outlines are stroked under a fill of the
+ * ground, so the overlaps inside the font's letters never show. Like the ring signs, the letters
+ * drop into place one after another, column by column (`--c`) and row by row (`--r`), and fall
+ * away when the sign leaves.
+ */
+@layer components {
+  .flat-sign {
+    --press: max(0, var(--orb-bottom, var(--orb-rest)) - var(--give-line));
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    translate: 0 calc(var(--steel-y) * 1px);
+    pointer-events: none;
+    font-family: var(--font-mono);
+    font-size: 42px;
+    font-weight: 900;
+    line-height: 0.78;
+    white-space: nowrap;
+    user-select: none;
+  }
+
+  .flat-sign__row {
+    display: block;
+  }
+
+  /* The box spans the whole advance, so the steel's gradient reaches every edge of the glyph. */
+  .flat-sign__letter {
+    display: inline-block;
+    margin-inline: -0.02em;
+    opacity: var(--sign-alpha);
+    translate: 0 calc(var(--bell) * var(--press) * 1px);
+    rotate: atan(calc(var(--lean) * var(--press)));
+    animation: sign-in 640ms cubic-bezier(0.34, 1.4, 0.64, 1)
+      calc(var(--sign-delay, 0ms) + var(--c) * 28ms + var(--r) * 40ms) both;
+  }
+
+  .flat-sign[data-leaving] .flat-sign__letter {
+    animation: sign-fall 460ms cubic-bezier(0.5, 0, 0.75, 0) calc((var(--r) * 7 + var(--c)) * 6ms)
+      both;
+  }
+
+  .flat-sign__row[data-row='solid'] {
+    filter: drop-shadow(0 0.045em 0 color-mix(in oklab, var(--sign-near), var(--sign-far) 60%))
+      drop-shadow(0 0.12em 0.08em var(--sign-shadow));
+  }
+
+  .flat-sign__row[data-row='solid'] .flat-sign__letter {
+    background: linear-gradient(
+        to bottom,
+        var(--sign-hi) 18%,
+        var(--sign-mid) 44%,
+        var(--sign-low) 52%,
+        var(--sign-hi) 64%,
+        var(--sign-mid) 100%
+      )
+      text;
+    color: transparent;
+  }
+
+  .flat-sign__row[data-row='echo'] {
+    color: var(--flat-ground, var(--canvas));
+    -webkit-text-stroke: 0.05em var(--sign-mid);
+    paint-order: stroke fill;
+    opacity: 0.6;
+  }
+}
+
+/*
+ * Dosp's stage, see ThinkingStage in features/assistant/components/chat-messages.tsx. Where the
+ * answer will appear, the orb pops up inside its sign. The two share one 3D scene under the
+ * stage's perspective, and the orb's backdrop makes the ball opaque, so it hides the far side of
+ * the ring. On landing the letters fall away and the orb hops from the middle of the stage to the
+ * avatar's place at its top left, at the avatar's size (28 / 80), so the answer takes over from
+ * it: the avatar settles in and the words flow in.
+ */
+@layer components {
+  .dosp-stage {
+    container-type: inline-size;
+    position: relative;
+    display: flex;
+    height: 10rem;
+    align-items: center;
+    justify-content: center;
+    perspective: 32rem;
+  }
+
+  .dosp-stage__scene {
+    --sign-delay: 160ms;
+    position: relative;
+    display: grid;
+    place-items: center;
+    transform-style: preserve-3d;
+  }
+
+  /* The second sign of a turn drops in once the first has started to fall. */
+  .dosp-stage__next {
+    --sign-delay: 380ms;
+  }
+
+  .dosp-stage__orb {
+    --orb-backdrop: var(--canvas);
+    animation: stage-orb-in 700ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  }
+
+  .dosp-stage[data-landing] .dosp-stage__orb {
+    animation: stage-orb-land 560ms cubic-bezier(0.65, 0, 0.35, 1) 120ms forwards;
+  }
+
+  /*
+   * Dosp's magnifier, see ReadingLens: laid over the orb's box, in front of the scene. Like the
+   * stage orb it has a backdrop, so its metal is solid and a thin gap of bare ground outlines it
+   * against the sign. Its glass
+   * shows a copy of the flat sign, moving in step with it, larger about the glass's centre, on a
+   * tint that keeps the sign behind it from showing twice. The lens sets the glass's centre and
+   * radius each frame, from the orb box's top left; until then the glass is closed. The view
+   * reaches `--reach` past the box on every side, so the tint covers the glass wherever it goes.
+   */
+  .dosp-lens {
+    --lens-x: 50%;
+    --lens-y: 80%;
+    --glass: 0px;
+    --orb-backdrop: var(--canvas);
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    color: var(--chart-financial);
+    pointer-events: none;
+    animation: lens-in 640ms cubic-bezier(0.34, 1.56, 0.64, 1) 1100ms backwards;
+  }
+
+  .dosp-lens[data-leaving] {
+    animation: lens-out 380ms cubic-bezier(0.5, 0, 0.75, 0) forwards;
+  }
+
+  /* The glass: a faint field of grain, like the orb's, over a tint of Glacial. */
+  .dosp-lens__view {
+    --reach: 12rem;
+    --flat-ground: color-mix(in oklab, var(--canvas) 88%, var(--chart-financial));
+    position: absolute;
+    inset: calc(var(--reach) * -1);
+    background:
+      radial-gradient(
+          circle,
+          color-mix(in oklab, var(--chart-financial) 30%, transparent) 0.55px,
+          transparent 0.8px
+        )
+        0 0 / 3px 3px,
+      var(--flat-ground);
+    clip-path: circle(
+      var(--glass) at calc(var(--lens-x) + var(--reach)) calc(var(--lens-y) + var(--reach))
+    );
+  }
+
+  .dosp-lens__zoom {
+    position: absolute;
+    inset: 0;
+    transform: scale(1.6);
+    transform-origin: calc(var(--lens-x) + var(--reach)) calc(var(--lens-y) + var(--reach));
+  }
+
+  .dosp-seat {
+    animation: seat-in 480ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  }
+
+  /* A reply flows in word by word, as if spoken: `--w` orders the words, `--flow-step` paces them. */
+  .flow-word {
+    display: inline-block;
+    animation: flow-in 620ms cubic-bezier(0.16, 1, 0.3, 1)
+      calc(var(--w, 0) * var(--flow-step, 24ms)) backwards;
+  }
+}
+
+@keyframes stage-orb-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem) scale(0.5);
+  }
+}
+
+/* The orb's centre sits 5rem down the stage; the avatar's, 1rem down and 0.875rem in. */
+@keyframes stage-orb-land {
+  45% {
+    opacity: 1;
+    transform: translate(calc((0.875rem - 50cqw) * 0.4), -4.5rem) scale(0.6);
+  }
+  to {
+    opacity: 0.5;
+    transform: translate(calc(0.875rem - 50cqw), -4rem) scale(0.35);
+  }
+}
+
+@keyframes lens-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.7);
+  }
+}
+
+@keyframes lens-out {
+  to {
+    opacity: 0;
+    transform: translateY(1rem) scale(0.85);
+  }
+}
+
+@keyframes seat-in {
+  from {
+    opacity: 0.5;
+    transform: scale(0.82);
+  }
+}
+
+@keyframes flow-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em);
+    filter: blur(3px);
+  }
+}
+
+/*
+ * Dosp's notch, see features/assistant/components/dosp-notch.tsx. On every page but the home, a body
+ * of pure black welded to the right edge of the screen, its ends flaring back into the edge (inverse
+ * corners), so it reads as part of the screen rather than a panel laid on it. Shut, it spells Dosp
+ * down its middle, the orb for the o, and swells a little under the pointer. Open, the same black
+ * unfolds into the chat window and the letters fly into its header one after another. The body is
+ * one black panel clipped to the notch or to the window (`clip-path`), so the shape itself is what
+ * moves, and the flares ride its ends on the same curve. It unfolds on a spring that overshoots a
+ * little and settles, so the black moves like a liquid (response 0.62 s, damping 0.72, sampled as
+ * `linear()`), and folds on a firmer one (0.42 s, 0.92); the window's parts come in once the black
+ * has started to open and leave first. The window is dark on both appearances, so the notch carries
+ * the AMOLED tokens. The modules stand on a ground of their own (`.module-ground`) so the black
+ * shows: the canvas on the light appearance and, provisionally, KDL neutral-900 on the dark one.
+ */
+@layer components {
+  .module-ground {
+    background-color: var(--canvas);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .module-ground,
+    body:has(.module-ground) {
+      background-color: #191c1d;
+    }
+  }
+
+  .dosp-notch {
+    color-scheme: dark;
+    --canvas: #000000;
+    --surface: #0b0d0e;
+    --raised: #16191b;
+    --inset: #000000;
+    --ink: #f1f3f4;
+    --muted: #c4c7c8;
+    --line: #444748;
+    --control-line: #9ea2a3;
+    --context: #003549;
+    --on-context: #e3f3ff;
+    --focus: #9cc6e0;
+    --chart-physical: #ffb3ba;
+    --chart-financial: #9cc6e0;
+    --notch-unfold: linear(
+      0,
+      0.039,
+      0.134,
+      0.258,
+      0.393,
+      0.524,
+      0.644,
+      0.747,
+      0.833,
+      0.901,
+      0.952,
+      0.988,
+      1.013,
+      1.028,
+      1.036,
+      1.038,
+      1.037,
+      1.034,
+      1.029,
+      1.024,
+      1.019,
+      1.014,
+      1.01,
+      1.007,
+      1.004,
+      1.002,
+      1.001,
+      1,
+      0.999,
+      0.999,
+      0.999,
+      0.999,
+      1
+    );
+    --notch-unfold-time: 950ms;
+    --notch-fold: linear(
+      0,
+      0.024,
+      0.083,
+      0.162,
+      0.251,
+      0.341,
+      0.43,
+      0.513,
+      0.588,
+      0.655,
+      0.714,
+      0.765,
+      0.809,
+      0.846,
+      0.877,
+      0.902,
+      0.923,
+      0.94,
+      0.954,
+      0.965,
+      0.973,
+      0.98,
+      0.986,
+      0.99,
+      0.993,
+      0.995,
+      0.997,
+      0.998,
+      0.999,
+      1
+    );
+    --notch-fold-time: 500ms;
+    --curve: var(--notch-fold);
+    --time: var(--notch-fold-time);
+    /* The shut notch, the window, the flares and the notch's middle along the edge. */
+    --flare: 12px;
+    --rest-depth: 36px;
+    --rest-length: 104px;
+    --rest-radius: 16px;
+    --window-depth: min(25rem, 100vw - 1rem);
+    /* Centred on the middle, it keeps clear of the top bar (4rem) above it and as much below. */
+    --window-length: min(37.5rem, 100dvh - 2 * (4rem + var(--flare) + 0.75rem));
+    --window-radius: 24px;
+    --mid: 50dvh;
+    --swell: 0px;
+    --depth: calc(var(--rest-depth) + var(--swell));
+    --length: var(--rest-length);
+    --radius: var(--rest-radius);
+    position: fixed;
+    top: 0;
+    right: 0;
+    /* Over the page, under the bars and their menus, such as the alerts. */
+    z-index: 15;
+    width: var(--window-depth);
+    height: 100dvh;
+    color: var(--ink);
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  /* On small screens it stands between the top bar (4rem) and the tab bar (4.3125rem, safe area). */
+  @media (width < 64rem) {
+    .dosp-notch {
+      --mid: calc((100dvh + 4rem - 4.3125rem - env(safe-area-inset-bottom)) / 2);
+      --window-length: calc(
+        100dvh - 8.3125rem - env(safe-area-inset-bottom) - 2 * (var(--flare) + 0.5rem)
+      );
+    }
+  }
+
+  .dosp-notch[data-ready] {
+    opacity: 1;
+    transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @media (hover: hover) {
+    .dosp-notch:not([data-open]):has(.dosp-notch__tab:hover) {
+      --swell: 6px;
+      --curve: var(--notch-unfold);
+      --time: var(--notch-unfold-time);
+    }
+  }
+
+  .dosp-notch:not([data-open]):has(.dosp-notch__tab:focus-visible) {
+    --swell: 6px;
+  }
+
+  .dosp-notch[data-open] {
+    --depth: var(--window-depth);
+    --length: var(--window-length);
+    --radius: var(--window-radius);
+    --curve: var(--notch-unfold);
+    --time: var(--notch-unfold-time);
+  }
+
+  .dosp-notch__body {
+    position: absolute;
+    inset: 0;
+    background: #000000;
+    clip-path: inset(
+      calc(var(--mid) - var(--length) / 2) 0 calc(100dvh - var(--mid) - var(--length) / 2)
+        calc(100% - var(--depth)) round var(--radius) 0 0 var(--radius)
+    );
+  }
+
+  .dosp-notch[data-open] .dosp-notch__body {
+    pointer-events: auto;
+  }
+
+  /* An inverse corner: the black between the edge, the end of the body and a quarter circle. */
+  .dosp-notch__flare {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: var(--flare);
+    height: calc(var(--flare) + 1px);
+  }
+
+  .dosp-notch__flare[data-end='top'] {
+    background: radial-gradient(
+      circle at 0 0,
+      transparent calc(var(--flare) - 0.5px),
+      #000000 calc(var(--flare) + 0.5px)
+    );
+    transform: translateY(calc(var(--mid) - var(--length) / 2 - var(--flare)));
+  }
+
+  .dosp-notch__flare[data-end='bottom'] {
+    background: radial-gradient(
+      circle at 0 100%,
+      transparent calc(var(--flare) - 0.5px),
+      #000000 calc(var(--flare) + 0.5px)
+    );
+    transform: translateY(calc(var(--mid) + var(--length) / 2 - 1px));
+  }
+
+  .dosp-notch[data-ready] .dosp-notch__body {
+    transition: clip-path var(--time) var(--curve);
+  }
+
+  .dosp-notch[data-ready] .dosp-notch__flare {
+    transition: transform var(--time) var(--curve);
+  }
+
+  /* The shut notch's hit area, over the stacked name. */
+  .dosp-notch__tab {
+    position: absolute;
+    top: calc(var(--mid) - var(--rest-length) / 2);
+    right: 0;
+    width: var(--rest-depth);
+    height: var(--rest-length);
+    border-radius: var(--rest-radius) 0 0 var(--rest-radius);
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  .dosp-notch[data-open] .dosp-notch__tab {
+    visibility: hidden;
+  }
+
+  .dosp-notch__name {
+    display: inline-flex;
+    align-items: center;
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+
+  .dosp-notch__slot {
+    display: inline-flex;
+    justify-content: center;
+  }
+
+  /* Dosp itself, the o, larger than the letters round it. */
+  .dosp-notch__slot:nth-child(2) {
+    margin-inline: 2px;
+  }
+
+  /*
+   * Shut, each piece stands in the stack (`--sx`/`--sy`, measured by the component). The s stands a
+   * little taller there than its lowercase height (`--stack-scale`), yet still under the D, by the
+   * owner's call: smaller than its neighbours, it gives the name its edge. Open, they are type again.
+   */
+  .dosp-notch__glyph {
+    display: inline-flex;
+    transform: translate(calc(var(--sx, 0px) - var(--swell) / 2), var(--sy, 0px))
+      scale(var(--stack-scale, 1));
+  }
+
+  .dosp-notch[data-open] .dosp-notch__glyph {
+    transform: translate(0px, 0px) scale(1);
+  }
+
+  .dosp-notch__slot:nth-child(3) .dosp-notch__glyph {
+    --stack-scale: 1.26;
+  }
+
+  .dosp-notch[data-ready] .dosp-notch__glyph {
+    transition: transform var(--time) var(--curve);
+  }
+
+  /* Opening, the letters leave one after another; folding, together, so the black never loses one. */
+  .dosp-notch[data-ready][data-open] .dosp-notch__glyph {
+    transition-delay: calc(var(--i) * 40ms);
+  }
+
+  .dosp-notch__window {
+    position: absolute;
+    top: calc(var(--mid) - var(--window-length) / 2);
+    right: 0;
+    display: flex;
+    width: var(--window-depth);
+    height: var(--window-length);
+    flex-direction: column;
+  }
+
+  .dosp-notch__part {
+    opacity: 0;
+    transform: translateY(6px);
+    transition:
+      opacity 120ms cubic-bezier(0.2, 0, 0, 1),
+      transform 120ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .dosp-notch[data-open] .dosp-notch__part {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 280ms cubic-bezier(0.16, 1, 0.3, 1) calc(180ms + var(--part, 0) * 60ms),
+      transform 480ms cubic-bezier(0.16, 1, 0.3, 1) calc(180ms + var(--part, 0) * 60ms);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dosp-notch,
+    .dosp-notch * {
+      transition-delay: 0ms !important;
+    }
+  }
+}
+
+/*
+ * Glyphs, see shared/ui/glyphs.tsx. A part with `data-m` plays its motion while the control that
+ * holds the glyph is hovered or focused, once when a navigation link becomes current, and on mount
+ * with `play`. Every motion ends on the glyph's resting drawing.
+ */
+@layer components {
+  .glyph {
+    overflow: visible;
+  }
+
+  .glyph [data-m] {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .glyph [data-m='draw'] {
+    --motion: glyph-draw;
+    --motion-time: 720ms;
+  }
+  .glyph [data-m='twinkle'] {
+    --motion: glyph-twinkle;
+    --motion-time: 900ms;
+  }
+  .glyph [data-m='pop'] {
+    --motion: glyph-pop;
+  }
+  .glyph [data-m='slide'] {
+    --motion: glyph-slide;
+  }
+  .glyph [data-m='hop'] {
+    --motion: glyph-hop;
+    --motion-time: 760ms;
+  }
+  .glyph [data-m='squash'] {
+    --motion: glyph-squash;
+    --motion-time: 760ms;
+  }
+  .glyph [data-m='drop'] {
+    --motion: glyph-drop;
+  }
+  .glyph [data-m='swing'] {
+    --motion: glyph-swing;
+    --motion-time: 900ms;
+    transform-origin: 50% 0;
+  }
+  .glyph [data-m='lift'] {
+    --motion: glyph-lift;
+    --motion-time: 520ms;
+  }
+  .glyph [data-m='nudge'] {
+    --motion: glyph-nudge;
+  }
+  .glyph [data-m='turn'] {
+    --motion: glyph-turn;
+    --motion-ease: cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+  .glyph [data-m='dip'] {
+    --motion: glyph-dip;
+  }
+  .glyph [data-m='flow'] {
+    --motion: glyph-flow;
+    --motion-time: 600ms;
+    --motion-ease: linear;
+    --motion-repeat: infinite;
+  }
+  .glyph [data-m='grow'] {
+    --motion: glyph-grow;
+    transform-origin: 50% 100%;
+  }
+  .glyph [data-m='blink'] {
+    --motion: glyph-blink;
+    --motion-time: 1200ms;
+    --motion-ease: ease-in-out;
+    --motion-repeat: infinite;
+    --motion-step: 160ms;
+  }
+
+  :is(a, button, summary, label):is(:hover, :focus-visible) .glyph [data-m],
+  [aria-current='page'] .glyph [data-m],
+  .glyph[data-play] [data-m] {
+    animation: var(--motion) var(--motion-time, 640ms)
+      var(--motion-ease, cubic-bezier(0.16, 1, 0.3, 1)) calc(var(--i, 0) * var(--motion-step, 70ms))
+      var(--motion-repeat, 1) both;
+  }
+}
+
+@keyframes glyph-draw {
+  from {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes glyph-twinkle {
+  45% {
+    opacity: 0.15;
+  }
+}
+
+@keyframes glyph-pop {
+  0% {
+    transform: scale(0);
+  }
+  70% {
+    transform: scale(1.35);
+  }
+}
+
+@keyframes glyph-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-3px);
+  }
+}
+
+@keyframes glyph-hop {
+  35% {
+    transform: translateY(-3px);
+  }
+  60% {
+    transform: none;
+  }
+  78% {
+    transform: translateY(-1px);
+  }
+}
+
+@keyframes glyph-squash {
+  35% {
+    transform: scaleX(0.5);
+  }
+  60% {
+    transform: scaleX(1.1);
+  }
+}
+
+@keyframes glyph-drop {
+  40% {
+    transform: translateY(1.75px);
+  }
+}
+
+@keyframes glyph-swing {
+  20% {
+    transform: rotate(14deg);
+  }
+  40% {
+    transform: rotate(-11deg);
+  }
+  60% {
+    transform: rotate(7deg);
+  }
+  80% {
+    transform: rotate(-3deg);
+  }
+}
+
+@keyframes glyph-lift {
+  45% {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+  46% {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
+
+@keyframes glyph-nudge {
+  45% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes glyph-dip {
+  45% {
+    transform: translateY(2px);
+  }
+}
+
+/* A quarter turn into place: for a symmetric glyph, such as the plus, it ends where it started. */
+@keyframes glyph-turn {
+  from {
+    transform: rotate(-90deg);
+  }
+}
+
+@keyframes glyph-flow {
+  from {
+    stroke-dasharray: 2 2.5;
+    stroke-dashoffset: 4.5;
+  }
+  to {
+    stroke-dasharray: 2 2.5;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes glyph-grow {
+  from {
+    transform: scaleY(0.15);
+  }
+}
+
+@keyframes glyph-blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+/* Entry: content rises into place in reading order; `--rise` staggers it. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@utility rise {
+  /* Backwards only: once in place the element keeps no transform, so no stacking context. */
+  animation: rise 700ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(var(--rise, 0) * 90ms);
 }

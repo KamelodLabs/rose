@@ -1,0 +1,54 @@
+# webRose
+
+Web front end of Duspine (Next 16 + React 19 + Tailwind 4). It runs on its own: every screen reads
+local demo data, so apiRose (Go) and mobileRose are **not** needed to work on the UI prototype.
+
+## Turn on the front end
+
+From the repository root:
+
+```bash
+pnpm install                          # first time only
+pnpm --filter @rose/webRose dev       # http://localhost:3000, hot reload
+```
+
+Open <http://localhost:3000>. If port 3000 is busy, Next picks the next free one and prints it in the
+terminal. Stop the server with `Ctrl+C`.
+
+| Task                     | Command (from the repo root)                           |
+| ------------------------ | ------------------------------------------------------ |
+| Dev server (hot reload)  | `pnpm --filter @rose/webRose dev`                      |
+| Dev server, other port   | `pnpm --filter @rose/webRose exec next dev -p 3001`    |
+| Tests                    | `pnpm --filter @rose/webRose test`                     |
+| Tests in watch mode      | `pnpm --filter @rose/webRose test:watch`               |
+| Lint and types           | `pnpm --filter @rose/webRose lint` / `... check-types` |
+| Production build         | `pnpm exec turbo run build --filter=@rose/webRose`     |
+| Run the production build | `pnpm --filter @rose/webRose start` (after the build)  |
+
+`pnpm dev:start` starts api, web **and** mobile together and stops all of them if one fails (for
+example without Go installed). For front-end-only work, use the commands above.
+
+## Routes
+
+| Route        | Screen    | Feature                  |
+| ------------ | --------- | ------------------------ |
+| `/`          | Dosp      | `src/features/assistant` |
+| `/resumen`   | Resumen   | `src/features/overview`  |
+| `/programa`  | Programa  | `src/features/schedule`  |
+| `/campo`     | Campo     | `src/features/field`     |
+| `/drive`     | Drive     | `src/features/drive`     |
+| `/alertas`   | Alertas   | `src/features/alerts`    |
+| `/asistente` | Asistente | `src/features/assistant` |
+
+`/` is the assistant conversation (orb, opening reading, prepared replies). Its top bar floats
+without a bar, so the project switcher and the open alerts stay at the top. `/asistente` is linked from it
+and is not in the main navigation.
+
+## Where to change things
+
+- Screen UI: `src/features/<feature>/components`. Demo data: `src/features/<feature>/api/fixtures.ts`.
+- Primitives (button, card, badge, table…): `src/shared/ui`. Colors and type: `src/app/globals.css`.
+- Icons: inline glyphs in `src/shared/ui/glyphs.tsx`, rendered by `Icon`; their motions live in
+  `globals.css`. Draw new ones with the `svg-animations` skill, see DESIGN.md §4.6.
+- Data flow, structure and tests: [docs/monorepo/04-web.md](../docs/monorepo/04-web.md). Design rules:
+  [docs/design-system/DESIGN.md](../docs/design-system/DESIGN.md).
