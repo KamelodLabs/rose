@@ -7,7 +7,7 @@ import type { LensPath } from '@/shared/ui/grain-reading';
 import { restingBottom } from '@/shared/ui/grain-sphere';
 import { Icon } from '@/shared/ui/icon';
 import type { AgentPhase } from '../hooks/use-agent-conversation';
-import type { AgentStep, ChatFile, ChatLink } from '../model/conversation';
+import type { AgentStep, ChatFile, ChatLink, ChatMessage } from '../model/conversation';
 import { FileChip } from './file-chip';
 import { DIP_WIDTH, FlatSign, pressOf, ROW_PITCH, ROWS, STEEL_Y } from './flat-sign';
 import { StateSign } from './state-sign';
@@ -294,5 +294,39 @@ export function ThinkingStage({ phase, steps }: ThinkingStageProps) {
       </span>
       {reading ? <ReadingLens leaving={reading.leaving} /> : null}
     </div>
+  );
+}
+
+type ChatTurnsProps = {
+  messages: ChatMessage[];
+  /** Where the turn is: the last answer speaks while `speaking`. */
+  phase: AgentPhase;
+  /** The steps the answer being worked on takes after thinking. */
+  steps: AgentStep[];
+  /** While Dosp works on a question, its stage follows the turns so far. */
+  busy: boolean;
+};
+
+/**
+ * The conversation so far, each question and answer in turn, then Dosp at work on the next one:
+ * the home's and the notch's window alike.
+ */
+export function ChatTurns({ messages, phase, steps, busy }: ChatTurnsProps) {
+  return (
+    <>
+      {messages.map((message, index) =>
+        message.role === 'user' ? (
+          <UserMessage key={message.id} text={message.text} files={message.files} />
+        ) : (
+          <AgentMessage
+            key={message.id}
+            text={message.text}
+            link={message.link}
+            state={phase === 'speaking' && index === messages.length - 1 ? 'speaking' : 'idle'}
+          />
+        ),
+      )}
+      {busy ? <ThinkingStage phase={phase} steps={steps} /> : null}
+    </>
   );
 }

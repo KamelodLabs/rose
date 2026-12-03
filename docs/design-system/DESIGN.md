@@ -255,7 +255,8 @@ to 900ms for a glyph's motion. Easing is `cubic-bezier(0.2, 0, 0, 1)` for standa
 `cubic-bezier(0.16, 1, 0.3, 1)` for entry. Animate transform and opacity. The exceptions are the web
 navigation rail, which widens over the content without reflowing the page, the grain that runs
 through its labels (`background-position`), glyph strokes that draw
-themselves (`stroke-dashoffset`), and the blur a reply's words clear as they flow in. The home opens with a
+themselves (`stroke-dashoffset`), the blur a reply's words clear as they flow in, and Dosp's notch
+(4.8), whose shape (`clip-path`) unfolds and folds on two springs sampled as `linear()` curves. The home opens with a
 staggered rise (the `rise` utility, `--rise` orders it) and each question rises in; the composer's
 parts rise, not its sticky wrapper, which would otherwise hold the horizon's fixed box. Its grain
 (4.7) lifts away as typing starts, gathers back when the field empties, and rises from a question
@@ -381,6 +382,41 @@ shadow; 40px with 10px corners on the rail, 32px with 8px corners in the tab bar
 take the text colour. Under the pointer, the other links show their box at 5% and lift their icon.
 Labels fade in as the rail opens, 8px after the box, in line with the name in the rail's foot.
 
+### 4.8 Dosp's notch
+
+On every web page but the home, which is the conversation itself, Dosp waits in a notch on the
+right edge of the screen (`features/assistant/components/dosp-notch.tsx`), after the side notch of
+Codenotch (MIT). It is a body of pure black welded to the edge, 36 x 104px, with 16px corners on
+the inside and its ends flaring back into the edge through 12px inverse corners, so it reads as
+part of the screen rather than a panel laid on it. It stands at the middle of the edge; on small
+screens, at the middle of the room between the top bar and the tab bar. Shut, it spells Dosp down
+its middle in 16px Space Grotesk, with even gaps between the inks: D, the orb for the o, s, p.
+The o is Dosp itself, 17px in Glacial like the home's orb and still, like an icon: a `listening`
+frame that faces the user, and the pose of each step while it works. It keeps its 17px in the
+header too, a little larger than the letters, so Dosp shows in its own name. Down the notch the s
+stands at 1.26 times its lowercase height, still under the D, by the owner's call: a little
+smaller than its neighbours, it gives the name its edge. The page shows no scrollbar, so the notch meets the screen's own edge. Under the pointer or
+a keyboard it swells 6px. Pressed, the same black unfolds into a chat window: 400px wide (the
+screen less 16px on small screens), up to 600px tall and clear of the bars, with 24px inner
+corners, still welded to the edge and flared at its ends. The letters fly into the window's header,
+40ms apart, where Dosp's name stands next to the module in view; the module's name, the
+conversation and a one-line field come in after the black has started to open (from 180ms, 60ms
+apart). The window holds its own conversation: the module's prepared questions first, the same
+thinking stage and replies as the home, and the field takes the focus. Escape or its close button
+folds it; the parts leave first, the letters fly back together and the tab gets the focus back.
+
+The body is one black panel clipped to the notch or to the window, so the shape itself moves, and
+the flares ride its ends on the same curve. It unfolds on a spring that overshoots by 4% and
+settles (response 0.62s, damping 0.72, 950ms), so the black moves like a liquid, and folds on a
+firmer one (0.42s, 0.92, 500ms). The window is dark on both appearances, so the notch carries the
+AMOLED tokens. Its conversation lives in the shell and carries on from page to page; on the home
+the notch steps aside and keeps it, but the home's conversation is its own. Under reduced motion it
+opens and shuts at once.
+
+The modules stand on a ground of their own (`.module-ground`) so the black shows: the canvas on the
+light appearance and, provisionally, KDL neutral-900 (`#191C1D`) on the dark one. The home keeps
+the canvas.
+
 ## 5. Platform expressions
 
 Web is the office and management surface. It uses a 64px navigation rail of icons (KDL's collapsed
@@ -401,7 +437,8 @@ the middle is left to the assistant: orb and halo, greeting, a one-line opening 
 figure is set in bold (`**…**` in the assistant's text) with an inline link to `/resumen`, the
 composer with its tools and its grain (4.4), and prepared questions as short chips with their glyphs under it (each chip asks its full
 prompt; on small screens they stay on one line that scrolls sideways), over the grain horizon along
-the foot of the screen (4.7). Once the conversation starts, the chips left follow the last reply. Indicator cards and alert lists stay on their own pages. The
+the foot of the screen (4.7). Once the conversation starts, the chips left follow the last reply. Indicator cards and alert lists stay on their own pages. Every other page has Dosp's notch on
+its right edge, which opens into a chat window (4.8). The
 navigation lists `/`, `/resumen` (the dashboard grid), `/programa`, `/campo`, `/drive` and
 `/alertas`; `/asistente` is reached from the conversation. Mobile is the field surface. It uses five
 tabs (Inicio, Programa, Campo, Drive, Asistente) and prioritizes offline and sync status, large
@@ -463,3 +500,5 @@ colors locally. This is not resolver output or accessibility certification.
   speech-to-text provider for dictation (the demo uses the browser's own recognition).
 - Final chart library or KDL data-visualization implementation for production analytics.
 - Formal accessibility and visual evidence beyond the automated checks in this change.
+- The modules' ground on the dark appearance (provisionally KDL neutral-900), and whether Dosp's
+  notch reaches the mobile app and shares its conversation with the home.
