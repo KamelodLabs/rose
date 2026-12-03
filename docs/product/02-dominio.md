@@ -1,0 +1,169 @@
+# Dominio
+
+Cómo funciona una obra en Duspine: términos, roles, cantidades, bitácora, trabajo sin señal y
+aislamiento entre constructoras. La fuente principal es la Etapa 01 (§3 a §10), junto con
+[01-decisiones.md](./01-decisiones.md).
+
+## Glosario
+
+Los términos se usan igual en la interfaz, los documentos y la base de datos (Etapa 01 §4.1). La
+columna "Identificador" es una propuesta para el código, en inglés como el resto del repo; la confirma
+el responsable de la API (P-02). Los términos marcados con \* se agregaron en este análisis.
+
+| Término              | Definición operativa                                                        | Identificador          |
+| -------------------- | --------------------------------------------------------------------------- | ---------------------- |
+| Constructora\*       | Empresa cliente de Duspine; dueña de sus datos                              | `organization`         |
+| Proyecto (obra)      | Unidad principal de gestión de una obra                                     | `project`              |
+| Frente               | Área o segmento de ejecución de la obra                                     | `work_front`           |
+| Partida              | Agrupación de conceptos relacionados                                        | `budget_section`       |
+| Concepto de obra     | Trabajo medible con descripción, unidad y cantidad                          | `work_item`            |
+| Precio unitario      | Importe de una unidad del concepto                                          | `unit_price`           |
+| APU                  | Análisis de precio unitario                                                 | `unit_price_analysis`  |
+| Insumo               | Material, mano de obra, equipo u otro recurso necesario                     | `resource`             |
+| Explosión de insumos | Desglose agregado de recursos requeridos                                    | `resource_breakdown`   |
+| Actividad            | Trabajo incorporado al programa de ejecución                                | `activity`             |
+| Tarea                | Acción concreta asignada a un responsable                                   | `task`                 |
+| Cuadrilla\*          | Grupo de obreros a cargo de un cabo                                         | `crew`                 |
+| Obrero\*             | Persona registrada sin cuenta obligatoria                                   | `worker`               |
+| Generador de obra    | Registro que sustenta cantidades ejecutadas                                 | `quantity_record`      |
+| Línea base           | Versión aprobada del programa o del presupuesto                             | `baseline`             |
+| Ruta crítica         | Secuencia de actividades que determina la fecha de terminación              | `critical_path`        |
+| Holgura              | Margen disponible sin afectar un hito o plazo                               | `total_float`          |
+| Curva S              | Avance acumulado a través del tiempo                                        | `s_curve`              |
+| Estimación           | Valuación de trabajos ejecutados conforme al contrato. No es un presupuesto | `progress_billing`     |
+| Anticipo             | Importe entregado antes para financiar trabajos                             | `advance_payment`      |
+| Amortización         | Aplicación progresiva del anticipo conforme al contrato                     | `advance_amortization` |
+| Bitácora             | Registro de acontecimientos y comunicaciones relevantes                     | `log_entry`            |
+| Incidencia           | Evento que requiere seguimiento, corrección o decisión                      | `issue`                |
+| Orden de cambio      | Modificación autorizada del alcance, costo o plazo                          | `change_order`         |
+| Finiquito            | Conciliación final de obligaciones y saldos contractuales                   | `closeout`             |
+| Anuncio\*            | Aviso de gerencia hacia campo, con confirmación de "enterado"               | `announcement`         |
+| Alerta de riesgo\*   | Aviso que genera el sistema o Dosp al detectar un riesgo                    | `risk_alert`           |
+
+"Estimación" no se traduce como `estimate`: en inglés esa palabra significa presupuesto y causaría
+confusión con el catálogo contratado.
+
+## Roles
+
+| Rol                                | Ámbito                                     | Usa la app     | Necesidad principal (Etapa 01 §3.2)                           | Identificador               |
+| ---------------------------------- | ------------------------------------------ | -------------- | ------------------------------------------------------------- | --------------------------- |
+| Dueño o gerencia                   | Constructora, todas sus obras              | Web            | Ver qué obras se desvían en costo u operación sin desplazarse | `owner`                     |
+| Administrador de la constructora\* | Constructora                               | Web            | Dar de alta obras, invitar personas y asignar roles           | `admin`                     |
+| Superintendente                    | Una o varias obras                         | Web y móvil    | Ver qué requiere autorización y qué está bloqueado            | `superintendent`            |
+| Residente                          | Obra; puede haber varios, por especialidad | Móvil y web    | Preparar la semana: actividades, materiales y recursos        | `resident`                  |
+| Cabo de oficio                     | Obra                                       | Móvil          | Registrar lo ejecutado y enviarlo a revisión                  | `foreman`                   |
+| Bodeguero                          | Obra                                       | Móvil          | Registrar entradas, salidas y diferencias de material         | `warehouse`                 |
+| Compras                            | Constructora u obra                        | Web            | Recibir solicitudes autorizadas y confirmar la recepción      | `purchasing`                |
+| Responsable de costos              | Constructora u obra                        | Web            | Reutilizar el presupuesto existente sin volver a capturarlo   | `cost_control`              |
+| Obrero                             | Obra                                       | No; sin cuenta | Queda registrado en su cuadrilla                              | `worker` (registro, no rol) |
+
+Reglas:
+
+- Una persona puede tener roles distintos en constructoras y obras distintas, con una sola identidad.
+- Las membresías tienen fecha de inicio y de fin. Al vencer, o cuando la persona sale, pierde los
+  permisos; sus registros se quedan en la obra (Etapa 01 §10.2).
+- Los permisos responden a necesidades operativas, a la seguridad y a las políticas de cada
+  constructora (Etapa 01 §2.2).
+- Los documentos personales (INE, RFC, NSS) nunca son obligatorios (Etapa 01 §9.2).
+
+## Modelo de cantidades
+
+Es el núcleo del producto: une el presupuesto, el campo y el cobro. Por cada concepto se separan cinco
+cantidades (Etapa 01 §4.2):
+
+| Cantidad              | Ejemplo: 1,000 m² de muro | Quién la produce                                         |
+| --------------------- | ------------------------- | -------------------------------------------------------- |
+| Contratada            | 1,000 m²                  | Presupuesto importado, más órdenes de cambio autorizadas |
+| Programada a la fecha | 700 m²                    | Programa de obra                                         |
+| Ejecutada reportada   | 620 m²                    | Cabo o residente, desde campo                            |
+| Ejecutada aprobada    | 580 m²                    | Residente o superintendente, al revisar                  |
+| Estimada              | 550 m²                    | Estimación presentada al cliente                         |
+
+Cálculos:
+
+- Avance físico aprobado = aprobada ÷ contratada = 58 %.
+- Avance programado = programada ÷ contratada = 70 %.
+- Desviación contra programa = 58 % − 70 % = −12 puntos porcentuales. Es el indicador principal de
+  avance.
+- Propuesta: con varios conceptos, el avance de la obra se pondera por importe (cantidad × precio
+  unitario).
+
+Reglas propuestas (control de límites, Etapa 01 H-011):
+
+- Estimada ≤ aprobada ≤ contratada, más los cambios autorizados. Pasar ese límite exige una orden de
+  cambio.
+- La reportada puede diferir de la aprobada; la diferencia queda registrada con su motivo.
+
+El dinero se lleva aparte (DEC-009). Los pagos son dinero y nunca se confunden con cantidades:
+
+| Importe            | De dónde sale                                                |
+| ------------------ | ------------------------------------------------------------ |
+| Contratado         | Cantidades contratadas × precio unitario                     |
+| Costo ejercido     | Lo que gasta la constructora: compras, mano de obra y equipo |
+| Estimado (cobrado) | Estimaciones presentadas o aprobadas por el cliente          |
+| Pagado             | Lo que pagó el cliente, considerando anticipo y amortización |
+
+Nota para el front: hoy `Project.deviation` y `describeGap`
+(`webRose/src/features/overview/model/overview.ts`) comparan el avance físico contra el financiero. El
+indicador principal debe ser físico aprobado contra programado; las comparaciones con dinero se
+muestran aparte. Se corrige al conectar datos reales.
+
+## Bitácora y evidencia
+
+- Primero la bitácora operativa. La contractual, con autenticación y conservación formales, es
+  expansión futura (Etapa 01 §9.4). No se vende como sustituto de BESOP.
+- En la bitácora solo se agregan registros. Una corrección es un registro nuevo que apunta al anterior
+  y dice el motivo; el original no se edita ni se borra.
+- Cada registro conserva (Etapa 01 §9.5): identificador único generado en el dispositivo, autor, fecha
+  de captura del dispositivo, fecha de recepción del servidor, archivo original, hash SHA-256 del
+  archivo, historial de correcciones, estado de aprobación, motivo de cambio y ubicación opcional.
+- Propuesta: cada registro guarda también el hash del registro anterior de la misma obra, formando
+  una cadena. Así se detecta si alguien alteró o quitó un registro después de recibido.
+- Límites: un hash demuestra que el archivo no cambió desde que se calculó. No demuestra que la foto
+  sea auténtica, que su contenido sea verdadero ni que la fecha del dispositivo sea correcta. Si algún
+  día se necesita valor legal fuerte, la vía ligera en México es la constancia de conservación
+  NOM-151 (Etapa 01 §9.1).
+
+## Trabajo sin señal (DEC-004)
+
+| Operación                                        | Sin señal         |
+| ------------------------------------------------ | ----------------- |
+| Consultar proyectos previamente sincronizados    | Sí                |
+| Consultar tareas descargadas                     | Sí                |
+| Registrar avances                                | Sí                |
+| Capturar fotografías                             | Sí                |
+| Grabar audios                                    | Sí                |
+| Crear reportes en borrador                       | Sí                |
+| Consultar planos descargados                     | Sí                |
+| Preparar solicitudes de materiales               | Sí                |
+| Confirmar autorizaciones financieras             | Requiere conexión |
+| Modificar permisos                               | Requiere conexión |
+| Consultar información actualizada de otras obras | Requiere conexión |
+| Transcribir audio con IA                         | Requiere conexión |
+
+Fuente: Etapa 01 §10.1. Implicaciones técnicas:
+
+- El dispositivo genera los IDs (UUID) de lo que crea; así un reintento no duplica registros.
+- Lo capturado sin señal va a una cola local y se envía al recuperar la conexión. Como en la bitácora
+  solo se agregan registros, casi no hay choques.
+- Lo que se consulta sin señal (proyectos, tareas, planos) se descarga antes al dispositivo. La app
+  muestra qué está al día y cuándo fue la última sincronización.
+- Propuesta: donde sí puede haber choques, por ejemplo dos personas moviendo la misma tarea, gana el
+  último cambio y queda el historial.
+- La transcripción ocurre en el servidor cuando llega el audio.
+
+## Aislamiento entre constructoras
+
+- Una persona, una identidad; puede pertenecer a varias constructoras y obras (Etapa 01 §10.2).
+- Todo dato de una constructora lleva su identificador y solo lo ve quien tenga una membresía vigente.
+- Propuesta: una solicitud a datos de otra constructora responde como si no existieran (404), para no
+  revelar que existen.
+- Compartir archivos por enlace o correo (PRD §4.3) cruza esa frontera. Propuesta para la fase 2: el
+  enlace vence y queda en el registro de auditoría.
+
+## Datos personales
+
+- Pedir solo lo necesario para la función que se usa (Etapa 01 §9.2).
+- Considerar desde el diseño el aviso de privacidad, las finalidades, los derechos ARCO y las
+  políticas de conservación y eliminación.
+- Los proveedores de IA (DEC-013) reciben datos; el aviso de privacidad debe nombrarlos (Q-07).
