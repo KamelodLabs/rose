@@ -71,6 +71,7 @@ describe('Duspine shell', () => {
         projectSwitcher={<span>Selector de prueba</span>}
         notifications={<span>Avisos de prueba</span>}
         navBadges={{ '/alertas': <span>, 3 abiertas</span> }}
+        agent={<span>Atajo de prueba</span>}
       >
         <div>Contenido de prueba</div>
       </AppShell>,
@@ -162,6 +163,18 @@ describe('Duspine shell', () => {
       expect(within(banner).getByText('Selector de prueba')).toBeDefined();
       expect(within(banner).getByText('Avisos de prueba')).toBeDefined();
       expect(within(banner).getByText('Modo demo')).toBeDefined();
+      cleanup();
+    }
+  });
+
+  it("holds Dosp's way in, and sets the modules on a ground of their own", () => {
+    for (const [pathname, ground] of [
+      ['/', 'bg-canvas'],
+      ['/programa', 'module-ground'],
+    ] as const) {
+      const { container } = renderShell(pathname);
+      expect(container.firstElementChild?.classList.contains(ground)).toBe(true);
+      expect(screen.getByText('Atajo de prueba')).toBeDefined();
       cleanup();
     }
   });

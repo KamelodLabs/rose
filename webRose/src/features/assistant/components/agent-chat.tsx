@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type Ref } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { AgentOrb, type OrbHandle, type OrbState } from '@/shared/ui/agent-orb';
-import { Icon } from '@/shared/ui/icon';
 import { useAgentConversation } from '../hooks/use-agent-conversation';
 import type { AgentReply, ChatFile, ChatLink } from '../model/conversation';
-import { AgentMessage, MessageLink, RichText, ThinkingStage, UserMessage } from './chat-messages';
+import { ChatTurns, MessageLink, RichText } from './chat-messages';
 import { Composer } from './composer';
 import type { HorizonHandle } from './grain-horizon';
+import { SuggestionChips } from './suggestion-chips';
 
 const stateLabel: Record<OrbState, string> = {
   idle: 'en espera',
@@ -22,47 +22,6 @@ const stateLabel: Record<OrbState, string> = {
 /** Order of an element in the opening's entry, see the `rise` utility. */
 function riseAt(index: number): CSSProperties {
   return { '--rise': index } as CSSProperties;
-}
-
-type Suggestion = Pick<AgentReply, 'prompt' | 'label' | 'icon'>;
-
-/**
- * Prepared questions as short chips; each one asks its full prompt. On small screens they stay on
- * one line that scrolls sideways instead of stacking under the composer.
- */
-function SuggestionChips({
-  suggestions,
-  onSend,
-  className,
-}: {
-  suggestions: Suggestion[];
-  onSend: (prompt: string) => void;
-  className?: string;
-}) {
-  if (suggestions.length === 0) return null;
-  return (
-    <div
-      className={cn(
-        'flex gap-2 overflow-x-auto [mask-image:linear-gradient(to_right,#000_85%,transparent)] [scrollbar-width:none] sm:flex-wrap sm:overflow-visible sm:[mask-image:none] [&::-webkit-scrollbar]:hidden',
-        className,
-      )}
-      aria-label="Consultas sugeridas"
-      role="group"
-    >
-      {suggestions.map(({ prompt, label, icon }) => (
-        <button
-          key={prompt}
-          type="button"
-          title={prompt}
-          onClick={() => onSend(prompt)}
-          className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line py-1.5 pl-2.5 pr-3.5 text-[13px] text-muted transition-[color,background-color,border-color] duration-200 hover:border-control-line hover:bg-raised hover:text-ink"
-        >
-          {icon ? <Icon name={icon} size={16} /> : null}
-          {label}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 type GreetingProps = {
@@ -172,19 +131,7 @@ export function AgentChat({ greeting, intro, introLink, replies }: AgentChatProp
         role="log"
         className={cn('relative flex flex-col gap-7', started && 'mt-12')}
       >
-        {messages.map((message, index) =>
-          message.role === 'user' ? (
-            <UserMessage key={message.id} text={message.text} files={message.files} />
-          ) : (
-            <AgentMessage
-              key={message.id}
-              text={message.text}
-              link={message.link}
-              state={phase === 'speaking' && index === messages.length - 1 ? 'speaking' : 'idle'}
-            />
-          ),
-        )}
-        {busy ? <ThinkingStage phase={phase} steps={steps} /> : null}
+        <ChatTurns messages={messages} phase={phase} steps={steps} busy={busy} />
         {/* Once the conversation starts, the questions left follow the last reply once it is in. */}
         {started && !busy ? (
           <SuggestionChips
