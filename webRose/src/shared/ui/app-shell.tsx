@@ -143,6 +143,8 @@ type AppShellProps = {
   notifications?: ReactNode;
   /** Counts on navigation links, keyed by `href`, such as open alerts on `/alertas`. */
   navBadges?: Partial<Record<string, ReactNode>>;
+  /** Dosp's way in from the other pages, such as its notch on the screen's edge. */
+  agent?: ReactNode;
 };
 
 /**
@@ -160,6 +162,7 @@ export function AppShell({
   projectSwitcher,
   notifications,
   navBadges = {},
+  agent,
 }: AppShellProps) {
   const pathname = usePathname();
   // The home is the conversation, so its top bar keeps its controls but drops the bar.
@@ -168,7 +171,8 @@ export function AppShell({
   useGrainScreens(railRef);
 
   return (
-    <div className="min-h-dvh bg-canvas">
+    // The modules stand on a ground of their own, so Dosp's black notch shows on them.
+    <div className={cn('min-h-dvh', floating ? 'bg-canvas' : 'module-ground')}>
       <a
         href="#contenido"
         className="fixed left-2 top-2 z-50 -translate-y-24 rounded-control bg-primary px-3 py-2 text-sm font-semibold text-on-primary transition-transform duration-200 focus:translate-y-0"
@@ -293,6 +297,8 @@ export function AppShell({
           })}
         </ul>
       </nav>
+
+      {agent}
     </div>
   );
 }

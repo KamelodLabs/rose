@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
 import './globals.css';
 import { AlertCount, AlertNotifications, getAlerts } from '@/features/alerts';
+import { DospNotch, getBriefing } from '@/features/assistant';
 import { getProjects, ProjectSwitcher } from '@/features/projects';
 import { AppShell } from '@/shared/ui/app-shell';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -37,6 +38,11 @@ async function ShellNotifications() {
   return <AlertNotifications alerts={alerts} />;
 }
 
+async function ShellDosp() {
+  const briefing = await getBriefing();
+  return <DospNotch replies={briefing.agentReplies} />;
+}
+
 async function ShellAlertCount() {
   const alerts = await getAlerts();
   return <AlertCount alerts={alerts} />;
@@ -55,6 +61,11 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           notifications={
             <Suspense fallback={<Skeleton className="h-8 w-24" />}>
               <ShellNotifications />
+            </Suspense>
+          }
+          agent={
+            <Suspense fallback={null}>
+              <ShellDosp />
             </Suspense>
           }
           navBadges={{

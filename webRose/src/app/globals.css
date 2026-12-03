@@ -126,8 +126,14 @@
 }
 
 @layer base {
+  /* No scrollbar on the page, so Dosp's notch meets the screen's own edge; it still scrolls. */
   html {
     scroll-behavior: smooth;
+    scrollbar-width: none;
+  }
+
+  html::-webkit-scrollbar {
+    display: none;
   }
 
   body {
@@ -864,6 +870,326 @@
     opacity: 0;
     transform: translateY(0.45em);
     filter: blur(3px);
+  }
+}
+
+/*
+ * Dosp's notch, see features/assistant/components/dosp-notch.tsx. On every page but the home, a body
+ * of pure black welded to the right edge of the screen, its ends flaring back into the edge (inverse
+ * corners), so it reads as part of the screen rather than a panel laid on it. Shut, it spells Dosp
+ * down its middle, the orb for the o, and swells a little under the pointer. Open, the same black
+ * unfolds into the chat window and the letters fly into its header one after another. The body is
+ * one black panel clipped to the notch or to the window (`clip-path`), so the shape itself is what
+ * moves, and the flares ride its ends on the same curve. It unfolds on a spring that overshoots a
+ * little and settles, so the black moves like a liquid (response 0.62 s, damping 0.72, sampled as
+ * `linear()`), and folds on a firmer one (0.42 s, 0.92); the window's parts come in once the black
+ * has started to open and leave first. The window is dark on both appearances, so the notch carries
+ * the AMOLED tokens. The modules stand on a ground of their own (`.module-ground`) so the black
+ * shows: the canvas on the light appearance and, provisionally, KDL neutral-900 on the dark one.
+ */
+@layer components {
+  .module-ground {
+    background-color: var(--canvas);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .module-ground,
+    body:has(.module-ground) {
+      background-color: #191c1d;
+    }
+  }
+
+  .dosp-notch {
+    color-scheme: dark;
+    --canvas: #000000;
+    --surface: #0b0d0e;
+    --raised: #16191b;
+    --inset: #000000;
+    --ink: #f1f3f4;
+    --muted: #c4c7c8;
+    --line: #444748;
+    --control-line: #9ea2a3;
+    --context: #003549;
+    --on-context: #e3f3ff;
+    --focus: #9cc6e0;
+    --chart-physical: #ffb3ba;
+    --chart-financial: #9cc6e0;
+    --notch-unfold: linear(
+      0,
+      0.039,
+      0.134,
+      0.258,
+      0.393,
+      0.524,
+      0.644,
+      0.747,
+      0.833,
+      0.901,
+      0.952,
+      0.988,
+      1.013,
+      1.028,
+      1.036,
+      1.038,
+      1.037,
+      1.034,
+      1.029,
+      1.024,
+      1.019,
+      1.014,
+      1.01,
+      1.007,
+      1.004,
+      1.002,
+      1.001,
+      1,
+      0.999,
+      0.999,
+      0.999,
+      0.999,
+      1
+    );
+    --notch-unfold-time: 950ms;
+    --notch-fold: linear(
+      0,
+      0.024,
+      0.083,
+      0.162,
+      0.251,
+      0.341,
+      0.43,
+      0.513,
+      0.588,
+      0.655,
+      0.714,
+      0.765,
+      0.809,
+      0.846,
+      0.877,
+      0.902,
+      0.923,
+      0.94,
+      0.954,
+      0.965,
+      0.973,
+      0.98,
+      0.986,
+      0.99,
+      0.993,
+      0.995,
+      0.997,
+      0.998,
+      0.999,
+      1
+    );
+    --notch-fold-time: 500ms;
+    --curve: var(--notch-fold);
+    --time: var(--notch-fold-time);
+    /* The shut notch, the window, the flares and the notch's middle along the edge. */
+    --flare: 12px;
+    --rest-depth: 36px;
+    --rest-length: 104px;
+    --rest-radius: 16px;
+    --window-depth: min(25rem, 100vw - 1rem);
+    /* Centred on the middle, it keeps clear of the top bar (4rem) above it and as much below. */
+    --window-length: min(37.5rem, 100dvh - 2 * (4rem + var(--flare) + 0.75rem));
+    --window-radius: 24px;
+    --mid: 50dvh;
+    --swell: 0px;
+    --depth: calc(var(--rest-depth) + var(--swell));
+    --length: var(--rest-length);
+    --radius: var(--rest-radius);
+    position: fixed;
+    top: 0;
+    right: 0;
+    /* Over the page, under the bars and their menus, such as the alerts. */
+    z-index: 15;
+    width: var(--window-depth);
+    height: 100dvh;
+    color: var(--ink);
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  /* On small screens it stands between the top bar (4rem) and the tab bar (4.3125rem, safe area). */
+  @media (width < 64rem) {
+    .dosp-notch {
+      --mid: calc((100dvh + 4rem - 4.3125rem - env(safe-area-inset-bottom)) / 2);
+      --window-length: calc(
+        100dvh - 8.3125rem - env(safe-area-inset-bottom) - 2 * (var(--flare) + 0.5rem)
+      );
+    }
+  }
+
+  .dosp-notch[data-ready] {
+    opacity: 1;
+    transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @media (hover: hover) {
+    .dosp-notch:not([data-open]):has(.dosp-notch__tab:hover) {
+      --swell: 6px;
+      --curve: var(--notch-unfold);
+      --time: var(--notch-unfold-time);
+    }
+  }
+
+  .dosp-notch:not([data-open]):has(.dosp-notch__tab:focus-visible) {
+    --swell: 6px;
+  }
+
+  .dosp-notch[data-open] {
+    --depth: var(--window-depth);
+    --length: var(--window-length);
+    --radius: var(--window-radius);
+    --curve: var(--notch-unfold);
+    --time: var(--notch-unfold-time);
+  }
+
+  .dosp-notch__body {
+    position: absolute;
+    inset: 0;
+    background: #000000;
+    clip-path: inset(
+      calc(var(--mid) - var(--length) / 2) 0 calc(100dvh - var(--mid) - var(--length) / 2)
+        calc(100% - var(--depth)) round var(--radius) 0 0 var(--radius)
+    );
+  }
+
+  .dosp-notch[data-open] .dosp-notch__body {
+    pointer-events: auto;
+  }
+
+  /* An inverse corner: the black between the edge, the end of the body and a quarter circle. */
+  .dosp-notch__flare {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: var(--flare);
+    height: calc(var(--flare) + 1px);
+  }
+
+  .dosp-notch__flare[data-end='top'] {
+    background: radial-gradient(
+      circle at 0 0,
+      transparent calc(var(--flare) - 0.5px),
+      #000000 calc(var(--flare) + 0.5px)
+    );
+    transform: translateY(calc(var(--mid) - var(--length) / 2 - var(--flare)));
+  }
+
+  .dosp-notch__flare[data-end='bottom'] {
+    background: radial-gradient(
+      circle at 0 100%,
+      transparent calc(var(--flare) - 0.5px),
+      #000000 calc(var(--flare) + 0.5px)
+    );
+    transform: translateY(calc(var(--mid) + var(--length) / 2 - 1px));
+  }
+
+  .dosp-notch[data-ready] .dosp-notch__body {
+    transition: clip-path var(--time) var(--curve);
+  }
+
+  .dosp-notch[data-ready] .dosp-notch__flare {
+    transition: transform var(--time) var(--curve);
+  }
+
+  /* The shut notch's hit area, over the stacked name. */
+  .dosp-notch__tab {
+    position: absolute;
+    top: calc(var(--mid) - var(--rest-length) / 2);
+    right: 0;
+    width: var(--rest-depth);
+    height: var(--rest-length);
+    border-radius: var(--rest-radius) 0 0 var(--rest-radius);
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  .dosp-notch[data-open] .dosp-notch__tab {
+    visibility: hidden;
+  }
+
+  .dosp-notch__name {
+    display: inline-flex;
+    align-items: center;
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+
+  .dosp-notch__slot {
+    display: inline-flex;
+    justify-content: center;
+  }
+
+  /* Dosp itself, the o, larger than the letters round it. */
+  .dosp-notch__slot:nth-child(2) {
+    margin-inline: 2px;
+  }
+
+  /*
+   * Shut, each piece stands in the stack (`--sx`/`--sy`, measured by the component). The s stands a
+   * little taller there than its lowercase height (`--stack-scale`), yet still under the D, by the
+   * owner's call: smaller than its neighbours, it gives the name its edge. Open, they are type again.
+   */
+  .dosp-notch__glyph {
+    display: inline-flex;
+    transform: translate(calc(var(--sx, 0px) - var(--swell) / 2), var(--sy, 0px))
+      scale(var(--stack-scale, 1));
+  }
+
+  .dosp-notch[data-open] .dosp-notch__glyph {
+    transform: translate(0px, 0px) scale(1);
+  }
+
+  .dosp-notch__slot:nth-child(3) .dosp-notch__glyph {
+    --stack-scale: 1.26;
+  }
+
+  .dosp-notch[data-ready] .dosp-notch__glyph {
+    transition: transform var(--time) var(--curve);
+  }
+
+  /* Opening, the letters leave one after another; folding, together, so the black never loses one. */
+  .dosp-notch[data-ready][data-open] .dosp-notch__glyph {
+    transition-delay: calc(var(--i) * 40ms);
+  }
+
+  .dosp-notch__window {
+    position: absolute;
+    top: calc(var(--mid) - var(--window-length) / 2);
+    right: 0;
+    display: flex;
+    width: var(--window-depth);
+    height: var(--window-length);
+    flex-direction: column;
+  }
+
+  .dosp-notch__part {
+    opacity: 0;
+    transform: translateY(6px);
+    transition:
+      opacity 120ms cubic-bezier(0.2, 0, 0, 1),
+      transform 120ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .dosp-notch[data-open] .dosp-notch__part {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 280ms cubic-bezier(0.16, 1, 0.3, 1) calc(180ms + var(--part, 0) * 60ms),
+      transform 480ms cubic-bezier(0.16, 1, 0.3, 1) calc(180ms + var(--part, 0) * 60ms);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dosp-notch,
+    .dosp-notch * {
+      transition-delay: 0ms !important;
+    }
   }
 }
 
