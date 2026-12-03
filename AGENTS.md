@@ -144,6 +144,6 @@ production migrations; invent commands when `docs/scripts/` already covers the t
 
 ## More
 
-- Human docs: `docs/monorepo/` (commands, API, web, mobile, branching, deployment).
+- Human docs: `docs/monorepo/` (repo how-to) and `docs/product/` (scope, decisions, API handoff).
 - Script reference and safety: `docs/scripts/README.md`.
 - CI is the final gate: `.github/workflows/ci.yml` (`js`, `go`).
