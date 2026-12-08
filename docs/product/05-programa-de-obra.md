@@ -75,3 +75,7 @@ Tablas temporales en SQLite (`webRose/src/features/schedule/api/program-reposito
 comprobación) y `schedule_program_activities` (una fila por actividad, en orden). Son una propuesta
 para el esquema de Postgres, no una decisión: el responsable de la API decide nombres y endpoints.
 Cuando exista el endpoint, solo cambian `getProgram` y `submitProgramFile` del feature `schedule`.
+
+Pendiente por [DEC-020](./01-decisiones.md): una obra puede tener varios programas independientes, cada
+uno con sus revisiones. Hoy el front guarda uno solo por obra, así que el esquema necesitará una tabla
+de programas entre la obra y sus revisiones.
