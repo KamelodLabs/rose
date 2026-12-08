@@ -138,7 +138,6 @@ export function OverviewPage({
     <div className="flex flex-col gap-6 lg:gap-8">
       <PageHeader
         title="Resumen de obra"
-        description={`${project.name}, ${project.location}. Lectura operativa del corte con datos locales de demostración.`}
         meta={
           <span className="inline-flex items-center gap-1.5">
             <Icon name="clock" size={13} />

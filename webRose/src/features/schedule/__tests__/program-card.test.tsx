@@ -61,15 +61,20 @@ describe('ProgramCard', () => {
     expect(within(tooltip).getByText('100% al día 38')).toBeDefined();
   });
 
-  it('plots the programmed curve and lists it as a table', () => {
+  it('lays the program out like the Excel: percentages on the bars and period sums', () => {
     render(<ProgramCard revision={revision} action={vi.fn()} today="2026-12-08" />);
 
-    expect(screen.getByRole('figure', { name: 'Curva S programada' })).toBeDefined();
-    const curveTable = screen.getByRole('table', { name: /Curva S programada: importe/ });
-    // The first period's share and the cumulative total are the same figure.
-    expect(within(curveTable).getAllByText('62.2%')).toHaveLength(2);
-    expect(within(curveTable).getByText('37.8%')).toBeDefined();
-    expect(within(curveTable).getByText('$2,800.00')).toBeDefined();
+    expect(screen.getByText('60%')).toBeDefined();
+    expect(screen.getAllByText('100%')).toHaveLength(3);
+    expect(screen.getByText('Sumas')).toBeDefined();
+    expect(screen.getByText('$4,500.00')).toBeDefined();
+    expect(screen.getByText('$2,800')).toBeDefined();
+    expect(screen.getByText('$1,700')).toBeDefined();
+    expect(screen.getByText('Porcentaje acumulado')).toBeDefined();
+    // The first period's share and its cumulative share are the same figure.
+    expect(screen.getAllByText('62.22%')).toHaveLength(2);
+    expect(screen.getByText('37.78%')).toBeDefined();
+    expect(screen.getByText('100.00%')).toBeDefined();
   });
 
   it('asks for the Excel while the project has no program', () => {

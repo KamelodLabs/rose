@@ -175,7 +175,6 @@ export function DrivePage({ projectName, drive }: DrivePageProps) {
     <div className="flex flex-col gap-6 lg:gap-8">
       <PageHeader
         title="Drive de obra"
-        description={`Planos contractuales, evidencia de campo y actas de ${projectName}. Permisos y actividad locales de demostración.`}
         meta={
           <span className="inline-flex items-center gap-1.5">
             <Icon name="folder" size={13} />

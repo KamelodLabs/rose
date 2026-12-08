@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useRef, type ReactNode } from 'react';
-import { primaryNavigation, type NavigationItem } from '@/shared/config/navigation';
+import { primaryNavigation, sectionLabel, type NavigationItem } from '@/shared/config/navigation';
 import { cn } from '@/shared/lib/cn';
 import { AgentOrb } from '@/shared/ui/agent-orb';
 import { BrandMark } from '@/shared/ui/brand-mark';
@@ -135,6 +135,20 @@ function DemoBadge() {
   );
 }
 
+/** The module's name after the project, `Torre Alba Norte / Programa`, where pages once had a title. */
+function SectionTitle({ pathname }: { pathname: string }) {
+  const label = sectionLabel(pathname);
+  if (!label) return null;
+  return (
+    <p className="hidden min-w-0 items-center gap-2 text-[15px] sm:flex" aria-hidden="true">
+      <span className="text-muted/70">/</span>
+      <span className="truncate font-display font-semibold tracking-[-0.01em] text-ink">
+        {label}
+      </span>
+    </p>
+  );
+}
+
 type AppShellProps = {
   children: ReactNode;
   /** Active-project selector, rendered in the top bar. */
@@ -243,6 +257,7 @@ export function AppShell({
             )}
 
             {projectSwitcher}
+            <SectionTitle pathname={pathname} />
 
             <div className="ml-auto flex items-center gap-1 sm:gap-2">
               <DemoBadge />

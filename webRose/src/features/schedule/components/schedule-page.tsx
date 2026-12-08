@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Badge } from '@/shared/ui/badge';
 import { Card } from '@/shared/ui/card';
-import { DemoAction } from '@/shared/ui/demo-action';
 import { Icon } from '@/shared/ui/icon';
 import { PageHeader } from '@/shared/ui/page-header';
 import { Table, Td, Th, Tr } from '@/shared/ui/table';
@@ -147,18 +146,7 @@ type SchedulePageProps = {
 export function SchedulePage({ schedule, program }: SchedulePageProps) {
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
-      <PageHeader
-        title="Programa de obra"
-        description="Sube el Excel del programa y Duspine dibuja el Gantt, la ruta crítica y la curva S programada. Tiempo crítico, costos e insumos siguen siendo datos de demostración."
-        actions={
-          <DemoAction
-            label="Exportar programa"
-            icon="download"
-            variant="secondary"
-            message="La exportación se habilita al conectar apiRose. Esta vista no genera archivos."
-          />
-        }
-      />
+      <PageHeader title="Programa de obra" />
 
       {program}
 

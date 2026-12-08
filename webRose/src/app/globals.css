@@ -103,6 +103,8 @@
   --color-focus: var(--focus);
   --color-chart-physical: var(--chart-physical);
   --color-chart-financial: var(--chart-financial);
+  /* KDL Racing (racing-500) on both canvases: the critical path, never a status. */
+  --color-chart-critical: #e4002b;
   --color-danger: var(--danger);
   --color-danger-bg: var(--danger-bg);
   --color-warning: var(--warning);
@@ -261,6 +263,44 @@
   @media (prefers-color-scheme: light) {
     .rail {
       --grain-steel: #9ea2a3;
+    }
+  }
+}
+
+/*
+ * Cards (shared/ui/card.tsx): a white panel on the light canvas. On the dark modules' ground they
+ * are graphite one step over the ground, with the rail's rim of light (brightest along the top,
+ * cooling to Glacial at the foot) over a black outline, so they stand above the page instead of
+ * sinking into it. `--panel` is the card's own colour for parts that must match it (the Gantt's
+ * sticky names); `--raised` steps up again inside it, for hovers, popovers and nested boxes.
+ */
+@layer components {
+  .panel {
+    --panel: var(--surface);
+    border-color: var(--line);
+    background-color: var(--panel);
+    box-shadow: var(--shadow-raised);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .module-ground .panel {
+      --panel: color-mix(in oklab, var(--ink) 5%, var(--ground));
+      --raised: color-mix(in oklab, var(--ink) 9%, var(--ground));
+      border-color: transparent;
+      background:
+        linear-gradient(var(--panel), var(--panel)) padding-box,
+        linear-gradient(
+            170deg,
+            color-mix(in oklab, var(--ink) 24%, transparent),
+            color-mix(in oklab, var(--ink) 7%, transparent) 24%,
+            color-mix(in oklab, var(--ink) 7%, transparent) 64%,
+            color-mix(in oklab, var(--chart-financial) 18%, transparent)
+          )
+          border-box;
+      box-shadow:
+        inset 0 1px 0 color-mix(in oklab, var(--ink) 8%, transparent),
+        0 0 0 1px #000000,
+        0 18px 40px -22px rgb(0 0 0 / 0.9);
     }
   }
 }
@@ -893,6 +933,10 @@
   }
 
   @media (prefers-color-scheme: dark) {
+    .module-ground {
+      --ground: #191c1d;
+    }
+
     .module-ground,
     body:has(.module-ground) {
       background-color: #191c1d;

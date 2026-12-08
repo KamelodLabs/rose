@@ -130,11 +130,13 @@ function PreviewPanel({
 type ProgramImportProps = {
   action: ImportAction;
   heading: ReactNode;
+  /** Status and actions shown before the upload button, such as the export. */
+  tools?: ReactNode;
   hasProgram: boolean;
 };
 
 /** Uploads the program's Excel: reads it, shows what was read, and saves it as a new revision. */
-export function ProgramImport({ action, heading, hasProgram }: ProgramImportProps) {
+export function ProgramImport({ action, heading, tools, hasProgram }: ProgramImportProps) {
   const [state, dispatch, pending] = useActionState(action, idleImport);
   const [file, setFile] = useState<File | null>(null);
   const [startsOn, setStartsOn] = useState('');
@@ -182,9 +184,12 @@ export function ProgramImport({ action, heading, hasProgram }: ProgramImportProp
           event.target.value = '';
         }}
       />
-      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
         {heading}
-        {hasProgram ? pick : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {tools}
+          {hasProgram ? pick : null}
+        </div>
       </div>
       {hasProgram ? null : <DropZone onFile={choose}>{pick}</DropZone>}
       <div aria-live="polite">

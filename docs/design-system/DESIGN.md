@@ -66,10 +66,14 @@ The [product tokens](../../design-system/duspine/tokens.yaml) record the complet
 | Danger text / background                | `#BA1A1A` / `#FCE8E6` | `#FFB4AB` / `#410E0B` |
 | Physical / financial series             | `#9F001E` / `#1F4B61` | `#FFB3BA` / `#9CC6E0` |
 
-Charts use local aliases to KDL Racing and Glacial tones, not action or feedback roles. The Programa's
-Gantt paints bars in Glacial (`chart-financial`), solid on the critical path and at 45 % elsewhere,
-with float as a 2px steel line (`control-line`) to the last day the activity may finish; the
-programmed S-curve under it shares its time axis, and both read as tables too. Series
+Charts use local aliases to KDL Racing and Glacial tones, not action or feedback roles. Colour
+carries hierarchy: titles and key figures in Polar (the text colour), data in Glacial, and Racing
+only for what is critical. The Programa lays its Gantt out like the Excel it comes from (columns
+ACTIVIDAD, DURACIÓN and COSTO, the programmed percentages over each bar, the S-curve over the bars
+with a 0–100 axis on the right, and SUMAS, PORCENTAJE and PORCENTAJE ACUMULADO under the periods):
+critical activities in Racing (`chart-critical`, `#E4002B` on both canvases, never a status), the
+rest in Glacial, float as a 2px steel line (`control-line`) to the last day the activity may finish,
+and the curve in Polar. Series
 retain labels plus solid/dashed lines on web and fixed left/right positions in the mobile chart.
 The grain details (4.7) paint with KDL's three anchors: Polar as the text colour (so Carbon on the
 light canvas), Glacial as `chart-financial`, and Racing as the anchor itself, `#E4002B`
@@ -433,7 +437,11 @@ hairline and no hue, not the context tone. Its logo is the name alone, with no m
 grain copies of itself in Glacial and steel grey: the D while the rail is closed, Duspine once it
 opens.
 Its first link, Dosp, is the home; the Alertas link carries the open-alert count. A 64px topbar
-holds the project switcher (the project's name over a native select), the demo-mode badge (the
+holds the project switcher (the project's name over a native select) followed by the module's name
+(`Torre Alba Norte / Programa`), so module pages open straight on their content: they keep their
+`h1` for assistive technology and show at most one compact row with their status and actions. On
+the dark ground, cards are graphite one step over the ground with the rail's rim of light (`.panel`),
+so they stand above the page. The topbar also holds the demo-mode badge (the
 shell's only demo notice) and the open alerts (a bell with a danger dot whose menu drops below; on
 small screens it spans the screen under the bar). There is no search field: on the home the composer
 is the way to ask about the project. The home `/` (Dosp) is a conversation with the assistant, and
