@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { AgentOrb, type OrbState } from '@/shared/ui/agent-orb';
 import { useAgentConversation, type AgentPhase } from '../hooks/use-agent-conversation';
+import { useNotchDrag } from '../hooks/use-notch-drag';
 import { moduleName, notchSuggestions, stackOffsets } from '../lib/notch';
 import type { AgentReply } from '../model/conversation';
 import { NotchWindow } from './notch-window';
@@ -60,14 +61,16 @@ function NotchName({ orb, nameRef }: NotchNameProps) {
 /**
  * Gives each letter of the name its way from its slot in the header to its place in the shut
  * notch's stack, as `--sx`/`--sy`; the shut notch's box is the tab's. Measured again whenever the
- * viewport or the name's box changes, such as when the font arrives. The stack is committed before
- * the notch shows (`data-ready`, which also turns its transitions on), so the letters never fly in
- * from the header when the page loads.
+ * viewport or the name's box changes, such as when the font arrives, and through `remeasureRef`
+ * whenever the notch moves along the edge. The stack is committed before the notch shows
+ * (`data-ready`, which also turns its transitions on), so the letters never fly in from the header
+ * when the page loads.
  */
 function useStackedName(
   rootRef: RefObject<HTMLElement | null>,
   nameRef: RefObject<HTMLElement | null>,
   tabRef: RefObject<HTMLElement | null>,
+  remeasureRef: RefObject<() => void>,
 ) {
   useLayoutEffect(() => {
     const [root, name, tab] = [rootRef.current, nameRef.current, tabRef.current];
@@ -86,6 +89,7 @@ function useStackedName(
       });
     };
     measure();
+    remeasureRef.current = measure;
     // Reading a box flushes the style, so the letters stand in the stack before transitions apply.
     root.getBoundingClientRect();
     root.dataset.ready = '';
@@ -93,10 +97,11 @@ function useStackedName(
     observer?.observe(name);
     window.addEventListener('resize', measure);
     return () => {
+      remeasureRef.current = () => {};
       observer?.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [rootRef, nameRef, tabRef]);
+  }, [rootRef, nameRef, tabRef, remeasureRef]);
 }
 
 type Conversation = ReturnType<typeof useAgentConversation>;
@@ -109,18 +114,24 @@ type NotchProps = {
 
 /**
  * The notch itself: a black body welded to the right edge of the screen that spells Dosp down its
- * middle, and a tab over it that opens it. Open, the same black unfolds into the chat window and
- * the letters fly into its header; the shape, the flares at its ends and the letters move on one
- * spring (globals.css). The field takes the focus as it opens, and the tab gets it back as it shuts.
+ * middle, and a tab over it that opens it or, dragged, slides it up and down the edge. Open, the
+ * same black unfolds into the chat window, as near the notch as the screen lets it, and the letters
+ * fly into its header; the shape, the flares at its ends and the letters move on one spring
+ * (globals.css). The field takes the focus as it opens, and the tab gets it back as it shuts.
  */
 function Notch({ pathname, replies, conversation }: NotchProps) {
   const [open, setOpen] = useState(false);
   const windowId = useId();
+  const hintId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLSpanElement>(null);
   const nameRef = useRef<HTMLSpanElement>(null);
   const tabRef = useRef<HTMLButtonElement>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
-  useStackedName(rootRef, nameRef, tabRef);
+  const remeasureRef = useRef<() => void>(() => {});
+  // First, so the notch stands where it was left before the name is measured against it.
+  const drag = useNotchDrag({ rootRef, trackRef, remeasureRef });
+  useStackedName(rootRef, nameRef, tabRef, remeasureRef);
 
   useEffect(() => {
     if (open) fieldRef.current?.focus({ preventScroll: true });
@@ -129,6 +140,7 @@ function Notch({ pathname, replies, conversation }: NotchProps) {
   // The tab is inert while the window is open, so it takes the focus back once the window has shut.
   function close() {
     setOpen(false);
+    drag.shut();
     requestAnimationFrame(() => tabRef.current?.focus({ preventScroll: true }));
   }
 
@@ -137,6 +149,7 @@ function Notch({ pathname, replies, conversation }: NotchProps) {
 
   return (
     <div ref={rootRef} className="dosp-notch" data-open={open ? '' : undefined}>
+      <span ref={trackRef} aria-hidden="true" className="dosp-notch__track" />
       <span aria-hidden="true" className="dosp-notch__flare" data-end="top" />
       <span aria-hidden="true" className="dosp-notch__flare" data-end="bottom" />
       <div className="dosp-notch__body">
@@ -155,12 +168,19 @@ function Notch({ pathname, replies, conversation }: NotchProps) {
           ref={tabRef}
           type="button"
           aria-label="Abrir el chat con Dosp"
+          aria-describedby={hintId}
           aria-expanded={open}
           aria-controls={windowId}
           inert={open}
-          onClick={() => setOpen(true)}
+          {...drag.tabProps}
+          onClick={() => {
+            if (drag.claimClick()) setOpen(true);
+          }}
           className="dosp-notch__tab"
         />
+        <span id={hintId} hidden>
+          Arrástralo, o usa las flechas arriba y abajo, para moverlo por la orilla.
+        </span>
       </div>
     </div>
   );

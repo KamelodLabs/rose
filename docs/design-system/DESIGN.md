@@ -397,15 +397,19 @@ On every web page but the home, which is the conversation itself, Dosp waits in 
 right edge of the screen (`features/assistant/components/dosp-notch.tsx`), after the side notch of
 Codenotch (MIT). It is a body of pure black welded to the edge, 36 x 104px, with 16px corners on
 the inside and its ends flaring back into the edge through 12px inverse corners, so it reads as
-part of the screen rather than a panel laid on it. It stands at the middle of the edge; on small
-screens, at the middle of the room between the top bar and the tab bar. Shut, it spells Dosp down
+part of the screen rather than a panel laid on it. It starts at the middle of the edge (on small
+screens, the middle of the room between the top bar and the tab bar), and a drag slides it up and
+down between the bars, following the pointer at once; it stays where it is let go, on every page and
+on the next visit, and the arrow keys move it too. A press that travels less than 4px is still a
+click, and the click that ends a drag does not open it. Shut, it spells Dosp down
 its middle in 16px Space Grotesk, with even gaps between the inks: D, the orb for the o, s, p.
 The o is Dosp itself, 17px in Glacial like the home's orb and still, like an icon: a `listening`
 frame that faces the user, and the pose of each step while it works. It keeps its 17px in the
 header too, a little larger than the letters, so Dosp shows in its own name. Down the notch the s
 stands at 1.26 times its lowercase height, still under the D, by the owner's call: a little
 smaller than its neighbours, it gives the name its edge. The page shows no scrollbar, so the notch meets the screen's own edge. Under the pointer or
-a keyboard it swells 6px. Pressed, the same black unfolds into a chat window: 400px wide (the
+a keyboard, and while dragged, it swells 6px. Pressed, the same black unfolds into a chat window
+as near the notch as it fits: 400px wide (the
 screen less 16px on small screens), up to 600px tall and clear of the bars, with 24px inner
 corners, still welded to the edge and flared at its ends. The letters fly into the window's header,
 40ms apart, where Dosp's name stands next to the module in view; the module's name, the
@@ -413,6 +417,7 @@ conversation and a one-line field come in after the black has started to open (f
 apart). The window holds its own conversation: the module's prepared questions first, the same
 thinking stage and replies as the home, and the field takes the focus. Escape or its close button
 folds it; the parts leave first, the letters fly back together and the tab gets the focus back.
+No drag starts until the fold has finished, so it is never cut short.
 
 The body is one black panel clipped to the notch or to the window, so the shape itself moves, and
 the flares ride its ends on the same curve. It unfolds on a spring that overshoots by 4% and

@@ -917,9 +917,10 @@
  * Dosp's notch, see features/assistant/components/dosp-notch.tsx. On every page but the home, a body
  * of pure black welded to the right edge of the screen, its ends flaring back into the edge (inverse
  * corners), so it reads as part of the screen rather than a panel laid on it. Shut, it spells Dosp
- * down its middle, the orb for the o, and swells a little under the pointer. Open, the same black
- * unfolds into the chat window and the letters fly into its header one after another. The body is
- * one black panel clipped to the notch or to the window (`clip-path`), so the shape itself is what
+ * down its middle, the orb for the o, swells a little under the pointer and can be dragged up and
+ * down the edge, where it stays. Open, the same black unfolds into the chat window, as near the
+ * notch as it fits, and the letters fly into its header one after another. The body is one black
+ * panel clipped to the notch or to the window (`clip-path`), so the shape itself is what
  * moves, and the flares ride its ends on the same curve. It unfolds on a spring that overshoots a
  * little and settles, so the black moves like a liquid (response 0.62 s, damping 0.72, sampled as
  * `linear()`), and folds on a firmer one (0.42 s, 0.92); the window's parts come in once the black
@@ -1029,16 +1030,31 @@
     --notch-fold-time: 500ms;
     --curve: var(--notch-fold);
     --time: var(--notch-fold-time);
-    /* The shut notch, the window, the flares and the notch's middle along the edge. */
+    /* The shut notch, the window and the flares. */
     --flare: 12px;
     --rest-depth: 36px;
     --rest-length: 104px;
     --rest-radius: 16px;
     --window-depth: min(25rem, 100vw - 1rem);
-    /* Centred on the middle, it keeps clear of the top bar (4rem) above it and as much below. */
-    --window-length: min(37.5rem, 100dvh - 2 * (4rem + var(--flare) + 0.75rem));
+    /* Room kept clear at the ends of the edge: the top bar (4rem) above, and as much below. */
+    --top-clear: calc(4rem + var(--flare) + 0.75rem);
+    --bottom-clear: var(--top-clear);
+    --window-length: min(37.5rem, 100dvh - var(--top-clear) - var(--bottom-clear));
     --window-radius: 24px;
-    --mid: 50dvh;
+    /*
+     * Middles along the edge. The shut notch's stands at `--notch-at` along its way between the
+     * clear ends (0 the top, 1 the bottom, the middle until it is dragged; use-notch-drag.ts); the
+     * window's, as near it as the window fits. `--mid` is the one the black takes.
+     */
+    --rest-min: calc(var(--top-clear) + var(--rest-length) / 2);
+    --rest-max: calc(100dvh - var(--bottom-clear) - var(--rest-length) / 2);
+    --rest-mid: calc(var(--rest-min) + var(--notch-at, 0.5) * (var(--rest-max) - var(--rest-min)));
+    --open-mid: clamp(
+      var(--top-clear) + var(--window-length) / 2,
+      var(--rest-mid),
+      100dvh - var(--bottom-clear) - var(--window-length) / 2
+    );
+    --mid: var(--rest-mid);
     --swell: 0px;
     --depth: calc(var(--rest-depth) + var(--swell));
     --length: var(--rest-length);
@@ -1055,13 +1071,12 @@
     opacity: 0;
   }
 
-  /* On small screens it stands between the top bar (4rem) and the tab bar (4.3125rem, safe area). */
+  /* On small screens it keeps between the top bar (4rem) and the tab bar (4.3125rem, safe area). */
   @media (width < 64rem) {
     .dosp-notch {
-      --mid: calc((100dvh + 4rem - 4.3125rem - env(safe-area-inset-bottom)) / 2);
-      --window-length: calc(
-        100dvh - 8.3125rem - env(safe-area-inset-bottom) - 2 * (var(--flare) + 0.5rem)
-      );
+      --top-clear: calc(4rem + var(--flare) + 0.5rem);
+      --bottom-clear: calc(4.3125rem + env(safe-area-inset-bottom) + var(--flare) + 0.5rem);
+      --window-length: calc(100dvh - var(--top-clear) - var(--bottom-clear));
     }
   }
 
@@ -1083,6 +1098,7 @@
   }
 
   .dosp-notch[data-open] {
+    --mid: var(--open-mid);
     --depth: var(--window-depth);
     --length: var(--window-length);
     --radius: var(--window-radius);
@@ -1139,16 +1155,27 @@
     transition: transform var(--time) var(--curve);
   }
 
-  /* The shut notch's hit area, over the stacked name. */
+  /* The shut notch's hit area, over the stacked name; a drag on it moves the notch, not the page. */
   .dosp-notch__tab {
     position: absolute;
-    top: calc(var(--mid) - var(--rest-length) / 2);
+    top: calc(var(--rest-mid) - var(--rest-length) / 2);
     right: 0;
     width: var(--rest-depth);
     height: var(--rest-length);
     border-radius: var(--rest-radius) 0 0 var(--rest-radius);
     cursor: pointer;
     pointer-events: auto;
+    touch-action: none;
+  }
+
+  /* The way the shut notch's middle travels, measured as a drag begins; never seen. */
+  .dosp-notch__track {
+    position: absolute;
+    top: var(--rest-min);
+    right: 0;
+    width: 0;
+    height: max(0px, var(--rest-max) - var(--rest-min));
+    visibility: hidden;
   }
 
   .dosp-notch[data-open] .dosp-notch__tab {
@@ -1203,9 +1230,28 @@
     transition-delay: calc(var(--i) * 40ms);
   }
 
+  /* Dragged, it follows the pointer at once, swollen as under the pointer, until it is let go. */
+  .dosp-notch[data-dragging] {
+    --swell: 6px;
+  }
+
+  .dosp-notch[data-dragging] .dosp-notch__body,
+  .dosp-notch[data-dragging] .dosp-notch__flare,
+  .dosp-notch[data-dragging] .dosp-notch__glyph {
+    transition: none;
+  }
+
+  .dosp-notch[data-dragging] .dosp-notch__tab {
+    cursor: grabbing;
+  }
+
+  /*
+   * Always where it opens, shut or not, so each letter's way from its slot to the stack, measured
+   * while shut, still holds as it flies there and back.
+   */
   .dosp-notch__window {
     position: absolute;
-    top: calc(var(--mid) - var(--window-length) / 2);
+    top: calc(var(--open-mid) - var(--window-length) / 2);
     right: 0;
     display: flex;
     width: var(--window-depth);
