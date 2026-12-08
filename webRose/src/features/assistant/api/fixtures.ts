@@ -57,7 +57,7 @@ export const briefingFixture: Briefing = {
       id: 'in-03',
       title: 'Evidencia incompleta en colado N-04',
       body: 'La bitácora tiene 4 de 9 tomas geolocalizadas. Falta el cierre de turno.',
-      signal: 'Drive, evidencia de campo',
+      signal: 'Evidencia de campo',
     },
   ],
   logEntries: [
@@ -120,7 +120,7 @@ export const briefingFixture: Briefing = {
     'Bitácora, 14 entradas',
     'Reportes de campo, 22 archivos',
     'Programa, revisión 18',
-    'Drive, evidencia de campo',
+    'Evidencia de campo',
   ],
   promptSuggestions: agentReplies.map((reply) => reply.prompt),
   agentReplies,

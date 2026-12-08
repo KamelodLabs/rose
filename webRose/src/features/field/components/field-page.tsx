@@ -85,7 +85,7 @@ export function FieldPage({ tasks }: FieldPageProps) {
         }
         actions={
           <>
-            <ButtonLink href="/drive" variant="secondary" icon="folder">
+            <ButtonLink href="/evidencia" variant="secondary" icon="folder">
               Ver evidencia
             </ButtonLink>
             <DemoAction

@@ -453,8 +453,9 @@ composer with its tools and its grain (4.4), and prepared questions as short chi
 prompt; on small screens they stay on one line that scrolls sideways), over the grain horizon along
 the foot of the screen (4.7). Once the conversation starts, the chips left follow the last reply. Indicator cards and alert lists stay on their own pages. Every other page has Dosp's notch on
 its right edge, which opens into a chat window (4.8). The
-navigation lists `/`, `/resumen` (the dashboard grid), `/programa`, `/campo`, `/drive` and
-`/alertas`; `/asistente` is reached from the conversation. Mobile is the field surface. It uses five
+navigation lists `/`, `/programa`, `/campo`, `/evidencia` and `/alertas`; `/resumen` (the dashboard
+grid) is reached from Dosp's opening reading, because the summary is Dosp's, and `/asistente` from
+the conversation. Mobile is the field surface. It uses five
 tabs (Inicio, Programa, Campo, Drive, Asistente) and prioritizes offline and sync status, large
 targets and short scan paths. Web and mobile share tokens and product language, not UI components.
 This follows the no-cross-platform-UI rule in [the modularization
