@@ -2,7 +2,12 @@ import { Badge } from '@/shared/ui/badge';
 import { Card } from '@/shared/ui/card';
 import { DemoAction } from '@/shared/ui/demo-action';
 import type { ImportAction } from '../model/import-state';
-import { isCritical, programEndDay, type ProgramRevision } from '../model/program';
+import {
+  isCritical,
+  programEndDay,
+  type ProgramRevision,
+  type ProgramView,
+} from '../model/program';
 import { formatStamp } from '../model/program-format';
 import { ProgramGantt } from './program-gantt';
 import { ProgramImport } from './program-import';
@@ -77,19 +82,26 @@ function Legend({ revision }: { revision: ProgramRevision }) {
 }
 
 type ProgramCardProps = {
-  revision: ProgramRevision | null;
+  /** The obra's programs and the latest revision of the one in view. */
+  view: ProgramView;
   action: ImportAction;
   /** Today's date (ISO), for the "Hoy" line once the program has a start date. */
   today: string;
 };
 
-/** The project's master schedule from its latest uploaded revision, with the upload itself. */
-export function ProgramCard({ revision, action, today }: ProgramCardProps) {
+/**
+ * One of the obra's programs, from its latest uploaded revision, with the picker between them and
+ * the upload. The upload starts afresh for each program in view.
+ */
+export function ProgramCard({ view, action, today }: ProgramCardProps) {
+  const { revision } = view;
   return (
     <Card className="overflow-hidden" aria-labelledby="programa-maestro-title">
       <ProgramImport
+        key={view.currentId ?? 'none'}
         action={action}
-        hasProgram={revision !== null}
+        programs={view.programs}
+        currentId={view.currentId}
         heading={<Heading revision={revision} />}
         tools={
           revision ? (

@@ -85,7 +85,7 @@ src/app/<route>/page.tsx      async Server Component: await feature api, pass da
   (gitignored; `pnpm guard` blocks it) with Node's built-in `node:sqlite`, so no package is involved.
   `DUSPINE_DB_PATH` overrides the file (`:memory:` included); a read-only app directory, as in the
   image, falls back to the system temp folder. Each feature creates its own tables from its `api/`
-  (the Programa: `schedule_program_*`). Reads call `await io()` from `next/cache` before the
+  (the Programa: `schedule_program*`). Reads call `await io()` from `next/cache` before the
   synchronous query, so they stay out of the prerendered shell, and the route wraps them in
   `<Suspense>`. Delete the file to start over.
 - **Uploads.** The Programa's Excel goes through a Server Action (`submitProgramFile`) that first returns

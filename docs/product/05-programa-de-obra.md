@@ -6,13 +6,20 @@ webRose guarda cada programa en un SQLite local. Estado: 2026-12-07.
 
 ## Cómo funciona hoy
 
-1. En `/programa` alguien sube el `.xlsx` (hasta 8 MB) o lo arrastra a la tarjeta.
-2. El servidor de webRose lo lee y responde con una vista previa: actividades, días, periodos, costo
+1. Por [DEC-020](./01-decisiones.md) una obra puede tener varios programas, cada uno con sus
+   revisiones. En `/programa`, el programa en vista abre un menú con los de la obra activa (nombre y
+   última revisión) y, al pie, "Nuevo programa". La dirección lo dice (`/programa?programa=<id>`);
+   sin ella se ve el primero de la obra.
+2. Alguien sube el `.xlsx` (hasta 8 MB) o lo arrastra a la tarjeta.
+3. El servidor de webRose lo lee y responde con una vista previa: actividades, días, periodos, costo
    total, avisos por celda, los colores que leyó como ejecución y holgura, y si las sumas por periodo
    cuadran con las de la hoja.
-3. Quien sube revisa, pone la fecha de inicio si la sabe y guarda. Cada archivo guardado es una
-   revisión nueva (1, 2, 3…) con el archivo original y su SHA-256.
-4. La página dibuja la última revisión: Gantt, curva S programada y la misma información en tablas.
+4. Quien sube revisa, pone la fecha de inicio si la sabe y guarda. Se guarda como revisión nueva del
+   programa en vista (1, 2, 3… por programa), con el archivo original y su SHA-256. Si empezó con
+   "Nuevo programa", o la obra aún no tiene ninguno, se guarda como programa nuevo: el nombre propone
+   el del archivo, admite hasta 80 caracteres y no se repite dentro de la obra, sin importar mayúsculas.
+5. La página dibuja la última revisión del programa en vista: Gantt, curva S programada y la misma
+   información en tablas.
 
 El Gantt nunca recibe el Excel: recibe el programa normalizado de abajo. Por eso el mismo componente
 servirá cuando el programa venga de la API, de una plantilla Duspine, de MS Project o de Dosp.
@@ -71,11 +78,16 @@ entre el importe total. Si falta algún importe, se pondera por duración.
 ## Para la API
 
 Tablas temporales en SQLite (`webRose/src/features/schedule/api/program-repository.ts`):
-`schedule_program_revisions` (obra, número de revisión, archivo original, SHA-256, calendario, avisos y
-comprobación) y `schedule_program_activities` (una fila por actividad, en orden). Son una propuesta
-para el esquema de Postgres, no una decisión: el responsable de la API decide nombres y endpoints.
-Cuando exista el endpoint, solo cambian `getProgram` y `submitProgramFile` del feature `schedule`.
 
-Pendiente por [DEC-020](./01-decisiones.md): una obra puede tener varios programas independientes, cada
-uno con sus revisiones. Hoy el front guarda uno solo por obra, así que el esquema necesitará una tabla
-de programas entre la obra y sus revisiones.
+| Tabla                         | Qué guarda                                                                                           |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `schedule_programs`           | Los programas de cada obra: obra, nombre (único dentro de la obra) y fecha de alta                   |
+| `schedule_program_revisions`  | Las revisiones de cada programa: número, archivo original, SHA-256, calendario, avisos, comprobación |
+| `schedule_program_activities` | Una fila por actividad de cada revisión, en orden                                                    |
+
+Una base guardada antes de DEC-020 (un solo programa por obra) se actualiza sola al abrirla: las
+revisiones de cada obra quedan, con sus números, en un programa llamado «Programa general».
+
+Son una propuesta para el esquema de Postgres, no una decisión: el responsable de la API decide nombres
+y endpoints. Cuando exista el endpoint, solo cambian `getProgramView` y `submitProgramFile` del
+feature `schedule`.

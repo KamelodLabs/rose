@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildXlsx, STYLES, THEME, worksheet } from '@/shared/lib/__tests__/xlsx-fixture';
 import { readPaintedBars } from '../lib/painted-bars';
 import { previewOf, readProgramFile } from '../lib/program-import';
+import { PROGRAM_NAME_MAX, saveTargetOf, suggestedProgramName } from '../model/import-state';
 import { GREEN, paintedSheet, PURPLE, sampleProgram } from './program-fixture';
 
 function read(options?: Parameters<typeof paintedSheet>[0]) {
@@ -107,5 +108,49 @@ describe('readProgramFile', () => {
       ok: false,
       message: 'Encontramos el calendario, pero ninguna actividad tiene su barra pintada.',
     });
+  });
+});
+
+describe('saveTargetOf', () => {
+  function form(fields: Record<string, string>): FormData {
+    const data = new FormData();
+    for (const [key, value] of Object.entries(fields)) data.set(key, value);
+    return data;
+  }
+
+  it('saves a new revision of the program the form names', () => {
+    expect(saveTargetOf(form({ programId: '12', programName: 'Otro' }))).toEqual({
+      kind: 'revision',
+      programId: '12',
+    });
+    expect(saveTargetOf(form({ programId: '1; DROP TABLE x' }))).toBe(
+      'No reconocemos el programa.',
+    );
+  });
+
+  it('otherwise makes a new program, its name tidied', () => {
+    expect(saveTargetOf(form({ programId: '', programName: '  Torre   B \n acabados ' }))).toEqual({
+      kind: 'program',
+      name: 'Torre B acabados',
+    });
+    expect(saveTargetOf(form({ programName: '   ' }))).toBe('Ponle nombre al programa.');
+    expect(saveTargetOf(new FormData())).toBe('Ponle nombre al programa.');
+    const longest = 'x'.repeat(PROGRAM_NAME_MAX);
+    expect(saveTargetOf(form({ programName: longest }))).toEqual({
+      kind: 'program',
+      name: longest,
+    });
+    expect(saveTargetOf(form({ programName: `${longest}x` }))).toBe(
+      'El nombre del programa admite hasta 80 caracteres.',
+    );
+  });
+});
+
+describe('suggestedProgramName', () => {
+  it('names a new program after its file', () => {
+    expect(suggestedProgramName('PROGRAMA DE OBRA.xlsx')).toBe('PROGRAMA DE OBRA');
+    expect(suggestedProgramName('torre.b.v2.xlsx')).toBe('torre.b.v2');
+    expect(suggestedProgramName(' acabados .xlsx')).toBe('acabados');
+    expect(suggestedProgramName(`${'a'.repeat(90)}.xlsx`)).toHaveLength(PROGRAM_NAME_MAX);
   });
 });

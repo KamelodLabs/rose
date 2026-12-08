@@ -69,6 +69,26 @@ export type ProgramRevision = {
   program: WorkProgram;
 };
 
+/**
+ * One of the obra's programs (DEC-020): it has its own name and revisions, independent of the
+ * others, such as a general program and one for the installations.
+ */
+export type ProgramSummary = {
+  id: string;
+  name: string;
+  /** Its latest revision's number and when that was uploaded. */
+  revision: number;
+  importedAt: string;
+};
+
+/** What the Programa page shows: the obra's programs and the latest revision of the one in view. */
+export type ProgramView = {
+  programs: ProgramSummary[];
+  /** The program in view; `null` while the obra has none. */
+  currentId: string | null;
+  revision: ProgramRevision | null;
+};
+
 export type CurveStep = {
   period: ProgramPeriod;
   /** Programmed progress of the whole program at the end of the period, 0 to 100. */

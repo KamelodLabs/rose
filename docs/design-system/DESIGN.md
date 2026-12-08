@@ -446,7 +446,10 @@ page is a 64px row of controls with no bar: no background, border or blur, and i
 the page, so the content gets the screen. It holds the project switcher (the project's name over a
 native select) followed by the module's name (`Torre Alba Norte / Programa`), so module pages open
 straight on their content: they keep their
-`h1` for assistive technology and show at most one compact row with their status and actions. On
+`h1` for assistive technology and show at most one compact row with their status and actions. On the
+Programa that row starts with the program in view (the Gantt glyph, its name and a chevron), which
+opens the project's programs, each with its latest revision and the one in view with its glyph in
+Glacial, and "Nuevo programa" at the foot; switching never lives in a header menu. On
 the dark ground, cards are graphite one step over the ground with the rail's rim of light (`.panel`),
 so they stand above the page. The row also holds the demo-mode badge (the
 shell's only demo notice) and the open alerts (a bell with a danger dot whose menu drops below; on
