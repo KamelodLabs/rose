@@ -22,6 +22,7 @@ se agrega una nueva que la reemplaza y la anterior se marca como reemplazada; ni
 | DEC-013 | IA                | Transcripción y otras tareas con modelos especializados (Grok, GPT). Se acepta enviar datos a varios proveedores externos                                        | Encargado, 2026-12-03       |
 | DEC-014 | Equipo            | La API se desarrolla en este repo, en `apiRose` (Go), a cargo de otro integrante del equipo                                                                      | Equipo de front, 2026-12-03 |
 | DEC-015 | Diseño            | El diseño actual de web y móvil, con el inicio de Dosp, está aprobado. Las referencias visuales de la Etapa 01 (§11.1) sirven para patrones de uso, no de estilo | Equipo de front, 2026-12-01 |
+| DEC-016 | Navegación web    | Resumen sale del menú: el resumen de la obra lo da Dosp. Drive se llama Evidencia (`/evidencia`)                                                                 | Equipo de front, 2026-12-07 |
 
 ## Cómo se leen juntas
 

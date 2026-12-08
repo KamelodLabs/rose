@@ -38,15 +38,15 @@ fases.
 Las pantallas ya existen con datos de demostración (`fromFixture`). Cada una se conecta a la API en su
 fase; hasta entonces sigue como está.
 
-| Pantalla         | Ruta web    | Se conecta en                                |
-| ---------------- | ----------- | -------------------------------------------- |
-| Selector de obra | (shell)     | Fase 0                                       |
-| Dosp (inicio)    | `/`         | Fase 1: resumen de lo reportado (ver Q-04)   |
-| Resumen          | `/resumen`  | Fase 1 para el avance; fase 3 para el dinero |
-| Campo            | `/campo`    | Fase 1                                       |
-| Alertas          | `/alertas`  | Fase 1, como anuncios                        |
-| Drive            | `/drive`    | Fase 1 para evidencias; fase 2 para planos   |
-| Programa         | `/programa` | Fases 2 y 3                                  |
+| Pantalla            | Ruta web     | Se conecta en                                |
+| ------------------- | ------------ | -------------------------------------------- |
+| Selector de obra    | (shell)      | Fase 0                                       |
+| Dosp (inicio)       | `/`          | Fase 1: resumen de lo reportado (ver Q-04)   |
+| Resumen, desde Dosp | `/resumen`   | Fase 1 para el avance; fase 3 para el dinero |
+| Campo               | `/campo`     | Fase 1                                       |
+| Alertas             | `/alertas`   | Fase 1, como anuncios                        |
+| Evidencia           | `/evidencia` | Fase 1 para evidencias; fase 2 para planos   |
+| Programa            | `/programa`  | Fases 2 y 3                                  |
 
 Hoy el modelo de alertas del front (`webRose/src/features/alerts/model/alert.ts`) trata cada alerta
 como incidencia con estado. Al conectarlo se separa en dos: anuncio (de gerencia a campo, con

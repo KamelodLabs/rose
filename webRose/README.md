@@ -36,13 +36,13 @@ example without Go installed). For front-end-only work, use the commands above.
 | `/resumen`   | Resumen   | `src/features/overview`  |
 | `/programa`  | Programa  | `src/features/schedule`  |
 | `/campo`     | Campo     | `src/features/field`     |
-| `/drive`     | Drive     | `src/features/drive`     |
+| `/evidencia` | Evidencia | `src/features/drive`     |
 | `/alertas`   | Alertas   | `src/features/alerts`    |
 | `/asistente` | Asistente | `src/features/assistant` |
 
 `/` is the assistant conversation (orb, opening reading, prepared replies). Its top bar floats
-without a bar, so the project switcher and the open alerts stay at the top. `/asistente` is linked from it
-and is not in the main navigation.
+without a bar, so the project switcher and the open alerts stay at the top. `/resumen` and `/asistente` are linked
+from it and are not in the main navigation.
 
 ## Where to change things
 

@@ -136,7 +136,7 @@ function ActivitySection({ activity }: { activity: ActivityItem[] }) {
           <h2 id="actividad-title" className="text-base font-semibold text-ink">
             Actividad reciente
           </h2>
-          <p className="mt-1 text-xs text-muted">Movimientos del drive local.</p>
+          <p className="mt-1 text-xs text-muted">Movimientos locales de demostración.</p>
         </div>
         <Icon name="clock" size={16} className="text-muted" />
       </div>
@@ -174,7 +174,7 @@ export function DrivePage({ projectName, drive }: DrivePageProps) {
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       <PageHeader
-        title="Drive de obra"
+        title="Evidencia de obra"
         description={`Planos contractuales, evidencia de campo y actas de ${projectName}. Permisos y actividad locales de demostración.`}
         meta={
           <span className="inline-flex items-center gap-1.5">

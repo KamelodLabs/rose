@@ -59,7 +59,7 @@ const handcrafted = {
       <path d="M9 21.25h6" data-m="squash" />
     </>
   ),
-  /** Drive: a folder whose front lip drops open. */
+  /** Evidencia: a folder whose front lip drops open. */
   folder: (
     <>
       <path d="M3.75 17.25V6.75a2 2 0 0 1 2-2h3.6a1.5 1.5 0 0 1 1.2.6l1.35 1.8h6.35a2 2 0 0 1 2 2v8.1a2 2 0 0 1-2 2H5.75a2 2 0 0 1-2-2z" />

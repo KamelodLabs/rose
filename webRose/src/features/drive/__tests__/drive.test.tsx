@@ -7,6 +7,7 @@ describe('DrivePage', () => {
     const drive = await getDriveIndex();
     render(<DrivePage projectName="Obra de prueba" drive={drive} />);
 
+    expect(screen.getByRole('heading', { level: 1, name: 'Evidencia de obra' })).toBeDefined();
     expect(screen.getByText('Planos, evidencia y actas de Obra de prueba.')).toBeDefined();
     expect(screen.getByText(`${drive.folders.length} carpetas`)).toBeDefined();
     expect(screen.getByText(`${drive.documents.length} archivos`)).toBeDefined();

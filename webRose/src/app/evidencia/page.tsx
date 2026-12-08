@@ -3,10 +3,10 @@ import { DrivePage, getDriveIndex } from '@/features/drive';
 import { getActiveProject } from '@/features/projects';
 
 export const metadata: Metadata = {
-  title: 'Drive',
+  title: 'Evidencia',
 };
 
-export default async function DriveRoutePage() {
+export default async function EvidenciaPage() {
   const [project, drive] = await Promise.all([getActiveProject(), getDriveIndex()]);
   return <DrivePage projectName={project.name} drive={drive} />;
 }

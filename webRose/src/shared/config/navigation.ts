@@ -9,9 +9,8 @@ export type NavigationItem = {
 
 export const primaryNavigation: NavigationItem[] = [
   { href: '/', label: 'Dosp', icon: 'agent' },
-  { href: '/resumen', label: 'Resumen', icon: 'summary' },
   { href: '/programa', label: 'Programa', icon: 'gantt' },
   { href: '/campo', label: 'Campo', icon: 'site' },
-  { href: '/drive', label: 'Drive', icon: 'folder' },
+  { href: '/evidencia', label: 'Evidencia', icon: 'folder' },
   { href: '/alertas', label: 'Alertas', icon: 'bell' },
 ];
