@@ -2,7 +2,6 @@ import type { BadgeTone } from '@/shared/ui/badge';
 import type { CurvePoint } from '@/shared/ui/s-curve-chart';
 
 type CriticalStatus = 'Crítico' | 'En riesgo' | 'En curso';
-type MilestoneStatus = 'Completado' | 'En curso' | 'En riesgo' | 'Pendiente';
 type VarianceTone = 'positive' | 'negative';
 
 export type CriticalPathItem = {
@@ -12,15 +11,6 @@ export type CriticalPathItem = {
   window: string;
   impact: string;
   status: CriticalStatus;
-};
-
-export type Milestone = {
-  id: string;
-  name: string;
-  window: string;
-  progress: number;
-  status: MilestoneStatus;
-  float: string;
 };
 
 export type CostRow = {
@@ -46,11 +36,10 @@ export type CuringWindow = {
   detail: string;
 };
 
-/** Everything the schedule view needs for the active project. */
+/** Demo data around the program: dashboard curve and critical path, curing, costs and materials. */
 export type Schedule = {
   curve: CurvePoint[];
   curing: CuringWindow;
-  milestones: Milestone[];
   criticalPath: CriticalPathItem[];
   costs: CostRow[];
   materials: MaterialRow[];
@@ -60,13 +49,6 @@ export const criticalTone: Record<CriticalStatus, BadgeTone> = {
   Crítico: 'danger',
   'En riesgo': 'warning',
   'En curso': 'primary',
-};
-
-export const milestoneTone: Record<MilestoneStatus, BadgeTone> = {
-  Completado: 'success',
-  'En curso': 'primary',
-  'En riesgo': 'danger',
-  Pendiente: 'neutral',
 };
 
 export function varianceClass(tone: VarianceTone): string {

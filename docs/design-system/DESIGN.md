@@ -23,8 +23,10 @@ groups:
 
 Backend behavior is out of scope. Every project, task, document, alert and assistant insight in the
 product is local demo data: web keeps it in each feature's `api/fixtures.ts`
-(`webRose/src/features/<feature>/api`) and mobile in `mobileRose/src/shared/fixtures`. No API, persistence, upload, notification delivery, transcription
-or AI generation is claimed. Actions that need a backend are marked as demo actions in the UI. The
+(`webRose/src/features/<feature>/api`) and mobile in `mobileRose/src/shared/fixtures`. The one
+exception is the web Programa's master schedule: it is read from the uploaded Excel and kept in a
+local SQLite file until apiRose has the endpoint ([05-programa-de-obra.md](../product/05-programa-de-obra.md)).
+No API, notification delivery, transcription or AI generation is claimed. Actions that need a backend are marked as demo actions in the UI. The
 home's composer keeps attached files in the page, by name, and dictates with the browser's own
 speech recognition, which Chrome and Edge run on their vendor's service; neither reaches apiRose.
 Open problems, such as the sign of the progress deviation, are listed in
@@ -64,7 +66,10 @@ The [product tokens](../../design-system/duspine/tokens.yaml) record the complet
 | Danger text / background                | `#BA1A1A` / `#FCE8E6` | `#FFB4AB` / `#410E0B` |
 | Physical / financial series             | `#9F001E` / `#1F4B61` | `#FFB3BA` / `#9CC6E0` |
 
-Charts use local aliases to KDL Racing and Glacial tones, not action or feedback roles. Series
+Charts use local aliases to KDL Racing and Glacial tones, not action or feedback roles. The Programa's
+Gantt paints bars in Glacial (`chart-financial`), solid on the critical path and at 45 % elsewhere,
+with float as a 2px steel line (`control-line`) to the last day the activity may finish; the
+programmed S-curve under it shares its time axis, and both read as tables too. Series
 retain labels plus solid/dashed lines on web and fixed left/right positions in the mobile chart.
 The grain details (4.7) paint with KDL's three anchors: Polar as the text colour (so Carbon on the
 light canvas), Glacial as `chart-financial`, and Racing as the anchor itself, `#E4002B`

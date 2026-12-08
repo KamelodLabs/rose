@@ -34,7 +34,7 @@ pnpm exec turbo run build --filter=@rose/webRose
 | `src/shared/`         | reusable app code: `ui`, `lib`, `hooks`, `types`, `config`                                                        |
 | `src/__tests__/`      | app-level Vitest tests                                                                                            |
 | `public/`             | static assets                                                                                                     |
-| `next.config.ts`      | standalone output, cache components, Tailwind                                                                     |
+| `next.config.ts`      | standalone output, cache components, Tailwind, 8 MB Server Action bodies                                          |
 | `vitest.config.mts`   | jsdom, `@` alias, test include, `vitest.setup.ts` cleanup                                                         |
 | `tsconfig.json`       | extends `../tsconfig.base.json`                                                                                   |
 
@@ -56,8 +56,9 @@ Full standard: [09-modularization.md](./09-modularization.md). Run `pnpm modular
 
 ## Data flow
 
-Every feature reads its data through its own `api/` module. Today those functions resolve typed demo
-fixtures; when apiRose exposes an endpoint, only the `api/` function changes.
+Every feature reads its data through its own `api/` module. Most of those functions resolve typed
+demo fixtures; the Programa reads a local SQLite database (below). When apiRose exposes an endpoint,
+only the `api/` function changes.
 
 ```text
 src/app/<route>/page.tsx      async Server Component: await feature api, pass data as props
@@ -80,6 +81,15 @@ src/app/<route>/page.tsx      async Server Component: await feature api, pass da
 - **Streaming and errors.** `src/app/loading.tsx` is the route skeleton and `src/app/error.tsx` the
   route error boundary (`retry()`, Next 16). Layout data that may be slow is wrapped in `<Suspense>`
   so the shell renders immediately; this matters once `cacheComponents` meets real I/O.
+- **Local SQLite (temporary, DEC-018).** `shared/lib/database.ts` opens `webRose/.data/duspine.sqlite`
+  (gitignored; `pnpm guard` blocks it) with Node's built-in `node:sqlite`, so no package is involved.
+  `DUSPINE_DB_PATH` overrides the file (`:memory:` included); a read-only app directory, as in the
+  image, falls back to the system temp folder. Each feature creates its own tables from its `api/`
+  (the Programa: `schedule_program_*`). Reads call `await io()` from `next/cache` before the
+  synchronous query, so they stay out of the prerendered shell, and the route wraps them in
+  `<Suspense>`. Delete the file to start over.
+- **Uploads.** The Programa's Excel goes through a Server Action (`submitProgramFile`) that first returns
+  a preview and saves only on confirmation; `next.config.ts` raises Server Action bodies to 8 MB.
 - The active project is `getActiveProject()` from `@/features/projects`; routes stay flat (`/campo`,
   `/programa`, …) and pass `projectName` to the pages that need it.
 

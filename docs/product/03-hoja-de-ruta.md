@@ -30,6 +30,10 @@ el P0; la fase 1 es el primer piloto que se puede usar en una obra.
 | 3. Control económico     | Estimaciones con tope de lo contratado, anticipo y amortización, curva S (programado, físico, costo ejercido y cobrado), inspecciones de seguridad (NOM-031), tablero de varias obras                                                                               | H-011, H-012, H-022                             |
 | Después                  | Precios unitarios propios, órdenes de cambio, BIM, reconocimiento avanzado de Excel, bitácora contractual, suscripción individual de externos, maquinaria                                                                                                           | H-016, H-018, H-021                             |
 
+Por DEC-017 la importación del programa (barras pintadas) se adelantó a la fase 2 y la lectura de
+ese formato al reconocimiento avanzado de Excel. Las dependencias y la ruta crítica calculada siguen
+en la fase 2.
+
 H-020 (complejidad del software especializado) es transversal: se atiende con el diseño en todas las
 fases.
 
@@ -38,15 +42,15 @@ fases.
 Las pantallas ya existen con datos de demostración (`fromFixture`). Cada una se conecta a la API en su
 fase; hasta entonces sigue como está.
 
-| Pantalla         | Ruta web    | Se conecta en                                |
-| ---------------- | ----------- | -------------------------------------------- |
-| Selector de obra | (shell)     | Fase 0                                       |
-| Dosp (inicio)    | `/`         | Fase 1: resumen de lo reportado (ver Q-04)   |
-| Resumen          | `/resumen`  | Fase 1 para el avance; fase 3 para el dinero |
-| Campo            | `/campo`    | Fase 1                                       |
-| Alertas          | `/alertas`  | Fase 1, como anuncios                        |
-| Drive            | `/drive`    | Fase 1 para evidencias; fase 2 para planos   |
-| Programa         | `/programa` | Fases 2 y 3                                  |
+| Pantalla         | Ruta web    | Se conecta en                                                           |
+| ---------------- | ----------- | ----------------------------------------------------------------------- |
+| Selector de obra | (shell)     | Fase 0                                                                  |
+| Dosp (inicio)    | `/`         | Fase 1: resumen de lo reportado (ver Q-04)                              |
+| Resumen          | `/resumen`  | Fase 1 para el avance; fase 3 para el dinero                            |
+| Campo            | `/campo`    | Fase 1                                                                  |
+| Alertas          | `/alertas`  | Fase 1, como anuncios                                                   |
+| Drive            | `/drive`    | Fase 1 para evidencias; fase 2 para planos                              |
+| Programa         | `/programa` | Ya: Excel → Gantt en SQLite local (DEC-017, DEC-018); fase 2 con la API |
 
 Hoy el modelo de alertas del front (`webRose/src/features/alerts/model/alert.ts`) trata cada alerta
 como incidencia con estado. Al conectarlo se separa en dos: anuncio (de gerencia a campo, con
