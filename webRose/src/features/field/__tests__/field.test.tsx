@@ -16,7 +16,7 @@ describe('filterByEvidence', () => {
 describe('FieldPage', () => {
   it('filters the board by evidence kind', async () => {
     const tasks = await getFieldTasks();
-    render(<FieldPage projectName="Obra de prueba" tasks={tasks} />);
+    render(<FieldPage tasks={tasks} />);
 
     expect(
       screen.getByText(`${tasks.length} tareas visibles · validación de supervisión`),

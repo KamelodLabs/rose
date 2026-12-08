@@ -2,7 +2,7 @@
 
 Esta carpeta reúne qué vamos a construir y por qué. Sale del análisis del PRD original, del documento
 de investigación del equipo ("Etapa 01: Investigación y fundamentos", v1.0) y de las respuestas del
-encargado del proyecto. Estado: 2026-12-03.
+encargado del proyecto. Estado: 2026-12-07.
 
 ## Qué manda sobre qué
 
@@ -20,6 +20,7 @@ encargado del proyecto. Estado: 2026-12-03.
 | [02-dominio.md](./02-dominio.md)                     | Usar los términos correctos y entender roles, cantidades, bitácora, trabajo sin señal y permisos |
 | [03-hoja-de-ruta.md](./03-hoja-de-ruta.md)           | Saber en qué orden se construye y qué entra en el MVP                                            |
 | [04-plataforma-fase-0.md](./04-plataforma-fase-0.md) | Construir la API y conectarla con web y móvil (propuesta pendiente de visto bueno)               |
+| [05-programa-de-obra.md](./05-programa-de-obra.md)   | Saber cómo se lee el Excel del programa y qué recibe el Gantt                                    |
 | [prd-original.md](./prd-original.md)                 | Leer el PRD tal como llegó                                                                       |
 
 ## Quién hace qué

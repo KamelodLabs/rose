@@ -178,7 +178,6 @@ export function AssistantPage({ briefing }: { briefing: Briefing }) {
     <div className="flex flex-col gap-6 lg:gap-8">
       <PageHeader
         title="Asistente de obra"
-        description="Resumen de bitácora, patrones de retraso y borrador ejecutivo. Todo el contenido es estático y local; no hay IA conectada."
         meta={
           <span className="inline-flex items-center gap-1.5">
             <Icon name="chart-line" size={13} />

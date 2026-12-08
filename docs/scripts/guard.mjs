@@ -18,7 +18,7 @@ const baseIndex = process.argv.indexOf('--base');
 const base = resolveBase(baseIndex >= 0 ? process.argv[baseIndex + 1] : 'origin/dev');
 
 const generatedPattern =
-  /(^|\/)(node_modules|\.next|\.expo|\.dev|\.atl|\.turbo|dist|bin|coverage)\/|\.tsbuildinfo$|^mobileRose\/expo-env\.d\.ts$/;
+  /(^|\/)(node_modules|\.next|\.expo|\.dev|\.data|\.atl|\.turbo|dist|bin|coverage)\/|\.tsbuildinfo$|^mobileRose\/expo-env\.d\.ts$/;
 const envPattern = /(^|\/)\.env(\.|$)/;
 const secretPatterns = [
   { name: 'private-key', pattern: /-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/ },

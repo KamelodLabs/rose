@@ -23,8 +23,10 @@ groups:
 
 Backend behavior is out of scope. Every project, task, document, alert and assistant insight in the
 product is local demo data: web keeps it in each feature's `api/fixtures.ts`
-(`webRose/src/features/<feature>/api`) and mobile in `mobileRose/src/shared/fixtures`. No API, persistence, upload, notification delivery, transcription
-or AI generation is claimed. Actions that need a backend are marked as demo actions in the UI. The
+(`webRose/src/features/<feature>/api`) and mobile in `mobileRose/src/shared/fixtures`. The one
+exception is the web Programa's master schedule: it is read from the uploaded Excel and kept in a
+local SQLite file until apiRose has the endpoint ([05-programa-de-obra.md](../product/05-programa-de-obra.md)).
+No API, notification delivery, transcription or AI generation is claimed. Actions that need a backend are marked as demo actions in the UI. The
 home's composer keeps attached files in the page, by name, and dictates with the browser's own
 speech recognition, which Chrome and Edge run on their vendor's service; neither reaches apiRose.
 Open problems, such as the sign of the progress deviation, are listed in
@@ -64,7 +66,14 @@ The [product tokens](../../design-system/duspine/tokens.yaml) record the complet
 | Danger text / background                | `#BA1A1A` / `#FCE8E6` | `#FFB4AB` / `#410E0B` |
 | Physical / financial series             | `#9F001E` / `#1F4B61` | `#FFB3BA` / `#9CC6E0` |
 
-Charts use local aliases to KDL Racing and Glacial tones, not action or feedback roles. Series
+Charts use local aliases to KDL Racing and Glacial tones, not action or feedback roles. Colour
+carries hierarchy: titles and key figures in Polar (the text colour), data in Glacial, and Racing
+only for what is critical. The Programa lays its Gantt out like the Excel it comes from (columns
+ACTIVIDAD, DURACIÓN and COSTO, the programmed percentages over each bar, the S-curve over the bars
+with a 0–100 axis on the right, and SUMAS, PORCENTAJE and PORCENTAJE ACUMULADO under the periods):
+critical activities in Racing (`chart-critical`, `#E4002B` on both canvases, never a status), the
+rest in Glacial, float as a 2px steel line (`control-line`) to the last day the activity may finish,
+and the curve in Polar. Series
 retain labels plus solid/dashed lines on web and fixed left/right positions in the mobile chart.
 The grain details (4.7) paint with KDL's three anchors: Polar as the text colour (so Carbon on the
 light canvas), Glacial as `chart-financial`, and Racing as the anchor itself, `#E4002B`
@@ -102,8 +111,8 @@ metric 56 and data 13. Large headings use tight tracking; labels use slight posi
 - Borders are 1px and use separate decorative and interactive line tokens.
 - Shadows use neutral black with low opacity for elevation.
 - Web layout: maximum width 1440, navigation rail 64 that floats 12 inside the viewport with 20
-  corners and opens to 248 over the content, topbar 64
-  on every page but the home, 32px content gutter at desktop.
+  corners and opens to 248 over the content, a 64px row of top controls with no bar on any page,
+  32px content gutter at desktop.
 - Mobile layout: 16px side padding, 44px minimum target, 64px tab bar plus safe area.
 - Data rows and tables use tabular numbers and aligned decimal columns.
 
@@ -427,20 +436,26 @@ user tabs into it. Under the pointer a label's letters pass from grey into Glaci
 hairline and no hue, not the context tone. Its logo is the name alone, with no mark, over
 grain copies of itself in Glacial and steel grey: the D while the rail is closed, Duspine once it
 opens.
-Its first link, Dosp, is the home; the Alertas link carries the open-alert count. A 64px topbar
-holds the project switcher (the project's name over a native select), the demo-mode badge (the
+Its first link, Dosp, is the home; the Alertas link carries the open-alert count. The top of every
+page is a 64px row of controls with no bar: no background, border or blur, and it scrolls away with
+the page, so the content gets the screen. It holds the project switcher (the project's name over a
+native select) followed by the module's name (`Torre Alba Norte / Programa`), so module pages open
+straight on their content: they keep their
+`h1` for assistive technology and show at most one compact row with their status and actions. On
+the dark ground, cards are graphite one step over the ground with the rail's rim of light (`.panel`),
+so they stand above the page. The row also holds the demo-mode badge (the
 shell's only demo notice) and the open alerts (a bell with a danger dot whose menu drops below; on
 small screens it spans the screen under the bar). There is no search field: on the home the composer
-is the way to ask about the project. The home `/` (Dosp) is a conversation with the assistant, and
-its topbar floats over the canvas without a bar, border or blur, so the controls stay at the top and
-the middle is left to the assistant: orb and halo, greeting, a one-line opening reading whose key
+is the way to ask about the project. The home `/` (Dosp) is a conversation with the assistant: its
+controls stay at the top and the middle is left to the assistant: orb and halo, greeting, a one-line opening reading whose key
 figure is set in bold (`**…**` in the assistant's text) with an inline link to `/resumen`, the
 composer with its tools and its grain (4.4), and prepared questions as short chips with their glyphs under it (each chip asks its full
 prompt; on small screens they stay on one line that scrolls sideways), over the grain horizon along
 the foot of the screen (4.7). Once the conversation starts, the chips left follow the last reply. Indicator cards and alert lists stay on their own pages. Every other page has Dosp's notch on
 its right edge, which opens into a chat window (4.8). The
-navigation lists `/`, `/resumen` (the dashboard grid), `/programa`, `/campo`, `/drive` and
-`/alertas`; `/asistente` is reached from the conversation. Mobile is the field surface. It uses five
+navigation lists `/`, `/programa`, `/campo`, `/evidencia` and `/alertas`; `/resumen` (the dashboard
+grid) is reached from Dosp's opening reading, because the summary is Dosp's, and `/asistente` from
+the conversation. Mobile is the field surface. It uses five
 tabs (Inicio, Programa, Campo, Drive, Asistente) and prioritizes offline and sync status, large
 targets and short scan paths. Web and mobile share tokens and product language, not UI components.
 This follows the no-cross-platform-UI rule in [the modularization

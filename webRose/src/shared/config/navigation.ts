@@ -9,9 +9,22 @@ export type NavigationItem = {
 
 export const primaryNavigation: NavigationItem[] = [
   { href: '/', label: 'Dosp', icon: 'agent' },
-  { href: '/resumen', label: 'Resumen', icon: 'summary' },
   { href: '/programa', label: 'Programa', icon: 'gantt' },
   { href: '/campo', label: 'Campo', icon: 'site' },
-  { href: '/drive', label: 'Drive', icon: 'folder' },
+  { href: '/evidencia', label: 'Evidencia', icon: 'folder' },
   { href: '/alertas', label: 'Alertas', icon: 'bell' },
 ];
+
+/** Pages reached from inside other pages, not from the rail. */
+const otherSections: Record<string, string> = {
+  '/asistente': 'Asistente',
+  '/resumen': 'Resumen',
+};
+
+/** The module a path belongs to, shown in the top bar beside the project; none on the home. */
+export function sectionLabel(pathname: string): string | null {
+  if (pathname === '/') return null;
+  const section = `/${pathname.split('/')[1] ?? ''}`;
+  const item = primaryNavigation.find((entry) => entry.href === section);
+  return item?.label ?? otherSections[section] ?? null;
+}

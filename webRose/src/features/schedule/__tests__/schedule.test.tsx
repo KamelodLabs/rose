@@ -11,11 +11,12 @@ describe('schedule', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(criticalPath.length);
   });
 
-  it('renders the schedule for the given project', async () => {
-    render(<SchedulePage projectName="Obra de prueba" schedule={await getSchedule()} />);
+  it('renders the page around the streamed program', async () => {
+    render(<SchedulePage schedule={await getSchedule()} program={<p>Programa de la obra</p>} />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Programa de obra' })).toBeDefined();
-    expect(screen.getByText('Obra de prueba · revisión 18')).toBeDefined();
-    expect(screen.getByRole('table', { name: /programa maestro/ })).toBeDefined();
+    expect(screen.getByText('Programa de la obra')).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Costos y precios unitarios' })).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Explosión de insumos' })).toBeDefined();
   });
 });

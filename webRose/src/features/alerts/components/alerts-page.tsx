@@ -108,7 +108,6 @@ export function AlertsPage({ alerts }: AlertsProps) {
     <div className="flex flex-col gap-6 lg:gap-8">
       <PageHeader
         title="Alertas"
-        description="Avisos dirigidos a la obra, con severidad y segmento. La composición es local; la entrega a dispositivos queda fuera de alcance."
         meta={
           <span className="inline-flex items-center gap-1.5">
             <Icon name="bell" size={13} />

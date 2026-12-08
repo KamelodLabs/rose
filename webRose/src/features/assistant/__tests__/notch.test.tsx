@@ -62,6 +62,7 @@ describe('notch suggestions', () => {
   it('names the module in view as the navigation does, and none on the home', () => {
     expect(moduleName('/programa')).toBe('Programa');
     expect(moduleName('/campo/registro')).toBe('Campo');
+    expect(moduleName('/evidencia')).toBe('Evidencia');
     expect(moduleName('/')).toBeUndefined();
   });
 });

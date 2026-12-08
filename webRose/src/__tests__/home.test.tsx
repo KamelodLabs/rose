@@ -33,7 +33,8 @@ describe('Duspine home', () => {
     expect(screen.getByText(/Revisé el corte de las 09:42/)).toBeDefined();
     expect(screen.getByText('2 hitos en riesgo').tagName).toBe('STRONG');
     expect(screen.queryByText('63.7%')).toBeNull();
-    expect(screen.getByRole('link', { name: /Ver resumen/ })).toBeDefined();
+    // Resumen left the navigation: the summary is Dosp's, so Dosp opens it from its reading.
+    expect(screen.getByRole('link', { name: /Ver resumen/ }).getAttribute('href')).toBe('/resumen');
     const colado = screen.getByRole('button', { name: 'Colado N-04' });
     expect(colado.getAttribute('title')).toBe('Explica qué falta en el colado N-04');
     expect(screen.queryByRole('heading', { name: 'Indicadores del corte' })).toBeNull();
@@ -83,15 +84,20 @@ describe('Duspine shell', () => {
 
     expect(screen.getByRole('navigation', { name: 'Navegación principal' })).toBeDefined();
     // The rail shows icons only until it opens, but every link keeps its name.
-    for (const label of ['Dosp', 'Resumen', 'Programa', 'Campo', 'Drive', 'Alertas']) {
+    for (const label of ['Dosp', 'Programa', 'Campo', 'Evidencia', 'Alertas']) {
       expect(screen.getAllByRole('link', { name: new RegExp(`^${label}`) }).length).toBeGreaterThan(
         0,
       );
     }
     const homeLinks = screen.getAllByRole('link', { name: 'Dosp' });
     expect(homeLinks.some((link) => link.getAttribute('aria-current') === 'page')).toBe(true);
-    const resumenLinks = screen.getAllByRole('link', { name: 'Resumen' });
-    expect(resumenLinks.every((link) => link.getAttribute('aria-current') === null)).toBe(true);
+    const campoLinks = screen.getAllByRole('link', { name: 'Campo' });
+    expect(campoLinks.every((link) => link.getAttribute('aria-current') === null)).toBe(true);
+    // The summary is Dosp's, so it has no link of its own; Drive is now Evidencia.
+    expect(screen.queryByRole('link', { name: 'Resumen' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Drive' })).toBeNull();
+    const evidencia = screen.getAllByRole('link', { name: 'Evidencia' });
+    expect(evidencia.every((link) => link.getAttribute('href') === '/evidencia')).toBe(true);
     expect(screen.getByText('Contenido de prueba')).toBeDefined();
     expect(screen.queryByRole('searchbox')).toBeNull();
   });
@@ -128,12 +134,12 @@ describe('Duspine shell', () => {
       expect(current.querySelector('.nav-box > svg')).not.toBeNull();
       expect(current.className).not.toMatch(/\bbg-/);
       expect(current.classList.contains('text-ink')).toBe(true);
-      expect(within(nav).getByRole('link', { name: 'Resumen' }).classList).toContain('text-muted');
+      expect(within(nav).getByRole('link', { name: 'Campo' }).classList).toContain('text-muted');
     }
     const current = within(rail).getByRole('link', { name: 'Programa' });
     // Every rail label takes a ramp of grain in its letters; no halo is drawn round the marks.
     const labels = [...rail.querySelectorAll('a [data-ramp]')];
-    expect(labels).toHaveLength(6);
+    expect(labels).toHaveLength(5);
     expect(labels.every((label) => label.classList.contains('nav-label'))).toBe(true);
     expect(within(current).getByText('Programa').hasAttribute('data-ramp')).toBe(true);
     const canvases = [...rail.querySelectorAll('canvas')];
@@ -152,14 +158,11 @@ describe('Duspine shell', () => {
     expect(screen.getAllByRole('link', { name: 'Alertas, 3 abiertas' })).toHaveLength(2);
   });
 
-  it('keeps the top bar controls everywhere and floats them without a bar on the home', () => {
-    for (const [pathname, floating] of [
-      ['/', true],
-      ['/programa', false],
-    ] as const) {
+  it('keeps the top bar controls everywhere and floats them without a bar', () => {
+    for (const pathname of ['/', '/programa']) {
       renderShell(pathname);
       const banner = screen.getByRole('banner');
-      expect(banner.hasAttribute('data-floating')).toBe(floating);
+      expect(banner.hasAttribute('data-floating')).toBe(true);
       expect(within(banner).getByText('Selector de prueba')).toBeDefined();
       expect(within(banner).getByText('Avisos de prueba')).toBeDefined();
       expect(within(banner).getByText('Modo demo')).toBeDefined();

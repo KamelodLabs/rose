@@ -69,16 +69,14 @@ function ReportPanel() {
 }
 
 type FieldPageProps = {
-  projectName: string;
   tasks: FieldTask[];
 };
 
-export function FieldPage({ projectName, tasks }: FieldPageProps) {
+export function FieldPage({ tasks }: FieldPageProps) {
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       <PageHeader
         title="Campo"
-        description={`Tareas operativas, evidencia y bloqueos activos de ${projectName}. Datos locales de demostración.`}
         meta={
           <span className="inline-flex items-center gap-1.5">
             <Icon name="users" size={13} />
@@ -87,7 +85,7 @@ export function FieldPage({ projectName, tasks }: FieldPageProps) {
         }
         actions={
           <>
-            <ButtonLink href="/drive" variant="secondary" icon="folder">
+            <ButtonLink href="/evidencia" variant="secondary" icon="folder">
               Ver evidencia
             </ButtonLink>
             <DemoAction
