@@ -111,8 +111,8 @@ metric 56 and data 13. Large headings use tight tracking; labels use slight posi
 - Borders are 1px and use separate decorative and interactive line tokens.
 - Shadows use neutral black with low opacity for elevation.
 - Web layout: maximum width 1440, navigation rail 64 that floats 12 inside the viewport with 20
-  corners and opens to 248 over the content, topbar 64
-  on every page but the home, 32px content gutter at desktop.
+  corners and opens to 248 over the content, a 64px row of top controls with no bar on any page,
+  32px content gutter at desktop.
 - Mobile layout: 16px side padding, 44px minimum target, 64px tab bar plus safe area.
 - Data rows and tables use tabular numbers and aligned decimal columns.
 
@@ -436,17 +436,18 @@ user tabs into it. Under the pointer a label's letters pass from grey into Glaci
 hairline and no hue, not the context tone. Its logo is the name alone, with no mark, over
 grain copies of itself in Glacial and steel grey: the D while the rail is closed, Duspine once it
 opens.
-Its first link, Dosp, is the home; the Alertas link carries the open-alert count. A 64px topbar
-holds the project switcher (the project's name over a native select) followed by the module's name
-(`Torre Alba Norte / Programa`), so module pages open straight on their content: they keep their
+Its first link, Dosp, is the home; the Alertas link carries the open-alert count. The top of every
+page is a 64px row of controls with no bar: no background, border or blur, and it scrolls away with
+the page, so the content gets the screen. It holds the project switcher (the project's name over a
+native select) followed by the module's name (`Torre Alba Norte / Programa`), so module pages open
+straight on their content: they keep their
 `h1` for assistive technology and show at most one compact row with their status and actions. On
 the dark ground, cards are graphite one step over the ground with the rail's rim of light (`.panel`),
-so they stand above the page. The topbar also holds the demo-mode badge (the
+so they stand above the page. The row also holds the demo-mode badge (the
 shell's only demo notice) and the open alerts (a bell with a danger dot whose menu drops below; on
 small screens it spans the screen under the bar). There is no search field: on the home the composer
-is the way to ask about the project. The home `/` (Dosp) is a conversation with the assistant, and
-its topbar floats over the canvas without a bar, border or blur, so the controls stay at the top and
-the middle is left to the assistant: orb and halo, greeting, a one-line opening reading whose key
+is the way to ask about the project. The home `/` (Dosp) is a conversation with the assistant: its
+controls stay at the top and the middle is left to the assistant: orb and halo, greeting, a one-line opening reading whose key
 figure is set in bold (`**…**` in the assistant's text) with an inline link to `/resumen`, the
 composer with its tools and its grain (4.4), and prepared questions as short chips with their glyphs under it (each chip asks its full
 prompt; on small screens they stay on one line that scrolls sideways), over the grain horizon along

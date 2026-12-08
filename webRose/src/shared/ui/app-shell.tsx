@@ -161,16 +161,6 @@ type AppShellProps = {
   agent?: ReactNode;
 };
 
-/**
- * The top bar's look: on the home it floats over the canvas without a bar, border or blur and
- * scrolls away with the conversation; everywhere else it is a sticky bar.
- */
-function topBarClass(floating: boolean): string {
-  return floating
-    ? 'relative z-20'
-    : 'sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur';
-}
-
 export function AppShell({
   children,
   projectSwitcher,
@@ -179,14 +169,13 @@ export function AppShell({
   agent,
 }: AppShellProps) {
   const pathname = usePathname();
-  // The home is the conversation, so its top bar keeps its controls but drops the bar.
-  const floating = pathname === '/';
+  const home = pathname === '/';
   const railRef = useRef<HTMLElement>(null);
   useGrainScreens(railRef);
 
   return (
     // The modules stand on a ground of their own, so Dosp's black notch shows on them.
-    <div className={cn('min-h-dvh', floating ? 'bg-canvas' : 'module-ground')}>
+    <div className={cn('min-h-dvh', home ? 'bg-canvas' : 'module-ground')}>
       <a
         href="#contenido"
         className="fixed left-2 top-2 z-50 -translate-y-24 rounded-control bg-primary px-3 py-2 text-sm font-semibold text-on-primary transition-transform duration-200 focus:translate-y-0"
@@ -245,10 +234,14 @@ export function AppShell({
 
       {/* The rail's 64px plus 12px of canvas on each side, so it never touches the top bar. */}
       <div className="lg:pl-[88px]">
-        <header data-floating={floating ? '' : undefined} className={topBarClass(floating)}>
+        {/*
+         * The top bar has no bar: its controls float over the ground, without border or blur, and
+         * scroll away with the page, so the content gets the whole screen.
+         */}
+        <header data-floating="" className="relative z-20">
           <div className="flex h-16 items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
             {/* Small screens show the mark on workspace pages; on the home the orb stands for it. */}
-            {floating ? null : (
+            {home ? null : (
               <span className="flex items-center gap-2 lg:hidden">
                 <span className="flex h-8 w-8 items-center justify-center rounded-control bg-context text-on-context">
                   <BrandMark size={20} />
@@ -278,7 +271,10 @@ export function AppShell({
 
         <main
           id="contenido"
-          className="mx-auto w-full max-w-[1440px] px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8"
+          className={cn(
+            'mx-auto w-full max-w-[1440px] px-4 pb-28 sm:px-6 lg:px-8 lg:pb-10',
+            home ? 'pt-6 lg:pt-8' : 'pt-1 lg:pt-2',
+          )}
         >
           {children}
         </main>

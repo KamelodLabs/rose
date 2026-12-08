@@ -152,14 +152,11 @@ describe('Duspine shell', () => {
     expect(screen.getAllByRole('link', { name: 'Alertas, 3 abiertas' })).toHaveLength(2);
   });
 
-  it('keeps the top bar controls everywhere and floats them without a bar on the home', () => {
-    for (const [pathname, floating] of [
-      ['/', true],
-      ['/programa', false],
-    ] as const) {
+  it('keeps the top bar controls everywhere and floats them without a bar', () => {
+    for (const pathname of ['/', '/programa']) {
       renderShell(pathname);
       const banner = screen.getByRole('banner');
-      expect(banner.hasAttribute('data-floating')).toBe(floating);
+      expect(banner.hasAttribute('data-floating')).toBe(true);
       expect(within(banner).getByText('Selector de prueba')).toBeDefined();
       expect(within(banner).getByText('Avisos de prueba')).toBeDefined();
       expect(within(banner).getByText('Modo demo')).toBeDefined();

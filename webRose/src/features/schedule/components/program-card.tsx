@@ -10,11 +10,8 @@ import { ProgramTable } from './program-table';
 
 function Heading({ revision }: { revision: ProgramRevision | null }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h2
-        id="programa-maestro-title"
-        className="font-display text-lg font-semibold tracking-[-0.01em] text-ink"
-      >
+    <div className="min-w-0">
+      <h2 id="programa-maestro-title" className="sr-only">
         Programa maestro
       </h2>
       <p className="text-xs text-muted">
@@ -29,7 +26,7 @@ function Heading({ revision }: { revision: ProgramRevision | null }) {
 function Status({ revision }: { revision: ProgramRevision }) {
   const { program, check } = revision;
   return (
-    <>
+    <span className="flex flex-wrap items-center gap-2">
       <span className="numeric hidden rounded-full border border-line px-2.5 py-1 font-mono text-[11px] text-ink sm:inline">
         Termina el día {programEndDay(program)} de {program.calendar.totalDays}
       </span>
@@ -39,16 +36,19 @@ function Status({ revision }: { revision: ProgramRevision }) {
       {check.periodSums === 'mismatch' ? (
         <Badge tone="warning">No cuadra con las sumas del archivo</Badge>
       ) : null}
-      <DemoAction
-        className="hidden sm:block"
-        label="Exportar"
-        icon="download"
-        variant="ghost"
-        message="La exportación se habilita al conectar apiRose. Esta vista no genera archivos."
-      />
-    </>
+    </span>
   );
 }
+
+const exportAction = (
+  <DemoAction
+    className="hidden sm:block"
+    label="Exportar"
+    icon="download"
+    variant="ghost"
+    message="La exportación se habilita al conectar apiRose. Esta vista no genera archivos."
+  />
+);
 
 function Legend({ revision }: { revision: ProgramRevision }) {
   const critical = revision.program.activities.filter(isCritical).length;
@@ -91,7 +91,14 @@ export function ProgramCard({ revision, action, today }: ProgramCardProps) {
         action={action}
         hasProgram={revision !== null}
         heading={<Heading revision={revision} />}
-        tools={revision ? <Status revision={revision} /> : null}
+        tools={
+          revision ? (
+            <>
+              <Status revision={revision} />
+              {exportAction}
+            </>
+          ) : null
+        }
       />
       {revision ? (
         <>
