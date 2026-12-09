@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, type ReactNode } from 'react';
+import { useActionState, useState, type ReactNode } from 'react';
 import { Button, type ButtonVariant } from '@/shared/ui/button';
 import {
   idleChange,
@@ -8,9 +8,10 @@ import {
   type ChangeOp,
   type ChangeState,
 } from '../model/change-state';
-import { REASON_MAX } from '../model/import-state';
 import { inForceOf, neverInForce } from '../model/lifecycle';
 import type { ProgramSummary, RevisionSummary } from '../model/program';
+import { ReasonField } from './detail-fields';
+import { StartDateField } from './start-date-field';
 
 type ChangeDone = Extract<ChangeState, { status: 'done' }>;
 
@@ -21,6 +22,7 @@ type PanelProps = {
   /** The revision in view: the draft an activation or a discard is about. */
   inView: RevisionSummary;
   revisions: RevisionSummary[];
+  today: string;
   onDone: (done: ChangeDone) => void;
   onCancel: () => void;
 };
@@ -33,28 +35,16 @@ type PanelText = {
   fields?: ReactNode;
 };
 
-const FIELD = 'h-9 rounded-control border border-control-line bg-surface px-2 text-[13px] text-ink';
+type ActivateProps = { startsOn: string; replacing: boolean; today: string };
 
-function ActivateFields({ startsOn, replacing }: { startsOn: string; replacing: boolean }) {
+/** The start date, picked as in the upload's details, and over a revision in force, the reason. */
+function ActivateFields({ startsOn, replacing, today }: ActivateProps) {
+  const [day, setDay] = useState(startsOn);
+  const [reason, setReason] = useState('');
   return (
-    <div className="mt-3 flex flex-wrap items-start gap-3">
-      <label className="flex flex-col gap-1 text-xs text-muted">
-        Fecha de inicio
-        <input type="date" name="startsOn" required defaultValue={startsOn} className={FIELD} />
-      </label>
-      {replacing ? (
-        <label className="flex min-w-[16rem] flex-1 flex-col gap-1 text-xs text-muted">
-          Motivo del cambio
-          <input
-            type="text"
-            name="reason"
-            required
-            maxLength={REASON_MAX}
-            placeholder="Ej. atraso en cimentación por lluvias"
-            className={FIELD}
-          />
-        </label>
-      ) : null}
+    <div className="mt-4 grid items-start gap-5 md:grid-cols-2 md:gap-8">
+      <StartDateField value={day} onChange={setDay} today={today} name="startsOn" />
+      {replacing ? <ReasonField value={reason} onChange={setReason} name="reason" /> : null}
     </div>
   );
 }
@@ -73,7 +63,7 @@ const CLOSE_FIELDS = (
   </fieldset>
 );
 
-function activateText({ inView, revisions }: PanelProps): PanelText {
+function activateText({ inView, revisions, today }: PanelProps): PanelText {
   const inForce = inForceOf(revisions);
   const startsOn = inView.startsOn ?? inForce?.startsOn ?? '';
   if (!inForce) {
@@ -82,7 +72,7 @@ function activateText({ inView, revisions }: PanelProps): PanelText {
       body: 'Desde ahora el avance de campo se mide contra este programa, que queda como el programa original (línea base).',
       submit: 'Activar',
       variant: 'primary',
-      fields: <ActivateFields startsOn={startsOn} replacing={false} />,
+      fields: <ActivateFields startsOn={startsOn} replacing={false} today={today} />,
     };
   }
   return {
@@ -90,7 +80,7 @@ function activateText({ inView, revisions }: PanelProps): PanelText {
     body: `Desde ahora el avance se mide contra esta revisión, y la revisión ${inForce.revision} queda como anterior.`,
     submit: 'Activar',
     variant: 'primary',
-    fields: <ActivateFields startsOn={startsOn} replacing />,
+    fields: <ActivateFields startsOn={startsOn} replacing today={today} />,
   };
 }
 

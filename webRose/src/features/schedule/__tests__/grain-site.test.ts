@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { inkAt, type Ink } from '../lib/grain-ink';
 import {
   craneCount,
   craneFor,
   drawSite,
-  inkAt,
   LANDS,
   liftSeconds,
   liftsFor,
   siteLayout,
   type BarPlace,
-  type Ink,
   type SiteFrame,
 } from '../lib/grain-site';
 

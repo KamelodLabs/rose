@@ -102,7 +102,28 @@ const handcrafted = {
       <path d="m13 6 6 6-6 6" />
     </g>
   ),
+  /** Back a step: an arrow that leans back the way it points. */
+  'arrow-left': (
+    <g data-m="back">
+      <path d="M19 12H5" />
+      <path d="m11 6-6 6 6 6" />
+    </g>
+  ),
   'chevron-down': <path d="m6.5 9.5 5.5 5.5 5.5-5.5" data-m="dip" />,
+  'chevron-left': <path d="m14.5 6.5-5.5 5.5 5.5 5.5" data-m="back" />,
+  'chevron-right': <path d="m9.5 6.5 5.5 5.5-5.5 5.5" data-m="nudge" />,
+  /** A date: a calendar page whose rings hop as it turns, and the day picked, a grain dot. */
+  calendar: (
+    <>
+      <rect x="3.75" y="5.25" width="16.5" height="15" rx="3" />
+      <path d="M3.75 10.25h16.5" />
+      <g data-m="hop">
+        <path d="M8.25 3.25v3.75" />
+        <path d="M15.75 3.25v3.75" />
+      </g>
+      <Dot x={15.5} y={15.25} r={1.4} m="pop" i={3} />
+    </>
+  ),
   info: (
     <>
       <circle cx="12" cy="12" r="8.5" />

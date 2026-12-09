@@ -42,7 +42,8 @@ site instrument panel: quiet surfaces, strong numeric hierarchy, explicit states
 noise. It avoids construction clichés (hard hats, cones, blueprint grids) and startup gradients.
 The work is pictured in two places only, both drawn in grain (4.7): the site on the conversation's
 horizon, the project's tower in frame and its cranes as they would stand on the day; and the tower
-cranes that build a program in the Programa's upload, setting its bars like beams.
+cranes that build a program in the Programa's upload, setting its bars like beams, with an excavator
+and a concrete mixer truck at work on the ground under them.
 
 ## 3. Affinity and visual identity
 
@@ -261,21 +262,45 @@ edge.
 ### 4.5 Motion
 
 Motion is feedback and presence, never noise: it says something changed or that the assistant is
-there. Durations: 80ms press, 180ms state, 220ms enter, 280ms transition, 360ms navigation, and up
+there.
+
+**Micro-animations are the rule.** Every control answers the pointer and the keyboard with a small
+motion of its own, and every change of state moves instead of swapping: a control lifts under the
+pointer and presses in (80ms), its glyph plays (4.6), a choice made fills and draws its check, a
+value that changes slides up into place out of a slight blur (`.odometer`, 420ms), a requirement
+met fills its ring and draws its check, an action that becomes possible arms with a run of grain
+across it, an action under way shows its grain flowing, and parts of a list come in one after
+another (`--i` or `--rise`), from the side they come from. Each motion is short (80 to 520ms; a
+glyph or a burst of grain up to 900ms), says what changed, ends on the resting state, loops only
+while work is under way, and collapses to that resting state under reduced motion. A new
+component ships with its micro-animations, not after them.
+
+Durations: 80ms press, 180ms state, 220ms enter, 280ms transition, 360ms navigation, and up
 to 900ms for a glyph's motion. Easing is `cubic-bezier(0.2, 0, 0, 1)` for standard state and
 `cubic-bezier(0.16, 1, 0.3, 1)` for entry. Animate transform and opacity. The exceptions are the web
 navigation rail, which widens over the content without reflowing the page, the grain that runs
-through its labels (`background-position`), glyph strokes that draw
-themselves (`stroke-dashoffset`), the Programa's S-curve tracing itself (`clip-path`), the blur a
-reply's words clear as they flow in, and Dosp's notch
+through its labels (`background-position`), glyph strokes and checks that draw
+themselves (`stroke-dashoffset`), the Programa's S-curve tracing itself (`clip-path`), the lens of
+its upload's steps, which resizes as it slides (`width`), the grain that runs along a focused
+field's foot (`clip-path`), the blur a reply's words and a changed value clear as they come in,
+and Dosp's notch
 (4.8), whose shape (`clip-path`) unfolds and folds on two springs sampled as `linear()` curves. The home opens with a
 staggered rise (the `rise` utility, `--rise` orders it) and each question rises in; the composer's
 parts rise, not its sticky wrapper, which would otherwise hold the horizon's fixed box. Its grain
 (4.7) lifts away as typing starts, gathers back when the field empties, and rises from a question
 sent.
-The Programa's upload moves through its three steps the same way: each step rises in as it is
-reached, the step list pops the step reached and fills the line to it in Glacial as its check draws
-itself, and the reading's figures count up from zero (900ms, easing out). Its Gantt, there and on the
+The Programa's upload moves through its three steps the same way. Each step slides in from the side
+it is on, from the right going on and from the left going back (480ms). Over the step list a raised
+lens slides to the step reached (420ms, a slight overshoot) and its number pops in sending out a
+Glacial ring; a step done draws its check in a burst of eight grains and lights the five grains to
+the next step one after another; while the file is read or the upload saved, the grains run on
+towards the next step and the ring turns. The reading's figures count up from zero (900ms, easing
+out). In the details, a focused field's edge takes the focus colour as a row of Glacial grain runs
+along its foot; the start date and the day the program ends slide in as they change; the date's
+chips and the month's days come in one after another, the days from the side the month moved
+from, and the day picked pops; and what activating needs fills its rings as it is met, until the
+activate button, grey while anything is missing, arms with a run of grain as it turns primary.
+Its Gantt, there and on the
 page, grows its bars from their start one row after another (640ms, 40ms apart), then shows their
 figures and traces the S-curve left to right (1.1s), each period's point popping in as the line
 reaches it; the cost by partida under the program grows its bars the same way. What was done, a save
@@ -302,14 +327,16 @@ and solid grain dots, the orb's grain, as the signature accent. Glyphs take the 
 control that holds them; their lines are never tinted (no Glacial or amber strokes), and an
 accent, such as the danger dot on the alerts bell, is a separate mark. `Icon` renders them inline
 so CSS can move their parts. A moving part carries `data-m` with its motion (draw, twinkle, pop, slide, hop,
-squash, drop, swing, lift, nudge, dip, turn, flow, grow or blink) and `--i` to stagger it; the rules live in
+squash, drop, swing, lift, nudge, back, dip, turn, flow, grow or blink) and `--i` to stagger it; the rules live in
 `globals.css`. A glyph plays while the link or button holding it is hovered or focused, once when a
 navigation link becomes current, and on mount with `play` (the alerts bell swings once while
 something is open). Every motion ends on the resting drawing, so reduced motion shows the full
 glyph. The navigation uses `summary`, `gantt`, `site`, `folder` and `bell`, and the orb itself
 for Dosp (see 4.4), at 24px on the desktop rail and 18px in the tab bar; the prepared questions use `pour`, `facade`, `logbook` and `report`; the composer's tools
 use `attach` (a plus that turns a quarter, ending where it started), `mic` (its capsule hops while
-its cradle draws in under it) and `send` (an arrow that lifts). Utility glyphs keep Lucide geometry
+its cradle draws in under it) and `send` (an arrow that lifts); the Programa's start date uses
+`calendar` (its rings hop and the day picked, a grain, pops), its month `chevron-left` and
+`chevron-right`, and the upload's way back `arrow-left` (it leans back the way it points). Utility glyphs keep Lucide geometry
 (ISC) until they are redrawn. No icon package is added.
 
 ### 4.7 Grain details
@@ -354,7 +381,16 @@ lowers it into its row, critical ones in Racing and the rest in Glacial, where a
 Polar fixes it. Once every bar is set, the S-curve traces itself in Polar over them, holds, and the
 program dissolves grain by grain to be built again a little different (about 17s a round with two
 cranes, 21s with one); the cranes stay. Their steel is Polar at part strength, so they read as
-structure behind the data, and their warning lights blink in Racing. The stage answers the upload:
+structure behind the data, and their warning lights blink in Racing. Each crane stands as a real
+one does: a footing, a K-braced lattice mast, the slewing unit with a glazed cab, a lattice jib
+tapering to its tip, a counter-jib with three blocks of counterweight, and a cat-head whose
+pendants hold both arms; the trolley, its ropes and the hook block run along the jib. On the
+ground under the bars, in a lane of their own, an excavator digs a trench at the start of the
+calendar and dumps on a spoil heap (a dig every 5.6s), and a concrete mixer truck backs in under
+the middle of the program, lowers its chute and pours while its drum turns faster, then drives
+off and comes back (a 24s round); a Racing beacon blinks on the excavator's cab, and on the
+truck's while it drives. The machines'
+bodies are solid, so the bars and the grid do not show through them. The stage answers the upload:
 a file dragged over it brings the nearest hook down to the pointer as the grain gathers there;
 dropped or chosen, the file hangs from that hook, a sheet with a folded corner and a grid of
 Glacial cells, and is hoisted up under the jib while a band of light sweeps the bars; once it is
@@ -362,7 +398,8 @@ read, the bars move to where the program's own activities are as the site fades 
 reading step rises in with the real Gantt. Its grain is the orb's (8 x 8 Bayer, a dot per CSS
 pixel). It paints at 30 frames a second, draws what stands still once per size, fades in with its
 first frame, pauses off screen and holds a still frame under reduced motion: the program built, the
-cranes at rest. It is decoration: hidden from assistive tech and from the pointer.
+cranes at rest, the excavator's arm out and the truck parked at its stop. It is decoration: hidden
+from assistive tech and from the pointer.
 
 The composer's grain (`features/assistant/components/composer-grain.tsx`, drawn by
 `lib/composer-grain.ts` on a 2D canvas laid over the box, under the field's text, and reaching

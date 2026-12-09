@@ -207,6 +207,27 @@ function currentStep(): string | undefined {
   return steps.find((step) => step.getAttribute('aria-current') === 'step')?.textContent ?? '';
 }
 
+/** The start date's field, named by the day it holds. */
+function startDate(shown: string, scope: HTMLElement = document.body): HTMLElement {
+  return within(scope).getByRole('button', { name: `Fecha de inicio: ${shown}` });
+}
+
+/** Opens the start date's month, moves on `months` months and picks `day`, said in full. */
+function pickStartDate(day: string, months: number, scope: HTMLElement = document.body) {
+  fireEvent.click(within(scope).getByRole('button', { name: /^Fecha de inicio: / }));
+  for (let step = 0; step < months; step += 1) {
+    fireEvent.click(within(scope).getByRole('button', { name: 'Mes siguiente' }));
+  }
+  fireEvent.click(within(scope).getByRole('button', { name: day }));
+}
+
+/** What activating the upload needs, each with whether it is met. */
+function needs(): string[] {
+  return within(screen.getByRole('list', { name: 'Para activar' }))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent ?? '');
+}
+
 /** The line under the picker: where the revision in view stands, its number, file and date. */
 function revisionLine(revision: number): HTMLElement {
   const line = screen.getByText(new RegExp(`^Revisión ${revision} · `)).parentElement;
@@ -325,17 +346,25 @@ describe('ProgramCard', () => {
     expect(currentStep()).toBe('3Datos');
     const name = screen.getByLabelText('Nombre del programa') as HTMLInputElement;
     expect(name.value).toBe('PROGRAMA DE OBRA');
+    expect(screen.getByText('Tomado del nombre del archivo.')).toBeDefined();
     const activate = screen.getByRole('button', { name: 'Activar programa' });
     expect(activate.hasAttribute('disabled')).toBe(true);
+    // Without a date it can only be kept as a draft.
+    expect(needs()).toEqual(['Nombre: listo', 'Fecha de inicio: falta']);
     expect(
-      screen.getByText(
-        'Para activarlo falta la fecha de inicio; sin ella se guarda como borrador.',
-      ),
-    ).toBeDefined();
+      screen.getByRole('button', { name: 'Guardar como borrador' }).hasAttribute('disabled'),
+    ).toBe(false);
     fireEvent.change(name, { target: { value: '  Programa general ' } });
-    fireEvent.change(screen.getByLabelText('Fecha de inicio'), {
-      target: { value: '2027-01-04' },
-    });
+    expect(screen.queryByText('Tomado del nombre del archivo.')).toBeNull();
+    pickStartDate('lunes, 4 de enero de 2027', 1);
+
+    // The day picked closes the month and gives the focus back to the field, which says it.
+    expect(screen.queryByRole('grid')).toBeNull();
+    expect(document.activeElement).toBe(startDate('lunes, 4 de enero de 2027'));
+    expect(screen.getByText(/· día 196 de 200$/).textContent).toBe(
+      'Termina el domingo, 18 de julio de 2027 · día 196 de 200',
+    );
+    expect(needs()).toEqual(['Nombre: listo', 'Fecha de inicio: listo']);
     fireEvent.click(activate);
 
     expect(
@@ -393,7 +422,7 @@ describe('ProgramCard', () => {
     chooseFile();
     fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
 
-    expect((screen.getByLabelText('Fecha de inicio') as HTMLInputElement).value).toBe('2027-02-01');
+    expect(startDate('lunes, 1 de febrero de 2027')).toBeDefined();
     expect(screen.getByText('Tomada del archivo.')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Activar programa' }).hasAttribute('disabled')).toBe(
       false,
@@ -418,14 +447,19 @@ describe('ProgramCard', () => {
     expect(screen.getByText('INSTALACIONES termina 2 días después')).toBeDefined();
     expect(screen.getByText('ACABADOS es nueva')).toBeDefined();
     // The date of the revision in force is proposed.
-    expect((screen.getByLabelText('Fecha de inicio') as HTMLInputElement).value).toBe('2027-01-04');
+    expect(startDate('lunes, 4 de enero de 2027')).toBeDefined();
     expect(screen.getByText('La de la revisión vigente.')).toBeDefined();
     const activate = screen.getByRole('button', { name: 'Activar revisión 3' });
     expect(activate.hasAttribute('disabled')).toBe(true);
-    expect(screen.getByText('Para activarla falta el motivo del cambio.')).toBeDefined();
-    fireEvent.change(screen.getByLabelText('Motivo del cambio'), {
-      target: { value: 'Atraso por lluvias' },
-    });
+    expect(needs()).toEqual(['Fecha de inicio: listo', 'Motivo del cambio: falta']);
+    // A common reason is a click away, and stays editable.
+    const rains = screen.getByRole('button', { name: 'Atraso por lluvias' });
+    fireEvent.click(rains);
+    expect(rains.getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByLabelText('Motivo del cambio') as HTMLTextAreaElement).value).toBe(
+      'Atraso por lluvias',
+    );
+    expect(needs()).toEqual(['Fecha de inicio: listo', 'Motivo del cambio: listo']);
     fireEvent.click(activate);
 
     expect(
@@ -557,9 +591,8 @@ describe('ProgramCard', () => {
 
     const panel = screen.getByRole('form', { name: 'Activar el programa' });
     expect(screen.queryByRole('list', { name: 'Actividades del programa' })).not.toBeNull();
-    fireEvent.change(within(panel).getByLabelText('Fecha de inicio'), {
-      target: { value: '2027-02-01' },
-    });
+    pickStartDate('lunes, 1 de febrero de 2027', 2, panel);
+    expect(startDate('lunes, 1 de febrero de 2027', panel)).toBeDefined();
     fireEvent.click(within(panel).getByRole('button', { name: 'Activar' }));
 
     expect(

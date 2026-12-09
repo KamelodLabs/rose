@@ -1,6 +1,7 @@
 import { orderedThreshold } from '@/shared/lib/dither';
 import { readPalette, type GrainPalette, type Rgb } from '@/shared/lib/grain-palette';
 import { activityEndDay, isCritical, type WorkProgram } from '../model/program';
+import { hash, hueAt, lerp, type Ink } from './grain-ink';
 import {
   craneCount,
   craneFor,
@@ -10,7 +11,6 @@ import {
   liftsFor,
   siteLayout,
   type BarPlace,
-  type Ink,
   type Lift,
   type SiteFrame,
   type SiteLayout,
@@ -20,8 +20,9 @@ import {
  * The grain Gantt of the Programa's first step (DEC-028), see components/grain-stage.tsx: the
  * orb's grain (8 x 8 Bayer, a dot per CSS pixel) building a program in the making on a site.
  * Tower cranes (grain-site.ts) set its bars one by one like beams, the critical ones in Racing and
- * the rest in Glacial, over a faint grid of ten periods; then the S-curve traces itself in Polar
- * over them, holds, and the program dissolves grain by grain to be built again a little different.
+ * the rest in Glacial, over a faint grid of ten periods, while an excavator and a mixer truck work
+ * the ground under them; then the S-curve traces itself in Polar over the bars, holds, and the
+ * program dissolves grain by grain to be built again a little different.
  *
  * It answers the upload: a file dragged over it brings a hook down and pulls the grain towards the
  * pointer; dropped, the hook hoists the file while a band of light sweeps the bars; and once it is
@@ -78,6 +79,8 @@ export type SiteScene = {
   sheet: { t: number; from: Point | null } | null;
   /** 1, down to 0 as the bars settle into the program read. */
   presence: number;
+  /** The machines stand still, as everything does under reduced motion. */
+  parked?: boolean;
 };
 
 /** What the stage shows at a moment. */
@@ -117,17 +120,6 @@ function clamp01(value: number): number {
 function ease(t: number): number {
   const x = clamp01(t);
   return x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
-}
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-/** Two integers hashed into [0, 1). */
-function hash(x: number, y: number): number {
-  let h = Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1);
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 }
 
 /** The sketch as round `round` draws it: each bar nudged a little, so no two rounds match. */
@@ -402,8 +394,6 @@ function plot(canvas: StageCanvas, x: number, y: number, color: Rgb) {
   canvas.pixels.set([color[0], color[1], color[2], 255], (y * canvas.width + x) * 4);
 }
 
-const HUES: readonly Hue[] = ['polar', 'glacial', 'racing'];
-
 /** The site's frame for a scene on a stage of this layout. */
 function siteFrameOf(scene: Scene, layout: Layout): SiteFrame {
   const lifts = scene.site.lifts.map((lift) => {
@@ -421,19 +411,24 @@ function siteFrameOf(scene: Scene, layout: Layout): SiteFrame {
     pull: scene.pull,
     half: Math.round(layout.half),
     time: scene.time,
+    parked: scene.site.parked,
   };
 }
 
-/** The site's grain at (x, y) if it passes the threshold there; what it covers shows through. */
+/**
+ * The site at (x, y): its grain's anchor where the grain passes the threshold there; `hidden` where
+ * a body of it (a cab, a machine) hides what is behind; `null` where what it covers shows through.
+ */
 function siteHue(site: Ink, presence: number, at: { x: number; y: number; threshold: number }) {
   const index = at.y * site.columns + at.x;
-  if ((site.cover[index] ?? 0) * presence <= at.threshold) return null;
-  return HUES[site.hue[index] ?? 0] ?? 'polar';
+  if ((site.cover[index] ?? 0) * presence > at.threshold) return hueAt(site, index);
+  return site.solid[index] && presence > at.threshold ? 'hidden' : null;
 }
 
 /**
  * Paints a scene into the frame, a dot per CSS pixel where its grain passes the threshold: the
- * site over the program, which dissolves at the end of a round while the cranes stay.
+ * site over the program, its bodies hiding what is behind them; the program dissolves at the end
+ * of a round while the site stays.
  */
 export function paintStage(canvas: StageCanvas, scene: Scene, palette: GrainPalette) {
   canvas.pixels.fill(0);
@@ -446,6 +441,7 @@ export function paintStage(canvas: StageCanvas, scene: Scene, palette: GrainPale
     for (let x = 0; x < columns; x += 1) {
       const threshold = orderedThreshold(x, y);
       const steel = siteHue(site, scene.site.presence, { x, y, threshold });
+      if (steel === 'hidden') continue;
       const cell = steel ? null : cellOf(scene, layout, ink, { x, y, columns });
       if (cell && cell.cover * scene.fade <= threshold) continue;
       const hue = steel ?? cell?.hue ?? 'polar';
@@ -504,14 +500,17 @@ export function sceneOf(
   return { ...settleRows(mode.from, mode.to, t), curve: 1, fade: 1, scan: null, site };
 }
 
-/** The stage at rest under reduced motion: the sketch built, its curve traced, the cranes still. */
+/**
+ * The stage at rest under reduced motion: the sketch built, its curve traced, the cranes still,
+ * the truck parked at its stop and the excavator's arm out.
+ */
 const STILL: Omit<Scene, 'pull' | 'time'> = {
   rows: paintedRows(SKETCH),
   count: SKETCH.length,
   curve: 1,
   fade: 1,
   scan: null,
-  site: { lifts: [], sheet: null, presence: 1 },
+  site: { lifts: [], sheet: null, presence: 1, parked: true },
 };
 
 /** The stage moves slowly, so 30 frames a second are plenty. */

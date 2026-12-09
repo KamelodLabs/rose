@@ -99,6 +99,7 @@ export function ProgramWorkspace({
           program={shown.program}
           inView={shown.inView}
           revisions={head.revisions}
+          today={today}
           onDone={work.onChanged}
           onCancel={work.onCancel}
         />

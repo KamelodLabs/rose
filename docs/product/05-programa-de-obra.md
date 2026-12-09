@@ -19,7 +19,8 @@ de la tarjeta:
 
 1. **Archivo.** Se suelta o se elige el `.xlsx` (hasta 8 MB). Mientras la obra no tiene programa, este
    paso es la tarjeta entera: una obra de grano donde grúas torre colocan las barras de un programa
-   como vigas y luego se traza la curva S. Al arrastrar un archivo, el gancho más cercano baja hacia
+   como vigas y luego se traza la curva S, mientras abajo una excavadora abre una zanja y una olla
+   revolvedora llega, cuela y se va. Al arrastrar un archivo, el gancho más cercano baja hacia
    él; al soltarlo, lo sube mientras se lee; cuando el servidor termina de leer, las barras se
    acomodan como las del programa leído.
 2. **Lectura.** El archivo y su hoja; las cifras de lo leído (actividades, cuántas en ruta crítica,
@@ -29,11 +30,17 @@ de la tarjeta:
    no está bien, se elige otro archivo.
 3. **Datos.** En un programa nuevo, su nombre: propone el del archivo, admite hasta 80 caracteres y
    no se repite dentro de la obra, sin importar mayúsculas. Luego la fecha de inicio y, si la revisión
-   reemplaza a una vigente, el motivo y lo que cambia contra ella (día de término y actividades que
-   terminan antes o después, que se agregan o que ya no están). Se guarda como borrador o se activa.
+   reemplaza a una vigente, el motivo (se escribe o se parte de uno frecuente: atraso por lluvias,
+   cambio de proyecto, falta de materiales, petición del cliente) y lo que cambia contra ella (día de
+   término y actividades que terminan antes o después, que se agregan o que ya no están). Debajo, lo
+   que falta para activar (nombre, fecha de inicio, motivo) se va marcando conforme se llena. Se
+   guarda como borrador o se activa.
 
 **Fecha de inicio.** Para activar hace falta. Se toma del archivo cuando la trae; si no, se propone la
-de la revisión vigente; si tampoco hay, se escribe. Sin fecha se puede guardar como borrador.
+de la revisión vigente; si tampoco hay, se elige sin teclear: hoy o uno de los tres lunes siguientes
+en un clic, o cualquier día en el calendario del mes (semanas de lunes a domingo; se recorre con el
+teclado). Con la fecha, el campo dice el día en que termina el programa. Sin fecha se puede guardar
+como borrador. Al activar un borrador desde la tarjeta se elige igual.
 
 Cada revisión se guarda con su número (1, 2, 3… por programa), el archivo original y su SHA-256.
 
@@ -92,9 +99,10 @@ Con la muestra, las diez sumas por periodo cuadran (la mayor diferencia es de $0
 
 Lo que este formato no trae, y cómo se resuelve:
 
-- **Fechas.** Solo días 1 a 200, y la muestra no trae fecha de inicio: se escribe en el paso de datos
-  (la fecha se reconoce como número de serie de Excel, `aaaa-mm-dd` o día/mes/año). Sin ella el Gantt
-  se muestra en días y el programa solo se guarda como borrador. Se cuentan días naturales (ver Q-10).
+- **Fechas.** Solo días 1 a 200, y la muestra no trae fecha de inicio: se elige en el paso de datos.
+  Cuando el archivo la trae, se reconoce como número de serie de Excel, `aaaa-mm-dd` o día/mes/año.
+  Sin ella el Gantt se muestra en días y el programa solo se guarda como borrador. Se cuentan días
+  naturales (ver Q-10).
 - **Predecesoras.** La holgura pintada dice cuánto puede moverse una actividad, no de cuál depende.
   Una actividad sin holgura, en un archivo que sí pinta holguras, se marca como ruta crítica. Recalcular
   la ruta crítica cuando algo se atrase necesita predecesoras (fase 2).

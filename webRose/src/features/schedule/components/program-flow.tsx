@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, type RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import {
   useUploadFlow,
   type FlowTarget,
@@ -10,7 +10,8 @@ import {
 } from '../hooks/use-upload-flow';
 import type { ImportAction, ImportState } from '../model/import-state';
 import type { GrainStageHandle } from './grain-stage';
-import { DetailsStep, FileStep, FlowSteps } from './program-flow-steps';
+import { DetailsStep } from './details-step';
+import { FileStep, FlowSteps } from './program-flow-steps';
 import { ReadingStep } from './program-reading';
 
 const ACCEPT = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -80,6 +81,7 @@ function FlowStep({ flow, target, today, stage, onPick, onCancel }: StepProps) {
         revising={revisingOf(target)}
         preview={preview}
         values={flow.values}
+        today={today}
         onDetails={flow.edit}
         pending={flow.pending}
         error={flow.answered && state.status === 'error' ? state.message : null}
@@ -103,6 +105,20 @@ function FlowStep({ flow, target, today, stage, onPick, onCancel }: StepProps) {
   );
 }
 
+type Direction = 'forward' | 'back';
+
+/**
+ * Which way the upload last moved: on to a later step, or back to an earlier one. Kept as state
+ * adjusted while rendering, so the step that comes in knows it on its first frame.
+ */
+function useDirection(step: number): Direction {
+  const [last, setLast] = useState<{ step: number; dir: Direction }>({ step, dir: 'forward' });
+  if (last.step === step) return last.dir;
+  const dir = step > last.step ? 'forward' : 'back';
+  setLast({ step, dir });
+  return dir;
+}
+
 type ProgramFlowProps = {
   upload: ImportAction;
   target: FlowTarget;
@@ -114,14 +130,16 @@ type ProgramFlowProps = {
 
 /**
  * Creating a program or a revision in three steps (DEC-028): the file, its reading drawn as the
- * Gantt, and the details that save it as a draft or put it in force. Each step rises in as it is
- * reached; the file's step stays mounted while the file is read, so its stage keeps going.
+ * Gantt, and the details that save it as a draft or put it in force. Each step slides in from the
+ * side it is on, from the right going on and from the left going back; the file's step stays
+ * mounted while the file is read, so its stage keeps going.
  */
 export function ProgramFlow({ upload, target, today, onCancel, onSaved }: ProgramFlowProps) {
   const stage = useRef<GrainStageHandle>(null);
   const input = useRef<HTMLInputElement>(null);
   const flow = useUploadFlow(upload, target, onSaved, stage);
   const step = STEP_OF[flow.phase];
+  const dir = useDirection(step);
   const pick = () => input.current?.click();
   return (
     <div>
@@ -139,9 +157,9 @@ export function ProgramFlow({ upload, target, today, onCancel, onSaved }: Progra
       />
       <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="min-w-0 text-[13.5px] font-medium text-ink">{headingOf(target)}</p>
-        <FlowSteps current={step} />
+        <FlowSteps current={step} working={flow.phase === 'leyendo' || flow.pending} />
       </div>
-      <div key={step} className="rise">
+      <div key={step} data-dir={dir} className="step-in">
         <FlowStep
           flow={flow}
           target={target}

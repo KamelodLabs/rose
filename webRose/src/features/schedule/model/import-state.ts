@@ -98,11 +98,12 @@ export type UploadDetails = { name: string | null; startsOn: string | null; reas
 
 export const NO_DETAILS: UploadDetails = { name: null, startsOn: null, reason: '' };
 
-/** The details step's values, and where the start date came from when nobody typed it. */
+/** The details step's values, and where the name and the date came from when nobody typed them. */
 export type DetailValues = {
   name: string;
   startsOn: string;
   reason: string;
+  nameFrom: 'archivo' | null;
   dateFrom: 'archivo' | 'vigente' | null;
 };
 
@@ -131,6 +132,7 @@ export function detailValues(
     name: details.name ?? suggestedProgramName(fileName),
     startsOn: typed ? (details.startsOn ?? '') : proposed.startsOn,
     reason: details.reason,
+    nameFrom: details.name === null ? 'archivo' : null,
     dateFrom: typed ? null : proposed.dateFrom,
   };
 }
