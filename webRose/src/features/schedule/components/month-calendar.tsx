@@ -5,18 +5,31 @@ import { Icon } from '@/shared/ui/icon';
 import {
   addDays,
   addMonths,
-  isIsoDate,
+  bandsOf,
+  cellOf,
+  firstOf,
   longDate,
+  monthGrid,
   monthLabel,
+  monthName,
   monthOf,
   sameMonth,
   shiftMonth,
   shortMonth,
   weekdayOf,
   WEEKDAYS,
-  weeksOf,
   type Month,
 } from '../lib/calendar';
+
+/** A part's place or order, read by globals.css. */
+function vars(values: Record<string, number>): CSSProperties {
+  return values as CSSProperties;
+}
+
+/** Months since year 0, to tell which way the calendar moved. */
+function order({ year, month }: Month): number {
+  return year * 12 + month;
+}
 
 /** Where a key moves the focused day: a day, a week, the week's ends, a month, or a year. */
 const MOVES: Record<string, (iso: string, shift: boolean) => string> = {
@@ -30,15 +43,82 @@ const MOVES: Record<string, (iso: string, shift: boolean) => string> = {
   PageDown: (iso, shift) => addMonths(iso, shift ? 12 : 1),
 };
 
-/** How a day sits in the program's span: its first day, its last, or one between. */
-function spanOf(
-  iso: string,
-  from: string,
-  until: string | null,
-): 'start' | 'end' | 'in' | undefined {
-  if (!until || iso < from || iso > until) return undefined;
-  if (iso === from) return 'start';
-  return iso === until ? 'end' : 'in';
+type SpanProps = { grid: string[][]; view: Month; start: string; until: string | null };
+
+/**
+ * The program's span over the month, from the day picked to its last day: a band per week, like
+ * the Gantt's bars, growing from its start one week after another, and again whenever the span
+ * moves. Where it goes on into the month before or after, it fades out at the month's edge.
+ */
+function Span({ grid, view, start, until }: SpanProps) {
+  if (!start || !until) return null;
+  return (
+    <span key={`${start}:${until}`} aria-hidden="true" className="cal-span">
+      {bandsOf(grid, view, { from: start, to: until }).map((band, index) => (
+        <i
+          key={band.row}
+          data-starts={band.starts ? '' : undefined}
+          data-ends={band.ends ? '' : undefined}
+          data-before={band.before ? '' : undefined}
+          data-after={band.after ? '' : undefined}
+          style={vars({ '--row': band.row, '--from': band.from, '--to': band.to, '--k': index })}
+        />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * The day picked: a Glacial disc under its number. It pops in where it first shows, then slides
+ * to every other day picked in the month, popping again as it lands.
+ */
+function Disc({ grid, value, view }: { grid: string[][]; value: string; view: Month }) {
+  const at = value && sameMonth(monthOf(value), view) ? cellOf(grid, value) : null;
+  if (!at) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="cal-disc"
+      style={vars({ '--row': at.row, '--col': at.col })}
+    >
+      <i key={value} />
+    </span>
+  );
+}
+
+type DayProps = {
+  iso: string;
+  /** Its place on the grid, to bring the days in one after another. */
+  index: number;
+  value: string;
+  today: string;
+  until: string | null;
+  tabbable: boolean;
+  onPick: (iso: string) => void;
+};
+
+/** A day of the month: past days are quieter, today has a Glacial grain, the last day a ring. */
+function Day({ iso, index, value, today, until, tabbable, onPick }: DayProps) {
+  const last = iso === until;
+  return (
+    <span role="gridcell" className="cal-cell">
+      <button
+        type="button"
+        data-iso={iso}
+        tabIndex={tabbable ? 0 : -1}
+        aria-pressed={iso === value}
+        aria-current={iso === today ? 'date' : undefined}
+        aria-label={last ? `${longDate(iso)}, termina el programa` : longDate(iso)}
+        data-past={iso < today ? '' : undefined}
+        data-end={last ? '' : undefined}
+        onClick={() => onPick(iso)}
+        className="cal-day numeric"
+        style={vars({ '--i': index })}
+      >
+        {Number(iso.slice(8))}
+      </button>
+    </span>
+  );
 }
 
 type DaysProps = {
@@ -53,17 +133,20 @@ type DaysProps = {
   onKey: (event: KeyboardEvent<HTMLDivElement>) => void;
 };
 
-/** The month's days, a week a row; they come in one after another, from where the month moved. */
+/**
+ * The month's six weeks, from Monday. The days around it fill the first and last weeks, faint and
+ * out of reach, so every month takes the same room; the days come in from the side it moved from.
+ */
 function Days({ view, value, today, until, focus, dir, onPick, onKey }: DaysProps) {
-  const weeks = weeksOf(view);
-  const tabbable = sameMonth(monthOf(focus), view) ? focus : (weeks.flat().find(Boolean) ?? focus);
+  const grid = monthGrid(view);
+  const tabbable = sameMonth(monthOf(focus), view) ? focus : firstOf(view);
   return (
     <div
       role="grid"
       aria-label={monthLabel(view)}
       data-dir={dir < 0 ? 'back' : 'forward'}
       onKeyDown={onKey}
-      className="cal-grid"
+      className="cal-days"
     >
       <div role="row" className="cal-row">
         {WEEKDAYS.map(([letter, name]) => (
@@ -72,83 +155,159 @@ function Days({ view, value, today, until, focus, dir, onPick, onKey }: DaysProp
           </span>
         ))}
       </div>
-      {weeks.map((week, row) => (
-        <div role="row" key={week.find(Boolean) ?? row} className="cal-row">
-          {week.map((iso, column) =>
-            iso ? (
-              <span
-                role="gridcell"
-                key={iso}
-                className="cal-cell"
-                data-span={spanOf(iso, value, until)}
-              >
-                <button
-                  type="button"
-                  data-iso={iso}
-                  tabIndex={iso === tabbable ? 0 : -1}
-                  aria-pressed={iso === value}
-                  aria-current={iso === today ? 'date' : undefined}
-                  aria-label={longDate(iso)}
-                  onClick={() => onPick(iso)}
-                  className="cal-day numeric"
-                  style={{ '--i': row * 7 + column } as CSSProperties}
-                >
-                  {Number(iso.slice(8))}
-                </button>
-              </span>
-            ) : (
-              <span role="gridcell" key={`blank-${column}`} className="cal-cell" />
-            ),
-          )}
-        </div>
-      ))}
+      <div role="rowgroup" className="cal-weeks">
+        <Span grid={grid} view={view} start={value} until={until} />
+        <Disc grid={grid} value={value} view={view} />
+        {grid.map((week, row) => (
+          <div role="row" key={week[0]} className="cal-row">
+            {week.map((iso, col) =>
+              sameMonth(monthOf(iso), view) ? (
+                <Day
+                  key={iso}
+                  iso={iso}
+                  index={row * 7 + col}
+                  value={value}
+                  today={today}
+                  until={until}
+                  tabbable={iso === tabbable}
+                  onPick={onPick}
+                />
+              ) : (
+                <span role="gridcell" key={iso} className="cal-cell">
+                  <span
+                    aria-hidden="true"
+                    className="cal-day cal-day--out numeric"
+                    style={vars({ '--i': row * 7 + col })}
+                  >
+                    {Number(iso.slice(8))}
+                  </span>
+                </span>
+              ),
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
-/** The year's months, to jump to one far from today in a click. */
-function Months({ view, onPick }: { view: Month; onPick: (month: number) => void }) {
+type MonthsProps = {
+  view: Month;
+  today: string;
+  /** The day picked, or `''`: its month is set in Glacial. */
+  value: string;
+  onPick: (month: number) => void;
+};
+
+/**
+ * The year's months, to jump to one far from today in a click: the month in view is boxed, the
+ * picked day's month set in Glacial, and today's month has its grain.
+ */
+function Months({ view, today, value, onPick }: MonthsProps) {
+  const now = monthOf(today);
+  const picked = value ? monthOf(value) : null;
   return (
     <div role="group" aria-label={`Meses de ${view.year}`} className="cal-months">
-      {Array.from({ length: 12 }, (_, month) => (
-        <button
-          key={month}
-          type="button"
-          aria-pressed={month === view.month}
-          onClick={() => onPick(month)}
-          className="cal-month"
-          style={{ '--i': month } as CSSProperties}
+      {Array.from({ length: 12 }, (_, month) => {
+        const at = { year: view.year, month };
+        return (
+          <button
+            key={month}
+            type="button"
+            aria-pressed={month === view.month}
+            aria-current={sameMonth(now, at) ? 'date' : undefined}
+            data-picked={picked && sameMonth(picked, at) ? '' : undefined}
+            onClick={() => onPick(month)}
+            className="cal-month"
+            style={vars({ '--i': month })}
+          >
+            {shortMonth(month)}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+type HeadProps = {
+  view: Month;
+  months: boolean;
+  dir: number;
+  onMonths: () => void;
+  onStep: (delta: number) => void;
+};
+
+/**
+ * The month in view, its name set apart from its year, sliding in from the way it moved; it opens
+ * the year's months. The arrows step a month, or a year while the months are open.
+ */
+function Head({ view, months, dir, onMonths, onStep }: HeadProps) {
+  const unit = months ? 'Año' : 'Mes';
+  return (
+    <div className="cal-head">
+      <button
+        type="button"
+        aria-expanded={months}
+        aria-label={`Elegir mes: ${months ? view.year : monthLabel(view)}`}
+        onClick={onMonths}
+        className="cal-title"
+      >
+        <span
+          key={months ? view.year : order(view)}
+          data-dir={dir < 0 ? 'back' : undefined}
+          className="cal-title__text odometer"
         >
-          {shortMonth(month)}
+          {months ? null : <span className="cal-title__month">{monthName(view)}</span>}
+          <span className="cal-title__year numeric">{view.year}</span>
+        </span>
+        <Icon name="chevron-down" size={14} className="cal-title__chevron" />
+      </button>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          aria-label={`${unit} anterior`}
+          onClick={() => onStep(-1)}
+          className="cal-nav"
+        >
+          <Icon name="chevron-left" size={16} />
         </button>
-      ))}
+        <button
+          type="button"
+          aria-label={`${unit} siguiente`}
+          onClick={() => onStep(1)}
+          className="cal-nav"
+        >
+          <Icon name="chevron-right" size={16} />
+        </button>
+      </div>
     </div>
   );
 }
 
 type CalendarProps = {
-  id: string;
+  /** Names the calendar for assistive tech. */
+  label: string;
   /** The day picked, or `''`. */
   value: string;
   today: string;
-  /** The program's last day from the day picked, to shade its span; `null` without one. */
+  /** The program's last day from the day picked, to lay its span; `null` without one. */
   until: string | null;
   onPick: (iso: string) => void;
-  onClose: () => void;
 };
 
 /**
- * A month to pick a day from, weeks from Monday: today has a Glacial dot, the day picked is
- * filled, and the program's span from it is shaded to its last day. The arrows move by day and
- * week, Home and End to the week's ends, Page Up and Down by month (with Shift, by year), Escape
- * closes; the title opens the year's months to jump far in a click.
+ * A month, always open, to pick a day in a click: weeks from Monday, the day picked under a
+ * Glacial disc, the program's span from it laid week by week to its last day, which takes a ring.
+ * A day picked elsewhere brings its month into view. The arrows move by day and week, Home and End
+ * to the week's ends, Page Up and Down by month (with Shift, by year); the title opens the year's
+ * months to jump far in a click.
  */
-export function MonthCalendar({ id, value, today, until, onPick, onClose }: CalendarProps) {
-  const start = isIsoDate(value) ? value : today;
-  const [view, setView] = useState<Month>(() => monthOf(start));
-  const [focus, setFocus] = useState(start);
+export function MonthCalendar({ label, value, today, until, onPick }: CalendarProps) {
+  const [view, setView] = useState<Month>(() => monthOf(value || today));
+  const [focus, setFocus] = useState(value || today);
   const [dir, setDir] = useState(1);
   const [months, setMonths] = useState(false);
+  const [followed, setFollowed] = useState(value);
   const moved = useRef(false);
   const box = useRef<HTMLDivElement>(null);
 
@@ -159,87 +318,72 @@ export function MonthCalendar({ id, value, today, until, onPick, onClose }: Cale
   }, [focus, view]);
 
   function show(next: Month) {
-    setDir(next.year * 12 + next.month >= view.year * 12 + view.month ? 1 : -1);
+    setDir(order(next) >= order(view) ? 1 : -1);
     setView(next);
   }
 
+  // From the month shown when it runs, so quick clicks add up.
   function step(delta: number) {
-    show(shiftMonth(view, months ? delta * 12 : delta));
+    setDir(delta > 0 ? 1 : -1);
+    setView((shown) => shiftMonth(shown, months ? delta * 12 : delta));
+  }
+
+  // Adjusted while rendering, so the day a suggestion picked is in view on its first frame.
+  if (value !== followed) {
+    setFollowed(value);
+    if (value) {
+      setFocus(value);
+      setMonths(false);
+      if (!sameMonth(monthOf(value), view)) show(monthOf(value));
+    }
   }
 
   function onKey(event: KeyboardEvent<HTMLDivElement>) {
     const move = MOVES[event.key];
     if (!move) return;
     event.preventDefault();
-    const next = move(focus, event.shiftKey);
+    const from = event.target instanceof HTMLElement ? event.target.dataset.iso : undefined;
+    const next = move(from ?? focus, event.shiftKey);
     moved.current = true;
     setFocus(next);
     if (!sameMonth(monthOf(next), view)) show(monthOf(next));
   }
 
   return (
-    <div
-      ref={box}
-      id={id}
-      className="cal rise"
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        onClose();
-      }}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          aria-label={months ? 'Año anterior' : 'Mes anterior'}
-          onClick={() => step(-1)}
-          className="cal-nav"
-        >
-          <Icon name="chevron-left" size={16} />
-        </button>
-        <button
-          type="button"
-          aria-expanded={months}
-          aria-label={`Elegir mes: ${months ? view.year : monthLabel(view)}`}
-          onClick={() => setMonths((open) => !open)}
-          className="cal-title"
-        >
-          <span key={months ? view.year : `${view.year}-${view.month}`} className="odometer">
-            {months ? view.year : monthLabel(view)}
-          </span>
-          <Icon name="chevron-down" size={14} className="cal-title__chevron" />
-        </button>
-        <button
-          type="button"
-          aria-label={months ? 'Año siguiente' : 'Mes siguiente'}
-          onClick={() => step(1)}
-          className="cal-nav"
-        >
-          <Icon name="chevron-right" size={16} />
-        </button>
+    <div ref={box} role="group" aria-label={label} className="cal">
+      <Head
+        view={view}
+        months={months}
+        dir={dir}
+        onMonths={() => setMonths((open) => !open)}
+        onStep={step}
+      />
+      <div className="cal-body">
+        {months ? (
+          <Months
+            key={view.year}
+            view={view}
+            today={today}
+            value={value}
+            onPick={(month) => {
+              show({ year: view.year, month });
+              setMonths(false);
+            }}
+          />
+        ) : (
+          <Days
+            key={order(view)}
+            view={view}
+            value={value}
+            today={today}
+            until={until}
+            focus={focus}
+            dir={dir}
+            onPick={onPick}
+            onKey={onKey}
+          />
+        )}
       </div>
-      {months ? (
-        <Months
-          key={view.year}
-          view={view}
-          onPick={(month) => {
-            show({ year: view.year, month });
-            setMonths(false);
-          }}
-        />
-      ) : (
-        <Days
-          key={`${view.year}-${view.month}`}
-          view={view}
-          value={value}
-          today={today}
-          until={until}
-          focus={focus}
-          dir={dir}
-          onPick={onPick}
-          onKey={onKey}
-        />
-      )}
     </div>
   );
 }

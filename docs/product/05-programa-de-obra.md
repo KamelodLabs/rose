@@ -38,9 +38,10 @@ de la tarjeta:
 
 **Fecha de inicio.** Para activar hace falta. Se toma del archivo cuando la trae; si no, se propone la
 de la revisión vigente; si tampoco hay, se elige sin teclear: hoy o uno de los tres lunes siguientes
-en un clic, o cualquier día en el calendario del mes (semanas de lunes a domingo; se recorre con el
-teclado). Con la fecha, el campo dice el día en que termina el programa. Sin fecha se puede guardar
-como borrador. Al activar un borrador desde la tarjeta se elige igual.
+en un clic, o cualquier día en el calendario del mes, siempre a la vista junto a los datos (semanas
+de lunes a domingo; se recorre con el teclado). Con la fecha se ven el día de inicio y el de término
+del programa, con sus días entre ambos, y el calendario marca el periodo que abarca. Sin fecha se
+puede guardar como borrador. Al activar un borrador desde la tarjeta se elige igual.
 
 Cada revisión se guarda con su número (1, 2, 3… por programa), el archivo original y su SHA-256.
 

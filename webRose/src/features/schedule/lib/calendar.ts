@@ -55,17 +55,104 @@ export function weekdayOf(iso: string): number {
   return (dateOf(iso).getUTCDay() + 6) % 7;
 }
 
-/** The month's days week by week from Monday, `null` where a week reaches into the next or last. */
-export function weeksOf({ year, month }: Month): (string | null)[][] {
-  const first = isoOf(new Date(Date.UTC(year, month, 1)));
-  const length = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const cells = [
-    ...Array.from({ length: weekdayOf(first) }, () => null),
-    ...Array.from({ length }, (_, day) => addDays(first, day)),
-  ];
-  return Array.from({ length: Math.ceil(cells.length / 7) }, (_, week) =>
-    Array.from({ length: 7 }, (_, day) => cells[week * 7 + day] ?? null),
+/** The month's first day. */
+export function firstOf({ year, month }: Month): string {
+  return isoOf(new Date(Date.UTC(year, month, 1)));
+}
+
+function lastOf({ year, month }: Month): string {
+  return isoOf(new Date(Date.UTC(year, month + 1, 0)));
+}
+
+/**
+ * The month as the calendar lays it out: six weeks from the Monday on or before its first day, so
+ * every month takes the same room; the days of the months around it fill the first and last weeks.
+ */
+export function monthGrid(view: Month): string[][] {
+  const first = firstOf(view);
+  const monday = addDays(first, -weekdayOf(first));
+  return Array.from({ length: 6 }, (_, week) =>
+    Array.from({ length: 7 }, (_, day) => addDays(monday, week * 7 + day)),
   );
+}
+
+/** Where a day is on the grid, by week and weekday; `null` when the grid does not show it. */
+export function cellOf(grid: string[][], iso: string): { row: number; col: number } | null {
+  const row = grid.findIndex((week) => week.includes(iso));
+  const col = grid[row]?.indexOf(iso) ?? -1;
+  return col < 0 ? null : { row, col };
+}
+
+/** Days from one to another, both included. */
+export type DayRange = { from: string; to: string };
+
+function within(iso: string, { from, to }: DayRange): boolean {
+  return iso >= from && iso <= to;
+}
+
+/**
+ * A week's stretch of the program's span over the month's own days: from one weekday to another;
+ * whether the program starts or ends inside it; and whether it goes on before the month's first
+ * day or after its last.
+ */
+export type Band = {
+  row: number;
+  from: number;
+  to: number;
+  starts: boolean;
+  ends: boolean;
+  before: boolean;
+  after: boolean;
+};
+
+type Stretch = Pick<Band, 'row' | 'from' | 'to'>;
+
+function bandOf(week: string[], at: Stretch, span: DayRange, month: DayRange): Band {
+  const head = week[at.from] ?? '';
+  const tail = week[at.to] ?? '';
+  return {
+    ...at,
+    starts: head === span.from,
+    ends: tail === span.to,
+    before: head === month.from && span.from < month.from,
+    after: tail === month.to && span.to > month.to,
+  };
+}
+
+/** The program's span laid over the month's own days on the grid, a band per week it crosses. */
+export function bandsOf(grid: string[][], view: Month, span: DayRange): Band[] {
+  const month = { from: firstOf(view), to: lastOf(view) };
+  return grid.flatMap((week, row) => {
+    const cols = week.flatMap((iso, col) => (within(iso, span) && within(iso, month) ? [col] : []));
+    const from = cols[0];
+    const to = cols[cols.length - 1];
+    if (from === undefined || to === undefined) return [];
+    return [bandOf(week, { row, from, to }, span, month)];
+  });
+}
+
+/** A month that begins inside the program: its first day, its short name, and where it falls. */
+export type MonthTick = { iso: string; label: string; at: number };
+
+/**
+ * The months that begin between `start` and `until`, each at its share of the way from one to the
+ * other (0 to 1), so a line from the start to the end can mark them.
+ */
+export function monthTicks(start: string, until: string): MonthTick[] {
+  const from = dateOf(start).getTime();
+  const length = dateOf(until).getTime() - from;
+  const ticks: MonthTick[] = [];
+  let month = shiftMonth(monthOf(start), 1);
+  while (length > 0 && firstOf(month) <= until) {
+    const iso = firstOf(month);
+    ticks.push({
+      iso,
+      label: shortMonth(month.month),
+      at: (dateOf(iso).getTime() - from) / length,
+    });
+    month = shiftMonth(month, 1);
+  }
+  return ticks;
 }
 
 /** The `count` Mondays after `today`, the next first. */
@@ -89,7 +176,16 @@ const PARTS = new Intl.DateTimeFormat('es-MX', {
   timeZone: 'UTC',
 });
 
+const TILE = new Intl.DateTimeFormat('es-MX', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
 const MONTH = new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const MONTH_NAME = new Intl.DateTimeFormat('es-MX', { month: 'long', timeZone: 'UTC' });
 const MONTH_SHORT = new Intl.DateTimeFormat('es-MX', { month: 'short', timeZone: 'UTC' });
 
 /** `lunes, 4 de enero de 2027`. */
@@ -105,9 +201,29 @@ export function chipDate(iso: string): string {
   return `${parts.weekday} ${parts.day} ${parts.month}`;
 }
 
+/** A day as a calendar page shows it: `{ weekday: 'lunes', day: '4', month: 'ene', year: '2027' }`. */
+export type DateParts = { weekday: string; day: string; month: string; year: string };
+
+export function partsOf(iso: string): DateParts {
+  const parts = Object.fromEntries(
+    TILE.formatToParts(dateOf(iso)).map((part) => [part.type, part.value.replace('.', '')]),
+  );
+  return {
+    weekday: parts.weekday ?? '',
+    day: parts.day ?? '',
+    month: parts.month ?? '',
+    year: parts.year ?? '',
+  };
+}
+
 /** `enero de 2027`. */
 export function monthLabel({ year, month }: Month): string {
   return MONTH.format(new Date(Date.UTC(year, month, 1)));
+}
+
+/** `enero`, for the calendar's title, which sets the year apart. */
+export function monthName({ year, month }: Month): string {
+  return MONTH_NAME.format(new Date(Date.UTC(year, month, 1)));
 }
 
 /** `ene`, for the month buttons. */

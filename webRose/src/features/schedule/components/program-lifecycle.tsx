@@ -42,9 +42,10 @@ function ActivateFields({ startsOn, replacing, today }: ActivateProps) {
   const [day, setDay] = useState(startsOn);
   const [reason, setReason] = useState('');
   return (
-    <div className="mt-4 grid items-start gap-5 md:grid-cols-2 md:gap-8">
-      <StartDateField value={day} onChange={setDay} today={today} name="startsOn" />
-      {replacing ? <ReasonField value={reason} onChange={setReason} name="reason" /> : null}
+    <div className="mt-4">
+      <StartDateField value={day} onChange={setDay} today={today} name="startsOn">
+        {replacing ? <ReasonField value={reason} onChange={setReason} name="reason" /> : null}
+      </StartDateField>
     </div>
   );
 }

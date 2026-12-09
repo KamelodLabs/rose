@@ -217,8 +217,8 @@ type DetailsStepProps = {
 };
 
 /**
- * Step 3: the name (a new program), the reason (over a revision in force) and the start date;
- * then save. The fields rise in beside each other, and the bar under them says what activating
+ * Step 3: the name (a new program), the reason (over a revision in force) and the start date,
+ * picked on a month always open beside them; then save. The bar under them says what activating
  * still needs.
  */
 export function DetailsStep({
@@ -234,36 +234,28 @@ export function DetailsStep({
 }: DetailsStepProps) {
   const named = revising === null;
   const replacing = preview.inForce !== null;
-  const span = { endDay: preview.endDay, totalDays: preview.totalDays };
   return (
     <section aria-labelledby="datos-title" className="px-4 pb-4">
       <DetailsHeading revising={revising} />
       {preview.inForce ? <Changes inForce={preview.inForce} /> : null}
-      <div className="grid items-start gap-5 md:grid-cols-2 md:gap-8">
-        {named || replacing ? (
-          <div className="rise space-y-5" style={rise(1)}>
-            {named ? (
-              <NameField
-                value={values.name}
-                fromFile={values.nameFrom === 'archivo' && values.name !== ''}
-                onChange={(name) => onDetails({ name })}
-              />
-            ) : null}
-            {replacing ? (
-              <ReasonField value={values.reason} onChange={(reason) => onDetails({ reason })} />
-            ) : null}
-          </div>
-        ) : null}
-        <div className="rise" style={rise(2)}>
-          <StartDateField
-            value={values.startsOn}
-            onChange={(startsOn) => onDetails({ startsOn })}
-            today={today}
-            origin={values.dateFrom}
-            span={span}
+      <StartDateField
+        value={values.startsOn}
+        onChange={(startsOn) => onDetails({ startsOn })}
+        today={today}
+        origin={values.dateFrom}
+        days={preview.endDay}
+      >
+        {named ? (
+          <NameField
+            value={values.name}
+            fromFile={values.nameFrom === 'archivo' && values.name !== ''}
+            onChange={(name) => onDetails({ name })}
           />
-        </div>
-      </div>
+        ) : null}
+        {replacing ? (
+          <ReasonField value={values.reason} onChange={(reason) => onDetails({ reason })} />
+        ) : null}
+      </StartDateField>
       {error ? (
         <div className="mt-4">
           <Alert>{error}</Alert>

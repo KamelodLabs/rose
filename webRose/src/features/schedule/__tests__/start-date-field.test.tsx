@@ -3,34 +3,34 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { StartDateField } from '../components/start-date-field';
 
-type Span = { endDay: number; totalDays: number } | null;
-
 /** The field as a form holds it, today being Tuesday 8 December 2026. */
-function Field({ initial = '', span = null }: { initial?: string; span?: Span }) {
+function Field({ initial = '', days = null }: { initial?: string; days?: number | null }) {
   const [value, setValue] = useState(initial);
   return (
     <StartDateField
       value={value}
       onChange={setValue}
       today="2026-12-08"
-      span={span}
+      days={days}
       name="startsOn"
     />
   );
 }
 
-function toggle(shown = /^Fecha de inicio: /): HTMLElement {
-  return screen.getByRole('button', { name: shown });
+function calendar(): HTMLElement {
+  return screen.getByRole('group', { name: 'Fecha de inicio' });
 }
 
 function day(name: string): HTMLElement {
-  return screen.getByRole('button', { name });
+  return within(calendar()).getByRole('button', { name });
 }
 
 describe('StartDateField', () => {
-  it('offers today and the next Mondays, and picks one in a click', () => {
-    const { container } = render(<Field />);
-    expect(toggle().getAttribute('aria-label')).toBe('Fecha de inicio: sin elegir');
+  it('shows the month from the start, and picks a suggested day in a click', () => {
+    const { container } = render(<Field days={196} />);
+    expect(screen.getByRole('grid', { name: 'diciembre de 2026' })).toBeDefined();
+    expect(screen.getByText('Inicio: sin elegir.')).toBeDefined();
+    expect(screen.getByText('Elige el día en que arranca la obra.')).toBeDefined();
     const offered = within(screen.getByRole('group', { name: 'Fechas sugeridas' })).getAllByRole(
       'button',
     );
@@ -43,22 +43,19 @@ describe('StartDateField', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'lun 14 dic' }));
 
-    expect(toggle().getAttribute('aria-label')).toBe(
-      'Fecha de inicio: lunes, 14 de diciembre de 2026',
-    );
     expect(screen.getByRole('button', { name: 'lun 14 dic' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
+    expect(day('lunes, 14 de diciembre de 2026').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Inicio: lunes, 14 de diciembre de 2026.')).toBeDefined();
+    expect(screen.getByText('Fin: domingo, 27 de junio de 2027.')).toBeDefined();
+    expect(screen.queryByText('Elige el día en que arranca la obra.')).toBeNull();
     const sent = container.querySelector<HTMLInputElement>('input[name="startsOn"]');
     expect(sent?.value).toBe('2026-12-14');
   });
 
-  it('opens a month from today and moves through it by keyboard', () => {
+  it('moves through the month by keyboard and picks the day focused, staying open', () => {
     render(<Field />);
-    fireEvent.click(toggle());
-
-    expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByRole('grid', { name: 'diciembre de 2026' })).toBeDefined();
     const today = day('martes, 8 de diciembre de 2026');
     expect(today.getAttribute('aria-current')).toBe('date');
     expect(today.tabIndex).toBe(0);
@@ -76,26 +73,28 @@ describe('StartDateField', () => {
 
     fireEvent.click(document.activeElement!);
 
-    expect(screen.queryByRole('grid')).toBeNull();
-    expect(document.activeElement).toBe(toggle(/lunes, 11 de enero de 2027$/));
+    expect(screen.getByRole('grid', { name: 'enero de 2027' })).toBeDefined();
+    expect(day('lunes, 11 de enero de 2027').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Inicio: lunes, 11 de enero de 2027.')).toBeDefined();
   });
 
-  it('closes on Escape, giving the focus back to the field', () => {
+  it('leaves the days of the months around the month in view out of reach', () => {
     render(<Field />);
-    fireEvent.click(toggle());
-    fireEvent.keyDown(day('martes, 8 de diciembre de 2026'), { key: 'Escape' });
-
-    expect(screen.queryByRole('grid')).toBeNull();
-    expect(toggle().getAttribute('aria-expanded')).toBe('false');
-    expect(document.activeElement).toBe(toggle());
+    // December 2026 starts on a Tuesday: its first week shows Monday 30 November, faint.
+    expect(screen.getAllByRole('row')).toHaveLength(7);
+    expect(
+      within(calendar()).queryByRole('button', { name: 'lunes, 30 de noviembre de 2026' }),
+    ).toBeNull();
   });
 
   it('jumps to a far month through the year’s months', () => {
     render(<Field />);
-    fireEvent.click(toggle());
     fireEvent.click(screen.getByRole('button', { name: 'Elegir mes: diciembre de 2026' }));
     const months = screen.getByRole('group', { name: 'Meses de 2026' });
     expect(screen.getByRole('button', { name: 'Año siguiente' })).toBeDefined();
+    expect(within(months).getByRole('button', { name: 'dic' }).getAttribute('aria-current')).toBe(
+      'date',
+    );
 
     fireEvent.click(within(months).getByRole('button', { name: 'mar' }));
 
@@ -104,21 +103,38 @@ describe('StartDateField', () => {
     expect(screen.getByRole('grid', { name: 'febrero de 2026' })).toBeDefined();
   });
 
-  it('says when the program ends from the day picked, and shades its span to that day', () => {
-    render(<Field initial="2027-01-04" span={{ endDay: 38, totalDays: 40 }} />);
-    expect(screen.getByText(/· día 38 de 40$/).textContent).toBe(
-      'Termina el miércoles, 10 de febrero de 2027 · día 38 de 40',
-    );
+  it('brings into view the month of a day suggested while another was shown', () => {
+    render(<Field />);
+    for (let step = 0; step < 3; step += 1) {
+      fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }));
+    }
+    expect(screen.getByRole('grid', { name: 'marzo de 2027' })).toBeDefined();
 
-    fireEvent.click(toggle());
+    fireEvent.click(screen.getByRole('button', { name: 'lun 21 dic' }));
 
-    const spanOf = (name: string) => day(name).parentElement?.getAttribute('data-span');
-    expect(day('lunes, 4 de enero de 2027').getAttribute('aria-pressed')).toBe('true');
-    expect(spanOf('lunes, 4 de enero de 2027')).toBe('start');
-    expect(spanOf('martes, 5 de enero de 2027')).toBe('in');
-    expect(spanOf('domingo, 3 de enero de 2027')).toBeNull();
+    expect(screen.getByRole('grid', { name: 'diciembre de 2026' })).toBeDefined();
+    expect(day('lunes, 21 de diciembre de 2026').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('says where the program ends and marks its last day in the month', () => {
+    const { container } = render(<Field initial="2027-01-04" days={38} />);
+    expect(screen.getByText('Inicio: lunes, 4 de enero de 2027.')).toBeDefined();
+    expect(screen.getByText('Fin: miércoles, 10 de febrero de 2027.')).toBeDefined();
+    expect(screen.getByText('38 días')).toBeDefined();
+    // From the 4th to the end of January, a band per week.
+    expect(container.querySelectorAll('.cal-span i')).toHaveLength(4);
+
     fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }));
-    expect(spanOf('miércoles, 10 de febrero de 2027')).toBe('end');
-    expect(spanOf('jueves, 11 de febrero de 2027')).toBeNull();
+
+    const last = day('miércoles, 10 de febrero de 2027, termina el programa');
+    expect(last.hasAttribute('data-end')).toBe(true);
+    expect(container.querySelectorAll('.cal-span i')).toHaveLength(2);
+  });
+
+  it('without the program’s length, says the start day alone', () => {
+    const { container } = render(<Field initial="2027-02-01" />);
+    expect(screen.getByText('Inicio: lunes, 1 de febrero de 2027.')).toBeDefined();
+    expect(screen.queryByText(/^Fin: /)).toBeNull();
+    expect(container.querySelector('.cal-span')).toBeNull();
   });
 });

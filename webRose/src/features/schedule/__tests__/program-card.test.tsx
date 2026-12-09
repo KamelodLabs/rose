@@ -207,18 +207,18 @@ function currentStep(): string | undefined {
   return steps.find((step) => step.getAttribute('aria-current') === 'step')?.textContent ?? '';
 }
 
-/** The start date's field, named by the day it holds. */
+/** The start date's summary, saying the day it holds. */
 function startDate(shown: string, scope: HTMLElement = document.body): HTMLElement {
-  return within(scope).getByRole('button', { name: `Fecha de inicio: ${shown}` });
+  return within(scope).getByText(`Inicio: ${shown}.`);
 }
 
-/** Opens the start date's month, moves on `months` months and picks `day`, said in full. */
+/** Moves the start date's month on `months` months and picks `day`, said in full. */
 function pickStartDate(day: string, months: number, scope: HTMLElement = document.body) {
-  fireEvent.click(within(scope).getByRole('button', { name: /^Fecha de inicio: / }));
+  const calendar = within(scope).getByRole('group', { name: 'Fecha de inicio' });
   for (let step = 0; step < months; step += 1) {
-    fireEvent.click(within(scope).getByRole('button', { name: 'Mes siguiente' }));
+    fireEvent.click(within(calendar).getByRole('button', { name: 'Mes siguiente' }));
   }
-  fireEvent.click(within(scope).getByRole('button', { name: day }));
+  fireEvent.click(within(calendar).getByRole('button', { name: day }));
 }
 
 /** What activating the upload needs, each with whether it is met. */
@@ -358,12 +358,15 @@ describe('ProgramCard', () => {
     expect(screen.queryByText('Tomado del nombre del archivo.')).toBeNull();
     pickStartDate('lunes, 4 de enero de 2027', 1);
 
-    // The day picked closes the month and gives the focus back to the field, which says it.
-    expect(screen.queryByRole('grid')).toBeNull();
-    expect(document.activeElement).toBe(startDate('lunes, 4 de enero de 2027'));
-    expect(screen.getByText(/· día 196 de 200$/).textContent).toBe(
-      'Termina el domingo, 18 de julio de 2027 · día 196 de 200',
-    );
+    // The month stays open on the day picked, and the summary says when the program ends.
+    expect(
+      screen
+        .getByRole('button', { name: 'lunes, 4 de enero de 2027' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(startDate('lunes, 4 de enero de 2027')).toBeDefined();
+    expect(screen.getByText('Fin: domingo, 18 de julio de 2027.')).toBeDefined();
+    expect(screen.getByText('196 días')).toBeDefined();
     expect(needs()).toEqual(['Nombre: listo', 'Fecha de inicio: listo']);
     fireEvent.click(activate);
 

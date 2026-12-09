@@ -282,7 +282,8 @@ navigation rail, which widens over the content without reflowing the page, the g
 through its labels (`background-position`), glyph strokes and checks that draw
 themselves (`stroke-dashoffset`), the Programa's S-curve tracing itself (`clip-path`), the lens of
 its upload's steps, which resizes as it slides (`width`), the grain that runs along a focused
-field's foot (`clip-path`), the blur a reply's words and a changed value clear as they come in,
+field's foot and between the start date's pages (`clip-path`), the blur a reply's words and a
+changed value clear as they come in,
 and Dosp's notch
 (4.8), whose shape (`clip-path`) unfolds and folds on two springs sampled as `linear()` curves. The home opens with a
 staggered rise (the `rise` utility, `--rise` orders it) and each question rises in; the composer's
@@ -296,10 +297,16 @@ Glacial ring; a step done draws its check in a burst of eight grains and lights 
 the next step one after another; while the file is read or the upload saved, the grains run on
 towards the next step and the ring turns. The reading's figures count up from zero (900ms, easing
 out). In the details, a focused field's edge takes the focus colour as a row of Glacial grain runs
-along its foot; the start date and the day the program ends slide in as they change; the date's
-chips and the month's days come in one after another, the days from the side the month moved
-from, and the day picked pops; and what activating needs fills its rings as it is met, until the
-activate button, grey while anything is missing, arms with a run of grain as it turns primary.
+along its foot. The start date is picked on a month that stays open beside the fields, six weeks
+tall whatever the month: its days come in one after another from the side the month moved from, a
+Glacial disc pops in under the day picked and slides to the next one (420ms, a slight overshoot),
+the program's span from it grows week by week like the Gantt's bars (560ms, 70ms apart) and fades
+out at the month's edge where it goes on, and its last day takes a Glacial ring. Beside the month,
+the program's first and last days stand as calendar pages that turn over to each new day (560ms,
+the last 140ms after the first), and the grain between them runs from one to the other in Glacial
+(900ms), each month it crosses popping up as the grain reaches it. The date's chips come in one
+after another, and what activating needs fills its rings as it is met, until the activate button,
+grey while anything is missing, arms with a run of grain as it turns primary.
 Its Gantt, there and on the
 page, grows its bars from their start one row after another (640ms, 40ms apart), then shows their
 figures and traces the S-curve left to right (1.1s), each period's point popping in as the line
@@ -335,7 +342,8 @@ glyph. The navigation uses `summary`, `gantt`, `site`, `folder` and `bell`, and 
 for Dosp (see 4.4), at 24px on the desktop rail and 18px in the tab bar; the prepared questions use `pour`, `facade`, `logbook` and `report`; the composer's tools
 use `attach` (a plus that turns a quarter, ending where it started), `mic` (its capsule hops while
 its cradle draws in under it) and `send` (an arrow that lifts); the Programa's start date uses
-`calendar` (its rings hop and the day picked, a grain, pops), its month `chevron-left` and
+`calendar` on its page while no day is picked (its rings hop and the day picked, a grain, pops),
+its month `chevron-left` and
 `chevron-right`, and the upload's way back `arrow-left` (it leans back the way it points). Utility glyphs keep Lucide geometry
 (ISC) until they are redrawn. No icon package is added.
 
