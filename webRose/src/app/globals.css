@@ -1514,3 +1514,112 @@
   animation: rise 700ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   animation-delay: calc(var(--rise, 0) * 90ms);
 }
+
+/*
+ * The Programa's upload and Gantt, see features/schedule. The steps (program-flow-steps.tsx): a
+ * step done fills the line to the next in Glacial and draws its check; the step reached pops in.
+ * The Gantt (program-gantt.tsx, program-curve.tsx) comes in with its bars growing from their
+ * start one row after another, their figures after them, and the S-curve tracing itself left to
+ * right once they are up, each period's point popping in as the line reaches it. The cost by
+ * partida under it (program-insights.tsx) grows its bars the same way. Under reduced motion all
+ * of it is simply there.
+ */
+@layer components {
+  .flow-step__dot {
+    transition:
+      background-color 280ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 280ms cubic-bezier(0.2, 0, 0, 1),
+      color 280ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .flow-step[aria-current='step'] .flow-step__dot {
+    animation: step-pop 480ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .flow-step__line {
+    position: relative;
+    margin-left: 0.25rem;
+    width: 1.25rem;
+    height: 1px;
+    overflow: hidden;
+    background-color: var(--line);
+  }
+
+  .flow-step__line::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-color: var(--chart-financial);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .flow-step[data-step='done'] .flow-step__line::after {
+    transform: scaleX(1);
+  }
+
+  .gantt-bar,
+  .cost-bar {
+    transform-origin: left center;
+    animation: gantt-grow 640ms cubic-bezier(0.16, 1, 0.3, 1) calc(80ms + var(--row, 0) * 40ms)
+      backwards;
+  }
+
+  .gantt-mark {
+    animation: gantt-fade 320ms cubic-bezier(0.2, 0, 0, 1) calc(420ms + var(--row, 0) * 40ms)
+      backwards;
+  }
+
+  .gantt-curve {
+    animation: gantt-trace 1100ms cubic-bezier(0.2, 0, 0, 1) calc(240ms + var(--rows, 0) * 40ms)
+      backwards;
+  }
+
+  .gantt-point {
+    animation: gantt-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1)
+      calc(240ms + var(--rows, 0) * 40ms + var(--at, 0) * 1000ms) backwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .flow-step[aria-current='step'] .flow-step__dot,
+    .gantt-bar,
+    .cost-bar,
+    .gantt-mark,
+    .gantt-curve,
+    .gantt-point {
+      animation: none;
+    }
+  }
+}
+
+@keyframes step-pop {
+  40% {
+    transform: scale(1.2);
+  }
+}
+
+@keyframes gantt-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes gantt-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes gantt-trace {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+@keyframes gantt-pop {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+}

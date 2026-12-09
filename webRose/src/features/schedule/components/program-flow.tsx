@@ -10,19 +10,16 @@ import {
 } from '../hooks/use-upload-flow';
 import type { ImportAction, ImportState } from '../model/import-state';
 import type { GrainStageHandle } from './grain-stage';
-import { DetailsStep, FileStep, FlowSteps, ReadingStep } from './program-flow-steps';
+import { DetailsStep, FileStep, FlowSteps } from './program-flow-steps';
+import { ReadingStep } from './program-reading';
 
 const ACCEPT = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 const STEP_OF: Record<Phase, number> = { archivo: 0, leyendo: 0, lectura: 1, datos: 2 };
 
-function headingOf(target: FlowTarget): { title: string; note: string | null } {
-  if (target.kind === 'revision') {
-    return { title: `Nueva revisión de ${target.program.name}`, note: null };
-  }
-  return target.first
-    ? { title: 'Primer programa de la obra', note: 'Todavía no hay programa para esta obra.' }
-    : { title: 'Nuevo programa', note: null };
+function headingOf(target: FlowTarget): string {
+  if (target.kind === 'revision') return `Nueva revisión de ${target.program.name}`;
+  return target.first ? 'Primer programa de la obra' : 'Nuevo programa';
 }
 
 function dropTitle(target: FlowTarget): string {
@@ -117,13 +114,14 @@ type ProgramFlowProps = {
 
 /**
  * Creating a program or a revision in three steps (DEC-028): the file, its reading drawn as the
- * Gantt, and the details that save it as a draft or put it in force.
+ * Gantt, and the details that save it as a draft or put it in force. Each step rises in as it is
+ * reached; the file's step stays mounted while the file is read, so its stage keeps going.
  */
 export function ProgramFlow({ upload, target, today, onCancel, onSaved }: ProgramFlowProps) {
   const stage = useRef<GrainStageHandle>(null);
   const input = useRef<HTMLInputElement>(null);
   const flow = useUploadFlow(upload, target, onSaved, stage);
-  const heading = headingOf(target);
+  const step = STEP_OF[flow.phase];
   const pick = () => input.current?.click();
   return (
     <div>
@@ -140,20 +138,19 @@ export function ProgramFlow({ upload, target, today, onCancel, onSaved }: Progra
         }}
       />
       <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <p className="text-[13.5px] font-medium text-ink">{heading.title}</p>
-          {heading.note ? <p className="text-xs text-muted">{heading.note}</p> : null}
-        </div>
-        <FlowSteps current={STEP_OF[flow.phase]} />
+        <p className="min-w-0 text-[13.5px] font-medium text-ink">{headingOf(target)}</p>
+        <FlowSteps current={step} />
       </div>
-      <FlowStep
-        flow={flow}
-        target={target}
-        today={today}
-        stage={stage}
-        onPick={pick}
-        onCancel={onCancel}
-      />
+      <div key={step} className="rise">
+        <FlowStep
+          flow={flow}
+          target={target}
+          today={today}
+          stage={stage}
+          onPick={pick}
+          onCancel={onCancel}
+        />
+      </div>
     </div>
   );
 }

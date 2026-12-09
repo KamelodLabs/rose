@@ -142,7 +142,7 @@ export function LifecyclePanel(props: PanelProps) {
     <form
       action={formAction}
       aria-labelledby="cambio-title"
-      className="mx-4 mb-4 rounded-container border border-line bg-raised p-4"
+      className="rise mx-4 mb-4 rounded-container border border-line bg-raised p-4"
     >
       <input type="hidden" name="op" value={op} />
       <input type="hidden" name="programId" value={program.id} />

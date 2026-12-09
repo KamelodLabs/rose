@@ -18,11 +18,15 @@ Por [DEC-028](./01-decisiones.md), un programa nuevo y una revisión nueva se da
 de la tarjeta:
 
 1. **Archivo.** Se suelta o se elige el `.xlsx` (hasta 8 MB). Mientras la obra no tiene programa, este
-   paso es la tarjeta entera: un Gantt de grano que se pinta solo, se junta hacia el archivo que se
-   arrastra y, cuando el servidor termina de leer, acomoda sus barras como las del programa leído.
-2. **Lectura.** El Gantt de lo que se leyó, con actividades, días, periodos, costo total, los colores
-   que se leyeron como ejecución y holgura, si las sumas por periodo cuadran con las de la hoja y
-   avisos por celda. Si algo no está bien, se elige otro archivo.
+   paso es la tarjeta entera: una obra de grano donde grúas torre colocan las barras de un programa
+   como vigas y luego se traza la curva S. Al arrastrar un archivo, el gancho más cercano baja hacia
+   él; al soltarlo, lo sube mientras se lee; cuando el servidor termina de leer, las barras se
+   acomodan como las del programa leído.
+2. **Lectura.** El archivo y su hoja; las cifras de lo leído (actividades, cuántas en ruta crítica,
+   día de término de los del calendario, periodos y costo total); si las sumas por periodo cuadran
+   con las de la hoja; y el Gantt de lo que se leyó. Los colores que se leyeron como ejecución y
+   holgura y las notas por celda van plegados ("6 notas de la lectura"); un aviso los abre. Si algo
+   no está bien, se elige otro archivo.
 3. **Datos.** En un programa nuevo, su nombre: propone el del archivo, admite hasta 80 caracteres y
    no se repite dentro de la obra, sin importar mayúsculas. Luego la fecha de inicio y, si la revisión
    reemplaza a una vigente, el motivo y lo que cambia contra ella (día de término y actividades que
@@ -54,6 +58,16 @@ programa sale del "programado a la fecha" de la revisión vigente.
 - El historial de revisiones lista número, estado, fecha, archivo, motivo y si cuadraron las sumas.
 
 La página dibuja la revisión en vista: Gantt, curva S programada y la misma información en tablas.
+Debajo, lo que el programa dice más allá del Gantt, calculado de él: la **ruta crítica** (sus
+actividades sin holgura, en orden, con días o fechas y marcada la que está en curso o la que sigue) y
+el **costo por partida** (de mayor a menor, con su parte del total). Mientras la obra no tiene
+programa, debajo no hay nada.
+
+Hasta el 2026-12-08 la página mostraba también tarjetas de demostración (ventana de fraguado y
+curado, costos y precios unitarios, explosión de insumos) con cifras que no salían del programa y no
+cuadraban con él. Se quitaron: los precios unitarios y los insumos llegan con el presupuesto
+([DEC-003, DEC-010](./01-decisiones.md)), y el fraguado y curado con los colados registrados en
+campo.
 
 El Gantt nunca recibe el Excel: recibe el programa normalizado de abajo. Por eso el mismo componente
 servirá cuando el programa venga de la API, de una plantilla Duspine, de MS Project o de Dosp.

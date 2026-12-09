@@ -1,17 +1,32 @@
 import { orderedThreshold } from '@/shared/lib/dither';
 import { readPalette, type GrainPalette, type Rgb } from '@/shared/lib/grain-palette';
 import { activityEndDay, isCritical, type WorkProgram } from '../model/program';
+import {
+  craneCount,
+  craneFor,
+  drawSite,
+  LANDS,
+  liftSeconds,
+  liftsFor,
+  siteLayout,
+  type BarPlace,
+  type Ink,
+  type Lift,
+  type SiteFrame,
+  type SiteLayout,
+} from './grain-site';
 
 /**
  * The grain Gantt of the Programa's first step (DEC-028), see components/grain-stage.tsx: the
- * orb's grain (8 x 8 Bayer, a dot per CSS pixel) painting a program in the making. Its bars paint
- * themselves like the Excel's filled cells, the critical ones in Racing and the rest in Glacial,
- * over a faint grid of ten periods; the S-curve traces itself in Polar over them, holds, and it
- * all dissolves grain by grain to start again a little different.
+ * orb's grain (8 x 8 Bayer, a dot per CSS pixel) building a program in the making on a site.
+ * Tower cranes (grain-site.ts) set its bars one by one like beams, the critical ones in Racing and
+ * the rest in Glacial, over a faint grid of ten periods; then the S-curve traces itself in Polar
+ * over them, holds, and the program dissolves grain by grain to be built again a little different.
  *
- * It answers the upload: a file dragged over it pulls the grain towards the pointer; while the
- * file is read a band of light sweeps the bars; and once it is read the bars move to where the
- * program's own activities are, before the reading step draws the real Gantt.
+ * It answers the upload: a file dragged over it brings a hook down and pulls the grain towards the
+ * pointer; dropped, the hook hoists the file while a band of light sweeps the bars; and once it is
+ * read the bars move to where the program's own activities are as the site fades, before the
+ * reading step draws the real Gantt.
  */
 
 /** A bar of the stage: where it starts and ends across the calendar (0 to 1), and if critical. */
@@ -49,8 +64,21 @@ export function stageRows(program: WorkProgram, max = MAX_ROWS): StageRow[] {
   });
 }
 
-/** A bar as painted in a frame: how far its brush has gone (0 to 1) and how present it is. */
-type SceneRow = StageRow & { paint: number; alpha: number };
+/** A bar as drawn in a frame, and how present it is (0 to 1). */
+type SceneRow = StageRow & { alpha: number };
+
+/** A point on the stage in CSS pixels from its top left. */
+type Point = { x: number; y: number };
+
+/** The site at a moment, whatever the stage's size. */
+export type SiteScene = {
+  /** Per crane, the bar it is lifting and how far through the lift it is (0 to 1). */
+  lifts: ({ row: number; t: number } | null)[];
+  /** The file being read, slung from a hook `t` seconds ago from where it was dropped. */
+  sheet: { t: number; from: Point | null } | null;
+  /** 1, down to 0 as the bars settle into the program read. */
+  presence: number;
+};
 
 /** What the stage shows at a moment. */
 export type Scene = {
@@ -66,18 +94,16 @@ export type Scene = {
   /** The pointer pulling the grain, in CSS pixels, and how hard (0 to 1). */
   pull: { x: number; y: number; strength: number };
   time: number;
+  site: SiteScene;
 };
 
-/* Seconds of one round of the idle stage: bars paint one after another, the curve traces, it
- * holds, then dissolves. */
-const PAINT_START = 0.3;
-const PAINT_STAGGER = 0.42;
-const PAINT_LENGTH = 1.2;
-const CURVE_START = 3.5;
-const CURVE_LENGTH = 2.2;
-const HOLD_END = 9.4;
-const FADE_LENGTH = 1.2;
-const CYCLE_SECONDS = 11;
+/* Seconds of a round of the idle stage after the last beam lands: a pause, the curve tracing
+ * itself, the program held, its dissolving and the rest before the next round. */
+const CURVE_GAP = 0.3;
+const CURVE_LENGTH = 1.8;
+const HOLD = 2.4;
+const FADE_LENGTH = 1;
+const REST = 0.4;
 /** Seconds the bars take to settle where the program read puts them, and the pause after. */
 const SETTLE_SECONDS = 0.9;
 const SETTLED_PAUSE = 0.35;
@@ -113,26 +139,76 @@ function sketchRound(round: number): StageRow[] {
   });
 }
 
-/** The idle stage `time` seconds after it started. */
-export function idleScene(time: number): Pick<Scene, 'rows' | 'count' | 'curve' | 'fade'> {
-  const round = Math.floor(time / CYCLE_SECONDS);
-  const t = time - round * CYCLE_SECONDS;
-  const rows = sketchRound(round).map((row, index) => ({
-    ...row,
-    paint: ease((t - PAINT_START - index * PAINT_STAGGER) / PAINT_LENGTH),
-    alpha: 1,
-  }));
+/** A round of the idle stage: who lifts each bar and when, and when the round moves on. */
+export type IdlePlan = {
+  lifts: Lift[];
+  /** Seconds a lift takes. */
+  seconds: number;
+  curveStart: number;
+  holdEnd: number;
+  cycle: number;
+};
+
+const plans = new Map<1 | 2, IdlePlan>();
+
+/**
+ * The idle round for `cranes` cranes. Each round nudges the sketch by at most 0.02, which never
+ * moves a bar's middle across the stage's: every round keeps the same lifts.
+ */
+export function idlePlan(cranes: 1 | 2): IdlePlan {
+  const known = plans.get(cranes);
+  if (known) return known;
+  const lifts = liftsFor(
+    SKETCH.map((row) => (row.from + row.to) / 2),
+    cranes,
+  );
+  const seconds = liftSeconds(cranes);
+  const landed = Math.max(...lifts.map((lift) => lift.start + LANDS * seconds));
+  const curveStart = landed + CURVE_GAP;
+  const holdEnd = curveStart + CURVE_LENGTH + HOLD;
+  const plan = { lifts, seconds, curveStart, holdEnd, cycle: holdEnd + FADE_LENGTH + REST };
+  plans.set(cranes, plan);
+  return plan;
+}
+
+/** What each crane is lifting `t` seconds into the round. */
+function liftsAt(plan: IdlePlan, t: number, cranes: 1 | 2): SiteScene['lifts'] {
+  return Array.from({ length: cranes }, (_, crane) => {
+    const row = plan.lifts.findIndex(
+      (lift) => lift.crane === crane && t >= lift.start && t < lift.start + plan.seconds,
+    );
+    const lift = plan.lifts[row];
+    return lift ? { row, t: (t - lift.start) / plan.seconds } : null;
+  });
+}
+
+/**
+ * The idle stage `time` seconds after it started: the cranes set the bars one by one, the curve
+ * traces itself, the program holds, dissolves and is built again.
+ */
+export function idleScene(
+  time: number,
+  cranes: 1 | 2 = 2,
+): Pick<Scene, 'rows' | 'count' | 'curve' | 'fade' | 'site'> {
+  const plan = idlePlan(cranes);
+  const round = Math.floor(time / plan.cycle);
+  const t = time - round * plan.cycle;
+  const rows = sketchRound(round).map((row, index) => {
+    const lift = plan.lifts[index];
+    return { ...row, alpha: !lift || t >= lift.start + LANDS * plan.seconds ? 1 : 0 };
+  });
   return {
     rows,
     count: rows.length,
-    curve: ease((t - CURVE_START) / CURVE_LENGTH),
-    fade: 1 - clamp01((t - HOLD_END) / FADE_LENGTH),
+    curve: ease((t - plan.curveStart) / CURVE_LENGTH),
+    fade: 1 - clamp01((t - plan.holdEnd) / FADE_LENGTH),
+    site: { lifts: liftsAt(plan, t, cranes), sheet: null, presence: 1 },
   };
 }
 
-/** Everything painted: the sketch as the stage holds it still or reads over it. */
+/** Every bar in place: the sketch as the stage holds it still or reads over it. */
 export function paintedRows(rows: readonly StageRow[]): SceneRow[] {
-  return rows.map((row) => ({ ...row, paint: 1, alpha: 1 }));
+  return rows.map((row) => ({ ...row, alpha: 1 }));
 }
 
 /** A bar that only one side has: one that grows from its start, or that shrinks into its end. */
@@ -144,12 +220,11 @@ function collapsed(row: StageRow, at: 'from' | 'to'): StageRow {
 function between(a: StageRow | undefined, b: StageRow | undefined, s: number): SceneRow {
   const start = a ?? (b && collapsed(b, 'from'));
   const end = b ?? (a && collapsed(a, 'to'));
-  if (!start || !end) return { from: 0, to: 0, critical: false, paint: 1, alpha: 0 };
+  if (!start || !end) return { from: 0, to: 0, critical: false, alpha: 0 };
   return {
     from: lerp(start.from, end.from, s),
     to: lerp(start.to, end.to, s),
     critical: s < 0.5 ? start.critical : end.critical,
-    paint: 1,
     alpha: (a ? 1 : s) * (b ? 1 : 1 - s),
   };
 }
@@ -193,19 +268,23 @@ export type StageCanvas = {
   ratio: number;
 };
 
-type Layout = { x0: number; x1: number; y0: number; y1: number; pitch: number; half: number };
+/** The site's layout and the bars' rows: how far apart, and half a bar's height. */
+type Layout = SiteLayout & { pitch: number; half: number };
 
 function layoutOf(columns: number, rows: number, count: number): Layout {
-  const pad = Math.min(64, Math.max(20, columns * 0.05));
-  const [y0, y1] = [16, rows - 16];
-  const pitch = (y1 - y0) / Math.max(1, count);
+  const site = siteLayout(columns, rows);
+  const pitch = (site.y1 - site.y0) / Math.max(1, count);
+  return { ...site, pitch, half: Math.max(1.5, Math.min(5, pitch * 0.22)) };
+}
+
+/** Where row `index` of the scene sits on the stage. */
+function placeOf(layout: Layout, row: StageRow, index: number): BarPlace {
   return {
-    x0: pad,
-    x1: columns - pad,
-    y0,
-    y1,
-    pitch,
-    half: Math.max(1.5, Math.min(5, pitch * 0.22)),
+    left: lerp(layout.x0, layout.x1, row.from),
+    right: lerp(layout.x0, layout.x1, row.to),
+    middle: layout.y0 + layout.pitch * (index + 0.5),
+    half: layout.half,
+    critical: row.critical,
   };
 }
 
@@ -248,7 +327,7 @@ function traceCurve(scene: Scene, layout: Layout, size: { columns: number; rows:
   return ink;
 }
 
-/** The grain a bar puts at (x, y): its paint up to the brush front, which is soft. */
+/** The grain a bar puts at (x, y), shimmering a little. */
 function barCover(
   scene: Scene,
   layout: Layout,
@@ -260,13 +339,11 @@ function barCover(
   if (!row || row.alpha <= 0) return null;
   const middle = layout.y0 + layout.pitch * (index + 0.5);
   if (Math.abs(y - middle) > layout.half) return null;
-  const left = lerp(layout.x0, layout.x1, row.from);
-  const front = lerp(left, lerp(layout.x0, layout.x1, row.to), row.paint);
-  if (x < left || x > front) return null;
-  const brush = clamp01((front - x) / 8);
+  if (x < lerp(layout.x0, layout.x1, row.from) || x > lerp(layout.x0, layout.x1, row.to)) {
+    return null;
+  }
   const shimmer = 0.9 + 0.1 * Math.sin(scene.time * 1.7 + x * 0.05 + y * 0.31);
-  const cover = 0.84 * (0.35 + 0.65 * brush) * shimmer * row.alpha;
-  return { cover, hue: row.critical ? 'racing' : 'glacial' };
+  return { cover: 0.78 * shimmer * row.alpha, hue: row.critical ? 'racing' : 'glacial' };
 }
 
 /** `value` moved to the nearest multiple of `step`. */
@@ -275,12 +352,12 @@ function snapped(value: number, step: number): number {
 }
 
 /**
- * The faint grid: a line at each period close and the base line under the bars. The lines sit on
- * every fourth column and on an even row, where the 8 x 8 Bayer pattern lights a faint line
- * evenly; elsewhere a column or a row can miss every threshold and the line vanishes.
+ * The faint grid: a line at each period close, and the ground the bars and the cranes stand on.
+ * The lines sit on every fourth column and on an even row, where the 8 x 8 Bayer pattern lights a
+ * faint line evenly; elsewhere a column or a row can miss every threshold and the line vanishes.
  */
 function gridCover(layout: Layout, x: number, y: number): number {
-  const base = snapped(layout.y1, 2);
+  const base = snapped(layout.ground, 2);
   if (y < layout.y0 || y > base + 0.5) return 0;
   if (Math.abs(y - base) < 0.5) return 0.24;
   const period = Math.round(((x - layout.x0) / (layout.x1 - layout.x0)) * PERIODS);
@@ -295,7 +372,7 @@ function pulled(scene: Scene, x: number, y: number): [number, number, number] {
   if (pull.strength <= 0.001) return [x, y, 0];
   const [dx, dy] = [x - pull.x, y - pull.y];
   const near = Math.exp(-(dx * dx + dy * dy) / (2 * 120 * 120));
-  const k = pull.strength * 0.45 * near;
+  const k = pull.strength * 0.3 * near;
   const dust = pull.strength * 0.2 * Math.exp(-(dx * dx + dy * dy) / (2 * 36 * 36));
   return [x + dx * k, y + dy * k, dust];
 }
@@ -325,18 +402,54 @@ function plot(canvas: StageCanvas, x: number, y: number, color: Rgb) {
   canvas.pixels.set([color[0], color[1], color[2], 255], (y * canvas.width + x) * 4);
 }
 
-/** Paints a scene into the frame, a dot per CSS pixel where its grain passes the threshold. */
+const HUES: readonly Hue[] = ['polar', 'glacial', 'racing'];
+
+/** The site's frame for a scene on a stage of this layout. */
+function siteFrameOf(scene: Scene, layout: Layout): SiteFrame {
+  const lifts = scene.site.lifts.map((lift) => {
+    const row = lift ? scene.rows[lift.row] : undefined;
+    return lift && row ? { bar: placeOf(layout, row, lift.row), t: lift.t } : null;
+  });
+  const { sheet } = scene.site;
+  return {
+    layout,
+    lifts,
+    sheet: sheet && {
+      ...sheet,
+      crane: sheet.from ? craneFor(layout, sheet.from.x) : layout.cranes.length - 1,
+    },
+    pull: scene.pull,
+    half: Math.round(layout.half),
+    time: scene.time,
+  };
+}
+
+/** The site's grain at (x, y) if it passes the threshold there; what it covers shows through. */
+function siteHue(site: Ink, presence: number, at: { x: number; y: number; threshold: number }) {
+  const index = at.y * site.columns + at.x;
+  if ((site.cover[index] ?? 0) * presence <= at.threshold) return null;
+  return HUES[site.hue[index] ?? 0] ?? 'polar';
+}
+
+/**
+ * Paints a scene into the frame, a dot per CSS pixel where its grain passes the threshold: the
+ * site over the program, which dissolves at the end of a round while the cranes stay.
+ */
 export function paintStage(canvas: StageCanvas, scene: Scene, palette: GrainPalette) {
   canvas.pixels.fill(0);
   const columns = Math.round(canvas.width / canvas.ratio);
   const rows = Math.round(canvas.height / canvas.ratio);
   const layout = layoutOf(columns, rows, scene.count);
   const ink = traceCurve(scene, layout, { columns, rows });
+  const site = drawSite(siteFrameOf(scene, layout), columns, rows);
   for (let y = 0; y < rows; y += 1) {
     for (let x = 0; x < columns; x += 1) {
-      const cell = cellOf(scene, layout, ink, { x, y, columns });
-      if (cell.cover * scene.fade <= orderedThreshold(x, y)) continue;
-      plot(canvas, Math.round(x * canvas.ratio), Math.round(y * canvas.ratio), palette[cell.hue]);
+      const threshold = orderedThreshold(x, y);
+      const steel = siteHue(site, scene.site.presence, { x, y, threshold });
+      const cell = steel ? null : cellOf(scene, layout, ink, { x, y, columns });
+      if (cell && cell.cover * scene.fade <= threshold) continue;
+      const hue = steel ?? cell?.hue ?? 'polar';
+      plot(canvas, Math.round(x * canvas.ratio), Math.round(y * canvas.ratio), palette[hue]);
     }
   }
 }
@@ -347,7 +460,7 @@ export type StageHandle = {
   gather: (x: number, y: number) => void;
   /** The file left, or was dropped. */
   release: () => void;
-  /** A file is being read. */
+  /** A file is being read; the hook hoists it from where it was dropped, if it was. */
   read: () => void;
   /** Back to waiting for a file. */
   rest: () => void;
@@ -357,30 +470,48 @@ export type StageHandle = {
   animated: () => boolean;
 };
 
+/** A file being read: since when, in the stage's seconds, and where it was dropped, if it was. */
+type Reading = { since: number; drop: Point | null };
+
 export type StageMode =
   | { kind: 'idle' }
-  | { kind: 'reading'; since: number }
-  | { kind: 'settling'; since: number; from: StageRow[]; to: StageRow[]; done: () => void };
+  | { kind: 'reading'; read: Reading }
+  | {
+      kind: 'settling';
+      since: number;
+      read: Reading;
+      from: StageRow[];
+      to: StageRow[];
+      done: () => void;
+    };
 
-/** The scene for the stage's mode at `time`, without the pull. */
-export function sceneOf(mode: StageMode, time: number): Omit<Scene, 'pull' | 'time'> {
-  if (mode.kind === 'idle') return { ...idleScene(time), scan: null };
+/** The scene for the stage's mode at `time` with `cranes` cranes, without the pull. */
+export function sceneOf(
+  mode: StageMode,
+  time: number,
+  cranes: 1 | 2 = 2,
+): Omit<Scene, 'pull' | 'time'> {
+  if (mode.kind === 'idle') return { ...idleScene(time, cranes), scan: null };
+  const sheet = { t: time - mode.read.since, from: mode.read.drop };
   if (mode.kind === 'reading') {
     const rows = paintedRows(SKETCH);
-    const scan = ((time - mode.since) % SCAN_SECONDS) / SCAN_SECONDS;
-    return { rows, count: rows.length, curve: 1, fade: 1, scan };
+    const scan = ((time - mode.read.since) % SCAN_SECONDS) / SCAN_SECONDS;
+    const site = { lifts: [], sheet, presence: 1 };
+    return { rows, count: rows.length, curve: 1, fade: 1, scan, site };
   }
-  const settled = settleRows(mode.from, mode.to, (time - mode.since) / SETTLE_SECONDS);
-  return { ...settled, curve: 1, fade: 1, scan: null };
+  const t = (time - mode.since) / SETTLE_SECONDS;
+  const site = { lifts: [], sheet, presence: 1 - clamp01(t / 0.7) };
+  return { ...settleRows(mode.from, mode.to, t), curve: 1, fade: 1, scan: null, site };
 }
 
-/** The stage at rest under reduced motion: the sketch painted, its curve traced. */
+/** The stage at rest under reduced motion: the sketch built, its curve traced, the cranes still. */
 const STILL: Omit<Scene, 'pull' | 'time'> = {
   rows: paintedRows(SKETCH),
   count: SKETCH.length,
   curve: 1,
   fade: 1,
   scan: null,
+  site: { lifts: [], sheet: null, presence: 1 },
 };
 
 /** The stage moves slowly, so 30 frames a second are plenty. */
@@ -398,6 +529,7 @@ class Stage implements StageHandle {
   private ratio = 1;
   private onScreen = true;
   private mode: StageMode = { kind: 'idle' };
+  private cranes: 1 | 2 = 2;
   private pull = { x: 0, y: 0, strength: 0, target: 0 };
   private frame = 0;
   private painted = 0;
@@ -434,7 +566,10 @@ class Stage implements StageHandle {
   }
 
   read(): void {
-    this.mode = { kind: 'reading', since: this.seconds() };
+    // Read straight after a drop, the pull is still there: the hook takes the file from there.
+    const { x, y, strength } = this.pull;
+    const drop = strength > 0.05 ? { x, y } : null;
+    this.mode = { kind: 'reading', read: { since: this.seconds(), drop } };
     this.wake();
   }
 
@@ -449,8 +584,10 @@ class Stage implements StageHandle {
       return;
     }
     const time = this.seconds();
-    const from = this.mode.kind === 'idle' ? idleScene(time).rows : SKETCH.slice();
-    this.mode = { kind: 'settling', since: time, from, to: rows, done };
+    const { mode } = this;
+    const from = mode.kind === 'idle' ? idleScene(time, this.cranes).rows : SKETCH.slice();
+    const read = mode.kind === 'idle' ? { since: time, drop: null } : mode.read;
+    this.mode = { kind: 'settling', since: time, read, from, to: rows, done };
     this.wake();
   }
 
@@ -480,6 +617,7 @@ class Stage implements StageHandle {
     if (width < 2 || height < 2) return;
     Object.assign(this.canvas, { width, height });
     this.ratio = ratio;
+    this.cranes = craneCount(Math.round(box.width));
     this.image = this.context.createImageData(width, height);
     this.paint(performance.now());
     this.wake();
@@ -515,7 +653,7 @@ class Stage implements StageHandle {
     const { mode } = this;
     if (mode.kind !== 'settling') return;
     if (this.seconds(now) - mode.since < SETTLE_SECONDS + SETTLED_PAUSE) return;
-    this.mode = { kind: 'reading', since: this.seconds(now) };
+    this.mode = { kind: 'reading', read: mode.read };
     mode.done();
   }
 
@@ -528,7 +666,7 @@ class Stage implements StageHandle {
     const image = this.image;
     if (!image) return;
     const time = this.seconds(now);
-    const shown = this.motion.matches ? STILL : sceneOf(this.mode, time);
+    const shown = this.motion.matches ? STILL : sceneOf(this.mode, time, this.cranes);
     const { x, y, strength } = this.pull;
     const scene: Scene = { ...shown, pull: { x, y, strength }, time };
     paintStage(

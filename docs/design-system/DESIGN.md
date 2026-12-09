@@ -25,7 +25,8 @@ Backend behavior is out of scope. Every project, task, document, alert and assis
 product is local demo data: web keeps it in each feature's `api/fixtures.ts`
 (`webRose/src/features/<feature>/api`) and mobile in `mobileRose/src/shared/fixtures`. The one
 exception is the web Programa's master schedule: it is read from the uploaded Excel and kept in a
-local SQLite file until apiRose has the endpoint ([05-programa-de-obra.md](../product/05-programa-de-obra.md)).
+local SQLite file until apiRose has the endpoint ([05-programa-de-obra.md](../product/05-programa-de-obra.md)),
+and what the Programa shows under it (critical path, cost by partida) is computed from it.
 No API, notification delivery, transcription or AI generation is claimed. Actions that need a backend are marked as demo actions in the UI. The
 home's composer keeps attached files in the page, by name, and dictates with the browser's own
 speech recognition, which Chrome and Edge run on their vendor's service; neither reaches apiRose.
@@ -39,8 +40,9 @@ Brand line: **Duspine, obra bajo control.**
 Personality: precise, calm, field-grade, transparent, operational. The interface should read like a
 site instrument panel: quiet surfaces, strong numeric hierarchy, explicit states and no decorative
 noise. It avoids construction clichés (hard hats, cones, blueprint grids) and startup gradients.
-The one picture of the work is the site itself, drawn in grain on the conversation's horizon (4.7):
-the project's tower in frame and its cranes, as they would stand on the day.
+The work is pictured in two places only, both drawn in grain (4.7): the site on the conversation's
+horizon, the project's tower in frame and its cranes as they would stand on the day; and the tower
+cranes that build a program in the Programa's upload, setting its bars like beams.
 
 ## 3. Affinity and visual identity
 
@@ -264,12 +266,20 @@ to 900ms for a glyph's motion. Easing is `cubic-bezier(0.2, 0, 0, 1)` for standa
 `cubic-bezier(0.16, 1, 0.3, 1)` for entry. Animate transform and opacity. The exceptions are the web
 navigation rail, which widens over the content without reflowing the page, the grain that runs
 through its labels (`background-position`), glyph strokes that draw
-themselves (`stroke-dashoffset`), the blur a reply's words clear as they flow in, and Dosp's notch
+themselves (`stroke-dashoffset`), the Programa's S-curve tracing itself (`clip-path`), the blur a
+reply's words clear as they flow in, and Dosp's notch
 (4.8), whose shape (`clip-path`) unfolds and folds on two springs sampled as `linear()` curves. The home opens with a
 staggered rise (the `rise` utility, `--rise` orders it) and each question rises in; the composer's
 parts rise, not its sticky wrapper, which would otherwise hold the horizon's fixed box. Its grain
 (4.7) lifts away as typing starts, gathers back when the field empties, and rises from a question
 sent.
+The Programa's upload moves through its three steps the same way: each step rises in as it is
+reached, the step list pops the step reached and fills the line to it in Glacial as its check draws
+itself, and the reading's figures count up from zero (900ms, easing out). Its Gantt, there and on the
+page, grows its bars from their start one row after another (640ms, 40ms apart), then shows their
+figures and traces the S-curve left to right (1.1s), each period's point popping in as the line
+reaches it; the cost by partida under the program grows its bars the same way. What was done, a save
+or a change of life cycle, rises in as a note with its check drawn.
 Each step of a turn has its own transition (see 4.4): the thinking stage pops in, its sign's
 letters drop into place one after another (`cubic-bezier(0.34, 1.4, 0.64, 1)`, a slight overshoot,
 so they land with weight), each step swaps the last sign for its own as its work pops out of the
@@ -304,8 +314,8 @@ its cradle draws in under it) and `send` (an arrow that lifts). Utility glyphs k
 
 ### 4.7 Grain details
 
-The orb's grain is the product's identity, and three details carry it, with the three anchors,
-past the orb (4.1): the horizon, the composer's grain and the rail.
+The orb's grain is the product's identity, and four details carry it, with the three anchors,
+past the orb (4.1): the horizon, the Programa's stage, the composer's grain and the rail.
 
 The grain horizon (`features/assistant/components/grain-horizon.tsx`, drawn by
 `lib/grain-horizon.ts` on a 2D canvas) is the site of the work, low along the foot of the screen in
@@ -333,6 +343,26 @@ stands behind it at half strength. It paints at 30 frames a second, draws what s
 per size, fades in with its first frame, pauses off screen and holds a still frame under reduced
 motion, the beam in the air over the tower. It is decoration: hidden from assistive tech and from
 the pointer.
+
+The Programa's stage (`features/schedule/components/grain-stage.tsx`, drawn by
+`lib/grain-gantt.ts` and `lib/grain-site.ts` on a 2D canvas) fills the drop area of the upload's
+first step: a site where tower cranes build a program in the making. A wide stage has two cranes at
+its ends, their jibs at two heights reaching past the middle, as on a real site; under 640px one
+crane at the right reaches over all of it. Each bar is a beam: its crane slings it end on from the
+I-beams stacked by its mast, hoists it, runs it out along the jib as it turns square to the view and
+lowers it into its row, critical ones in Racing and the rest in Glacial, where a welder's flash in
+Polar fixes it. Once every bar is set, the S-curve traces itself in Polar over them, holds, and the
+program dissolves grain by grain to be built again a little different (about 17s a round with two
+cranes, 21s with one); the cranes stay. Their steel is Polar at part strength, so they read as
+structure behind the data, and their warning lights blink in Racing. The stage answers the upload:
+a file dragged over it brings the nearest hook down to the pointer as the grain gathers there;
+dropped or chosen, the file hangs from that hook, a sheet with a folded corner and a grid of
+Glacial cells, and is hoisted up under the jib while a band of light sweeps the bars; once it is
+read, the bars move to where the program's own activities are as the site fades away, and the
+reading step rises in with the real Gantt. Its grain is the orb's (8 x 8 Bayer, a dot per CSS
+pixel). It paints at 30 frames a second, draws what stands still once per size, fades in with its
+first frame, pauses off screen and holds a still frame under reduced motion: the program built, the
+cranes at rest. It is decoration: hidden from assistive tech and from the pointer.
 
 The composer's grain (`features/assistant/components/composer-grain.tsx`, drawn by
 `lib/composer-grain.ts` on a 2D canvas laid over the box, under the field's text, and reaching

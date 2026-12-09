@@ -11,12 +11,13 @@ describe('schedule', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(criticalPath.length);
   });
 
-  it('renders the page around the streamed program', async () => {
-    render(<SchedulePage schedule={await getSchedule()} program={<p>Programa de la obra</p>} />);
+  it('renders the page around the streamed program, with no demo figures of its own', () => {
+    render(<SchedulePage program={<p>Programa de la obra</p>} />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Programa de obra' })).toBeDefined();
     expect(screen.getByText('Programa de la obra')).toBeDefined();
-    expect(screen.getByRole('heading', { name: 'Costos y precios unitarios' })).toBeDefined();
-    expect(screen.getByRole('heading', { name: 'Explosión de insumos' })).toBeDefined();
+    // What shows under the program comes from it (ProgramInsights), not from demo data.
+    expect(screen.queryByRole('heading', { name: 'Costos y precios unitarios' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Explosión de insumos' })).toBeNull();
   });
 });

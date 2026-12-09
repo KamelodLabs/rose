@@ -297,19 +297,25 @@ describe('ProgramCard', () => {
     const { moveTo } = renderCard(empty, { upload });
 
     expect(screen.getByText('Primer programa de la obra')).toBeDefined();
-    expect(screen.getByText('Todavía no hay programa para esta obra.')).toBeDefined();
     expect(screen.getByText('Arrastra aquí el Excel del programa de obra')).toBeDefined();
     expect(currentStep()).toBe('1Archivo');
     // There is nothing to go back to.
     expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull();
     const file = chooseFile();
 
-    expect(await screen.findByText('Así leímos PROGRAMA DE OBRA.xlsx')).toBeDefined();
+    expect(
+      await screen.findByRole('heading', { name: /Lectura de PROGRAMA DE OBRA\.xlsx/ }),
+    ).toBeDefined();
     expect(currentStep()).toBe('2Lectura');
     expect(upload.mock.calls[0]?.[1].get('intent')).toBe('preview');
-    expect(
-      screen.getByText(/15 actividades · 9 sin holgura · termina el día 196 de 200/),
-    ).toBeDefined();
+    const figures = screen.getByRole('list', { name: 'Lo que se leyó' });
+    expect(within(figures).getByText('15 actividades')).toBeDefined();
+    expect(within(figures).getByText('9 en ruta crítica')).toBeDefined();
+    expect(within(figures).getByText('Termina el día 196 de 200, en 10 periodos')).toBeDefined();
+    expect(screen.getByText('Las sumas por periodo cuadran con la hoja')).toBeDefined();
+    // The notes per cell are folded away until asked for.
+    const notes = screen.getByText(/de la lectura$/).closest('details');
+    expect(notes?.open).toBe(false);
     expect(screen.getByText(/C13: ESTRUCTURAS/)).toBeDefined();
     // The reading is drawn as the Gantt it will be.
     expect(screen.getByRole('list', { name: 'Actividades del programa' })).toBeDefined();
@@ -442,8 +448,10 @@ describe('ProgramCard', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Atrás' }));
-    expect(screen.getByText('Así leímos PROGRAMA DE OBRA.xlsx')).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Elegir otro archivo' }));
+    expect(
+      screen.getByRole('heading', { name: /Lectura de PROGRAMA DE OBRA\.xlsx/ }),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Otro archivo' }));
     expect(currentStep()).toBe('1Archivo');
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
 

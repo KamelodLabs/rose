@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FocusEvent, type PointerEvent } from 'react';
+import { useState, type CSSProperties, type FocusEvent, type PointerEvent } from 'react';
 import { cn } from '@/shared/lib/cn';
 import {
   activityEndDay,
@@ -114,7 +114,14 @@ function GanttGrid({ calendar, todayDay }: { calendar: ProgramCalendar; todayDay
   );
 }
 
-function Bar({ activity, totalDays }: { activity: ProgramActivity; totalDays: number }) {
+/** A row's place in the Gantt's entry: its bar grows, then its figures come in (globals.css). */
+function entry(row: number, style: CSSProperties): CSSProperties {
+  return { ...style, '--row': row } as CSSProperties;
+}
+
+type BarProps = { activity: ProgramActivity; totalDays: number; row: number };
+
+function Bar({ activity, totalDays, row }: BarProps) {
   const end = activityEndDay(activity);
   const late = latestFinishDay(activity);
   const left = dayStart(activity.startDay, totalDays);
@@ -124,8 +131,8 @@ function Bar({ activity, totalDays }: { activity: ProgramActivity; totalDays: nu
       {activity.plannedProgress.map((point) => (
         <span
           key={point.day}
-          className="numeric absolute top-1 z-[1] -translate-x-full pr-0.5 font-mono text-[10px] leading-none text-muted [text-shadow:0_0_2px_var(--panel),0_0_2px_var(--panel),0_0_4px_var(--panel)]"
-          style={{ left: `${dayEnd(point.day, totalDays)}%` }}
+          className="gantt-mark numeric absolute top-1 z-[1] -translate-x-full pr-0.5 font-mono text-[10px] leading-none text-muted [text-shadow:0_0_2px_var(--panel),0_0_2px_var(--panel),0_0_4px_var(--panel)]"
+          style={entry(row, { left: `${dayEnd(point.day, totalDays)}%` })}
         >
           {Math.round(point.cumulative * 100)}%
         </span>
@@ -133,24 +140,24 @@ function Bar({ activity, totalDays }: { activity: ProgramActivity; totalDays: nu
       {late !== null && late > end ? (
         <>
           <span
-            className="absolute bottom-[17px] h-0.5 bg-control-line"
-            style={{
+            className="gantt-mark absolute bottom-[17px] h-0.5 bg-control-line"
+            style={entry(row, {
               left: `${dayEnd(end, totalDays)}%`,
               width: spanWidth(end + 1, late, totalDays),
-            }}
+            })}
           />
           <span
-            className="absolute bottom-[13px] h-2.5 w-0.5 -translate-x-full bg-control-line"
-            style={{ left: `${dayEnd(late, totalDays)}%` }}
+            className="gantt-mark absolute bottom-[13px] h-2.5 w-0.5 -translate-x-full bg-control-line"
+            style={entry(row, { left: `${dayEnd(late, totalDays)}%` })}
           />
         </>
       ) : null}
       <span
         className={cn(
-          'absolute bottom-3 h-3 min-w-1 rounded-[4px]',
+          'gantt-bar absolute bottom-3 h-3 min-w-1 rounded-[4px]',
           isCritical(activity) ? 'bg-chart-critical' : 'bg-chart-financial',
         )}
-        style={{ left: `${left}%`, width: `${dayEnd(end, totalDays) - left}%` }}
+        style={entry(row, { left: `${left}%`, width: `${dayEnd(end, totalDays) - left}%` })}
       />
     </div>
   );
@@ -159,11 +166,13 @@ function Bar({ activity, totalDays }: { activity: ProgramActivity; totalDays: nu
 type RowProps = {
   activity: ProgramActivity;
   calendar: ProgramCalendar;
+  /** Its place down the Gantt, which staggers its entry. */
+  row: number;
   active: boolean;
   onShow: (event: PointerEvent<HTMLLIElement> | FocusEvent<HTMLLIElement>) => void;
 };
 
-function GanttRow({ activity, calendar, active, onShow }: RowProps) {
+function GanttRow({ activity, calendar, row, active, onShow }: RowProps) {
   return (
     <li
       tabIndex={0}
@@ -197,7 +206,7 @@ function GanttRow({ activity, calendar, active, onShow }: RowProps) {
       <div className="numeric py-2 pr-3 text-right font-mono text-[12px] text-ink">
         {activity.cost === null ? '—' : formatMoney(activity.cost, true)}
       </div>
-      <Bar activity={activity} totalDays={calendar.totalDays} />
+      <Bar activity={activity} totalDays={calendar.totalDays} row={row} />
       <div />
     </li>
   );
@@ -248,7 +257,8 @@ type Hover = { kind: 'row'; id: string; top: number } | { kind: 'point'; index: 
 /**
  * The master schedule laid out like the Excel it came from: bars with their programmed
  * percentages, float to the last possible day, the S-curve over the bars with its axis, and the
- * period sums underneath. Critical activities in Racing, the rest in Glacial.
+ * period sums underneath. Critical activities in Racing, the rest in Glacial. As it comes in, the
+ * bars grow from their start one row after another and the curve traces itself over them.
  */
 export function ProgramGantt({ program, today }: { program: WorkProgram; today: string }) {
   const [hover, setHover] = useState<Hover>(null);
@@ -273,11 +283,12 @@ export function ProgramGantt({ program, today }: { program: WorkProgram; today: 
           todayDay={calendar.startsOn ? dayOf(calendar.startsOn, today) : null}
         />
         <ol aria-label="Actividades del programa" className="relative">
-          {program.activities.map((activity) => (
+          {program.activities.map((activity, row) => (
             <GanttRow
               key={activity.id}
               activity={activity}
               calendar={calendar}
+              row={row}
               active={hover?.kind === 'row' && hover.id === activity.id}
               onShow={show(activity.id)}
             />

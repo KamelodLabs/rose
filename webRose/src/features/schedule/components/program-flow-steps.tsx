@@ -1,8 +1,15 @@
 'use client';
 
-import { useId, useRef, useState, type DragEvent, type ReactNode, type RefObject } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type DragEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { cn } from '@/shared/lib/cn';
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Icon } from '@/shared/ui/icon';
 import type { StageRow } from '../lib/grain-gantt';
@@ -16,50 +23,70 @@ import {
   type UploadDetails,
 } from '../model/import-state';
 import type { ActivityChange } from '../model/program-changes';
-import { formatDays, formatMoney } from '../model/program-format';
+import { formatDays } from '../model/program-format';
 import { GrainStage, type GrainStageHandle } from './grain-stage';
-import { ProgramGantt } from './program-gantt';
 
 const STEPS = ['Archivo', 'Lectura', 'Datos'] as const;
 
-function stepTone(index: number, current: number): string {
-  if (index < current) return 'border-transparent bg-info-bg text-info';
-  return index === current ? 'border-ink text-ink' : 'border-line text-muted';
+function stepState(index: number, current: number): 'done' | 'current' | 'next' {
+  if (index < current) return 'done';
+  return index === current ? 'current' : 'next';
 }
 
-/** Where the upload is: 1 file, 2 reading, 3 details (DEC-028). */
+const STEP_TONE = {
+  done: 'border-transparent bg-info-bg text-info',
+  current: 'border-ink text-ink',
+  next: 'border-line text-muted',
+} as const;
+
+/**
+ * Where the upload is: 1 file, 2 reading, 3 details (DEC-028). A step done draws its check and
+ * fills the line to the next; the step reached pops in (globals.css, `.flow-step`).
+ */
 export function FlowSteps({ current }: { current: number }) {
   return (
     <ol aria-label="Pasos" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-      {STEPS.map((label, index) => (
-        <li
-          key={label}
-          aria-current={index === current ? 'step' : undefined}
-          className={cn('flex items-center gap-1.5', index === current ? 'text-ink' : 'text-muted')}
-        >
-          <span
+      {STEPS.map((label, index) => {
+        const state = stepState(index, current);
+        return (
+          <li
+            key={label}
+            aria-current={state === 'current' ? 'step' : undefined}
+            data-step={state}
             className={cn(
-              'numeric flex h-5 w-5 items-center justify-center rounded-full border text-[11px] font-semibold',
-              stepTone(index, current),
+              'flow-step flex items-center gap-1.5',
+              state === 'current' ? 'text-ink' : 'text-muted',
             )}
           >
-            {index < current ? <Icon name="circle-check" size={12} /> : index + 1}
-          </span>
-          {label}
-          {index < STEPS.length - 1 ? (
-            <span className="ml-1 h-px w-5 bg-line" aria-hidden="true" />
-          ) : null}
-        </li>
-      ))}
+            <span
+              className={cn(
+                'flow-step__dot numeric flex h-5 w-5 items-center justify-center rounded-full border text-[11px] font-semibold',
+                STEP_TONE[state],
+              )}
+            >
+              {state === 'done' ? <Icon name="circle-check" size={12} play /> : index + 1}
+            </span>
+            {label}
+            {index < STEPS.length - 1 ? (
+              <span className="flow-step__line" aria-hidden="true" />
+            ) : null}
+          </li>
+        );
+      })}
     </ol>
   );
+}
+
+/** Where a part comes in as the step rises: the `rise` utility staggers by it. */
+function rise(order: number): CSSProperties {
+  return { '--rise': order } as CSSProperties;
 }
 
 function Alert({ children }: { children: ReactNode }) {
   return (
     <p
       role="alert"
-      className="rounded-control border border-danger/25 bg-danger-bg px-3 py-2 text-xs text-danger"
+      className="rise rounded-control border border-danger/25 bg-danger-bg px-3 py-2 text-xs text-danger"
     >
       {children}
     </p>
@@ -80,8 +107,9 @@ type FileStepProps = {
 };
 
 /**
- * Step 1: the file. The grain Gantt fills the drop area and answers it: a file dragged over pulls
- * the grain towards the pointer; dropped, it is read; read, the bars settle into the program's.
+ * Step 1: the file. The grain site fills the drop area and answers it: a file dragged over brings
+ * a crane's hook down to it; dropped, the hook hoists it while it is read; read, the bars settle
+ * into the program's.
  */
 export function FileStep({
   title,
@@ -124,23 +152,21 @@ export function FileStep({
         over ? 'border-focus' : 'border-line',
       )}
     >
-      <div ref={box} className="h-44 sm:h-56">
+      <div ref={box} className="h-48 sm:h-64">
         <GrainStage ref={stage} settleTo={settleTo} onSettled={onSettled} className="h-full" />
       </div>
-      <div className="flex flex-col gap-3 border-t border-line/60 p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
-        <div aria-live="polite">
+      <div className="flex flex-col gap-3 border-t border-line/60 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div aria-live="polite" className="min-w-0">
           <p className="text-sm font-semibold text-ink">
             {status ?? (over ? 'Suéltalo para leerlo' : title)}
           </p>
-          <p className="mt-1 max-w-[60ch] text-xs leading-relaxed text-muted">
-            Duspine lee programas de barras: una fila por actividad con DURACIÓN y COSTO, los
-            periodos en días (1-20, 21-40…) y las barras pintadas. Antes de guardar te mostramos lo
-            que leyó.
+          <p className="mt-0.5 text-xs text-muted">
+            Un Excel (.xlsx) de barras: una fila por actividad, con DURACIÓN y COSTO.
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
           <Button icon="upload" size="sm" onClick={onPick} disabled={status !== null}>
-            Elegir archivo (.xlsx)
+            Elegir archivo
           </Button>
           {onCancel ? (
             <Button size="sm" variant="ghost" onClick={onCancel}>
@@ -155,111 +181,6 @@ export function FileStep({
         </div>
       ) : null}
     </div>
-  );
-}
-
-function CheckBadge({ check }: { check: ImportPreview['check'] }) {
-  if (check.periodSums === 'match') {
-    return <Badge tone="success">Las sumas por periodo cuadran con la hoja</Badge>;
-  }
-  if (check.periodSums === 'mismatch') {
-    return (
-      <Badge tone="warning">
-        Las sumas por periodo no cuadran: hasta {formatMoney(check.largestGap, true)} de diferencia
-      </Badge>
-    );
-  }
-  return <Badge>La hoja no trae sumas por periodo para comprobar</Badge>;
-}
-
-function Swatch({ label, color }: { label: string; color: string | null }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span
-        className="h-3 w-5 rounded-[4px] border border-line"
-        style={{ background: color ?? 'transparent' }}
-        aria-hidden="true"
-      />
-      {label}
-      {color ? null : ' (color sin resolver)'}
-    </span>
-  );
-}
-
-function Warnings({ warnings }: { warnings: ImportPreview['warnings'] }) {
-  if (warnings.length === 0) return null;
-  return (
-    <ul className="mt-3 space-y-1 text-xs">
-      {warnings.map((warning) => (
-        <li key={`${warning.code}-${warning.cell}`} className="flex gap-2">
-          <Icon
-            name="info"
-            size={14}
-            className={warning.level === 'warning' ? 'text-warning' : 'text-muted'}
-          />
-          <span className={warning.level === 'warning' ? 'text-ink' : 'text-muted'}>
-            {warning.cell ? `${warning.cell}: ` : ''}
-            {warning.message}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-type ReadingStepProps = {
-  preview: ImportPreview;
-  today: string;
-  onNext: () => void;
-  onAnother: () => void;
-  onCancel: (() => void) | null;
-};
-
-/** Step 2: what was read, drawn as the Gantt it will be, to be checked before anything is saved. */
-export function ReadingStep({ preview, today, onNext, onAnother, onCancel }: ReadingStepProps) {
-  return (
-    <section aria-labelledby="lectura-title">
-      <div className="flex flex-col gap-3 px-4 pb-3 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0">
-          <h3 id="lectura-title" className="text-sm font-semibold text-ink">
-            Así leímos {preview.fileName}
-          </h3>
-          <p className="numeric mt-1 text-[13px] text-ink">
-            {preview.activities} actividades · {preview.critical} sin holgura · termina el día{' '}
-            {preview.endDay} de {preview.totalDays} · {preview.periods} periodos
-            {preview.cost === null ? '' : ` · ${formatMoney(preview.cost, true)}`}
-          </p>
-          <p className="mt-0.5 text-xs text-muted">Hoja {preview.sheetName}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
-            <CheckBadge check={preview.check} />
-            <span>Así leímos las barras:</span>
-            <Swatch label="Ejecución" color={preview.colors.execution} />
-            {preview.colors.float || preview.colors.execution ? (
-              <Swatch label="Holgura" color={preview.colors.float} />
-            ) : null}
-          </div>
-          <Warnings warnings={preview.warnings} />
-        </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
-          <Button size="sm" iconAfter="arrow-right" onClick={onNext}>
-            Continuar
-          </Button>
-          <Button size="sm" variant="secondary" onClick={onAnother}>
-            Elegir otro archivo
-          </Button>
-          {onCancel ? (
-            <Button size="sm" variant="ghost" onClick={onCancel}>
-              Cancelar
-            </Button>
-          ) : null}
-        </div>
-      </div>
-      <div className="overflow-x-auto border-t border-line">
-        <div className="min-w-[67rem] px-4">
-          <ProgramGantt program={preview.program} today={today} />
-        </div>
-      </div>
-    </section>
   );
 }
 
@@ -281,7 +202,7 @@ function Changes({ inForce }: { inForce: InForceComparison }) {
       : `termina el día ${endDay.to}, no el ${endDay.from}`;
   const more = activities.length - SHOWN_CHANGES;
   return (
-    <div className="mt-4 rounded-control border border-line bg-raised p-3 text-xs">
+    <div className="rise mb-4 rounded-control border border-line bg-raised p-3 text-xs">
       <p className="font-medium text-ink">
         Contra la revisión vigente ({inForce.revision}): {end}.
       </p>
@@ -318,23 +239,22 @@ function activationGap(values: DetailValues, replacing: boolean): string | null 
     : null;
 }
 
+/**
+ * The step's heading, for assistive tech: the card's own title and the steps already say where
+ * the upload is. A revision that replaces the pending draft says so.
+ */
 function DetailsHeading({ revising }: { revising: Revising }) {
-  if (!revising) {
-    return (
-      <h3 id="datos-title" className="text-sm font-semibold text-ink">
-        Datos del programa
-      </h3>
-    );
-  }
   return (
     <>
-      <h3 id="datos-title" className="text-sm font-semibold text-ink">
-        Datos de la revisión {revising.revision}
+      <h3 id="datos-title" className="sr-only">
+        {revising ? `Datos de la revisión ${revising.revision}` : 'Datos del programa'}
       </h3>
-      <p className="mt-1 text-xs text-muted">
-        Nueva revisión de <span className="font-medium text-ink">{revising.name}</span>
-        {revising.replacesDraft ? '; reemplaza a su borrador.' : '.'}
-      </p>
+      {revising?.replacesDraft ? (
+        <p className="rise mb-3 flex items-center gap-1.5 text-xs text-muted">
+          <Icon name="info" size={14} className="text-info" />
+          Reemplaza al borrador pendiente de {revising.name}.
+        </p>
+      ) : null}
     </>
   );
 }
@@ -350,9 +270,9 @@ type FieldsProps = {
 function DetailFields({ named, replacing, values, onDetails }: FieldsProps) {
   const id = useId();
   return (
-    <div className="mt-4 flex flex-wrap items-start gap-3">
+    <div className="flex flex-wrap items-start gap-3">
       {named ? (
-        <label className="flex flex-col gap-1 text-xs text-muted">
+        <label className="rise flex flex-col gap-1 text-xs text-muted" style={rise(1)}>
           Nombre del programa
           <input
             type="text"
@@ -364,7 +284,7 @@ function DetailFields({ named, replacing, values, onDetails }: FieldsProps) {
           />
         </label>
       ) : null}
-      <div className="flex flex-col gap-1 text-xs text-muted">
+      <div className="rise flex flex-col gap-1 text-xs text-muted" style={rise(2)}>
         <label htmlFor={`${id}-fecha`}>Fecha de inicio</label>
         <input
           id={`${id}-fecha`}
@@ -375,13 +295,17 @@ function DetailFields({ named, replacing, values, onDetails }: FieldsProps) {
           className={FIELD}
         />
         {values.dateFrom ? (
-          <span id={`${id}-origen`} className="text-[11px]">
+          <span id={`${id}-origen`} className="flex items-center gap-1 text-[11px] text-info">
+            <span className="h-1.5 w-1.5 rounded-full bg-chart-financial" aria-hidden="true" />
             {DATE_HINTS[values.dateFrom]}
           </span>
         ) : null}
       </div>
       {replacing ? (
-        <label className="flex min-w-[16rem] flex-1 flex-col gap-1 text-xs text-muted">
+        <label
+          className="rise flex min-w-[16rem] flex-1 flex-col gap-1 text-xs text-muted"
+          style={rise(3)}
+        >
           Motivo del cambio
           <input
             type="text"
@@ -410,7 +334,7 @@ type SaveProps = {
 function SaveButtons({ activateLabel, gap, named, pending, onSave, onBack }: SaveProps) {
   return (
     <>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="rise mt-4 flex flex-wrap items-center gap-2" style={rise(4)}>
         <Button
           size="sm"
           icon="circle-check"

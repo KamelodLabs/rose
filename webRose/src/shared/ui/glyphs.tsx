@@ -221,7 +221,7 @@ const utility = {
   'circle-check': (
     <>
       <circle cx="12" cy="12" r="10" />
-      <path d="m16 9-5.5 5.5L8 12" />
+      <path d="m16 9-5.5 5.5L8 12" pathLength={1} data-m="draw" />
     </>
   ),
   'alert-triangle': (

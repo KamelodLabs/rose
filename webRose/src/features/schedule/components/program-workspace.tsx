@@ -82,7 +82,15 @@ export function ProgramWorkspace({
         />
       ) : null}
       <div aria-live="polite">
-        {work.note ? <p className="mx-4 mb-3 text-xs text-success">{work.note}</p> : null}
+        {work.note ? (
+          <p
+            key={work.note}
+            className="rise mx-4 mb-3 flex items-center gap-1.5 text-xs text-success"
+          >
+            <Icon name="circle-check" size={14} play />
+            {work.note}
+          </p>
+        ) : null}
       </div>
       {shown && mode.kind === 'panel' ? (
         <LifecyclePanel

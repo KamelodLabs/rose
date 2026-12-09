@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GrainPalette } from '@/shared/lib/grain-palette';
 import {
   curvePoints,
+  idlePlan,
   idleScene,
   mountGrainGantt,
   paintedRows,
@@ -52,27 +53,52 @@ describe('stageRows', () => {
 });
 
 describe('idleScene', () => {
-  it('paints the bars one after another, traces the curve, holds and dissolves', () => {
+  const plan = idlePlan(2);
+  const held = plan.holdEnd - 0.5;
+
+  it('has the cranes set the bars one by one, then traces the curve, holds and dissolves', () => {
     const start = idleScene(0);
     expect(start.rows).toHaveLength(SKETCH.length);
-    expect(start.rows.every((row) => row.paint === 0)).toBe(true);
+    expect(start.rows.every((row) => row.alpha === 0)).toBe(true);
+    expect(start.site.lifts).toEqual([null, null]);
     expect(start.curve).toBe(0);
     expect(start.fade).toBe(1);
 
-    const painting = idleScene(1.5);
-    expect(painting.rows[0]?.paint).toBe(1);
-    expect(painting.rows.at(-1)?.paint).toBe(0);
+    // The left crane takes the first bar, and has it in the air before it lands.
+    const lifting = idleScene(1);
+    expect(lifting.site.lifts[0]).toEqual({ row: 0, t: expect.closeTo(0.25, 2) });
+    expect(lifting.rows[0]?.alpha).toBe(0);
+    expect(idleScene(0.3 + 0.75 * plan.seconds).rows[0]?.alpha).toBe(1);
 
-    const held = idleScene(8);
-    expect(held.rows.every((row) => row.paint === 1)).toBe(true);
-    expect(held.curve).toBe(1);
-    expect(held.fade).toBe(1);
-    expect(idleScene(10.9).fade).toBeLessThan(0.5);
+    const built = idleScene(held);
+    expect(built.rows.every((row) => row.alpha === 1)).toBe(true);
+    expect(built.site.lifts).toEqual([null, null]);
+    expect(built.curve).toBe(1);
+    expect(built.fade).toBe(1);
+    expect(idleScene(plan.holdEnd + 0.9).fade).toBeLessThan(0.5);
   });
 
-  it('draws each round a little different from the last', () => {
-    const round = idleScene(8).rows;
-    expect(idleScene(19).rows).not.toEqual(round);
+  it('shares the bars between the cranes by side, and lands them all before the curve', () => {
+    const sides = plan.lifts.map((lift) => lift.crane);
+    expect(sides).toEqual([0, 0, 0, 0, 1, 1, 1]);
+    for (const crane of [0, 1]) {
+      const starts = plan.lifts.filter((lift) => lift.crane === crane).map((lift) => lift.start);
+      // One bar at a time: each lift starts once the crane is back from the last.
+      starts
+        .slice(1)
+        .forEach((start, index) =>
+          expect(start - (starts[index] ?? 0)).toBeGreaterThanOrEqual(plan.seconds),
+        );
+    }
+    expect(plan.curveStart).toBeGreaterThan(Math.max(...plan.lifts.map((lift) => lift.start)));
+    // A single crane takes every bar.
+    expect(idlePlan(1).lifts.every((lift) => lift.crane === 0)).toBe(true);
+    expect(idleScene(1, 1).site.lifts).toHaveLength(1);
+  });
+
+  it('builds each round a little different from the last', () => {
+    const round = idleScene(held).rows;
+    expect(idleScene(held + plan.cycle).rows).not.toEqual(round);
     // Nudged, never far from the sketch.
     round.forEach((row, index) =>
       expect(Math.abs(row.from - (SKETCH[index]?.from ?? 0))).toBeLessThanOrEqual(0.02),
@@ -90,9 +116,9 @@ describe('settleRows', () => {
   it('moves the bars both have and grows those only the program has', () => {
     const start = settleRows(from, to, 0);
     expect(start.count).toBe(1);
-    expect(start.rows[0]).toEqual({ from: 0, to: 0.5, critical: true, paint: 1, alpha: 1 });
+    expect(start.rows[0]).toEqual({ from: 0, to: 0.5, critical: true, alpha: 1 });
     // A bar only the program has starts as nothing at its own start.
-    expect(start.rows[1]).toEqual({ from: 0.6, to: 0.6, critical: true, paint: 1, alpha: 0 });
+    expect(start.rows[1]).toEqual({ from: 0.6, to: 0.6, critical: true, alpha: 0 });
 
     const end = settleRows(from, to, 1);
     expect(end.count).toBe(2);
@@ -121,20 +147,27 @@ describe('curvePoints', () => {
 });
 
 describe('sceneOf', () => {
+  const read = { since: 2, drop: { x: 300, y: 90 } };
+
   it('waits idle, sweeps the sketch while reading, then settles into the program', () => {
     expect(sceneOf({ kind: 'idle' }, 8).scan).toBeNull();
 
-    const reading = sceneOf({ kind: 'reading', since: 2 }, 2.7);
+    const reading = sceneOf({ kind: 'reading', read }, 2.7);
     expect(reading.scan).toBeCloseTo(0.5);
     expect(reading.rows).toEqual(paintedRows(SKETCH));
+    // The file hangs from a hook, taken from where it was dropped.
+    expect(reading.site.sheet).toEqual({ t: expect.closeTo(0.7), from: { x: 300, y: 90 } });
 
     const to = stageRows(sampleProgram);
-    const settled = sceneOf(
-      { kind: 'settling', since: 0, from: [...SKETCH], to, done: () => {} },
-      5,
-    );
+    const settling = { kind: 'settling' as const, since: 3, read, from: [...SKETCH], to };
+    const halfway = sceneOf({ ...settling, done: () => {} }, 3.3);
+    expect(halfway.site.presence).toBeGreaterThan(0);
+    expect(halfway.site.presence).toBeLessThan(1);
+    const settled = sceneOf({ ...settling, done: () => {} }, 5);
     expect(settled.count).toBe(to.length);
     expect(settled.rows.slice(0, to.length)).toEqual(paintedRows(to));
+    // The site has faded away by then.
+    expect(settled.site.presence).toBe(0);
   });
 });
 
@@ -144,14 +177,18 @@ describe('paintStage', () => {
     return { pixels: new Uint8ClampedArray(width * height * 4), width, height, ratio };
   }
 
+  const held = idlePlan(1).holdEnd - 0.5;
+
   function scene(overrides: Partial<Scene> = {}): Scene {
     return {
-      ...sceneOf({ kind: 'idle' }, 8),
+      ...sceneOf({ kind: 'idle' }, held, 1),
       pull: { x: 0, y: 0, strength: 0 },
-      time: 8,
+      time: held,
       ...overrides,
     };
   }
+
+  const away = { lifts: [], sheet: null, presence: 0 };
 
   function colours(canvas: StageCanvas): Set<string> {
     const seen = new Set<string>();
@@ -162,7 +199,7 @@ describe('paintStage', () => {
     return seen;
   }
 
-  it('paints the bars in Racing and Glacial and the curve in Polar, as grain', () => {
+  it('paints the bars in Racing and Glacial and the curve and the cranes in Polar, as grain', () => {
     const canvas = frame();
     paintStage(canvas, scene(), PALETTE);
 
@@ -180,7 +217,7 @@ describe('paintStage', () => {
       height: 120,
       ratio: 1,
     };
-    paintStage(canvas, scene({ rows: [], count: 1, curve: 0 }), PALETTE);
+    paintStage(canvas, scene({ rows: [], count: 1, curve: 0, site: away }), PALETTE);
 
     const columns = new Set<number>();
     // Above the base line, only the period lines are lit.
@@ -195,8 +232,13 @@ describe('paintStage', () => {
 
   it('paints nothing once it has dissolved, and a dot per CSS pixel on dense screens', () => {
     const gone = frame();
-    paintStage(gone, scene({ fade: 0 }), PALETTE);
+    paintStage(gone, scene({ fade: 0, site: away }), PALETTE);
     expect(colours(gone).size).toBe(0);
+    // The program dissolves; the cranes stay, and the beams stacked by them.
+    const cranes = frame();
+    paintStage(cranes, scene({ fade: 0 }), PALETTE);
+    expect(colours(cranes).has('230,236,245')).toBe(true);
+    expect(colours(cranes).has('90,170,220')).toBe(true);
 
     const dense = frame(2);
     paintStage(dense, scene(), PALETTE);
