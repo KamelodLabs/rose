@@ -2,24 +2,58 @@
 
 Por [DEC-017](./01-decisiones.md), al subir el Excel del programa Duspine dibuja el Gantt y la curva S
 sin capturar nada a mano. Por [DEC-018](./01-decisiones.md), mientras `apiRose` no tenga el endpoint,
-webRose guarda cada programa en un SQLite local. Estado: 2026-12-07.
+webRose guarda cada programa en un SQLite local. Estado: 2026-12-08.
 
 ## Cómo funciona hoy
 
-1. Por [DEC-020](./01-decisiones.md) una obra puede tener varios programas, cada uno con sus
-   revisiones. En `/programa`, el programa en vista abre un menú con los de la obra activa (nombre y
-   última revisión) y, al pie, "Nuevo programa". La dirección lo dice (`/programa?programa=<id>`);
-   sin ella se ve el primero de la obra.
-2. Alguien sube el `.xlsx` (hasta 8 MB) o lo arrastra a la tarjeta.
-3. El servidor de webRose lo lee y responde con una vista previa: actividades, días, periodos, costo
-   total, avisos por celda, los colores que leyó como ejecución y holgura, y si las sumas por periodo
-   cuadran con las de la hoja.
-4. Quien sube revisa, pone la fecha de inicio si la sabe y guarda. Se guarda como revisión nueva del
-   programa en vista (1, 2, 3… por programa), con el archivo original y su SHA-256. Si empezó con
-   "Nuevo programa", o la obra aún no tiene ninguno, se guarda como programa nuevo: el nombre propone
-   el del archivo, admite hasta 80 caracteres y no se repite dentro de la obra, sin importar mayúsculas.
-5. La página dibuja la última revisión del programa en vista: Gantt, curva S programada y la misma
-   información en tablas.
+Por [DEC-020](./01-decisiones.md) una obra puede tener varios programas, cada uno con sus revisiones.
+En `/programa`, el programa en vista abre un menú con los de la obra activa (nombre, última revisión y
+si es borrador o está cerrado) y, al pie, "Nuevo programa". Los cerrados van al final. La dirección
+dice el programa y la revisión (`/programa?programa=<id>&revision=<n>`); sin programa se ve el primero
+abierto de la obra; sin revisión, la vigente y, si no hay, el borrador.
+
+### Alta en tres pasos
+
+Por [DEC-028](./01-decisiones.md), un programa nuevo y una revisión nueva se dan de alta igual, dentro
+de la tarjeta:
+
+1. **Archivo.** Se suelta o se elige el `.xlsx` (hasta 8 MB). Mientras la obra no tiene programa, este
+   paso es la tarjeta entera: un Gantt de grano que se pinta solo, se junta hacia el archivo que se
+   arrastra y, cuando el servidor termina de leer, acomoda sus barras como las del programa leído.
+2. **Lectura.** El Gantt de lo que se leyó, con actividades, días, periodos, costo total, los colores
+   que se leyeron como ejecución y holgura, si las sumas por periodo cuadran con las de la hoja y
+   avisos por celda. Si algo no está bien, se elige otro archivo.
+3. **Datos.** En un programa nuevo, su nombre: propone el del archivo, admite hasta 80 caracteres y
+   no se repite dentro de la obra, sin importar mayúsculas. Luego la fecha de inicio y, si la revisión
+   reemplaza a una vigente, el motivo y lo que cambia contra ella (día de término y actividades que
+   terminan antes o después, que se agregan o que ya no están). Se guarda como borrador o se activa.
+
+**Fecha de inicio.** Para activar hace falta. Se toma del archivo cuando la trae; si no, se propone la
+de la revisión vigente; si tampoco hay, se escribe. Sin fecha se puede guardar como borrador.
+
+Cada revisión se guarda con su número (1, 2, 3… por programa), el archivo original y su SHA-256.
+
+### Ciclo de vida
+
+Por [DEC-027](./01-decisiones.md), lo que ya se usó para medir no se borra: la desviación contra
+programa sale del "programado a la fecha" de la revisión vigente.
+
+| Revisión | Qué es                                                                      | Qué se puede hacer                                                  |
+| -------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Borrador | Guardada, todavía no cuenta. Una por programa: subir otra la reemplaza      | Activarla (fecha de inicio y, si hay vigente, motivo) o descartarla |
+| Vigente  | Contra la que se mide el campo. Una por programa; la primera es la original | Reemplazarla con una revisión nueva, con motivo; cerrar el programa |
+| Anterior | Estuvo vigente y otra la reemplazó; la primera de ellas es la línea base    | Verla en el historial                                               |
+
+- **Eliminar** un programa solo se puede si nunca tuvo una revisión vigente; se borra con sus
+  archivos. Descartar el único borrador de un programa así también lo elimina.
+- **Cerrar** un programa que ya estuvo vigente: "concluido" cuando su trabajo terminó o "sin efecto"
+  cuando se canceló o lo sustituye otro. No debe tener un borrador pendiente. Queda de solo lectura:
+  se ve su última revisión vigente y su historial, y ya no recibe revisiones.
+- Mientras hay un borrador sobre una revisión vigente, la tarjeta lo avisa con un enlace para verlo;
+  desde el borrador se activa o se descarta.
+- El historial de revisiones lista número, estado, fecha, archivo, motivo y si cuadraron las sumas.
+
+La página dibuja la revisión en vista: Gantt, curva S programada y la misma información en tablas.
 
 El Gantt nunca recibe el Excel: recibe el programa normalizado de abajo. Por eso el mismo componente
 servirá cuando el programa venga de la API, de una plantilla Duspine, de MS Project o de Dosp.
@@ -37,14 +71,16 @@ Es el formato de la muestra (práctica de CETIS 112, Módulo V: 15 partidas, 200
 | Barra        | Celdas con relleno sólido. El color con el que empiezan casi todas es ejecución; el que suele seguirle, holgura |
 | Avance       | Números sobre la barra (0.6 o 60): avance acumulado al cierre del periodo donde están, o al fin de la actividad |
 | Comprobación | La fila SUMAS: el importe de cada periodo se recalcula con costo × avance y se compara                          |
+| Fecha        | Una celda FECHA DE INICIO, INICIO DE OBRA o INICIO DE LOS TRABAJOS con la fecha en ella, a su derecha o debajo  |
 
 Con la muestra, las diez sumas por periodo cuadran (la mayor diferencia es de $0.0003) y la curva da
 6.23 % → 100 %, igual que el archivo.
 
 Lo que este formato no trae, y cómo se resuelve:
 
-- **Fechas.** Solo días 1 a 200. La vista previa pide la fecha de inicio (opcional); sin ella el Gantt
-  se muestra en días. Se cuentan días naturales (ver Q-10).
+- **Fechas.** Solo días 1 a 200, y la muestra no trae fecha de inicio: se escribe en el paso de datos
+  (la fecha se reconoce como número de serie de Excel, `aaaa-mm-dd` o día/mes/año). Sin ella el Gantt
+  se muestra en días y el programa solo se guarda como borrador. Se cuentan días naturales (ver Q-10).
 - **Predecesoras.** La holgura pintada dice cuánto puede moverse una actividad, no de cuál depende.
   Una actividad sin holgura, en un archivo que sí pinta holguras, se marca como ruta crítica. Recalcular
   la ruta crítica cuando algo se atrase necesita predecesoras (fase 2).
@@ -79,15 +115,18 @@ entre el importe total. Si falta algún importe, se pondera por duración.
 
 Tablas temporales en SQLite (`webRose/src/features/schedule/api/program-repository.ts`):
 
-| Tabla                         | Qué guarda                                                                                           |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `schedule_programs`           | Los programas de cada obra: obra, nombre (único dentro de la obra) y fecha de alta                   |
-| `schedule_program_revisions`  | Las revisiones de cada programa: número, archivo original, SHA-256, calendario, avisos, comprobación |
-| `schedule_program_activities` | Una fila por actividad de cada revisión, en orden                                                    |
+| Tabla                         | Qué guarda                                                                                                                                                                        |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schedule_programs`           | Los programas de cada obra: obra, nombre (único dentro de la obra), fecha de alta y, si se cerró, cuándo y por qué (`closed_at`, `closed_reason`)                                 |
+| `schedule_program_revisions`  | Las revisiones de cada programa: número, estado (`status`), cuándo quedó vigente (`activated_at`), motivo (`reason`), archivo original, SHA-256, calendario, avisos, comprobación |
+| `schedule_program_activities` | Una fila por actividad de cada revisión, en orden                                                                                                                                 |
 
 Una base guardada antes de DEC-020 (un solo programa por obra) se actualiza sola al abrirla: las
-revisiones de cada obra quedan, con sus números, en un programa llamado «Programa general».
+revisiones de cada obra quedan, con sus números, en un programa llamado «Programa general». Una
+anterior a DEC-027 (sin estados) también: la última revisión de cada programa queda vigente si tiene
+fecha de inicio y en borrador si no; las demás quedan como anteriores. Índices únicos parciales
+cuidan que cada programa tenga a lo más una vigente y un borrador.
 
 Son una propuesta para el esquema de Postgres, no una decisión: el responsable de la API decide nombres
-y endpoints. Cuando exista el endpoint, solo cambian `getProgramView` y `submitProgramFile` del
-feature `schedule`.
+y endpoints. Cuando exista el endpoint, solo cambian `getProgramView`, `submitProgramFile` y
+`changeProgram` (activar, descartar, cerrar y eliminar) del feature `schedule`.
