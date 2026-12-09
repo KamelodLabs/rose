@@ -2,9 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
+import { useId } from 'react';
+import { useDisclosure } from '@/shared/hooks/use-disclosure';
 import { cn } from '@/shared/lib/cn';
 import { Icon } from '@/shared/ui/icon';
+import { CLOSING_LABELS } from '../model/lifecycle';
 import type { ProgramSummary } from '../model/program';
 import { formatStamp } from '../model/program-format';
 
@@ -16,11 +18,56 @@ type ProgramPickerProps = {
   disabled?: boolean;
 };
 
+/** Where a program stands, when it is not simply in force: a draft, or closed and why. */
+function stateNote(program: ProgramSummary): string | null {
+  if (program.state === 'borrador') return 'Borrador';
+  return program.closing ? `Cerrado, ${CLOSING_LABELS[program.closing]}` : null;
+}
+
+function ProgramLink({
+  program,
+  here,
+  onPick,
+}: {
+  program: ProgramSummary;
+  here: boolean;
+  onPick: () => void;
+}) {
+  const pathname = usePathname();
+  const note = stateNote(program);
+  return (
+    <Link
+      href={`${pathname}?programa=${program.id}`}
+      aria-current={here ? 'page' : undefined}
+      onClick={onPick}
+      className={cn(
+        'flex items-center gap-3 rounded-control px-2.5 py-2 transition-colors duration-150 hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus',
+        here && 'bg-surface',
+      )}
+    >
+      <Icon name="gantt" size={16} className={cn('shrink-0', here ? 'text-info' : 'text-muted')} />
+      <span className="min-w-0 flex-1">
+        <span
+          className={cn(
+            'block truncate text-[13px] font-medium',
+            program.state === 'cerrado' ? 'text-muted' : 'text-ink',
+          )}
+        >
+          {program.name}
+        </span>
+        <span className="block text-[11px] text-muted">
+          Revisión {program.revision} · {formatStamp(program.importedAt)}
+          {note ? ` · ${note}` : ''}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
 /**
  * The program in view, as its name beside the Gantt glyph, opening the obra's programs: each a link
- * to it (`?programa=`) with its latest revision, the one in view lit in Glacial, and "Nuevo programa"
- * at the foot. A disclosure rather than a menu, so Tab walks it like the page; Escape, a click
- * outside or the focus leaving shuts it.
+ * to it (`?programa=`) with its latest revision and, unless it is in force, where it stands; the
+ * one in view lit in Glacial, closed ones last and dimmed, and "Nuevo programa" at the foot.
  */
 export function ProgramPicker({
   programs,
@@ -28,36 +75,12 @@ export function ProgramPicker({
   onNew,
   disabled = false,
 }: ProgramPickerProps) {
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, toggle, rootProps } = useDisclosure();
   const panelId = useId();
-  const pathname = usePathname();
-  const root = useRef<HTMLDivElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
   const current = programs.find((program) => program.id === currentId);
 
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', outside);
-    return () => document.removeEventListener('pointerdown', outside);
-  }, [open]);
-
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== 'Escape' || !open) return;
-    event.stopPropagation();
-    setOpen(false);
-    toggle.current?.focus();
-  }
-
-  function onBlur(event: FocusEvent<HTMLDivElement>) {
-    const next = event.relatedTarget as Node | null;
-    if (next && !root.current?.contains(next)) setOpen(false);
-  }
-
   return (
-    <div ref={root} className="relative -ml-2 min-w-0" onKeyDown={onKeyDown} onBlur={onBlur}>
+    <div {...rootProps} className="relative -ml-2 min-w-0">
       <button
         ref={toggle}
         type="button"
@@ -78,36 +101,15 @@ export function ProgramPicker({
           className="absolute left-0 top-full z-30 mt-1.5 w-[min(20rem,calc(100vw-2rem))] rounded-container border border-line bg-raised p-1.5 shadow-raised"
         >
           <ul aria-label="Programas de la obra">
-            {programs.map((program) => {
-              const here = program.id === currentId;
-              return (
-                <li key={program.id}>
-                  <Link
-                    href={`${pathname}?programa=${program.id}`}
-                    aria-current={here ? 'page' : undefined}
-                    onClick={() => setOpen(false)}
-                    className={cn(
-                      'flex items-center gap-3 rounded-control px-2.5 py-2 transition-colors duration-150 hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus',
-                      here && 'bg-surface',
-                    )}
-                  >
-                    <Icon
-                      name="gantt"
-                      size={16}
-                      className={cn('shrink-0', here ? 'text-info' : 'text-muted')}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium text-ink">
-                        {program.name}
-                      </span>
-                      <span className="block text-[11px] text-muted">
-                        Revisión {program.revision} · {formatStamp(program.importedAt)}
-                      </span>
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
+            {programs.map((program) => (
+              <li key={program.id}>
+                <ProgramLink
+                  program={program}
+                  here={program.id === currentId}
+                  onPick={() => setOpen(false)}
+                />
+              </li>
+            ))}
           </ul>
           <div className="mt-1 border-t border-line pt-1">
             <button

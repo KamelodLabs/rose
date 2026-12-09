@@ -120,10 +120,11 @@ function Bar({ activity, totalDays }: { activity: ProgramActivity; totalDays: nu
   const left = dayStart(activity.startDay, totalDays);
   return (
     <div className="relative h-11" aria-hidden="true">
+      {/* Over the S-curve, with a halo of the card's colour so the line never crosses a figure. */}
       {activity.plannedProgress.map((point) => (
         <span
           key={point.day}
-          className="numeric absolute top-1 -translate-x-full pr-0.5 font-mono text-[10px] leading-none text-muted"
+          className="numeric absolute top-1 z-[1] -translate-x-full pr-0.5 font-mono text-[10px] leading-none text-muted [text-shadow:0_0_2px_var(--panel),0_0_2px_var(--panel),0_0_4px_var(--panel)]"
           style={{ left: `${dayEnd(point.day, totalDays)}%` }}
         >
           {Math.round(point.cumulative * 100)}%

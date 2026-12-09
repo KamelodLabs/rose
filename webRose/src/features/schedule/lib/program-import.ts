@@ -68,5 +68,7 @@ export function previewOf(
     check: file.check,
     warnings: program.warnings,
     colors: file.colors,
+    program,
+    inForce: null,
   };
 }

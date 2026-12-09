@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { buildXlsx, STYLES, THEME, worksheet } from '@/shared/lib/__tests__/xlsx-fixture';
 import { readPaintedBars } from '../lib/painted-bars';
 import { previewOf, readProgramFile } from '../lib/program-import';
-import { PROGRAM_NAME_MAX, saveTargetOf, suggestedProgramName } from '../model/import-state';
+import {
+  detailValues,
+  NO_DETAILS,
+  PROGRAM_NAME_MAX,
+  REASON_MAX,
+  reasonOf,
+  saveTargetOf,
+  suggestedProgramName,
+  type ImportPreview,
+} from '../model/import-state';
 import { GREEN, paintedSheet, PURPLE, sampleProgram } from './program-fixture';
 
 function read(options?: Parameters<typeof paintedSheet>[0]) {
@@ -65,6 +74,17 @@ const ROWS = `
 <c r="D6" t="inlineStr"><is><t>COSTO</t></is></c><c r="E6" t="inlineStr"><is><t>1--4</t></is></c></row>
 <row r="7"><c r="B7" t="inlineStr"><is><t>LIMPIEZA</t></is></c><c r="C7"><v>2</v></c><c r="D7"><v>2185.37</v></c>
 <c r="E7" s="1"/><c r="F7" s="3"/></row>`;
+
+describe('readPaintedBars start date', () => {
+  it('takes the program’s start date from the sheet when it says it', () => {
+    const dated = read({ values: { B3: 'FECHA DE INICIO:', D3: 46391 } });
+    expect(dated.program.calendar.startsOn).toBe('2027-01-04');
+    expect(dated.program.warnings[0]).toEqual(
+      expect.objectContaining({ code: 'start-date', cell: 'D3' }),
+    );
+    expect(read().program.calendar.startsOn).toBeNull();
+  });
+});
 
 describe('readProgramFile', () => {
   it('reads a program from an .xlsx file', () => {
@@ -152,5 +172,47 @@ describe('suggestedProgramName', () => {
     expect(suggestedProgramName('torre.b.v2.xlsx')).toBe('torre.b.v2');
     expect(suggestedProgramName(' acabados .xlsx')).toBe('acabados');
     expect(suggestedProgramName(`${'a'.repeat(90)}.xlsx`)).toHaveLength(PROGRAM_NAME_MAX);
+  });
+});
+
+describe('reasonOf', () => {
+  it('keeps why a revision replaces the one in force, tidied and cut', () => {
+    expect(reasonOf('  Atraso   por \n lluvias ')).toBe('Atraso por lluvias');
+    expect(reasonOf('   ')).toBeNull();
+    expect(reasonOf(null)).toBeNull();
+    expect(reasonOf('x'.repeat(REASON_MAX + 5))).toHaveLength(REASON_MAX);
+  });
+});
+
+describe('detailValues', () => {
+  const reading = (startsOn: string | null, inForce: string | null): ImportPreview =>
+    ({
+      program: { ...sampleProgram, calendar: { ...sampleProgram.calendar, startsOn } },
+      inForce: inForce === null ? null : { revision: 2, startsOn: inForce, changes: {} },
+    }) as ImportPreview;
+
+  it('proposes the file’s name and start date, else the revision in force’s date', () => {
+    expect(detailValues(NO_DETAILS, 'Torre B.xlsx', reading('2027-02-01', '2027-01-04'))).toEqual({
+      name: 'Torre B',
+      startsOn: '2027-02-01',
+      reason: '',
+      dateFrom: 'archivo',
+    });
+    expect(detailValues(NO_DETAILS, 'Torre B.xlsx', reading(null, '2027-01-04'))).toEqual(
+      expect.objectContaining({ startsOn: '2027-01-04', dateFrom: 'vigente' }),
+    );
+    expect(detailValues(NO_DETAILS, 'Torre B.xlsx', reading(null, null))).toEqual(
+      expect.objectContaining({ startsOn: '', dateFrom: null }),
+    );
+  });
+
+  it('keeps what the person typed, even a date cleared', () => {
+    const typed = { name: 'Acabados', startsOn: '', reason: 'Lluvias' };
+    expect(detailValues(typed, 'Torre B.xlsx', reading('2027-02-01', null))).toEqual({
+      name: 'Acabados',
+      startsOn: '',
+      reason: 'Lluvias',
+      dateFrom: null,
+    });
   });
 });

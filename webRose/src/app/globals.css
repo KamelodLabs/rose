@@ -230,11 +230,13 @@
    * canvas it draws in Carbon. Racing, only on the horizon too, is the anchor itself on both
    * canvases (KDL racing-500): AMOLED's primary is a lighter coral that reads pink in specks. The
    * rail's second colour is a steel grey from KDL's neutrals (neutral-500, neutral-400 on the light
-   * rail). The horizon fades in once its first frame is painted. The composer's grain (see
-   * features/assistant/components/composer-grain.tsx) sets its hint in the placeholder's grey and
-   * starts a sent question in the text colour.
+   * rail). The horizon fades in once its first frame is painted; so does the Programa's grain
+   * Gantt (features/schedule/components/grain-stage.tsx), which paints with the horizon's
+   * anchors. The composer's grain (see features/assistant/components/composer-grain.tsx) sets its
+   * hint in the placeholder's grey and starts a sent question in the text colour.
    */
   .grain-horizon,
+  .grain-gantt,
   .rail,
   .composer-grain {
     --grain-glacial: var(--chart-financial);
@@ -245,14 +247,16 @@
     --grain-ink: var(--ink);
   }
 
-  .grain-horizon {
+  .grain-horizon,
+  .grain-gantt {
     --grain-polar: var(--ink);
     --grain-racing: #e4002b;
     opacity: 0;
     transition: opacity 900ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .grain-horizon[data-render] {
+  .grain-horizon[data-render],
+  .grain-gantt[data-render] {
     opacity: 1;
   }
 

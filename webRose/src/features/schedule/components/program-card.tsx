@@ -1,46 +1,31 @@
-import { Badge } from '@/shared/ui/badge';
 import { Card } from '@/shared/ui/card';
 import { DemoAction } from '@/shared/ui/demo-action';
+import type { ChangeAction } from '../model/change-state';
 import type { ImportAction } from '../model/import-state';
 import {
   isCritical,
   programEndDay,
   type ProgramRevision,
   type ProgramView,
+  type RevisionSummary,
 } from '../model/program';
-import { formatStamp } from '../model/program-format';
+import { dayDate, formatDate } from '../model/program-format';
 import { ProgramGantt } from './program-gantt';
-import { ProgramImport } from './program-import';
+import { ProgramHistory } from './program-history';
 import { ProgramTable } from './program-table';
+import { ProgramWorkspace } from './program-workspace';
 
-function Heading({ revision }: { revision: ProgramRevision | null }) {
-  return (
-    <div className="min-w-0">
-      <h2 id="programa-maestro-title" className="sr-only">
-        Programa maestro
-      </h2>
-      <p className="text-xs text-muted">
-        {revision
-          ? `Revisión ${revision.revision} · ${revision.fileName} · ${formatStamp(revision.importedAt)}`
-          : 'Todavía no hay programa para esta obra.'}
-      </p>
-    </div>
-  );
-}
-
+/** When the revision in view ends: its date once it has a start date, always its day. */
 function Status({ revision }: { revision: ProgramRevision }) {
-  const { program, check } = revision;
+  const { program } = revision;
+  const end = programEndDay(program);
+  const { startsOn, totalDays } = program.calendar;
+  const date = startsOn ? formatDate(dayDate(startsOn, end).toISOString().slice(0, 10)) : null;
   return (
-    <span className="flex flex-wrap items-center gap-2">
-      <span className="numeric hidden rounded-full border border-line px-2.5 py-1 font-mono text-[11px] text-ink sm:inline">
-        Termina el día {programEndDay(program)} de {program.calendar.totalDays}
-      </span>
-      {check.periodSums === 'match' ? (
-        <Badge tone="success">Cuadra con las sumas del archivo</Badge>
-      ) : null}
-      {check.periodSums === 'mismatch' ? (
-        <Badge tone="warning">No cuadra con las sumas del archivo</Badge>
-      ) : null}
+    <span className="numeric hidden rounded-full border border-line px-2.5 py-1 font-mono text-[11px] text-ink sm:inline">
+      {date
+        ? `Termina el ${date} · día ${end} de ${totalDays}`
+        : `Termina el día ${end} de ${totalDays}`}
     </span>
   );
 }
@@ -81,48 +66,72 @@ function Legend({ revision }: { revision: ProgramRevision }) {
   );
 }
 
+/** The revision without its activities: what the card's client parts need to know of it. */
+function summaryOf(revision: ProgramRevision): RevisionSummary {
+  return {
+    revision: revision.revision,
+    status: revision.status,
+    fileName: revision.fileName,
+    importedAt: revision.importedAt,
+    startsOn: revision.startsOn,
+    activatedAt: revision.activatedAt,
+    reason: revision.reason,
+    check: revision.check,
+  };
+}
+
 type ProgramCardProps = {
-  /** The obra's programs and the latest revision of the one in view. */
+  /** The obra's programs and the revision in view of one of them. */
   view: ProgramView;
-  action: ImportAction;
+  /** Reads and saves an upload (DEC-028). */
+  upload: ImportAction;
+  /** Activates, discards, deletes or closes (DEC-027). */
+  change: ChangeAction;
   /** Today's date (ISO), for the "Hoy" line once the program has a start date. */
   today: string;
 };
 
 /**
- * One of the obra's programs, from its latest uploaded revision, with the picker between them and
- * the upload. The upload starts afresh for each program in view.
+ * One of the obra's programs at one of its revisions, with the picker between programs, what the
+ * revision allows, and the upload, which starts afresh for each revision in view.
  */
-export function ProgramCard({ view, action, today }: ProgramCardProps) {
+export function ProgramCard({ view, upload, change, today }: ProgramCardProps) {
   const { revision } = view;
   return (
     <Card className="overflow-hidden" aria-labelledby="programa-maestro-title">
-      <ProgramImport
-        key={view.currentId ?? 'none'}
-        action={action}
-        programs={view.programs}
-        currentId={view.currentId}
-        heading={<Heading revision={revision} />}
-        tools={
-          revision ? (
-            <>
-              <Status revision={revision} />
-              {exportAction}
-            </>
-          ) : null
-        }
-      />
-      {revision ? (
-        <>
-          <Legend revision={revision} />
-          <div className="overflow-x-auto border-t border-line">
-            <div className="min-w-[67rem] px-4">
-              <ProgramGantt program={revision.program} today={today} />
+      <h2 id="programa-maestro-title" className="sr-only">
+        Programa maestro
+      </h2>
+      <ProgramWorkspace
+        head={{
+          programs: view.programs,
+          currentId: view.currentId,
+          revisions: view.revisions,
+          inView: revision ? summaryOf(revision) : null,
+        }}
+        upload={upload}
+        change={change}
+        today={today}
+        status={revision ? <Status revision={revision} /> : null}
+        tools={revision ? exportAction : null}
+      >
+        {revision && view.currentId ? (
+          <>
+            <Legend revision={revision} />
+            <div className="overflow-x-auto border-t border-line">
+              <div className="min-w-[67rem] px-4">
+                <ProgramGantt program={revision.program} today={today} />
+              </div>
             </div>
-          </div>
-          <ProgramTable program={revision.program} />
-        </>
-      ) : null}
+            <ProgramHistory
+              programId={view.currentId}
+              revisions={view.revisions}
+              inView={revision.revision}
+            />
+            <ProgramTable program={revision.program} />
+          </>
+        ) : null}
+      </ProgramWorkspace>
     </Card>
   );
 }

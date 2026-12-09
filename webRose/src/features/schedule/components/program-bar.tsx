@@ -1,0 +1,180 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useId, type ReactNode } from 'react';
+import { useDisclosure } from '@/shared/hooks/use-disclosure';
+import { Badge, type BadgeTone } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
+import { Icon } from '@/shared/ui/icon';
+import { actionsFor, CLOSING_LABELS, neverInForce, type LifecycleAction } from '../model/lifecycle';
+import type { ProgramSummary, RevisionSummary } from '../model/program';
+import { formatStamp } from '../model/program-format';
+import { ProgramPicker } from './program-picker';
+
+function badgeOf(
+  program: ProgramSummary,
+  inView: RevisionSummary,
+): { label: string; tone: BadgeTone } {
+  if (program.closing)
+    return { label: `Cerrado · ${CLOSING_LABELS[program.closing]}`, tone: 'neutral' };
+  if (inView.status === 'vigente') return { label: 'Vigente', tone: 'info' };
+  return { label: inView.status === 'borrador' ? 'Borrador' : 'Anterior', tone: 'neutral' };
+}
+
+/** The revision in view: where it stands, its number, its file and when, and a way back to the one in force. */
+function RevisionLine({
+  program,
+  inView,
+  revisions,
+}: {
+  program: ProgramSummary;
+  inView: RevisionSummary;
+  revisions: RevisionSummary[];
+}) {
+  const pathname = usePathname();
+  const badge = badgeOf(program, inView);
+  const when =
+    inView.status === 'vigente' && inView.activatedAt
+      ? `vigente desde ${formatStamp(inView.activatedAt)}`
+      : formatStamp(inView.importedAt);
+  const awayFromInForce = inView.status !== 'vigente' && !neverInForce(revisions);
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+      <Badge tone={badge.tone} className="px-2 py-0.5 text-[11px]">
+        {badge.label}
+      </Badge>
+      <span>
+        Revisión {inView.revision} · {inView.fileName} · {when}
+      </span>
+      {awayFromInForce ? (
+        <Link
+          href={`${pathname}?programa=${program.id}`}
+          className="font-medium text-info underline-offset-2 hover:underline"
+        >
+          Ver la vigente
+        </Link>
+      ) : null}
+    </p>
+  );
+}
+
+const ACTION_LABELS: Record<LifecycleAction, string> = {
+  upload: 'Subir nueva revisión',
+  activate: 'Activar',
+  discard: 'Descartar borrador',
+  delete: 'Eliminar programa',
+  close: 'Cerrar programa',
+};
+
+/** The actions the program seldom needs, behind a "more" button. */
+function MoreActions({
+  actions,
+  disabled,
+  onAction,
+}: {
+  actions: LifecycleAction[];
+  disabled: boolean;
+  onAction: (action: LifecycleAction) => void;
+}) {
+  const { open, setOpen, toggle, rootProps } = useDisclosure();
+  const panelId = useId();
+  return (
+    <div {...rootProps} className="relative">
+      <button
+        ref={toggle}
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label="Más acciones del programa"
+        disabled={disabled}
+        onClick={() => setOpen((shown) => !shown)}
+        className="flex h-9 w-9 items-center justify-center rounded-control text-muted transition-colors duration-180 hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-55"
+      >
+        <Icon name="ellipsis" size={18} />
+      </button>
+      {open ? (
+        <div
+          id={panelId}
+          className="absolute right-0 top-full z-30 mt-1.5 w-56 rounded-container border border-line bg-raised p-1.5 shadow-raised"
+        >
+          {actions.map((action) => (
+            <button
+              key={action}
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onAction(action);
+              }}
+              className="flex w-full rounded-control px-2.5 py-2 text-left text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              {action === 'upload' ? 'Cambiar el archivo' : ACTION_LABELS[action]}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+type ProgramBarProps = {
+  programs: ProgramSummary[];
+  current: ProgramSummary;
+  inView: RevisionSummary;
+  revisions: RevisionSummary[];
+  /** Status and actions shown before the program's own, such as the end day and the export. */
+  status: ReactNode;
+  tools: ReactNode;
+  /** While an upload or a change is open, its actions wait. */
+  busy: boolean;
+  onNew: () => void;
+  onAction: (action: LifecycleAction) => void;
+};
+
+/**
+ * The card's one row: the program picker over the revision line (stacked, so a long name never
+ * pushes the actions onto a second line), then status, tools and what the revision in view allows
+ * (DEC-027): one action as a button, the rest behind "more".
+ */
+export function ProgramBar({
+  programs,
+  current,
+  inView,
+  revisions,
+  status,
+  tools,
+  busy,
+  onNew,
+  onAction,
+}: ProgramBarProps) {
+  const actions = actionsFor(current, inView, revisions);
+  const primary = actions.primary;
+  return (
+    <div className="flex flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        <ProgramPicker programs={programs} currentId={current.id} onNew={onNew} />
+        <RevisionLine program={current} inView={inView} revisions={revisions} />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {status}
+        {tools}
+        {primary ? (
+          <Button
+            icon={primary === 'upload' ? 'upload' : 'circle-check'}
+            size="sm"
+            variant={primary === 'upload' ? 'secondary' : 'primary'}
+            disabled={busy}
+            onClick={() => onAction(primary)}
+          >
+            {primary === 'activate' && !neverInForce(revisions)
+              ? `Activar revisión ${inView.revision}`
+              : ACTION_LABELS[primary]}
+          </Button>
+        ) : null}
+        {actions.more.length > 0 ? (
+          <MoreActions actions={actions.more} disabled={busy} onAction={onAction} />
+        ) : null}
+      </div>
+    </div>
+  );
+}

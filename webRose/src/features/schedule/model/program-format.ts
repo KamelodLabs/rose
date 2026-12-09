@@ -21,6 +21,13 @@ const shortDate = new Intl.DateTimeFormat('es-MX', {
   timeZone: 'UTC',
 });
 
+const longDate = new Intl.DateTimeFormat('es-MX', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
 const stamp = new Intl.DateTimeFormat('es-MX', {
   day: 'numeric',
   month: 'short',
@@ -59,6 +66,11 @@ export function formatDayRange(start: number, end: number, startsOn: string | nu
 export function formatDays(days: number): string {
   const rounded = Math.round(days * 10) / 10;
   return `${rounded.toLocaleString('es-MX')} ${rounded === 1 ? 'día' : 'días'}`;
+}
+
+/** An ISO date (`2027-01-04`) as `4 ene 2027`. */
+export function formatDate(isoDate: string): string {
+  return longDate.format(new Date(`${isoDate}T00:00:00Z`));
 }
 
 /** When a revision was imported, in Mexico City time. */

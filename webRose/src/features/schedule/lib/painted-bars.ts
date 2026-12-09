@@ -9,6 +9,8 @@ import {
   type ProgressPoint,
   type WorkProgram,
 } from '../model/program';
+import { readStartDate } from './start-date';
+import { normalized } from './text';
 
 /**
  * Reads a program drawn as painted cells: one row (or a merged pair of rows) per activity with
@@ -44,11 +46,6 @@ const DURATION_HEADER = /^(duracion|dias|plazo)/;
 const COST_HEADER = /^(costo|importe|monto)/;
 const TOTALS_ROW = /^(suma|total)/;
 const PERIOD_LABEL = /^(\d+)\s*(?:-+|–|—|a|al)\s*(\d+)$/;
-
-function normalized(value: unknown): string {
-  if (typeof value !== 'string') return '';
-  return value.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
-}
 
 function numberAt(sheet: Sheet, row: number, col: number | null): number | null {
   const value = col === null ? null : sheet.cell(row, col)?.value;
@@ -342,8 +339,10 @@ export function readPaintedBars(sheet: Sheet): PaintedBarsResult {
   if (activities.length === 0) return { ok: false, reason: 'no-activities' };
   const periods = calendar.periods.map(({ label, fromDay, toDay }) => ({ label, fromDay, toDay }));
   const totalDays = periods[periods.length - 1]?.toDay ?? 0;
+  const start = readStartDate(sheet);
+  if (start) warnings.unshift(start.warning);
   const program: WorkProgram = {
-    calendar: { totalDays, startsOn: null, dayKind: 'natural', periods },
+    calendar: { totalDays, startsOn: start?.startsOn ?? null, dayKind: 'natural', periods },
     activities,
     warnings,
   };

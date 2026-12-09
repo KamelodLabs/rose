@@ -61,31 +61,56 @@ export type ProgramCheck = {
   largestGap: number;
 };
 
-export type ProgramRevision = {
+/**
+ * Where a revision stands (DEC-027): a draft that does not count yet, the one in force that the
+ * field is measured against, or one that was in force until another replaced it.
+ */
+export type RevisionStatus = 'borrador' | 'vigente' | 'anterior';
+
+/** Why a program was closed (DEC-027): its work is done, or it no longer applies. */
+export type ClosingReason = 'concluido' | 'sin-efecto';
+
+/** One upload of a program, without its activities: what its history lists. */
+export type RevisionSummary = {
   revision: number;
+  status: RevisionStatus;
   fileName: string;
   importedAt: string;
+  /** ISO date of day 1, when the revision has one. */
+  startsOn: string | null;
+  /** When it became the one in force; `null` while it is a draft. */
+  activatedAt: string | null;
+  /** Why it replaced the revision in force before it; `null` when it replaced none. */
+  reason: string | null;
   check: ProgramCheck;
-  program: WorkProgram;
 };
+
+export type ProgramRevision = RevisionSummary & { program: WorkProgram };
 
 /**
  * One of the obra's programs (DEC-020): it has its own name and revisions, independent of the
- * others, such as a general program and one for the installations.
+ * others, such as a general program and one for the installations. It is a draft until one of its
+ * revisions is activated, in force from then on, and closed at the end (DEC-027).
  */
 export type ProgramSummary = {
   id: string;
   name: string;
+  state: 'borrador' | 'vigente' | 'cerrado';
+  /** Why it was closed; `null` while it is open. */
+  closing: ClosingReason | null;
   /** Its latest revision's number and when that was uploaded. */
   revision: number;
   importedAt: string;
 };
 
-/** What the Programa page shows: the obra's programs and the latest revision of the one in view. */
+/** What the Programa page shows: the obra's programs and a revision of the one in view. */
 export type ProgramView = {
   programs: ProgramSummary[];
   /** The program in view; `null` while the obra has none. */
   currentId: string | null;
+  /** The revisions of the program in view, newest first. */
+  revisions: RevisionSummary[];
+  /** The revision in view: the one asked for, otherwise the one in force, otherwise the draft. */
   revision: ProgramRevision | null;
 };
 

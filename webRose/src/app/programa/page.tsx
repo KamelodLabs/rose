@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { getActiveProject } from '@/features/projects';
 import {
+  changeProgram,
   getProgramView,
   getSchedule,
   ProgramCard,
@@ -17,17 +18,24 @@ export const metadata: Metadata = {
 
 type ProgramSectionProps = Pick<PageProps<'/programa'>, 'searchParams'> & { projectId: string };
 
+const single = (value: string | string[] | undefined) =>
+  typeof value === 'string' ? value : undefined;
+
 /**
- * Reads the obra's programs at request time, the one in view named by `?programa=`; the rest of
- * the page does not wait for it.
+ * Reads the obra's programs at request time, the one in view named by `?programa=` and its
+ * revision by `?revision=`; the rest of the page does not wait for it.
  */
 async function ProgramSection({ projectId, searchParams }: ProgramSectionProps) {
-  const { programa } = await searchParams;
-  const view = await getProgramView(projectId, typeof programa === 'string' ? programa : undefined);
+  const { programa, revision } = await searchParams;
+  const view = await getProgramView(projectId, {
+    program: single(programa),
+    revision: single(revision),
+  });
   return (
     <ProgramCard
       view={view}
-      action={submitProgramFile.bind(null, projectId)}
+      upload={submitProgramFile.bind(null, projectId)}
+      change={changeProgram.bind(null, projectId)}
       today={new Date().toISOString().slice(0, 10)}
     />
   );
