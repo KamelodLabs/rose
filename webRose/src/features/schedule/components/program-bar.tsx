@@ -22,7 +22,20 @@ function badgeOf(
   return { label: inView.status === 'borrador' ? 'Borrador' : 'Anterior', tone: 'neutral' };
 }
 
-/** The revision in view: where it stands, its number, its file and when, and a way back to the one in force. */
+/**
+ * Since when: in force since it was put in force (the badge says "Vigente" while the program is
+ * open, so the line does not), otherwise since it was uploaded.
+ */
+function whenOf(program: ProgramSummary, inView: RevisionSummary): string {
+  if (inView.status !== 'vigente' || !inView.activatedAt)
+    return `subida ${formatStamp(inView.importedAt)}`;
+  return `${program.closing ? 'vigente ' : ''}desde ${formatStamp(inView.activatedAt)}`;
+}
+
+/**
+ * The revision in view: where it stands, its number and since when, and a way back to the one in
+ * force. Its file shows under the pointer and in the history.
+ */
 function RevisionLine({
   program,
   inView,
@@ -34,18 +47,14 @@ function RevisionLine({
 }) {
   const pathname = usePathname();
   const badge = badgeOf(program, inView);
-  const when =
-    inView.status === 'vigente' && inView.activatedAt
-      ? `vigente desde ${formatStamp(inView.activatedAt)}`
-      : formatStamp(inView.importedAt);
   const awayFromInForce = inView.status !== 'vigente' && !neverInForce(revisions);
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
       <Badge tone={badge.tone} className="px-2 py-0.5 text-[11px]">
         {badge.label}
       </Badge>
-      <span>
-        Revisión {inView.revision} · {inView.fileName} · {when}
+      <span title={inView.fileName}>
+        Revisión {inView.revision} · {whenOf(program, inView)}
       </span>
       {awayFromInForce ? (
         <Link
@@ -121,22 +130,20 @@ type ToolsProps = {
   current: ProgramSummary;
   inView: RevisionSummary;
   revisions: RevisionSummary[];
-  /** Status and actions shown before the program's own, such as the end day and the export. */
+  /** What is said before the program's actions, such as when it ends. */
   status: ReactNode;
-  tools: ReactNode;
   /** While a change is open, its actions wait. */
   busy: boolean;
   onAction: (action: LifecycleAction) => void;
 };
 
-/** Status, tools and what the revision in view allows (DEC-027): one action, the rest in "more". */
-function BarTools({ current, inView, revisions, status, tools, busy, onAction }: ToolsProps) {
+/** Status and what the revision in view allows (DEC-027): one action, the rest in "more". */
+function BarTools({ current, inView, revisions, status, busy, onAction }: ToolsProps) {
   const actions = actionsFor(current, inView, revisions);
   const primary = actions.primary;
   return (
     <div className="flex flex-wrap items-center gap-2">
       {status}
-      {tools}
       {primary ? (
         <Button
           icon={primary === 'upload' ? 'upload' : 'circle-check'}
@@ -167,7 +174,7 @@ type ProgramBarProps = Omit<ToolsProps, 'current'> & {
 
 /**
  * The card's one row: the program picker over the revision line (stacked, so a long name never
- * pushes the actions onto a second line), then status, tools and what the revision in view allows.
+ * pushes the actions onto a second line), then status and what the revision in view allows.
  * While a change is open its actions wait; while an upload is open, only the picker stays.
  */
 export function ProgramBar({ programs, current, uploading, onNew, ...rest }: ProgramBarProps) {

@@ -2,10 +2,7 @@ import type { ReactNode } from 'react';
 import { PageHeader } from '@/shared/ui/page-header';
 
 type SchedulePageProps = {
-  /**
-   * The obra's programs, streamed by the route: the program in view and, once it has a revision,
-   * what it tells beyond its Gantt (critical path, cost by partida).
-   */
+  /** The obra's programs, streamed by the route, or the form to create the obra first. */
   program: ReactNode;
 };
 

@@ -2,7 +2,7 @@
 
 Por [DEC-017](./01-decisiones.md), al subir el Excel del programa Duspine dibuja el Gantt y la curva S
 sin capturar nada a mano. Por [DEC-018](./01-decisiones.md), mientras `apiRose` no tenga el endpoint,
-webRose guarda cada programa en un SQLite local. Estado: 2026-12-08.
+webRose guarda cada programa en un SQLite local. Estado: 2026-12-09.
 
 ## Cómo funciona hoy
 
@@ -77,10 +77,16 @@ programa sale del "programado a la fecha" de la revisión vigente.
 - El historial de revisiones lista número, estado, fecha, archivo, motivo y si cuadraron las sumas.
 
 La página dibuja la revisión en vista: Gantt, curva S programada y la misma información en tablas.
-Debajo, lo que el programa dice más allá del Gantt, calculado de él: la **ruta crítica** (sus
-actividades sin holgura, en orden, con días o fechas y marcada la que está en curso o la que sigue) y
-el **costo por partida** (de mayor a menor, con su parte del total). Mientras la obra no tiene
-programa, debajo no hay nada.
+Debajo del Gantt no hay tarjetas: hasta el 2026-12-09 había una de ruta crítica y otra de costo por
+partida, pero repetían lo que ya dicen las barras rojas y la columna COSTO, así que se quitaron. Las
+filas no llevan etiqueta "Crítica": la barra en rojo y la leyenda ("Ruta crítica (n)") lo dicen. "Hoy"
+va en una franja propia bajo los periodos, sobre su línea, para no encimarse con los porcentajes de
+las barras. Arriba, el programa dice cuándo termina y en cuántos días ("Termina el 20 ago 2027 · 254
+días") y la línea de la revisión dice solo su número y desde cuándo; el archivo queda en el historial.
+No hay botón de exportar mientras no genere un archivo de verdad.
+
+Los programas se guardan por obra ([DEC-030](./01-decisiones.md)): la página lee la obra en vista del
+selector de la barra. Sin ninguna obra, la página pide darla de alta antes de subir un programa.
 
 Hasta el 2026-12-08 la página mostraba también tarjetas de demostración (ventana de fraguado y
 curado, costos y precios unitarios, explosión de insumos) con cifras que no salían del programa y no

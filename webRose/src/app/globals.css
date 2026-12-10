@@ -1532,8 +1532,7 @@
  * Each step slides in from its side (`.step-in`). The Gantt (program-gantt.tsx, program-curve.tsx)
  * comes in with its bars growing from their start one row after another, their figures after
  * them, and the S-curve tracing itself left to right once they are up, each period's point
- * popping in as the line reaches it. The cost by partida under it (program-insights.tsx) grows
- * its bars the same way. Under reduced motion all of it is simply there.
+ * popping in as the line reaches it. Under reduced motion all of it is simply there.
  */
 @layer components {
   .flow-steps {
@@ -1696,8 +1695,7 @@
     --step-from: -24px;
   }
 
-  .gantt-bar,
-  .cost-bar {
+  .gantt-bar {
     transform-origin: left center;
     animation: gantt-grow 640ms cubic-bezier(0.16, 1, 0.3, 1) calc(80ms + var(--row, 0) * 40ms)
       backwards;
@@ -1727,7 +1725,6 @@
     .flow-step__burst,
     .step-in,
     .gantt-bar,
-    .cost-bar,
     .gantt-mark,
     .gantt-curve,
     .gantt-point {

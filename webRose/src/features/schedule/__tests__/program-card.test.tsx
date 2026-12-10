@@ -252,12 +252,19 @@ describe('ProgramCard', () => {
 
     expect(screen.getByRole('heading', { name: 'Programa maestro' })).toBeDefined();
     expect(within(revisionLine(2)).getByText('Vigente')).toBeDefined();
-    expect(revisionLine(2).textContent).toMatch(/PROGRAMA DE OBRA\.xlsx · vigente desde/);
+    // "Vigente" once, on the badge; the file under the pointer and in the history.
+    expect(revisionLine(2).textContent).toMatch(/^VigenteRevisión 2 · desde /);
+    expect(screen.getByText(/^Revisión 2 · /).getAttribute('title')).toBe('PROGRAMA DE OBRA.xlsx');
     const rows = within(
       screen.getByRole('list', { name: 'Actividades del programa' }),
     ).getAllByRole('listitem');
     expect(rows).toHaveLength(3);
-    expect(screen.getAllByText('Crítica')).toHaveLength(2);
+    // The red bar and the legend say which are critical; the rows carry no tag of their own.
+    expect(screen.queryByText('Crítica')).toBeNull();
+    expect(screen.getByText('Ruta crítica (2)')).toBeDefined();
+    expect(
+      rows.filter((row) => row.getAttribute('aria-label')?.includes('ruta crítica')),
+    ).toHaveLength(2);
 
     expect(screen.getByText('Historial de revisiones (2)')).toBeDefined();
     const [second, first] = within(
@@ -303,17 +310,38 @@ describe('ProgramCard', () => {
     expect(screen.getByText('100.00%')).toBeDefined();
   });
 
-  it('says when the program ends: its date once it has a start date, always its day', () => {
+  it('says when the program ends: its date and its days once it has a start date, else its day', () => {
     const dated: WorkProgram = {
       ...sampleProgram,
       calendar: { ...sampleProgram.calendar, startsOn: '2027-01-04' },
     };
     const { unmount } = renderCard(viewOf([inForce, original], inForce, dated));
-    expect(screen.getByText('Termina el 10 feb 2027 · día 38 de 40')).toBeDefined();
+    expect(screen.getByText('Termina el 10 feb 2027 · 38 días')).toBeDefined();
     unmount();
 
     renderCard(view);
-    expect(screen.getByText('Termina el día 38 de 40')).toBeDefined();
+    expect(screen.getByText('Termina el día 38')).toBeDefined();
+  });
+
+  it('marks today in a strip of its own over the bars, only while the program runs', () => {
+    const running: WorkProgram = {
+      ...sampleProgram,
+      calendar: { ...sampleProgram.calendar, startsOn: '2026-12-01' },
+    };
+    const { unmount } = renderCard(viewOf([inForce, original], inForce, running));
+    expect(screen.getAllByText('Hoy')).toHaveLength(1);
+    unmount();
+
+    // Before it starts (today is 8 Dec) and without a start date, there is no today on it.
+    const later: WorkProgram = {
+      ...sampleProgram,
+      calendar: { ...sampleProgram.calendar, startsOn: '2027-01-04' },
+    };
+    const { unmount: unmountLater } = renderCard(viewOf([inForce, original], inForce, later));
+    expect(screen.queryByText('Hoy')).toBeNull();
+    unmountLater();
+    renderCard(view);
+    expect(screen.queryByText('Hoy')).toBeNull();
   });
 
   it('makes the obra’s first program in three steps: file, reading and details', async () => {
@@ -470,7 +498,6 @@ describe('ProgramCard', () => {
     expect(screen.getByText('Nueva revisión de Programa general')).toBeDefined();
     // While the upload is open, the bar keeps only the picker: no revision line, status or tools.
     expect(screen.queryByText(/^Revisión 2 · /)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Exportar' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Subir nueva revisión' })).toBeNull();
     expect(screen.getByText('Arrastra aquí el Excel de la nueva revisión')).toBeDefined();
     chooseFile();

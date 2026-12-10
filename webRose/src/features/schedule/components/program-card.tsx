@@ -1,5 +1,4 @@
 import { Card } from '@/shared/ui/card';
-import { DemoAction } from '@/shared/ui/demo-action';
 import type { ChangeAction } from '../model/change-state';
 import type { ImportAction } from '../model/import-state';
 import {
@@ -16,41 +15,29 @@ import { ProgramTable } from './program-table';
 import { ProgramWorkspace } from './program-workspace';
 
 /**
- * When the revision in view ends: its date once it has a start date, always its day. Said as a
- * reading in plain figures, not boxed, so it is not taken for a button beside the ones it sits by.
+ * When the revision in view ends, and in how many days: its date once it has a start date. Said as
+ * a reading in plain figures, not boxed, so it is not taken for a button beside the ones it sits by.
  */
 function Status({ revision }: { revision: ProgramRevision }) {
   const { program } = revision;
   const end = programEndDay(program);
-  const { startsOn, totalDays } = program.calendar;
+  const { startsOn } = program.calendar;
   const date = startsOn ? formatDate(dayDate(startsOn, end).toISOString().slice(0, 10)) : null;
   return (
     <span className="numeric mr-1 hidden font-mono text-[11px] text-muted sm:inline">
-      {date
-        ? `Termina el ${date} · día ${end} de ${totalDays}`
-        : `Termina el día ${end} de ${totalDays}`}
+      {date ? `Termina el ${date} · ${end} días` : `Termina el día ${end}`}
     </span>
   );
 }
 
-const exportAction = (
-  <DemoAction
-    className="hidden sm:block"
-    label="Exportar"
-    icon="download"
-    variant="ghost"
-    size="sm"
-    message="La exportación se habilita al conectar apiRose. Esta vista no genera archivos."
-  />
-);
-
+/** What each mark of the Gantt is, in a word or two; the row's details are under the pointer. */
 function Legend({ revision }: { revision: ProgramRevision }) {
   const critical = revision.program.activities.filter(isCritical).length;
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line px-4 py-2.5 text-xs text-muted">
       <span className="inline-flex items-center gap-2">
         <span className="h-3 w-5 rounded-[4px] bg-chart-critical" aria-hidden="true" />
-        Ruta crítica, sin holgura ({critical})
+        Ruta crítica ({critical})
       </span>
       <span className="inline-flex items-center gap-2">
         <span className="h-3 w-5 rounded-[4px] bg-chart-financial" aria-hidden="true" />
@@ -58,13 +45,13 @@ function Legend({ revision }: { revision: ProgramRevision }) {
       </span>
       <span className="inline-flex items-center gap-2">
         <span className="h-0.5 w-5 bg-control-line" aria-hidden="true" />
-        Holgura hasta el último día posible
+        Holgura
       </span>
       <span className="inline-flex items-center gap-2">
         <span className="relative h-0.5 w-5 bg-ink" aria-hidden="true">
           <span className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink" />
         </span>
-        Curva S: avance programado acumulado (eje 0–100 a la derecha)
+        Curva S, avance programado
       </span>
     </div>
   );
@@ -117,7 +104,6 @@ export function ProgramCard({ view, upload, change, today }: ProgramCardProps) {
         change={change}
         today={today}
         status={revision ? <Status revision={revision} /> : null}
-        tools={revision ? exportAction : null}
       >
         {revision && view.currentId ? (
           <>

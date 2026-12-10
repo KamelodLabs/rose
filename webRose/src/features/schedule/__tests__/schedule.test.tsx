@@ -16,7 +16,7 @@ describe('schedule', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Programa de obra' })).toBeDefined();
     expect(screen.getByText('Programa de la obra')).toBeDefined();
-    // What shows under the program comes from it (ProgramInsights), not from demo data.
+    // Nothing under the program: no demo cards beside what the program itself draws.
     expect(screen.queryByRole('heading', { name: 'Costos y precios unitarios' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Explosión de insumos' })).toBeNull();
   });

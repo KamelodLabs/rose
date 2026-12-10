@@ -85,13 +85,18 @@ src/app/<route>/page.tsx      async Server Component: await feature api, pass da
   (gitignored; `pnpm guard` blocks it) with Node's built-in `node:sqlite`, so no package is involved.
   `DUSPINE_DB_PATH` overrides the file (`:memory:` included); a read-only app directory, as in the
   image, falls back to the system temp folder. Each feature creates its own tables from its `api/`
-  (the Programa: `schedule_program*`). Reads call `await io()` from `next/cache` before the
+  (the Programa: `schedule_program*`; the obras: `projects`). Reads call `await io()` from `next/cache` before the
   synchronous query, so they stay out of the prerendered shell, and the route wraps them in
   `<Suspense>`. Delete the file to start over.
 - **Uploads.** The Programa's Excel goes through a Server Action (`submitProgramFile`) that first returns
   a preview and saves only on confirmation; `next.config.ts` raises Server Action bodies to 8 MB.
-- The active project is `getActiveProject()` from `@/features/projects`; routes stay flat (`/campo`,
-  `/programa`, …) and pass `projectName` to the pages that need it.
+- **Obras (DEC-030).** The obras are real, in the local database: `getProjects()` lists them and
+  `getActiveProject()` from `@/features/projects` returns the one chosen in the top bar's switcher
+  (an httpOnly cookie, `duspine-obra`, set by the `chooseProject` Server Action) or the first, and
+  `null` while there is none. Routes stay flat (`/campo`, `/programa`, …): the Programa reads its
+  programs under that obra's id and asks for an obra first when there is none; other pages get
+  `projectName`. `saveProject` creates or renames one; its id never changes. `/resumen`'s portfolio
+  is still demo data (`getDemoPortfolio()`).
 
 ## Commands
 

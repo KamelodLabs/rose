@@ -3,7 +3,13 @@ import { Suspense } from 'react';
 import './globals.css';
 import { AlertCount, AlertNotifications, getAlerts } from '@/features/alerts';
 import { DospNotch, getBriefing } from '@/features/assistant';
-import { getProjects, ProjectSwitcher } from '@/features/projects';
+import {
+  chooseProject,
+  getActiveProject,
+  getProjects,
+  ProjectSwitcher,
+  saveProject,
+} from '@/features/projects';
 import { AppShell } from '@/shared/ui/app-shell';
 import { Skeleton } from '@/shared/ui/skeleton';
 
@@ -29,8 +35,15 @@ export const viewport: Viewport = {
 };
 
 async function ShellProjectSwitcher() {
-  const projects = await getProjects();
-  return <ProjectSwitcher projects={projects} />;
+  const [projects, active] = await Promise.all([getProjects(), getActiveProject()]);
+  return (
+    <ProjectSwitcher
+      projects={projects}
+      currentId={active?.id ?? null}
+      choose={chooseProject}
+      save={saveProject}
+    />
+  );
 }
 
 async function ShellNotifications() {

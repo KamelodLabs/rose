@@ -3,9 +3,9 @@ import { Badge } from '@/shared/ui/badge';
 import { Card } from '@/shared/ui/card';
 import { Progress } from '@/shared/ui/progress';
 import { Table, Td, Th, Tr } from '@/shared/ui/table';
-import { projectStatusTone, type Project } from '../model/project';
+import { projectStatusTone, type PortfolioProject } from '../model/project';
 
-export function ProjectsTable({ projects }: { projects: Project[] }) {
+export function ProjectsTable({ projects }: { projects: PortfolioProject[] }) {
   return (
     <Card className="overflow-hidden" aria-labelledby="obras-activas-title">
       <div className="flex flex-col gap-2 p-5 sm:flex-row sm:items-center sm:justify-between">

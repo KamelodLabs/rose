@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { getActiveProject } from '@/features/projects';
+import { FirstProject, getActiveProject, saveProject } from '@/features/projects';
 import {
   changeProgram,
   getProgramView,
   ProgramCard,
-  ProgramInsights,
   SchedulePage,
   submitProgramFile,
 } from '@/features/schedule';
@@ -16,33 +15,32 @@ export const metadata: Metadata = {
   title: 'Programa',
 };
 
-type ProgramSectionProps = Pick<PageProps<'/programa'>, 'searchParams'> & { projectId: string };
+type ProgramSectionProps = Pick<PageProps<'/programa'>, 'searchParams'>;
 
 const single = (value: string | string[] | undefined) =>
   typeof value === 'string' ? value : undefined;
 
 /**
- * Reads the obra's programs at request time, the one in view named by `?programa=` and its
- * revision by `?revision=`; the rest of the page does not wait for it. Under the program, what its
- * revision in view tells beyond the Gantt; nothing while the obra has no program.
+ * Reads the obra in view and its programs at request time, the one in view named by `?programa=`
+ * and its revision by `?revision=`; the rest of the page does not wait for it. With no obra yet,
+ * the form to create one, since programs are saved under an obra.
  */
-async function ProgramSection({ projectId, searchParams }: ProgramSectionProps) {
-  const { programa, revision } = await searchParams;
-  const view = await getProgramView(projectId, {
+async function ProgramSection({ searchParams }: ProgramSectionProps) {
+  const [project, { programa, revision }] = await Promise.all([getActiveProject(), searchParams]);
+  if (!project) return <FirstProject save={saveProject} />;
+  const view = await getProgramView(project.id, {
     program: single(programa),
     revision: single(revision),
   });
-  const today = new Date().toISOString().slice(0, 10);
+  // Keyed by obra: an upload or a change open in one obra never carries over to another.
   return (
-    <>
-      <ProgramCard
-        view={view}
-        upload={submitProgramFile.bind(null, projectId)}
-        change={changeProgram.bind(null, projectId)}
-        today={today}
-      />
-      {view.revision ? <ProgramInsights program={view.revision.program} today={today} /> : null}
-    </>
+    <ProgramCard
+      key={project.id}
+      view={view}
+      upload={submitProgramFile.bind(null, project.id)}
+      change={changeProgram.bind(null, project.id)}
+      today={new Date().toISOString().slice(0, 10)}
+    />
   );
 }
 
@@ -55,13 +53,12 @@ function ProgramFallback() {
   );
 }
 
-export default async function ProgramaPage({ searchParams }: PageProps<'/programa'>) {
-  const project = await getActiveProject();
+export default function ProgramaPage({ searchParams }: PageProps<'/programa'>) {
   return (
     <SchedulePage
       program={
         <Suspense fallback={<ProgramFallback />}>
-          <ProgramSection projectId={project.id} searchParams={searchParams} />
+          <ProgramSection searchParams={searchParams} />
         </Suspense>
       }
     />

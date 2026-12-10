@@ -538,8 +538,10 @@ grain copies of itself in Glacial and steel grey: the D while the rail is closed
 opens.
 Its first link, Dosp, is the home; the Alertas link carries the open-alert count. The top of every
 page is a 64px row of controls with no bar: no background, border or blur, and it scrolls away with
-the page, so the content gets the screen. It holds the project switcher (the project's name over a
-native select) followed by the module's name (`Torre Alba Norte / Programa`), so module pages open
+the page, so the content gets the screen. It holds the obra switcher (the obra's name and a chevron,
+opening the obras, the one in view with its building in Glacial, then "Nueva obra" and "Editar esta
+obra", which turn the panel into their two-field form) followed by the module's name
+(`Torre Alba Norte / Programa`), so module pages open
 straight on their content: they keep their
 `h1` for assistive technology and show at most one compact row with their status and actions. On the
 Programa that row starts with the program in view (the Gantt glyph, its name and a chevron), which

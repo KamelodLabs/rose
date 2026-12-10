@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 
 export default async function EvidenciaPage() {
   const [project, drive] = await Promise.all([getActiveProject(), getDriveIndex()]);
-  return <DrivePage projectName={project.name} drive={drive} />;
+  return <DrivePage projectName={project?.name ?? 'la obra'} drive={drive} />;
 }

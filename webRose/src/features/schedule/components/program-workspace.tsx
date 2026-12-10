@@ -45,7 +45,6 @@ type ProgramWorkspaceProps = {
   change: ChangeAction;
   today: string;
   status: ReactNode;
-  tools: ReactNode;
   /** The revision in view drawn: legend, Gantt, history and table. */
   children: ReactNode;
 };
@@ -61,7 +60,6 @@ export function ProgramWorkspace({
   change,
   today,
   status,
-  tools,
   children,
 }: ProgramWorkspaceProps) {
   const work = useProgramWorkspace(head);
@@ -75,7 +73,6 @@ export function ProgramWorkspace({
           inView={shown.inView}
           revisions={head.revisions}
           status={status}
-          tools={tools}
           busy={mode.kind !== 'view'}
           uploading={target !== null}
           onNew={work.onNew}

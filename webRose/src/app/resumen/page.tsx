@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { AlertDigest, getAlerts } from '@/features/alerts';
 import { getBriefing, InsightDigest } from '@/features/assistant';
 import { getKpis, OverviewPage } from '@/features/overview';
-import { getActiveProject, getProjects, ProjectsTable } from '@/features/projects';
+import { getDemoPortfolio, ProjectsTable } from '@/features/projects';
 import { CriticalPathSummary, getSchedule } from '@/features/schedule';
 
 export const metadata: Metadata = {
@@ -10,14 +10,16 @@ export const metadata: Metadata = {
 };
 
 export default async function ResumenPage() {
-  const [project, projects, kpis, schedule, alerts, briefing] = await Promise.all([
-    getActiveProject(),
-    getProjects(),
+  const [projects, kpis, schedule, alerts, briefing] = await Promise.all([
+    getDemoPortfolio(),
     getKpis(),
     getSchedule(),
     getAlerts(),
     getBriefing(),
   ]);
+  // Out of the menu (DEC-016), the summary is demo: its figures are the portfolio's first obra's.
+  const [project] = projects;
+  if (!project) throw new Error('No hay obras de demostración.');
 
   return (
     <OverviewPage
