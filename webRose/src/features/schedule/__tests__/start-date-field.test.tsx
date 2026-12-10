@@ -17,8 +17,37 @@ function Field({ initial = '', days = null }: { initial?: string; days?: number 
   );
 }
 
-function calendar(): HTMLElement {
-  return screen.getByRole('group', { name: 'Fecha de inicio' });
+/**
+ * The field with the program's end in hand too, as the details step holds it: the file's program
+ * runs 38 days and may be shrunk to 2.
+ */
+function Stretchable({ initial = '' }: { initial?: string }) {
+  const [value, setValue] = useState(initial);
+  const [endDay, setEndDay] = useState<number | null>(null);
+  return (
+    <>
+      <StartDateField
+        value={value}
+        onChange={setValue}
+        today="2026-12-08"
+        days={endDay ?? 38}
+        end={{ fileDays: 38, shortest: 2, onDays: setEndDay }}
+      />
+      <output aria-label="Fin pedido">{endDay ?? 'como el archivo'}</output>
+    </>
+  );
+}
+
+function calendar(name = 'Fecha de inicio'): HTMLElement {
+  return screen.getByRole('group', { name });
+}
+
+function chips(group: string): string[] {
+  return within(screen.getByRole('group', { name: group }))
+    .getAllByRole('button')
+    .map(
+      (chip) => `${chip.textContent}${chip.getAttribute('aria-pressed') === 'true' ? ' ✓' : ''}`,
+    );
 }
 
 function day(name: string): HTMLElement {
@@ -127,8 +156,78 @@ describe('StartDateField', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }));
 
     const last = day('miércoles, 10 de febrero de 2027, termina el programa');
-    expect(last.hasAttribute('data-end')).toBe(true);
+    expect(last.hasAttribute('data-mark')).toBe(true);
     expect(container.querySelectorAll('.cal-span i')).toHaveLength(2);
+  });
+
+  it('hands the calendar the end, which stretches the program from its start', () => {
+    render(<Stretchable initial="2027-01-04" />);
+    expect(screen.getByText('Toca el fin para alargar o acortar el programa.')).toBeDefined();
+    const end = screen.getByRole('button', { name: 'Fin: miércoles, 10 de febrero de 2027.' });
+    expect(end.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(end);
+
+    expect(end.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('grid', { name: 'febrero de 2027' })).toBeDefined();
+    const fin = within(calendar('Fecha de fin'));
+    expect(fin.getByRole('button', { name: 'miércoles, 10 de febrero de 2027' })).toBeDefined();
+    expect(
+      screen.getByText(
+        'Al mover el fin, cada actividad se alarga o se acorta en proporción; el inicio se queda.',
+      ),
+    ).toBeDefined();
+    expect(chips('Plazos sugeridos')).toEqual([
+      'Como el archivo ✓',
+      '+7 días',
+      '+15 días',
+      '+30 días',
+    ]);
+
+    fireEvent.click(fin.getByRole('button', { name: 'miércoles, 17 de febrero de 2027' }));
+
+    expect(screen.getByRole('status', { name: 'Fin pedido' }).textContent).toBe('45');
+    expect(screen.getByText('Fin: miércoles, 17 de febrero de 2027.')).toBeDefined();
+    expect(screen.getByText('Dura 45 días, 7 días más que el archivo.')).toBeDefined();
+    expect(chips('Plazos sugeridos')).toEqual([
+      'Como el archivo',
+      '+7 días ✓',
+      '+15 días',
+      '+30 días',
+    ]);
+    // The start stays: before it and the shortest program after it, the days are out of reach.
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }));
+    expect(
+      fin.getByRole('button', { name: 'lunes, 4 de enero de 2027, empieza el programa' }),
+    ).toHaveProperty('disabled', true);
+    expect(fin.getByRole('button', { name: 'martes, 5 de enero de 2027' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Como el archivo' }));
+    expect(screen.getByRole('status', { name: 'Fin pedido' }).textContent).toBe('como el archivo');
+    expect(screen.getByText('Dura 38 días.')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Inicio: lunes, 4 de enero de 2027.' }));
+    expect(calendar()).toBeDefined();
+    expect(chips('Fechas sugeridas')).toEqual(['Hoy', 'lun 14 dic', 'lun 21 dic', 'lun 28 dic']);
+  });
+
+  it('without a start, brings it back from the end picked by the program’s days', () => {
+    render(<Stretchable />);
+    fireEvent.click(screen.getByRole('button', { name: 'Fin: sin elegir.' }));
+    expect(screen.getByText('Elige el fin y el inicio se calcula con sus 38 días.')).toBeDefined();
+
+    fireEvent.click(
+      within(calendar('Fecha de fin')).getByRole('button', {
+        name: 'jueves, 31 de diciembre de 2026',
+      }),
+    );
+
+    expect(screen.getByText('Inicio: martes, 24 de noviembre de 2026.')).toBeDefined();
+    expect(screen.getByText('Fin: jueves, 31 de diciembre de 2026.')).toBeDefined();
+    expect(screen.getByRole('status', { name: 'Fin pedido' }).textContent).toBe('como el archivo');
   });
 
   it('without the program’s length, says the start day alone', () => {

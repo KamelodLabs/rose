@@ -4,24 +4,30 @@ import {
   programmedCurve,
   type ProgramActivity,
   type ProgramCheck,
-  type ProgramPeriod,
   type ProgramWarning,
   type ProgressPoint,
   type WorkProgram,
 } from '../model/program';
-import { readStartDate } from './start-date';
+import { readPeriodHeader, type HeaderPeriod, type PeriodHeader } from './period-header';
+import { readStartDate, startDateAt, type StartDate } from './start-date';
 import { normalized } from './text';
 
 /**
  * Reads a program drawn as painted cells: one row (or a merged pair of rows) per activity with
- * ACTIVIDAD, DURACIÓN and COSTO; periods in days ("1-20", "21-40") across the header; bars as
- * filled cells, the first colour for execution and a later one for float (holgura); cumulative
- * percentages over the bars; and a SUMAS row that checks the reading.
+ * ACTIVIDAD, DURACIÓN and COSTO; periods across the header, in days ("1-20", "21-40"), weeks
+ * ("S1") or dates (period-header.ts); bars as filled cells, the first colour for execution and a
+ * later one for float (holgura); cumulative percentages over the bars; and a SUMAS row that checks
+ * the reading.
  */
 
 type Header = { row: number; nameCol: number; durationCol: number | null; costCol: number | null };
-type CalendarPeriod = ProgramPeriod & { left: number; right: number };
-type Calendar = { periods: CalendarPeriod[]; daysPerColumn: number; first: number; last: number };
+type Calendar = {
+  periods: HeaderPeriod[];
+  daysPerColumn: number;
+  first: number;
+  last: number;
+  start: PeriodHeader['start'];
+};
 type Source = {
   name: string;
   top: number;
@@ -45,7 +51,6 @@ const NAME_HEADER = /^(actividad|actividades|concepto|conceptos|partida|partidas
 const DURATION_HEADER = /^(duracion|dias|plazo)/;
 const COST_HEADER = /^(costo|importe|monto)/;
 const TOTALS_ROW = /^(suma|total)/;
-const PERIOD_LABEL = /^(\d+)\s*(?:-+|–|—|a|al)\s*(\d+)$/;
 
 function numberAt(sheet: Sheet, row: number, col: number | null): number | null {
   const value = col === null ? null : sheet.cell(row, col)?.value;
@@ -70,22 +75,8 @@ function findHeader(sheet: Sheet): Header | null {
   return null;
 }
 
-function readPeriods(sheet: Sheet, header: Header): CalendarPeriod[] {
-  return sheet.cells
-    .filter((cell) => cell.row === header.row && cell.col > header.nameCol)
-    .flatMap((cell) => {
-      const match = PERIOD_LABEL.exec(normalized(cell.value));
-      if (!match) return [];
-      const fromDay = Number(match[1]);
-      const toDay = Number(match[2]);
-      const right = sheet.mergeAt(cell.row, cell.col)?.right ?? cell.col;
-      return [{ label: `${fromDay}–${toDay}`, fromDay, toDay, left: cell.col, right }];
-    })
-    .sort((a, b) => a.fromDay - b.fromDay);
-}
-
 function findCalendar(sheet: Sheet, header: Header): Calendar | null {
-  const periods = readPeriods(sheet, header);
+  const { periods, start } = readPeriodHeader(sheet, header.row, header.nameCol);
   const first = periods[0];
   if (!first) return null;
   const daysPerColumn = (first.toDay - first.fromDay + 1) / (first.right - first.left + 1);
@@ -98,7 +89,13 @@ function findCalendar(sheet: Sheet, header: Header): Calendar | null {
   });
   if (!consistent || !Number.isInteger(daysPerColumn) || daysPerColumn < 1) return null;
   const last = Math.max(...periods.map((period) => period.right));
-  return { periods, daysPerColumn, first: first.left, last };
+  return { periods, daysPerColumn, first: first.left, last, start };
+}
+
+/** The program's start: the first date of a dated calendar, else one the sheet labels. */
+function startOf(sheet: Sheet, calendar: Calendar): StartDate | null {
+  const dated = calendar.start;
+  return dated ? startDateAt(dated.startsOn, dated.cell, 'del calendario') : readStartDate(sheet);
 }
 
 function columnDays(calendar: Calendar, col: number): { from: number; to: number } {
@@ -339,7 +336,7 @@ export function readPaintedBars(sheet: Sheet): PaintedBarsResult {
   if (activities.length === 0) return { ok: false, reason: 'no-activities' };
   const periods = calendar.periods.map(({ label, fromDay, toDay }) => ({ label, fromDay, toDay }));
   const totalDays = periods[periods.length - 1]?.toDay ?? 0;
-  const start = readStartDate(sheet);
+  const start = startOf(sheet, calendar);
   if (start) warnings.unshift(start.warning);
   const program: WorkProgram = {
     calendar: { totalDays, startsOn: start?.startsOn ?? null, dayKind: 'natural', periods },

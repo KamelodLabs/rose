@@ -85,6 +85,7 @@ export function useUploadFlow(
     if (intent !== 'preview') {
       data.set('startsOn', values.startsOn);
       data.set('reason', values.reason);
+      if (values.endDay !== null) data.set('endDay', String(values.endDay));
     }
     setSentFrom(state);
     startTransition(() => dispatch(data));

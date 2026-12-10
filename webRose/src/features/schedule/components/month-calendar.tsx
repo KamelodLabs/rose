@@ -18,6 +18,7 @@ import {
   shortMonth,
   weekdayOf,
   WEEKDAYS,
+  type DayRange,
   type Month,
 } from '../lib/calendar';
 
@@ -43,18 +44,21 @@ const MOVES: Record<string, (iso: string, shift: boolean) => string> = {
   PageDown: (iso, shift) => addMonths(iso, shift ? 12 : 1),
 };
 
-type SpanProps = { grid: string[][]; view: Month; start: string; until: string | null };
+/** The other end of the program, ringed, and what it is called after its date. */
+export type CalendarMark = { iso: string; label: string };
+
+type SpanProps = { grid: string[][]; view: Month; span: DayRange | null };
 
 /**
- * The program's span over the month, from the day picked to its last day: a band per week, like
- * the Gantt's bars, growing from its start one week after another, and again whenever the span
- * moves. Where it goes on into the month before or after, it fades out at the month's edge.
+ * The program's span over the month, from its first day to its last: a band per week, like the
+ * Gantt's bars, growing from its start one week after another, and again whenever the span
+ * changes. Where it goes on into the month before or after, it fades out at the month's edge.
  */
-function Span({ grid, view, start, until }: SpanProps) {
-  if (!start || !until) return null;
+function Span({ grid, view, span }: SpanProps) {
+  if (!span) return null;
   return (
-    <span key={`${start}:${until}`} aria-hidden="true" className="cal-span">
-      {bandsOf(grid, view, { from: start, to: until }).map((band, index) => (
+    <span key={`${span.from}:${span.to}`} aria-hidden="true" className="cal-span">
+      {bandsOf(grid, view, span).map((band, index) => (
         <i
           key={band.row}
           data-starts={band.starts ? '' : undefined}
@@ -92,25 +96,31 @@ type DayProps = {
   index: number;
   value: string;
   today: string;
-  until: string | null;
+  mark: CalendarMark | null;
+  /** Out of reach: before the earliest day that may be picked. */
+  off: boolean;
   tabbable: boolean;
   onPick: (iso: string) => void;
 };
 
-/** A day of the month: past days are quieter, today has a Glacial grain, the last day a ring. */
-function Day({ iso, index, value, today, until, tabbable, onPick }: DayProps) {
-  const last = iso === until;
+/**
+ * A day of the month: past days are quieter, today has a Glacial grain, the program's other end a
+ * ring; days out of reach are faint and do not answer.
+ */
+function Day({ iso, index, value, today, mark, off, tabbable, onPick }: DayProps) {
+  const marked = iso === mark?.iso;
   return (
     <span role="gridcell" className="cal-cell">
       <button
         type="button"
         data-iso={iso}
+        disabled={off}
         tabIndex={tabbable ? 0 : -1}
         aria-pressed={iso === value}
         aria-current={iso === today ? 'date' : undefined}
-        aria-label={last ? `${longDate(iso)}, termina el programa` : longDate(iso)}
+        aria-label={marked ? `${longDate(iso)}, ${mark.label}` : longDate(iso)}
         data-past={iso < today ? '' : undefined}
-        data-end={last ? '' : undefined}
+        data-mark={marked ? '' : undefined}
         onClick={() => onPick(iso)}
         className="cal-day numeric"
         style={vars({ '--i': index })}
@@ -125,7 +135,9 @@ type DaysProps = {
   view: Month;
   value: string;
   today: string;
-  until: string | null;
+  span: DayRange | null;
+  mark: CalendarMark | null;
+  min: string | null;
   /** The day that takes the keyboard's focus. */
   focus: string;
   dir: number;
@@ -137,9 +149,9 @@ type DaysProps = {
  * The month's six weeks, from Monday. The days around it fill the first and last weeks, faint and
  * out of reach, so every month takes the same room; the days come in from the side it moved from.
  */
-function Days({ view, value, today, until, focus, dir, onPick, onKey }: DaysProps) {
+function Days({ view, value, today, span, mark, min, focus, dir, onPick, onKey }: DaysProps) {
   const grid = monthGrid(view);
-  const tabbable = sameMonth(monthOf(focus), view) ? focus : firstOf(view);
+  const tabbable = atLeast(sameMonth(monthOf(focus), view) ? focus : firstOf(view), min);
   return (
     <div
       role="grid"
@@ -156,7 +168,7 @@ function Days({ view, value, today, until, focus, dir, onPick, onKey }: DaysProp
         ))}
       </div>
       <div role="rowgroup" className="cal-weeks">
-        <Span grid={grid} view={view} start={value} until={until} />
+        <Span grid={grid} view={view} span={span} />
         <Disc grid={grid} value={value} view={view} />
         {grid.map((week, row) => (
           <div role="row" key={week[0]} className="cal-row">
@@ -168,7 +180,8 @@ function Days({ view, value, today, until, focus, dir, onPick, onKey }: DaysProp
                   index={row * 7 + col}
                   value={value}
                   today={today}
-                  until={until}
+                  mark={mark}
+                  off={min !== null && iso < min}
                   tabbable={iso === tabbable}
                   onPick={onPick}
                 />
@@ -290,19 +303,36 @@ type CalendarProps = {
   /** The day picked, or `''`. */
   value: string;
   today: string;
-  /** The program's last day from the day picked, to lay its span; `null` without one. */
-  until: string | null;
+  /** The program's days, laid as its span; `null` without them. */
+  span?: DayRange | null;
+  /** The program's other end, ringed; `null` without one. */
+  mark?: CalendarMark | null;
+  /** The earliest day that may be picked; `null` for any. */
+  min?: string | null;
   onPick: (iso: string) => void;
 };
 
+/** `iso`, or `min` when it comes before it. */
+function atLeast(iso: string, min: string | null): string {
+  return min !== null && iso < min ? min : iso;
+}
+
 /**
  * A month, always open, to pick a day in a click: weeks from Monday, the day picked under a
- * Glacial disc, the program's span from it laid week by week to its last day, which takes a ring.
- * A day picked elsewhere brings its month into view. The arrows move by day and week, Home and End
- * to the week's ends, Page Up and Down by month (with Shift, by year); the title opens the year's
- * months to jump far in a click.
+ * Glacial disc, the program's span laid week by week, its other end ringed; days before `min` are
+ * out of reach. A day picked elsewhere brings its month into view. The arrows move by day and
+ * week, Home and End to the week's ends, Page Up and Down by month (with Shift, by year); the
+ * title opens the year's months to jump far in a click.
  */
-export function MonthCalendar({ label, value, today, until, onPick }: CalendarProps) {
+export function MonthCalendar({
+  label,
+  value,
+  today,
+  span = null,
+  mark = null,
+  min = null,
+  onPick,
+}: CalendarProps) {
   const [view, setView] = useState<Month>(() => monthOf(value || today));
   const [focus, setFocus] = useState(value || today);
   const [dir, setDir] = useState(1);
@@ -343,7 +373,7 @@ export function MonthCalendar({ label, value, today, until, onPick }: CalendarPr
     if (!move) return;
     event.preventDefault();
     const from = event.target instanceof HTMLElement ? event.target.dataset.iso : undefined;
-    const next = move(from ?? focus, event.shiftKey);
+    const next = atLeast(move(from ?? focus, event.shiftKey), min);
     moved.current = true;
     setFocus(next);
     if (!sameMonth(monthOf(next), view)) show(monthOf(next));
@@ -376,7 +406,9 @@ export function MonthCalendar({ label, value, today, until, onPick }: CalendarPr
             view={view}
             value={value}
             today={today}
-            until={until}
+            span={span}
+            mark={mark}
+            min={min}
             focus={focus}
             dir={dir}
             onPick={onPick}

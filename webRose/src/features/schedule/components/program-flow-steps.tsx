@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
+import { Icon } from '@/shared/ui/icon';
 import type { StageRow } from '../lib/grain-gantt';
 import { GrainStage, type GrainStageHandle } from './grain-stage';
 
@@ -120,6 +121,19 @@ export function FlowSteps({ current, working = false }: { current: number; worki
   );
 }
 
+/** A program the reader reads as it downloads, to copy one into (public/). */
+const TEMPLATE = '/plantilla-programa-de-obra.xlsx';
+
+/** The template, downloaded in a click; its arrow drops as the pointer comes over it. */
+function TemplateLink({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <a href={TEMPLATE} download className={cn('template-link', className)}>
+      <Icon name="download" size={12} className="template-link__icon" />
+      {children}
+    </a>
+  );
+}
+
 export function Alert({ children }: { children: ReactNode }) {
   return (
     <p
@@ -147,7 +161,7 @@ type FileStepProps = {
 /**
  * Step 1: the file. The grain site fills the drop area and answers it: a file dragged over brings
  * a crane's hook down to it; dropped, the hook hoists it while it is read; read, the bars settle
- * into the program's.
+ * into the program's. The template is a click away, and again beside a file that cannot be read.
  */
 export function FileStep({
   title,
@@ -199,7 +213,8 @@ export function FileStep({
             {status ?? (over ? 'Suéltalo para leerlo' : title)}
           </p>
           <p className="mt-0.5 text-xs text-muted">
-            Un Excel (.xlsx) de barras: una fila por actividad, con DURACIÓN y COSTO.
+            Un Excel (.xlsx) de barras: una fila por actividad, con DURACIÓN y COSTO.{' '}
+            <TemplateLink className="text-ink">Descarga la plantilla</TemplateLink>
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
@@ -215,7 +230,9 @@ export function FileStep({
       </div>
       {error ? (
         <div className="px-4 pb-4 sm:px-5">
-          <Alert>{error}</Alert>
+          <Alert>
+            {error} <TemplateLink>Descarga la plantilla</TemplateLink> y copia ahí tu programa.
+          </Alert>
         </div>
       ) : null}
     </div>

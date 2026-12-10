@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { changeProgram, submitProgramFile } from '../api/program-actions';
-import { listPrograms, listRevisions } from '../api/program-repository';
+import { listPrograms, listRevisions, selectRevision } from '../api/program-repository';
 import { idleChange, type ChangeState } from '../model/change-state';
 import { idleImport, type ImportState } from '../model/import-state';
 import { sampleProgram } from './program-fixture';
@@ -113,6 +113,26 @@ describe('submitProgramFile', () => {
     expect(listRevisions(database(), OBRA, '1')[0]?.startsOn).toBe('2027-03-01');
   });
 
+  it('stretches the program to the end the form asks for, and refuses one out of reach', async () => {
+    // The sample ends on day 38; the form asks for it to end on day 57.
+    await upload({ programName: 'Programa general', startsOn: '2027-01-04', endDay: '57' });
+    const saved = selectRevision(database(), OBRA, '1');
+    expect(saved?.program.activities.map((activity) => activity.startDay)).toEqual([1, 10, 46]);
+    expect(saved?.program.calendar).toEqual(
+      expect.objectContaining({ startsOn: '2027-01-04', totalDays: 60 }),
+    );
+    expect(saved?.program.warnings[0]?.code).toBe('stretched');
+
+    mocks.refresh.mockClear();
+    expect(await upload({ programName: 'Instalaciones', endDay: '1' })).toEqual({
+      status: 'error',
+      message: 'No reconocemos la fecha de fin del programa.',
+      preview: expect.objectContaining({ fileName: FILE_NAME }),
+    });
+    expect(listPrograms(database(), OBRA)).toHaveLength(1);
+    expect(mocks.refresh).not.toHaveBeenCalled();
+  });
+
   it('says why it did not save, keeping the reading, and leaves the page as it was', async () => {
     await upload({ programName: 'Programa general', intent: 'activate', startsOn: '2027-01-04' });
     mocks.refresh.mockClear();
@@ -161,7 +181,7 @@ describe('submitProgramFile', () => {
     expect(next.status === 'preview' && next.preview.inForce).toEqual({
       revision: 1,
       startsOn: '2027-01-04',
-      changes: { endDay: { from: 38, to: 38 }, activities: [] },
+      program: expect.objectContaining({ activities: expect.any(Array) }),
     });
     expect(mocks.refresh).not.toHaveBeenCalled();
   });

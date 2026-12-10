@@ -127,20 +127,23 @@ const preview: ImportPreview = {
   inForce: null,
 };
 
+/** The general program in force: its INSTALACIONES end two days sooner, and it has ACABADOS. */
+const programInForce: WorkProgram = {
+  ...sampleProgram,
+  activities: sampleProgram.activities.flatMap((activity) =>
+    activity.name === 'INSTALACIONES'
+      ? [
+          { ...activity, durationDays: 6, plannedProgress: [] },
+          { ...activity, id: 'act-04', name: 'ACABADOS', durationDays: 4, plannedProgress: [] },
+        ]
+      : [activity],
+  ),
+};
+
 /** The same reading, of an upload that revises the general program in force. */
 const revisingPreview: ImportPreview = {
   ...preview,
-  inForce: {
-    revision: 2,
-    startsOn: '2027-01-04',
-    changes: {
-      endDay: { from: 38, to: 40 },
-      activities: [
-        { name: 'INSTALACIONES', kind: 'moved', days: 2 },
-        { name: 'ACABADOS', kind: 'added' },
-      ],
-    },
-  },
+  inForce: { revision: 2, startsOn: '2027-01-04', program: programInForce },
 };
 
 const noUpload = vi.fn();
@@ -432,6 +435,27 @@ describe('ProgramCard', () => {
     );
   });
 
+  it('moves the end to stretch the program, and saves the end picked', async () => {
+    const read = { ...preview, endDay: 38, totalDays: 40 };
+    const upload = uploads({ revision: 1, programId: '1' }, read);
+    renderCard(empty, { upload });
+    chooseFile();
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
+    pickStartDate('lunes, 4 de enero de 2027', 1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fin: miércoles, 10 de febrero de 2027.' }));
+    fireEvent.click(screen.getByRole('button', { name: '+15 días' }));
+
+    expect(screen.getByText('Fin: jueves, 25 de febrero de 2027.')).toBeDefined();
+    expect(screen.getByText('Dura 53 días, 15 días más que el archivo.')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar como borrador' }));
+
+    expect(await screen.findByText('Revisión 1 guardada como borrador.')).toBeDefined();
+    const saved = upload.mock.calls[1]?.[1];
+    expect(saved?.get('startsOn')).toBe('2027-01-04');
+    expect(saved?.get('endDay')).toBe('53');
+  });
+
   it('saves a new revision of the program in force, with why it replaces it', async () => {
     const upload = uploads({ revision: 3, programId: '1' }, revisingPreview);
     renderCard(view, { upload });
@@ -445,10 +469,10 @@ describe('ProgramCard', () => {
     expect(screen.getByRole('heading', { name: 'Datos de la revisión 3' })).toBeDefined();
     expect(screen.queryByLabelText('Nombre del programa')).toBeNull();
     expect(
-      screen.getByText('Contra la revisión vigente (2): termina el día 40, no el 38.'),
+      screen.getByText('Contra la revisión vigente (2): termina el día 38, no el 36.'),
     ).toBeDefined();
     expect(screen.getByText('INSTALACIONES termina 2 días después')).toBeDefined();
-    expect(screen.getByText('ACABADOS es nueva')).toBeDefined();
+    expect(screen.getByText('ACABADOS ya no está')).toBeDefined();
     // The date of the revision in force is proposed.
     expect(startDate('lunes, 4 de enero de 2027')).toBeDefined();
     expect(screen.getByText('La de la revisión vigente.')).toBeDefined();
@@ -557,9 +581,17 @@ describe('ProgramCard', () => {
     }));
     renderCard(empty, { upload });
 
+    // The template is offered before a file is chosen, and again beside the reason.
+    expect(screen.getByRole('link', { name: 'Descarga la plantilla' }).getAttribute('href')).toBe(
+      '/plantilla-programa-de-obra.xlsx',
+    );
     chooseFile('notas.txt');
 
-    expect((await screen.findByRole('alert')).textContent).toBe('No pudimos abrir el archivo.');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(
+      'No pudimos abrir el archivo. Descarga la plantilla y copia ahí tu programa.',
+    );
+    expect(within(alert).getByRole('link').hasAttribute('download')).toBe(true);
     expect(currentStep()).toBe('1Archivo');
   });
 

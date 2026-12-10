@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildXlsx, STYLES, THEME, worksheet } from '@/shared/lib/__tests__/xlsx-fixture';
 import { readPaintedBars } from '../lib/painted-bars';
@@ -12,7 +14,7 @@ import {
   suggestedProgramName,
   type ImportPreview,
 } from '../model/import-state';
-import { GREEN, paintedSheet, PURPLE, sampleProgram } from './program-fixture';
+import { GREEN, paintedSheet, PURPLE, sampleProgram, sheetFrom } from './program-fixture';
 
 function read(options?: Parameters<typeof paintedSheet>[0]) {
   const result = readPaintedBars(paintedSheet(options));
@@ -58,7 +60,7 @@ describe('readPaintedBars', () => {
       ok: false,
       reason: 'no-header',
     });
-    expect(readPaintedBars(paintedSheet({ values: { E6: 'SEMANA 1', O6: 'SEMANA 2' } }))).toEqual({
+    expect(readPaintedBars(paintedSheet({ values: { E6: 'ENERO', O6: 'FEBRERO' } }))).toEqual({
       ok: false,
       reason: 'no-calendar',
     });
@@ -83,6 +85,53 @@ describe('readPaintedBars start date', () => {
       expect.objectContaining({ code: 'start-date', cell: 'D3' }),
     );
     expect(read().program.calendar.startsOn).toBeNull();
+  });
+});
+
+describe('readPaintedBars calendars in weeks and dates', () => {
+  /** Three columns of a week each, and two activities: two weeks, then the third. */
+  const header = { B6: 'ACTIVIDAD', C6: 'DURACIÓN', B7: 'EXCAVACIÓN', C7: 14, B8: 'MUROS', C8: 7 };
+  const bars: Parameters<typeof sheetFrom>[1] = [
+    [7, 'E', 'F', GREEN],
+    [8, 'G', 'G', GREEN],
+  ];
+  const days = (result: ReturnType<typeof readPaintedBars>) =>
+    result.ok ? result.program.activities.map((a) => `${a.startDay}+${a.durationDays}`) : result;
+
+  it('reads periods in weeks', () => {
+    const result = readPaintedBars(
+      sheetFrom({ ...header, E6: 'S1', F6: 'Sem. 2', G6: 'SEMANA 3' }, bars),
+    );
+    expect(days(result)).toEqual(['1+14', '15+7']);
+    expect(result.ok && result.program.calendar.periods.map((period) => period.label)).toEqual([
+      'S1',
+      'S2',
+      'S3',
+    ]);
+    expect(result.ok && result.program.calendar.startsOn).toBeNull();
+  });
+
+  it('reads dated periods, the first date being the program’s start', () => {
+    // 4 January 2027 as Excel keeps it, then the next two Mondays; a start cell says otherwise.
+    const dated = { ...header, E6: 46391, F6: '11/01/2027', G6: '18/01/2027' };
+    const result = readPaintedBars(
+      sheetFrom({ ...dated, B3: 'FECHA DE INICIO:', D3: '01/02/2027' }, bars),
+    );
+    expect(days(result)).toEqual(['1+14', '15+7']);
+    expect(result.ok && result.program.calendar.startsOn).toBe('2027-01-04');
+    expect(result.ok && result.program.warnings[0]).toEqual(
+      expect.objectContaining({
+        code: 'start-date',
+        cell: 'E6',
+        message: 'La fecha de inicio, 4 ene 2027, se tomó del calendario.',
+      }),
+    );
+    // Months are not even: they are not read as periods.
+    const monthly = { ...header, E6: '01/01/2027', F6: '01/02/2027', G6: '01/03/2027' };
+    expect(readPaintedBars(sheetFrom(monthly, bars))).toEqual({
+      ok: false,
+      reason: 'no-calendar',
+    });
   });
 });
 
@@ -128,6 +177,39 @@ describe('readProgramFile', () => {
       ok: false,
       message: 'Encontramos el calendario, pero ninguna actividad tiene su barra pintada.',
     });
+  });
+});
+
+describe('the template', () => {
+  it('reads as a program just as it downloads, with no notes', () => {
+    // Vitest runs from webRose/, whose public/ folder the page serves.
+    const template = join(process.cwd(), 'public', 'plantilla-programa-de-obra.xlsx');
+    const file = readProgramFile(new Uint8Array(readFileSync(template)));
+    if (!file.ok) throw new Error(file.message);
+    expect(file.sheetName).toBe('PROGRAMA');
+    expect(
+      file.program.activities.map(
+        (activity) => `${activity.name} ${activity.startDay}+${activity.durationDays}`,
+      ),
+    ).toEqual([
+      'PRELIMINARES 1+6',
+      'CIMENTACIÓN 7+20',
+      'ESTRUCTURA 21+24',
+      'ALBAÑILERÍA 37+20',
+      'INSTALACIONES 41+24',
+      'ACABADOS 55+18',
+      'LIMPIEZA Y ENTREGA 73+6',
+    ]);
+    expect(file.program.activities.map((activity) => activity.floatDays)).toEqual([
+      0, 0, 0, 0, 6, 0, 0,
+    ]);
+    expect(file.program.calendar).toEqual(
+      expect.objectContaining({ totalDays: 80, startsOn: null }),
+    );
+    expect(file.program.warnings).toEqual([]);
+    expect(previewOf('plantilla.xlsx', file)).toEqual(
+      expect.objectContaining({ endDay: 78, cost: 1980000 }),
+    );
   });
 });
 
@@ -188,7 +270,7 @@ describe('detailValues', () => {
   const reading = (startsOn: string | null, inForce: string | null): ImportPreview =>
     ({
       program: { ...sampleProgram, calendar: { ...sampleProgram.calendar, startsOn } },
-      inForce: inForce === null ? null : { revision: 2, startsOn: inForce, changes: {} },
+      inForce: inForce === null ? null : { revision: 2, startsOn: inForce, program: sampleProgram },
     }) as ImportPreview;
 
   it('proposes the file’s name and start date, else the revision in force’s date', () => {
@@ -196,6 +278,7 @@ describe('detailValues', () => {
       name: 'Torre B',
       startsOn: '2027-02-01',
       reason: '',
+      endDay: null,
       nameFrom: 'archivo',
       dateFrom: 'archivo',
     });
@@ -208,11 +291,12 @@ describe('detailValues', () => {
   });
 
   it('keeps what the person typed, even a date cleared', () => {
-    const typed = { name: 'Acabados', startsOn: '', reason: 'Lluvias' };
+    const typed = { name: 'Acabados', startsOn: '', reason: 'Lluvias', endDay: 45 };
     expect(detailValues(typed, 'Torre B.xlsx', reading('2027-02-01', null))).toEqual({
       name: 'Acabados',
       startsOn: '',
       reason: 'Lluvias',
+      endDay: 45,
       nameFrom: null,
       dateFrom: null,
     });

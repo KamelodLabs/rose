@@ -29,7 +29,7 @@ de la tarjeta:
    holgura y las notas por celda van plegados ("6 notas de la lectura"); un aviso los abre. Si algo
    no está bien, se elige otro archivo.
 3. **Datos.** En un programa nuevo, su nombre: propone el del archivo, admite hasta 80 caracteres y
-   no se repite dentro de la obra, sin importar mayúsculas. Luego la fecha de inicio y, si la revisión
+   no se repite dentro de la obra, sin importar mayúsculas. Luego la fecha de inicio, el fin y, si la revisión
    reemplaza a una vigente, el motivo (se escribe o se parte de uno frecuente: atraso por lluvias,
    cambio de proyecto, falta de materiales, petición del cliente) y lo que cambia contra ella (día de
    término y actividades que terminan antes o después, que se agregan o que ya no están). Debajo, lo
@@ -42,6 +42,16 @@ en un clic, o cualquier día en el calendario del mes, siempre a la vista junto 
 de lunes a domingo; se recorre con el teclado). Con la fecha se ven el día de inicio y el de término
 del programa, con sus días entre ambos, y el calendario marca el periodo que abarca. Sin fecha se
 puede guardar como borrador. Al activar un borrador desde la tarjeta se elige igual.
+
+**Fin.** Sale de la fecha de inicio y de los días del programa (hasta el último día en que termina
+una actividad). Por [DEC-029](./01-decisiones.md) se puede mover: al tocar la hoja del fin, el
+calendario elige el último día y el programa se estira o se acorta en proporción (cada actividad con
+su holgura y su avance, y los periodos) sin mover el inicio; si todavía no hay inicio, se calcula
+hacia atrás con los días del programa. A un clic están los días del archivo y 7, 15 o 30 días más.
+No baja de un día por periodo. Lo que cambia contra la vigente se cuenta con el programa ya estirado,
+y el programa guardado lleva una nota que dice de cuántos a cuántos días pasó. El fin de una revisión
+vigente se mueve subiendo una revisión nueva con su motivo (DEC-027); al activar un borrador desde
+la tarjeta solo se elige el inicio.
 
 Cada revisión se guarda con su número (1, 2, 3… por programa), el archivo original y su SHA-256.
 
@@ -88,12 +98,16 @@ Es el formato de la muestra (práctica de CETIS 112, Módulo V: 15 partidas, 200
 | Pieza        | Cómo se reconoce                                                                                                |
 | ------------ | --------------------------------------------------------------------------------------------------------------- |
 | Encabezado   | Una celda ACTIVIDAD, CONCEPTO, PARTIDA o DESCRIPCIÓN con DURACIÓN, COSTO, IMPORTE o MONTO en la misma fila      |
-| Calendario   | En esa fila, periodos en días ("1-20", "21-40", "1 a 20"); cada periodo abarca sus celdas combinadas            |
+| Calendario   | En esa fila, periodos en días ("1-20", "1 a 20"), en semanas ("S1", "Semana 2") o fechas a pasos iguales        |
 | Actividad    | Cada nombre bajo el encabezado, hasta la fila SUMAS o TOTAL; ocupa las filas que combina su nombre              |
 | Barra        | Celdas con relleno sólido. El color con el que empiezan casi todas es ejecución; el que suele seguirle, holgura |
 | Avance       | Números sobre la barra (0.6 o 60): avance acumulado al cierre del periodo donde están, o al fin de la actividad |
 | Comprobación | La fila SUMAS: el importe de cada periodo se recalcula con costo × avance y se compara                          |
-| Fecha        | Una celda FECHA DE INICIO, INICIO DE OBRA o INICIO DE LOS TRABAJOS con la fecha en ella, a su derecha o debajo  |
+| Fecha        | La primera de un calendario fechado; si no, FECHA DE INICIO o INICIO DE OBRA con la fecha a su lado o debajo    |
+
+Cada periodo abarca sus celdas combinadas. Una semana son 7 días; un calendario fechado ("04/01/2027"
+o fecha de Excel) toma el paso entre sus dos primeras fechas, y meses de largo distinto no se leen. La
+etiqueta de la fecha también puede ser INICIO DE LOS TRABAJOS.
 
 Con la muestra, las diez sumas por periodo cuadran (la mayor diferencia es de $0.0003) y la curva da
 6.23 % → 100 %, igual que el archivo.
@@ -101,9 +115,13 @@ Con la muestra, las diez sumas por periodo cuadran (la mayor diferencia es de $0
 Lo que este formato no trae, y cómo se resuelve:
 
 - **Fechas.** Solo días 1 a 200, y la muestra no trae fecha de inicio: se elige en el paso de datos.
-  Cuando el archivo la trae, se reconoce como número de serie de Excel, `aaaa-mm-dd` o día/mes/año.
-  Sin ella el Gantt se muestra en días y el programa solo se guarda como borrador. Se cuentan días
-  naturales (ver Q-10).
+  Cuando el archivo la trae, en una celda o como fechas del calendario, se reconoce como número de
+  serie de Excel, `aaaa-mm-dd` o día/mes/año. Sin ella el Gantt se muestra en días y el programa solo
+  se guarda como borrador. Se cuentan días naturales (ver Q-10).
+- **Plantilla.** El paso del archivo ofrece `webRose/public/plantilla-programa-de-obra.xlsx`: siete
+  partidas de ejemplo en 80 días, la celda de la fecha de inicio vacía y una hoja que explica cómo
+  llenarla. El lector la lee tal cual (lo comprueba una prueba). Si un archivo no se puede leer, el
+  aviso la vuelve a ofrecer.
 - **Predecesoras.** La holgura pintada dice cuánto puede moverse una actividad, no de cuál depende.
   Una actividad sin holgura, en un archivo que sí pinta holguras, se marca como ruta crítica. Recalcular
   la ruta crítica cuando algo se atrase necesita predecesoras (fase 2).

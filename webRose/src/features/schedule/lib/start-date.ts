@@ -81,6 +81,23 @@ function candidates(sheet: Sheet, label: SheetCell, rest: string): SheetCell[] {
 
 export type StartDate = { startsOn: string; warning: ProgramWarning };
 
+/** The start date read in `cell`, with the note that says it was read there (`from`). */
+export function startDateAt(
+  startsOn: string,
+  cell: Pick<SheetCell, 'row' | 'col'>,
+  from = 'de esta celda',
+): StartDate {
+  return {
+    startsOn,
+    warning: {
+      level: 'info',
+      code: 'start-date',
+      cell: cellReference(cell.row, cell.col),
+      message: `La fecha de inicio, ${formatDate(startsOn)}, se tomó ${from}.`,
+    },
+  };
+}
+
 /** The start date the sheet gives, with the note that says where it was read; `null` without one. */
 export function readStartDate(sheet: Sheet): StartDate | null {
   for (const cell of sheet.cells) {
@@ -88,17 +105,7 @@ export function readStartDate(sheet: Sheet): StartDate | null {
     if (!match) continue;
     for (const candidate of candidates(sheet, cell, match[1] ?? '')) {
       const startsOn = dateOf(candidate.value);
-      if (!startsOn) continue;
-      const at = cellReference(candidate.row, candidate.col);
-      return {
-        startsOn,
-        warning: {
-          level: 'info',
-          code: 'start-date',
-          cell: at,
-          message: `La fecha de inicio, ${formatDate(startsOn)}, se tomó de esta celda.`,
-        },
-      };
+      if (startsOn) return startDateAt(startsOn, candidate);
     }
   }
   return null;

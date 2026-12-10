@@ -301,12 +301,18 @@ along its foot. The start date is picked on a month that stays open beside the f
 tall whatever the month: its days come in one after another from the side the month moved from, a
 Glacial disc pops in under the day picked and slides to the next one (420ms, a slight overshoot),
 the program's span from it grows week by week like the Gantt's bars (560ms, 70ms apart) and fades
-out at the month's edge where it goes on, and its last day takes a Glacial ring. Beside the month,
+out at the month's edge where it goes on, and its other end takes a Glacial ring. Beside the month,
 the program's first and last days stand as calendar pages that turn over to each new day (560ms,
 the last 140ms after the first), and the grain between them runs from one to the other in Glacial
-(900ms), each month it crosses popping up as the grain reaches it. The date's chips come in one
-after another, and what activating needs fills its rings as it is met, until the activate button,
-grey while anything is missing, arms with a run of grain as it turns primary.
+(900ms), each month it crosses popping up as the grain reaches it. Either page hands the calendar
+its end: the end in hand is outlined in Glacial with a faint halo, the other lifts 2px under the
+pointer and carries a pencil. While the end is picked, the days before the shortest program fade
+out of reach, the end's chips (the file's days, +7, +15, +30) take the start's place, and the days
+gained or lost pop up over the grain (360ms, a slight overshoot) as it runs again. The date's chips
+come in one after another, and what activating needs fills its rings as it is met, until the
+activate button, grey while anything is missing, arms with a run of grain as it turns primary. In
+the file step, the template's link drops its arrow 2px under the pointer (220ms, a slight
+overshoot).
 Its Gantt, there and on the
 page, grows its bars from their start one row after another (640ms, 40ms apart), then shows their
 figures and traces the S-curve left to right (1.1s), each period's point popping in as the line

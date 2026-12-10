@@ -1,11 +1,10 @@
 import type { ProgramCheck, ProgramWarning, WorkProgram } from './program';
-import type { RevisionChanges } from './program-changes';
 
-/** The revision in force of the program an upload revises, and what the upload would change. */
+/** The revision in force of the program an upload revises, to compare the upload with. */
 export type InForceComparison = {
   revision: number;
   startsOn: string | null;
-  changes: RevisionChanges;
+  program: WorkProgram;
 };
 
 /** What the import shows before the program is saved, so the reading can be checked first. */
@@ -93,16 +92,26 @@ export function suggestedProgramName(fileName: string): string {
     .slice(0, PROGRAM_NAME_MAX);
 }
 
-/** What the details step was given: `null` where the person typed nothing yet. */
-export type UploadDetails = { name: string | null; startsOn: string | null; reason: string };
+/**
+ * What the details step was given: `null` where the person typed nothing yet. `endDay` is the day
+ * the program is stretched (or shrunk) to end on; `null` keeps its file's.
+ */
+export type UploadDetails = {
+  name: string | null;
+  startsOn: string | null;
+  reason: string;
+  endDay: number | null;
+};
 
-export const NO_DETAILS: UploadDetails = { name: null, startsOn: null, reason: '' };
+export const NO_DETAILS: UploadDetails = { name: null, startsOn: null, reason: '', endDay: null };
 
 /** The details step's values, and where the name and the date came from when nobody typed them. */
 export type DetailValues = {
   name: string;
   startsOn: string;
   reason: string;
+  /** The day the program is asked to end on; `null` keeps its file's. */
+  endDay: number | null;
   nameFrom: 'archivo' | null;
   dateFrom: 'archivo' | 'vigente' | null;
 };
@@ -132,6 +141,7 @@ export function detailValues(
     name: details.name ?? suggestedProgramName(fileName),
     startsOn: typed ? (details.startsOn ?? '') : proposed.startsOn,
     reason: details.reason,
+    endDay: details.endDay,
     nameFrom: details.name === null ? 'archivo' : null,
     dateFrom: typed ? null : proposed.dateFrom,
   };

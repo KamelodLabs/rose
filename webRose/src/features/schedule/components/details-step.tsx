@@ -7,11 +7,15 @@ import type {
   DetailValues,
   ImportIntent,
   ImportPreview,
-  InForceComparison,
   UploadDetails,
 } from '../model/import-state';
-import type { ActivityChange } from '../model/program-changes';
+import {
+  compareRevisions,
+  type ActivityChange,
+  type RevisionChanges,
+} from '../model/program-changes';
 import { formatDays } from '../model/program-format';
+import { shortestEndDay, stretchProgram } from '../model/program-stretch';
 import { NameField, ReasonField } from './detail-fields';
 import { Alert } from './program-flow-steps';
 import { StartDateField } from './start-date-field';
@@ -38,8 +42,8 @@ function changeMark(change: ActivityChange): string {
 const SHOWN_CHANGES = 6;
 
 /** What the new revision changes against the one in force, a row per change rising in turn. */
-function Changes({ inForce }: { inForce: InForceComparison }) {
-  const { endDay, activities } = inForce.changes;
+function Changes({ revision, changes }: { revision: number; changes: RevisionChanges }) {
+  const { endDay, activities } = changes;
   const end =
     endDay.to === endDay.from
       ? `termina el mismo día, el ${endDay.to}`
@@ -50,7 +54,7 @@ function Changes({ inForce }: { inForce: InForceComparison }) {
       <p className="flex items-center gap-2 font-medium text-ink">
         <Icon name="gantt" size={16} play className="shrink-0 text-muted" />
         <span>
-          Contra la revisión vigente ({inForce.revision}): {end}.
+          Contra la revisión vigente ({revision}): {end}.
         </span>
       </p>
       {activities.length === 0 ? (
@@ -218,8 +222,9 @@ type DetailsStepProps = {
 
 /**
  * Step 3: the name (a new program), the reason (over a revision in force) and the start date,
- * picked on a month always open beside them; then save. The bar under them says what activating
- * still needs.
+ * picked on a month always open beside them, as the end, which stretches the program to it; then
+ * save. Over a revision in force, it says what the program as it will be saved changes; the bar
+ * under them says what activating still needs.
  */
 export function DetailsStep({
   revising,
@@ -233,17 +238,26 @@ export function DetailsStep({
   onBack,
 }: DetailsStepProps) {
   const named = revising === null;
-  const replacing = preview.inForce !== null;
+  const { inForce } = preview;
+  const program =
+    values.endDay === null ? preview.program : stretchProgram(preview.program, values.endDay);
   return (
     <section aria-labelledby="datos-title" className="px-4 pb-4">
       <DetailsHeading revising={revising} />
-      {preview.inForce ? <Changes inForce={preview.inForce} /> : null}
+      {inForce ? (
+        <Changes revision={inForce.revision} changes={compareRevisions(inForce.program, program)} />
+      ) : null}
       <StartDateField
         value={values.startsOn}
         onChange={(startsOn) => onDetails({ startsOn })}
         today={today}
         origin={values.dateFrom}
-        days={preview.endDay}
+        days={values.endDay ?? preview.endDay}
+        end={{
+          fileDays: preview.endDay,
+          shortest: shortestEndDay(preview.program),
+          onDays: (endDay) => onDetails({ endDay }),
+        }}
       >
         {named ? (
           <NameField
@@ -252,7 +266,7 @@ export function DetailsStep({
             onChange={(name) => onDetails({ name })}
           />
         ) : null}
-        {replacing ? (
+        {inForce ? (
           <ReasonField value={values.reason} onChange={(reason) => onDetails({ reason })} />
         ) : null}
       </StartDateField>
@@ -263,7 +277,7 @@ export function DetailsStep({
       ) : null}
       <SaveBar
         activateLabel={revising ? `Activar revisión ${revising.revision}` : 'Activar programa'}
-        requirements={requirementsOf(values, named, replacing)}
+        requirements={requirementsOf(values, named, inForce !== null)}
         named={values.name.trim() !== ''}
         pending={pending}
         onSave={onSave}

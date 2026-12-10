@@ -1834,12 +1834,15 @@
  * pointer and, pressed, fill and draw their check. The start date's summary shows the program's
  * first and last day as calendar pages that turn over to each new day, joined by a line of grain
  * that runs from one to the other in Glacial, the months it crosses popping up as it reaches them.
+ * Either page hands the calendar its end: the end in hand is ringed in Glacial, the other lifts
+ * under the pointer; moved, the end pops how many days the program gained or lost over the line.
  * The month beside it is always open, six weeks tall whatever the month: its days come in from the
  * side the month moved from, a Glacial disc pops in under the day picked and slides to the next
- * one, the program's span grows from it week by week like the Gantt's bars, its last day takes a
- * ring, and today carries a Glacial grain. What activating needs fills its ring and draws its check
- * as it is met, and the activate button, grey while something is missing, arms: a run of grain
- * crosses it as it turns primary. Under reduced motion everything is simply in its place.
+ * one, the program's span grows from it week by week like the Gantt's bars, its other end takes a
+ * ring, days out of reach fade, and today carries a Glacial grain. What activating needs fills its
+ * ring and draws its check as it is met, and the activate button, grey while something is missing,
+ * arms: a run of grain crosses it as it turns primary. Under reduced motion everything is simply in
+ * its place.
  */
 @layer components {
   .field {
@@ -1961,6 +1964,30 @@
     animation: odometer 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 
+  /* The template's link: underlined; under the pointer its arrow drops, as a download would. */
+  .template-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
+    text-underline-offset: 2px;
+    transition: text-decoration-color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .template-link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .template-link__icon {
+    transition: translate 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .template-link:hover .template-link__icon {
+    translate: 0 2px;
+  }
+
   .chip {
     display: inline-flex;
     height: 1.75rem;
@@ -2077,10 +2104,67 @@
   }
 
   .date-tile__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
     color: var(--muted);
     font-size: 11px;
     font-weight: 500;
     letter-spacing: 0.02em;
+    transition: color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* A page that hands the calendar its end: the end in hand ringed in Glacial, the other lifts. */
+  button.date-tile {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  button.date-tile .date-tile__page {
+    transition:
+      border-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      translate 180ms cubic-bezier(0.2, 0, 0, 1),
+      scale 80ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  button.date-tile:not([aria-pressed='true']):hover .date-tile__page {
+    border-color: var(--control-line);
+    translate: 0 -2px;
+  }
+
+  button.date-tile:not([aria-pressed='true']):hover .date-tile__label {
+    color: var(--ink);
+  }
+
+  button.date-tile:active .date-tile__page {
+    translate: 0 0;
+    scale: 0.97;
+  }
+
+  button.date-tile[aria-pressed='true'] .date-tile__page {
+    border-color: color-mix(in oklab, var(--chart-financial) 70%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--chart-financial) 16%, transparent);
+  }
+
+  button.date-tile[aria-pressed='true'] .date-tile__label {
+    color: var(--chart-financial);
+  }
+
+  button.date-tile:focus-visible {
+    outline: none;
+  }
+
+  button.date-tile:focus-visible .date-tile__page {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .date-tile__edit {
+    animation: gantt-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1) 200ms backwards;
   }
 
   .date-tile__page {
@@ -2180,11 +2264,24 @@
     position: absolute;
     bottom: calc(50% + 0.625rem);
     left: 50%;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
     translate: -50% 0;
     color: var(--muted);
     font-family: var(--font-mono);
     font-size: 11px;
     white-space: nowrap;
+  }
+
+  .date-link__delta {
+    border-radius: 999px;
+    padding: 0 0.375rem;
+    background-color: color-mix(in oklab, var(--chart-financial) 16%, transparent);
+    color: var(--chart-financial);
+    font-size: 10px;
+    line-height: 1.6;
+    animation: gantt-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1) 240ms backwards;
   }
 
   .date-sum[data-picked] .date-link__days {
@@ -2302,7 +2399,7 @@
   .cal-title:hover,
   .cal-nav:hover,
   .cal-month:hover,
-  button.cal-day:not([aria-pressed='true']):hover {
+  button.cal-day:not([aria-pressed='true'], :disabled):hover {
     background-color: color-mix(in oklab, var(--ink) 8%, transparent);
     color: var(--ink);
   }
@@ -2377,11 +2474,21 @@
     color: color-mix(in oklab, var(--muted) 78%, transparent);
   }
 
-  .cal-day--out {
+  .cal-day--out,
+  button.cal-day:disabled {
     color: color-mix(in oklab, var(--muted) 34%, transparent);
   }
 
-  button.cal-day:active {
+  button.cal-day:disabled {
+    cursor: default;
+  }
+
+  /* The program's start stays legible under its ring while the end is picked. */
+  button.cal-day:disabled[data-mark] {
+    color: var(--muted);
+  }
+
+  button.cal-day:not(:disabled):active {
     scale: 0.9;
   }
 
@@ -2409,7 +2516,7 @@
     background-color: var(--surface);
   }
 
-  .cal-day[data-end]::before {
+  .cal-day[data-mark]::before {
     content: '';
     position: absolute;
     inset: 0;
@@ -2678,7 +2785,8 @@
     .field::after,
     .chip__check,
     .chip__check path,
-    .req__mark path {
+    .req__mark path,
+    .template-link__icon {
       transition: none;
     }
 
@@ -2688,8 +2796,10 @@
     .date-tile__page,
     .date-link__lit,
     .date-link__tick,
+    .date-link__delta,
+    .date-tile__edit,
     .cal-day,
-    .cal-day[data-end]::before,
+    .cal-day[data-mark]::before,
     .cal-span i,
     .cal-disc,
     .cal-disc i,

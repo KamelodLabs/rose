@@ -65,28 +65,37 @@ const MERGES = [
   'D11:D12',
 ];
 
-export function paintedSheet(options: { values?: Values; bars?: boolean } = {}): Sheet {
-  const values = { ...PAINTED_VALUES, ...options.values };
+/** A bar painted on `row` from column `from` to column `to`. */
+export type Bar = [row: number, from: string, to: string, fill: CellFill];
+
+/** A sheet of `values` by cell reference, painted `bars`, and merged ranges such as `E6:N6`. */
+export function sheetFrom(values: Values, bars: Bar[], merges: string[] = []): Sheet {
   const cells: SheetCell[] = Object.entries(values).map(([reference, value]) => ({
     ...position(reference),
     value,
     fill: null,
   }));
-  if (options.bars !== false) {
-    cells.push(
-      ...bar(8, 'E', 'G', GREEN),
-      ...bar(10, 'H', 'S', GREEN),
-      ...bar(12, 'T', 'W', GREEN),
-      ...bar(12, 'X', 'X', PURPLE),
-    );
-  }
-  const merges = MERGES.map((range) => {
+  cells.push(...bars.flatMap(([row, from, to, fill]) => bar(row, from, to, fill)));
+  const ranges = merges.map((range) => {
     const [from = '', to = ''] = range.split(':');
     const start = position(from);
     const end = position(to);
     return { top: start.row, left: start.col, bottom: end.row, right: end.col };
   });
-  return createSheet('Hoja1', cells, merges);
+  return createSheet('Hoja1', cells, ranges);
+}
+
+export function paintedSheet(options: { values?: Values; bars?: boolean } = {}): Sheet {
+  const bars: Bar[] =
+    options.bars === false
+      ? []
+      : [
+          [8, 'E', 'G', GREEN],
+          [10, 'H', 'S', GREEN],
+          [12, 'T', 'W', GREEN],
+          [12, 'X', 'X', PURPLE],
+        ];
+  return sheetFrom({ ...PAINTED_VALUES, ...options.values }, bars, MERGES);
 }
 
 /** What `paintedSheet()` reads as. */

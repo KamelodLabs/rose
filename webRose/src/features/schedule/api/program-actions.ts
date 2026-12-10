@@ -13,7 +13,8 @@ import {
   type SaveTarget,
 } from '../model/import-state';
 import { closingOf } from '../model/lifecycle';
-import { compareRevisions } from '../model/program-changes';
+import type { WorkProgram } from '../model/program';
+import { endDayOf, stretchProgram } from '../model/program-stretch';
 import { activateDraft, closeProgram, deleteProgram, discardDraft } from './program-lifecycle';
 import {
   insertProgram,
@@ -52,8 +53,8 @@ function startDate(value: FormDataEntryValue | null): string | null {
 }
 
 /**
- * The reading of the file, compared with the revision in force of the program it revises (the
- * form's `programId`), when it has one.
+ * The reading of the file, with the revision in force of the program it revises (the form's
+ * `programId`), when it has one, to compare them.
  */
 function previewFor(
   database: DatabaseSync,
@@ -70,11 +71,7 @@ function previewFor(
   if (!inForce) return preview;
   return {
     ...preview,
-    inForce: {
-      revision: inForce.revision,
-      startsOn: inForce.startsOn,
-      changes: compareRevisions(inForce.program, file.read.program),
-    },
+    inForce: { revision: inForce.revision, startsOn: inForce.startsOn, program: inForce.program },
   };
 }
 
@@ -87,8 +84,21 @@ function refusalMessage(refusal: Refusal, target: SaveTarget): string {
 type SaveInput = { projectId: string; fileName: string; bytes: Uint8Array; read: ReadFile };
 
 /**
+ * The program as the form saves it: from its start date (`startsOn`, else the file's) and, when
+ * the form asks for another end (`endDay`), stretched to it. `null` when that end is out of reach.
+ */
+function programToSave(program: WorkProgram, formData: FormData): WorkProgram | null {
+  const endDay = endDayOf(formData.get('endDay'), program);
+  if (endDay === 'invalid') return null;
+  const shaped = endDay === null ? program : stretchProgram(program, endDay);
+  const startsOn = startDate(formData.get('startsOn')) ?? program.calendar.startsOn;
+  return { ...shaped, calendar: { ...shaped.calendar, startsOn } };
+}
+
+/**
  * Stores the upload where the form says, a new program of the obra (`programName`) or the next
- * revision of one of its programs (`programId`): in force with `intent=activate`, else a draft.
+ * revision of one of its programs (`programId`): in force with `intent=activate`, else a draft;
+ * stretched to the end the form asks for (`endDay`), if any.
  */
 function save(database: DatabaseSync, input: SaveInput, formData: FormData): ImportState {
   // A refused save keeps the reading, so the steps can still show it.
@@ -99,13 +109,13 @@ function save(database: DatabaseSync, input: SaveInput, formData: FormData): Imp
     );
   const target = saveTargetOf(formData);
   if (typeof target === 'string') return refused(target);
-  const { program, check } = input.read;
-  const startsOn = startDate(formData.get('startsOn')) ?? program.calendar.startsOn;
+  const program = programToSave(input.read.program, formData);
+  if (!program) return refused('No reconocemos la fecha de fin del programa.');
   const upload: ProgramUpload = {
     fileName: input.fileName,
     fileBytes: input.bytes,
-    check,
-    program: { ...program, calendar: { ...program.calendar, startsOn } },
+    check: input.read.check,
+    program,
   };
   const activate = formData.get('intent') === 'activate';
   const importedAt = new Date().toISOString();
