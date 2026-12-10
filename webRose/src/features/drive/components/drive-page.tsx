@@ -165,12 +165,52 @@ function ActivitySection({ activity }: { activity: ActivityItem[] }) {
   );
 }
 
+/**
+ * The obra's evidence before anything is reported: it comes out of the field reports (DEC-021),
+ * photos, notes and where they were taken, so a new obra starts with none.
+ */
+function NoEvidence({ projectName }: { projectName: string }) {
+  return (
+    <Card className="p-5 sm:p-6" aria-labelledby="sin-evidencia-title">
+      <div className="rise max-w-xl">
+        <span className="flex h-10 w-10 items-center justify-center rounded-control border border-line text-muted">
+          <Icon name="folder" size={20} />
+        </span>
+        <h2 id="sin-evidencia-title" className="mt-4 text-base font-semibold text-ink">
+          Aún no hay evidencia de {projectName}
+        </h2>
+        <p className="mt-1.5 text-xs leading-relaxed text-muted">
+          La evidencia sale de lo que se reporta en campo: cada foto, nota y ubicación queda aquí,
+          en la obra donde se tomó, con quién la subió y cuándo.
+        </p>
+      </div>
+    </Card>
+  );
+}
+
 type DrivePageProps = {
+  /** The obra in view: its evidence is its own. */
   projectName: string;
   drive: DriveIndex;
 };
 
 export function DrivePage({ projectName, drive }: DrivePageProps) {
+  const empty = drive.folders.length + drive.documents.length + drive.activity.length === 0;
+  if (empty) {
+    return (
+      <div className="flex flex-col gap-6 lg:gap-8">
+        <PageHeader
+          title="Evidencia de obra"
+          actions={
+            <ButtonLink href="/campo" variant="secondary" icon="workflow">
+              Ver campo
+            </ButtonLink>
+          }
+        />
+        <NoEvidence projectName={projectName} />
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       <PageHeader
@@ -178,7 +218,7 @@ export function DrivePage({ projectName, drive }: DrivePageProps) {
         meta={
           <span className="inline-flex items-center gap-1.5">
             <Icon name="folder" size={13} />
-            1,734 archivos · 5 carpetas
+            {drive.documents.length} archivos recientes · {drive.folders.length} carpetas
           </span>
         }
         actions={

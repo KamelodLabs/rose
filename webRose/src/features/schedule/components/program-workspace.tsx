@@ -45,7 +45,7 @@ type ProgramWorkspaceProps = {
   change: ChangeAction;
   today: string;
   status: ReactNode;
-  /** The revision in view drawn: legend, Gantt, history and table. */
+  /** The revision in view drawn: legend, Gantt, what is due today and history. */
   children: ReactNode;
 };
 

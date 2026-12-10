@@ -18,7 +18,8 @@ aprobado hasta que el responsable de la API dé su visto bueno en
 - Las obras viven en el SQLite local de webRose ([DEC-030](./01-decisiones.md)): el selector de la
   barra las lista, da de alta y renombra, y `getActiveProject`
   (`webRose/src/features/projects/api/projects-api.ts`) devuelve la que se eligió (cookie
-  `duspine-obra`) o la primera.
+  `duspine-obra`) o la primera. Campo y Evidencia leen esa obra y, sin registros guardados todavía,
+  se muestran vacíos; sus datos de demostración solo quedan en las pruebas.
 - En `mobileRose`, las pantallas leen `src/shared/fixtures/demo-data.ts` directamente; todavía no hay
   capa `api/`.
 - Los tipos del front están pensados para las pantallas: dinero como texto, fechas relativas

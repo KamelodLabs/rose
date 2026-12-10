@@ -163,22 +163,30 @@ function weights(activities: ProgramActivity[]): { byCost: boolean; values: numb
   };
 }
 
-/** The programmed S-curve: progress of the whole program at the end of each period. */
-export function programmedCurve(program: WorkProgram): CurveStep[] {
+/**
+ * Programmed progress of the whole program by the end of `day`: its share (0–100) and, when every
+ * activity has a cost, the amount that share is worth.
+ */
+export function programmedAt(
+  program: WorkProgram,
+  day: number,
+): { cumulative: number; amount: number | null } {
   const { byCost, values } = weights(program.activities);
   const total = values.reduce((sum, value) => sum + value, 0);
+  const reached = program.activities.reduce(
+    (sum, activity, index) => sum + (values[index] ?? 0) * cumulativeAt(activity, day),
+    0,
+  );
+  return { cumulative: total > 0 ? (100 * reached) / total : 0, amount: byCost ? reached : null };
+}
+
+/** The programmed S-curve: progress of the whole program at the end of each period. */
+export function programmedCurve(program: WorkProgram): CurveStep[] {
   let previous = 0;
   return program.calendar.periods.map((period) => {
-    const reached = program.activities.reduce(
-      (sum, activity, index) => sum + (values[index] ?? 0) * cumulativeAt(activity, period.toDay),
-      0,
-    );
-    const step = {
-      period,
-      cumulative: total > 0 ? (100 * reached) / total : 0,
-      amount: byCost ? reached - previous : null,
-    };
-    previous = reached;
+    const { cumulative, amount } = programmedAt(program, period.toDay);
+    const step = { period, cumulative, amount: amount === null ? null : amount - previous };
+    previous = amount ?? 0;
     return step;
   });
 }

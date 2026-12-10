@@ -7,6 +7,7 @@ import {
   ProgramCard,
   SchedulePage,
   submitProgramFile,
+  todayIso,
 } from '@/features/schedule';
 import { Card } from '@/shared/ui/card';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -39,7 +40,7 @@ async function ProgramSection({ searchParams }: ProgramSectionProps) {
       view={view}
       upload={submitProgramFile.bind(null, project.id)}
       change={changeProgram.bind(null, project.id)}
-      today={new Date().toISOString().slice(0, 10)}
+      today={todayIso()}
     />
   );
 }

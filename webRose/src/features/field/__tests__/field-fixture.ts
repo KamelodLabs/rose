@@ -1,5 +1,6 @@
 import type { FieldTask } from '../model/field-task';
 
+/** The demo board's tasks, for the tests: no obra has field reports until they are stored. */
 export const fieldTasksFixture: FieldTask[] = [
   {
     id: 'ft-01',

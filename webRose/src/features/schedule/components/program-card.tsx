@@ -11,7 +11,7 @@ import {
 import { dayDate, formatDate } from '../model/program-format';
 import { ProgramGantt } from './program-gantt';
 import { ProgramHistory } from './program-history';
-import { ProgramTable } from './program-table';
+import { ProgramToday } from './program-today';
 import { ProgramWorkspace } from './program-workspace';
 
 /**
@@ -113,12 +113,12 @@ export function ProgramCard({ view, upload, change, today }: ProgramCardProps) {
                 <ProgramGantt program={revision.program} today={today} />
               </div>
             </div>
+            <ProgramToday program={revision.program} today={today} />
             <ProgramHistory
               programId={view.currentId}
               revisions={view.revisions}
               inView={revision.revision}
             />
-            <ProgramTable program={revision.program} />
           </>
         ) : null}
       </ProgramWorkspace>

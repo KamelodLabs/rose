@@ -5,3 +5,4 @@ export { CriticalPathSummary } from './components/critical-path-summary';
 export { ProgramCard } from './components/program-card';
 export { ProgramNotes } from './components/program-notes';
 export { SchedulePage } from './components/schedule-page';
+export { todayIso } from './model/program-format';

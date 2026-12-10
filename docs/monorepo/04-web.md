@@ -94,8 +94,9 @@ src/app/<route>/page.tsx      async Server Component: await feature api, pass da
   `getActiveProject()` from `@/features/projects` returns the one chosen in the top bar's switcher
   (an httpOnly cookie, `duspine-obra`, set by the `chooseProject` Server Action) or the first, and
   `null` while there is none. Routes stay flat (`/campo`, `/programa`, …): the Programa reads its
-  programs under that obra's id and asks for an obra first when there is none; other pages get
-  `projectName`. `saveProject` creates or renames one; its id never changes. `/resumen`'s portfolio
+  programs under that obra's id and asks for an obra first when there is none; Campo and Evidencia
+  take its name and show it empty (field reports are not stored yet, DEC-021), and also ask for an
+  obra first. Their demo data lives only in their tests (`__tests__/*-fixture.ts`). `saveProject` creates or renames one; its id never changes. `/resumen`'s portfolio
   is still demo data (`getDemoPortfolio()`).
 
 ## Commands

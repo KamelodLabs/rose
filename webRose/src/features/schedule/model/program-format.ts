@@ -73,6 +73,19 @@ export function formatDate(isoDate: string): string {
   return longDate.format(new Date(`${isoDate}T00:00:00Z`));
 }
 
+/** The obra's calendar day: Mexico City's, so the evening is still today, not UTC's tomorrow. */
+const localDay = new Intl.DateTimeFormat('en-CA', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  timeZone: 'America/Mexico_City',
+});
+
+/** Today's date (ISO, `2026-12-09`) in Mexico City, for the "Hoy" of the program. */
+export function todayIso(now: Date = new Date()): string {
+  return localDay.format(now);
+}
+
 /** When a revision was imported, in Mexico City time. */
 export function formatStamp(iso: string): string {
   return stamp.format(new Date(iso));

@@ -76,7 +76,17 @@ programa sale del "programado a la fecha" de la revisión vigente.
   desde el borrador se activa o se descarta.
 - El historial de revisiones lista número, estado, fecha, archivo, motivo y si cuadraron las sumas.
 
-La página dibuja la revisión en vista: Gantt, curva S programada y la misma información en tablas.
+La página dibuja la revisión en vista: Gantt y curva S programada y, debajo, **Qué toca hoy**, la
+lectura del programa contra el día de hoy para el residente. Arriba dice qué día del programa es y
+cuánto debería llevar el programa a hoy (porcentaje y, con costos, importe). Luego, en dos columnas,
+lo que está **en curso** (cuánto debería llevar cada actividad al cierre de hoy, en una barra, y
+cuántos días le quedan) y lo que **arranca en los próximos 14 días** (en cuántos días, sus fechas, su
+duración y su holgura), para preparar cuadrillas y material; primero las críticas. "Más adelante" y
+"Terminadas según el programa" van plegadas. Cada actividad está en un solo grupo. Sin fecha de inicio
+no hay "hoy" y la sección lo dice. "Hoy" es el día de la Ciudad de México, no el de UTC. Lo que
+debería llevar no es lo que lleva: el avance real llegará con los reportes de campo. Esta sección
+reemplaza la tabla plegada "Ver las actividades como tabla", que repetía el Gantt en texto.
+
 Debajo del Gantt no hay tarjetas: hasta el 2026-12-09 había una de ruta crítica y otra de costo por
 partida, pero repetían lo que ya dicen las barras rojas y la columna COSTO, así que se quitaron. Las
 filas no llevan etiqueta "Crítica": la barra en rojo y la leyenda ("Ruta crítica (n)") lo dicen. "Hoy"

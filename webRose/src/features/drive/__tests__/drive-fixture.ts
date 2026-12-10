@@ -1,5 +1,6 @@
 import type { DriveIndex } from '../model/drive';
 
+/** The demo evidence, for the tests: no obra has evidence until field reports are stored. */
 export const driveFixture: DriveIndex = {
   folders: [
     {
