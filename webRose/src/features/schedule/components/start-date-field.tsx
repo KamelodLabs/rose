@@ -77,9 +77,9 @@ type StartDateFieldProps = {
 /**
  * The program's start date, picked without typing: a month always open beside the form's other
  * fields, saying over it that a day picked there is the start, and under the fields the program
- * in dates, its first and last day with its length between them, and today and the next Mondays a
- * click away. With `end`, the switch over the month or either page hands the calendar that end:
- * the end picked stretches the program to it, the start staying where it is.
+ * in dates, its first and last day with its length between them. With `end`, the switch over the
+ * month hands the calendar the end: the end picked stretches the program to it, the start staying
+ * where it is.
  */
 export function StartDateField({
   value,
@@ -105,8 +105,6 @@ export function StartDateField({
           until={until}
           days={days}
           origin={picked ? origin : null}
-          today={today}
-          onPick={onChange}
           ends={ends}
         />
       </div>

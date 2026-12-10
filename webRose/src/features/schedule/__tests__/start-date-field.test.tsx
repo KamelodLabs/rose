@@ -54,31 +54,34 @@ function day(name: string): HTMLElement {
   return within(calendar()).getByRole('button', { name });
 }
 
+/** The switch over the month, `Inicio` or `Fin`. */
+function end(name: 'Inicio' | 'Fin'): HTMLElement {
+  return within(screen.getByRole('group', { name: 'Qué fecha eliges' })).getByRole('button', {
+    name,
+  });
+}
+
+/** What the summary says under its pages, if anything. */
+function foot(container: HTMLElement): string | null {
+  return container.querySelector('.date-sum__foot .field__hint')?.textContent ?? null;
+}
+
 describe('StartDateField', () => {
-  it('shows the month from the start, and picks a suggested day in a click', () => {
+  it('shows the month from the start, and picks the day in a click on it', () => {
     const { container } = render(<Field days={196} />);
     expect(screen.getByRole('grid', { name: 'diciembre de 2026' })).toBeDefined();
     expect(screen.getByText('Inicio: sin elegir.')).toBeDefined();
-    expect(screen.getByText('Elige el día en que arranca la obra.')).toBeDefined();
-    const offered = within(screen.getByRole('group', { name: 'Fechas sugeridas' })).getAllByRole(
-      'button',
-    );
-    expect(offered.map((chip) => chip.textContent)).toEqual([
-      'Hoy',
-      'lun 14 dic',
-      'lun 21 dic',
-      'lun 28 dic',
-    ]);
+    expect(foot(container)).toBe('Elige en el calendario el día en que arranca la obra.');
+    // The month is the one way to pick it: no suggested days beside it.
+    expect(screen.queryByRole('group', { name: 'Fechas sugeridas' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'lun 14 dic' }));
+    fireEvent.click(day('lunes, 14 de diciembre de 2026'));
 
-    expect(screen.getByRole('button', { name: 'lun 14 dic' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
     expect(day('lunes, 14 de diciembre de 2026').getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('Inicio: lunes, 14 de diciembre de 2026.')).toBeDefined();
     expect(screen.getByText('Fin: domingo, 27 de junio de 2027.')).toBeDefined();
-    expect(screen.queryByText('Elige el día en que arranca la obra.')).toBeNull();
+    // Picked by hand, nothing is left to say under the pages.
+    expect(foot(container)).toBeNull();
     const sent = container.querySelector<HTMLInputElement>('input[name="startsOn"]');
     expect(sent?.value).toBe('2026-12-14');
   });
@@ -132,14 +135,15 @@ describe('StartDateField', () => {
     expect(screen.getByRole('grid', { name: 'febrero de 2026' })).toBeDefined();
   });
 
-  it('brings into view the month of a day suggested while another was shown', () => {
-    render(<Field />);
+  it('brings into view the month of a day set from outside while another was shown', () => {
+    const fixed = { onChange: () => undefined, today: '2026-12-08' };
+    const { rerender } = render(<StartDateField value="" {...fixed} />);
     for (let step = 0; step < 3; step += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }));
     }
     expect(screen.getByRole('grid', { name: 'marzo de 2027' })).toBeDefined();
 
-    fireEvent.click(screen.getByRole('button', { name: 'lun 21 dic' }));
+    rerender(<StartDateField value="2026-12-21" {...fixed} />);
 
     expect(screen.getByRole('grid', { name: 'diciembre de 2026' })).toBeDefined();
     expect(day('lunes, 21 de diciembre de 2026').getAttribute('aria-pressed')).toBe('true');
@@ -161,22 +165,17 @@ describe('StartDateField', () => {
   });
 
   it('hands the calendar the end, which stretches the program from its start', () => {
-    render(<Stretchable initial="2027-01-04" />);
-    expect(screen.getByText('Toca el fin para alargar o acortar el programa.')).toBeDefined();
-    const end = screen.getByRole('button', { name: 'Fin: miércoles, 10 de febrero de 2027.' });
-    expect(end.getAttribute('aria-pressed')).toBe('false');
+    const { container } = render(<Stretchable initial="2027-01-04" />);
+    expect(foot(container)).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Plazos sugeridos' })).toBeNull();
 
-    fireEvent.click(end);
+    fireEvent.click(end('Fin'));
 
-    expect(end.getAttribute('aria-pressed')).toBe('true');
+    expect(end('Fin').getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('grid', { name: 'febrero de 2027' })).toBeDefined();
     const fin = within(calendar('Fecha de fin'));
     expect(fin.getByRole('button', { name: 'miércoles, 10 de febrero de 2027' })).toBeDefined();
-    expect(
-      screen.getByText(
-        'Al mover el fin, cada actividad se alarga o se acorta en proporción; el inicio se queda.',
-      ),
-    ).toBeDefined();
+    expect(foot(container)).toBe('Cada actividad se alarga o se acorta en proporción.');
     expect(chips('Plazos sugeridos')).toEqual([
       'Como el archivo ✓',
       '+7 días',
@@ -209,36 +208,38 @@ describe('StartDateField', () => {
     expect(screen.getByRole('status', { name: 'Fin pedido' }).textContent).toBe('como el archivo');
     expect(screen.getByText('Dura 38 días.')).toBeDefined();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Inicio: lunes, 4 de enero de 2027.' }));
+    fireEvent.click(end('Inicio'));
     expect(calendar()).toBeDefined();
-    expect(chips('Fechas sugeridas')).toEqual(['Hoy', 'lun 14 dic', 'lun 21 dic', 'lun 28 dic']);
+    expect(screen.queryByRole('group', { name: 'Plazos sugeridos' })).toBeNull();
+    expect(foot(container)).toBeNull();
   });
 
-  it('says over the month which end a day picked sets, and switches it there or by its page', () => {
-    render(<Stretchable initial="2027-01-04" />);
-    const ends = within(screen.getByRole('group', { name: 'Qué fecha eliges' }));
-    const start = ends.getByRole('button', { name: 'Inicio' });
-    const finish = ends.getByRole('button', { name: 'Fin' });
-    expect(start.getAttribute('aria-pressed')).toBe('true');
-    expect(finish.getAttribute('aria-pressed')).toBe('false');
+  it('says over the month which end a day picked sets, the switch its one control', () => {
+    const { container } = render(<Stretchable initial="2027-01-04" />);
+    expect(end('Inicio').getAttribute('aria-pressed')).toBe('true');
+    expect(end('Fin').getAttribute('aria-pressed')).toBe('false');
     // Under the pointer, a day says what picking it makes it.
     const tag = (cell: HTMLElement) => cell.querySelector('.cal-day__tag')?.textContent;
     expect(tag(day('lunes, 11 de enero de 2027'))).toBe('Inicio');
+    // The pages only show the dates; the one the calendar sets has its name lit.
+    expect(screen.queryByRole('button', { name: /^(Inicio|Fin): / })).toBeNull();
+    const lit = () => container.querySelector('.date-tile[data-active] .date-tile__label');
+    expect(lit()?.textContent).toBe('Inicio');
 
-    fireEvent.click(finish);
+    fireEvent.click(end('Fin'));
 
-    expect(finish.getAttribute('aria-pressed')).toBe('true');
-    expect(start.getAttribute('aria-pressed')).toBe('false');
+    expect(end('Fin').getAttribute('aria-pressed')).toBe('true');
+    expect(end('Inicio').getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByRole('grid', { name: 'febrero de 2027' })).toBeDefined();
     const fin = within(calendar('Fecha de fin'));
     expect(tag(fin.getByRole('button', { name: 'miércoles, 17 de febrero de 2027' }))).toBe('Fin');
-    const endPage = screen.getByRole('button', { name: 'Fin: miércoles, 10 de febrero de 2027.' });
-    expect(endPage.getAttribute('aria-pressed')).toBe('true');
+    expect(lit()?.textContent).toBe('Fin');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Inicio: lunes, 4 de enero de 2027.' }));
+    fireEvent.click(end('Inicio'));
 
-    expect(start.getAttribute('aria-pressed')).toBe('true');
+    expect(end('Inicio').getAttribute('aria-pressed')).toBe('true');
     expect(calendar()).toBeDefined();
+    expect(lit()?.textContent).toBe('Inicio');
   });
 
   it('names the start over the month when it picks the start alone', () => {
@@ -252,7 +253,7 @@ describe('StartDateField', () => {
 
   it('without a start, brings it back from the end picked by the program’s days', () => {
     render(<Stretchable />);
-    fireEvent.click(screen.getByRole('button', { name: 'Fin: sin elegir.' }));
+    fireEvent.click(end('Fin'));
     expect(screen.getByText('Elige el fin y el inicio se calcula con sus 38 días.')).toBeDefined();
 
     fireEvent.click(

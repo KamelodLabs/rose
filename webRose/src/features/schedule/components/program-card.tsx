@@ -15,14 +15,17 @@ import { ProgramHistory } from './program-history';
 import { ProgramTable } from './program-table';
 import { ProgramWorkspace } from './program-workspace';
 
-/** When the revision in view ends: its date once it has a start date, always its day. */
+/**
+ * When the revision in view ends: its date once it has a start date, always its day. Said as a
+ * reading in plain figures, not boxed, so it is not taken for a button beside the ones it sits by.
+ */
 function Status({ revision }: { revision: ProgramRevision }) {
   const { program } = revision;
   const end = programEndDay(program);
   const { startsOn, totalDays } = program.calendar;
   const date = startsOn ? formatDate(dayDate(startsOn, end).toISOString().slice(0, 10)) : null;
   return (
-    <span className="numeric hidden rounded-full border border-line px-2.5 py-1 font-mono text-[11px] text-ink sm:inline">
+    <span className="numeric mr-1 hidden font-mono text-[11px] text-muted sm:inline">
       {date
         ? `Termina el ${date} · día ${end} de ${totalDays}`
         : `Termina el día ${end} de ${totalDays}`}
@@ -36,6 +39,7 @@ const exportAction = (
     label="Exportar"
     icon="download"
     variant="ghost"
+    size="sm"
     message="La exportación se habilita al conectar apiRose. Esta vista no genera archivos."
   />
 );

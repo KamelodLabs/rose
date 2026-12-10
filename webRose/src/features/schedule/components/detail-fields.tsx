@@ -6,25 +6,17 @@ import { Chip } from './chip';
 
 type NameFieldProps = {
   value: string;
-  /** Whether the name is still the one taken from the file. */
-  fromFile: boolean;
   onChange: (name: string) => void;
 };
 
-/** What the name's hint says: that it is missing, or that it came from the file; else nothing. */
-function nameHint(value: string, fromFile: boolean): { text: string; need: boolean } | null {
-  if (value.trim() === '') return { text: 'Ponle nombre al programa.', need: true };
-  return fromFile ? { text: 'Tomado del nombre del archivo.', need: false } : null;
-}
-
 /**
  * The new program's name, set like a title: its own label inside the box, a count that shows
- * while it is typed in, and Glacial grain running along its foot on focus. While nobody typed
- * it, it says it came from the file's name; left blank, that it needs one.
+ * while it is typed in, and Glacial grain running along its foot on focus. Left blank, it says
+ * that it needs one; the file's name it starts from needs no word.
  */
-export function NameField({ value, fromFile, onChange }: NameFieldProps) {
+export function NameField({ value, onChange }: NameFieldProps) {
   const id = useId();
-  const hint = nameHint(value, fromFile);
+  const missing = value.trim() === '';
   return (
     <div className="space-y-1.5">
       <div className="field">
@@ -40,7 +32,7 @@ export function NameField({ value, fromFile, onChange }: NameFieldProps) {
             value={value}
             autoComplete="off"
             spellCheck={false}
-            aria-describedby={hint ? `${id}-pista` : undefined}
+            aria-describedby={missing ? `${id}-pista` : undefined}
             onChange={(event) => onChange(event.target.value)}
             className="field__input field__input--title"
           />
@@ -49,15 +41,10 @@ export function NameField({ value, fromFile, onChange }: NameFieldProps) {
           </span>
         </div>
       </div>
-      {hint ? (
-        <p
-          key={hint.text}
-          id={`${id}-pista`}
-          data-need={hint.need ? '' : undefined}
-          className="field__hint"
-        >
+      {missing ? (
+        <p id={`${id}-pista`} data-need="" className="field__hint">
           <span className="field__hint-dot" aria-hidden="true" />
-          {hint.text}
+          Ponle nombre al programa.
         </p>
       ) : null}
     </div>

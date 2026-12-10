@@ -1832,20 +1832,21 @@
  * inside: focused, its edge takes the focus colour and a row of Glacial grain runs along its foot;
  * a value that changes slides up into place (`.odometer`). Chips rise in one after another, lift
  * under the pointer and, pressed, fill and draw their check. The start date's summary shows the
- * program's first and last day as calendar pages that turn over to each new day, joined by a line
- * of grain that runs from one to the other in Glacial, the months it crosses popping up as it
- * reaches them. Either page hands the calendar its end: the end in hand is ringed in Glacial, the
- * other lifts under the pointer; moved, the end pops how many days the program gained or lost over
- * the line. The month beside it is always open, six weeks tall whatever the month, and says over it
- * which end a day picked sets: a switch whose lens slides under the end in hand, its mark filling
- * like the month's disc while the other's is a ring like the month's (with the start alone, its
- * name). Its days come in from the side the month moved from, the day under the pointer or the
- * keyboard pops a tag with the end it would become, a Glacial disc pops in under the day picked and
- * slides to the next one, the program's span grows from it week by week like the Gantt's bars, its
- * other end takes a ring, days out of reach fade, and today carries a Glacial grain. What
- * activating needs fills its ring and draws its check as it is met, and the activate button, grey
- * while something is missing, arms: a run of grain crosses it as it turns primary. Under reduced
- * motion everything is simply in its place.
+ * program's first and last day as calendar pages that turn over to each new day, centred in their
+ * box and joined by a line of grain that runs from one to the other in Glacial, the months it
+ * crosses popping up as it reaches them; the page of the end the calendar picks has its name in
+ * Glacial, and moved, the end pops how many days the program gained or lost over the line. The
+ * month beside it is always open, six weeks tall whatever the month, and says over it which end a
+ * day picked sets: a switch whose lens slides under the end in hand, its mark filling like the
+ * month's disc while the other's is a ring like the month's (with the start alone, its name). Its
+ * days come in from the side the month moved from, the day under the pointer or the keyboard pops a
+ * tag with the end it would become, a Glacial disc pops in under the day picked and slides to the
+ * next one, the program's span grows from it week by week like the Gantt's bars, its other end
+ * takes a ring, days out of reach fade, and today carries a Glacial grain. What activating needs
+ * shows while anything is missing, each need filling its ring and drawing its check as it is met;
+ * with nothing missing it goes, and the activate button, shaped as a primary button and grey until
+ * then, arms: a run of grain crosses it as it turns primary. Under reduced motion everything is
+ * simply in its place.
  */
 @layer components {
   .field {
@@ -2067,7 +2068,6 @@
     display: flex;
     flex: 1;
     flex-direction: column;
-    justify-content: space-between;
     gap: 1.25rem;
     border: 1px solid var(--line);
     border-radius: 12px;
@@ -2075,10 +2075,12 @@
     background-color: color-mix(in oklab, var(--raised) 55%, transparent);
   }
 
+  /* The pages stand in the middle of the card; a word under them, if any, sits at its foot. */
   .date-sum__row {
     display: flex;
     align-items: flex-end;
     gap: 1rem;
+    margin-block: auto;
   }
 
   .date-sum__words {
@@ -2117,57 +2119,9 @@
     transition: color 180ms cubic-bezier(0.2, 0, 0, 1);
   }
 
-  /* A page that hands the calendar its end: the end in hand ringed in Glacial, the other lifts. */
-  button.date-tile {
-    border: 0;
-    padding: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-  }
-
-  button.date-tile .date-tile__page {
-    transition:
-      border-color 180ms cubic-bezier(0.2, 0, 0, 1),
-      translate 180ms cubic-bezier(0.2, 0, 0, 1),
-      scale 80ms cubic-bezier(0.2, 0, 0, 1);
-  }
-
-  button.date-tile:not([aria-pressed='true']):hover .date-tile__page {
-    border-color: var(--control-line);
-    translate: 0 -2px;
-  }
-
-  button.date-tile:not([aria-pressed='true']):hover .date-tile__label {
-    color: var(--ink);
-  }
-
-  button.date-tile:active .date-tile__page {
-    translate: 0 0;
-    scale: 0.97;
-  }
-
-  button.date-tile[aria-pressed='true'] .date-tile__page {
-    border-color: color-mix(in oklab, var(--chart-financial) 70%, transparent);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--chart-financial) 16%, transparent);
-  }
-
-  button.date-tile[aria-pressed='true'] .date-tile__label {
+  /* The end the calendar picks has its name in Glacial, as the switch over the month has it. */
+  .date-tile[data-active] .date-tile__label {
     color: var(--chart-financial);
-  }
-
-  button.date-tile:focus-visible {
-    outline: none;
-  }
-
-  button.date-tile:focus-visible .date-tile__page {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
-  }
-
-  .date-tile__edit {
-    animation: gantt-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1) 200ms backwards;
   }
 
   .date-tile__page {
@@ -2370,7 +2324,7 @@
     gap: 0.5rem;
     border-radius: 999px;
     color: var(--muted);
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 500;
     transition:
       color 180ms cubic-bezier(0.2, 0, 0, 1),
@@ -2419,7 +2373,7 @@
     margin-bottom: 0.25rem;
     padding: 0 0.5rem;
     color: var(--ink);
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 500;
   }
 
@@ -2833,6 +2787,10 @@
     transition-delay: 140ms;
   }
 
+  /*
+   * The activate button, shaped and sized as a primary Button (sm): grey and filled while it
+   * waits, so it reads as the primary not yet armed, never as the outlined secondary beside it.
+   */
   .arm {
     position: relative;
     display: inline-flex;
@@ -2841,10 +2799,10 @@
     align-items: center;
     gap: 0.375rem;
     overflow: hidden;
-    border: 1px solid var(--line);
+    border: 1px solid transparent;
     border-radius: var(--radius-control);
-    padding: 0 0.875rem;
-    background-color: transparent;
+    padding: 0 0.75rem;
+    background-color: color-mix(in oklab, var(--ink) 7%, transparent);
     color: var(--muted);
     font-size: 13px;
     font-weight: 500;
@@ -2860,7 +2818,6 @@
   }
 
   .arm[data-ready] {
-    border-color: transparent;
     background-color: var(--primary);
     color: var(--on-primary);
   }
@@ -2933,7 +2890,6 @@
     .date-link__lit,
     .date-link__tick,
     .date-link__delta,
-    .date-tile__edit,
     .cal-day,
     .cal-day[data-mark]::before,
     .cal-span i,

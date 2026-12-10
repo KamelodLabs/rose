@@ -349,7 +349,6 @@ describe('ProgramCard', () => {
     expect(currentStep()).toBe('3Datos');
     const name = screen.getByLabelText('Nombre del programa') as HTMLInputElement;
     expect(name.value).toBe('PROGRAMA DE OBRA');
-    expect(screen.getByText('Tomado del nombre del archivo.')).toBeDefined();
     const activate = screen.getByRole('button', { name: 'Activar programa' });
     expect(activate.hasAttribute('disabled')).toBe(true);
     // Without a date it can only be kept as a draft.
@@ -357,8 +356,11 @@ describe('ProgramCard', () => {
     expect(
       screen.getByRole('button', { name: 'Guardar como borrador' }).hasAttribute('disabled'),
     ).toBe(false);
+    fireEvent.change(name, { target: { value: '' } });
+    expect(screen.getByText('Ponle nombre al programa.')).toBeDefined();
+    expect(needs()).toEqual(['Nombre: falta', 'Fecha de inicio: falta']);
     fireEvent.change(name, { target: { value: '  Programa general ' } });
-    expect(screen.queryByText('Tomado del nombre del archivo.')).toBeNull();
+    expect(screen.queryByText('Ponle nombre al programa.')).toBeNull();
     pickStartDate('lunes, 4 de enero de 2027', 1);
 
     // The month stays open on the day picked, and the summary says when the program ends.
@@ -370,7 +372,9 @@ describe('ProgramCard', () => {
     expect(startDate('lunes, 4 de enero de 2027')).toBeDefined();
     expect(screen.getByText('Fin: domingo, 18 de julio de 2027.')).toBeDefined();
     expect(screen.getByText('196 días')).toBeDefined();
-    expect(needs()).toEqual(['Nombre: listo', 'Fecha de inicio: listo']);
+    // With nothing missing the list goes, and the button is armed.
+    expect(screen.queryByRole('list', { name: 'Para activar' })).toBeNull();
+    expect(activate.hasAttribute('disabled')).toBe(false);
     fireEvent.click(activate);
 
     expect(
@@ -443,7 +447,8 @@ describe('ProgramCard', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
     pickStartDate('lunes, 4 de enero de 2027', 1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Fin: miércoles, 10 de febrero de 2027.' }));
+    const ends = within(screen.getByRole('group', { name: 'Qué fecha eliges' }));
+    fireEvent.click(ends.getByRole('button', { name: 'Fin' }));
     fireEvent.click(screen.getByRole('button', { name: '+15 días' }));
 
     expect(screen.getByText('Fin: jueves, 25 de febrero de 2027.')).toBeDefined();
@@ -460,8 +465,13 @@ describe('ProgramCard', () => {
     const upload = uploads({ revision: 3, programId: '1' }, revisingPreview);
     renderCard(view, { upload });
 
+    expect(revisionLine(2)).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Subir nueva revisión' }));
     expect(screen.getByText('Nueva revisión de Programa general')).toBeDefined();
+    // While the upload is open, the bar keeps only the picker: no revision line, status or tools.
+    expect(screen.queryByText(/^Revisión 2 · /)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Exportar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Subir nueva revisión' })).toBeNull();
     expect(screen.getByText('Arrastra aquí el Excel de la nueva revisión')).toBeDefined();
     chooseFile();
     fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
@@ -486,7 +496,7 @@ describe('ProgramCard', () => {
     expect((screen.getByLabelText('Motivo del cambio') as HTMLTextAreaElement).value).toBe(
       'Atraso por lluvias',
     );
-    expect(needs()).toEqual(['Fecha de inicio: listo', 'Motivo del cambio: listo']);
+    expect(screen.queryByRole('list', { name: 'Para activar' })).toBeNull();
     fireEvent.click(activate);
 
     expect(

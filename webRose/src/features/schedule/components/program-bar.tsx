@@ -117,64 +117,69 @@ function MoreActions({
   );
 }
 
-type ProgramBarProps = {
-  programs: ProgramSummary[];
+type ToolsProps = {
   current: ProgramSummary;
   inView: RevisionSummary;
   revisions: RevisionSummary[];
   /** Status and actions shown before the program's own, such as the end day and the export. */
   status: ReactNode;
   tools: ReactNode;
-  /** While an upload or a change is open, its actions wait. */
+  /** While a change is open, its actions wait. */
   busy: boolean;
-  onNew: () => void;
   onAction: (action: LifecycleAction) => void;
+};
+
+/** Status, tools and what the revision in view allows (DEC-027): one action, the rest in "more". */
+function BarTools({ current, inView, revisions, status, tools, busy, onAction }: ToolsProps) {
+  const actions = actionsFor(current, inView, revisions);
+  const primary = actions.primary;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {status}
+      {tools}
+      {primary ? (
+        <Button
+          icon={primary === 'upload' ? 'upload' : 'circle-check'}
+          size="sm"
+          variant={primary === 'upload' ? 'secondary' : 'primary'}
+          disabled={busy}
+          onClick={() => onAction(primary)}
+        >
+          {primary === 'activate' && !neverInForce(revisions)
+            ? `Activar revisión ${inView.revision}`
+            : ACTION_LABELS[primary]}
+        </Button>
+      ) : null}
+      {actions.more.length > 0 ? (
+        <MoreActions actions={actions.more} disabled={busy} onAction={onAction} />
+      ) : null}
+    </div>
+  );
+}
+
+type ProgramBarProps = Omit<ToolsProps, 'current'> & {
+  programs: ProgramSummary[];
+  current: ProgramSummary;
+  /** While an upload is open, only the picker stays: the revision in view is not what it is about. */
+  uploading: boolean;
+  onNew: () => void;
 };
 
 /**
  * The card's one row: the program picker over the revision line (stacked, so a long name never
- * pushes the actions onto a second line), then status, tools and what the revision in view allows
- * (DEC-027): one action as a button, the rest behind "more".
+ * pushes the actions onto a second line), then status, tools and what the revision in view allows.
+ * While a change is open its actions wait; while an upload is open, only the picker stays.
  */
-export function ProgramBar({
-  programs,
-  current,
-  inView,
-  revisions,
-  status,
-  tools,
-  busy,
-  onNew,
-  onAction,
-}: ProgramBarProps) {
-  const actions = actionsFor(current, inView, revisions);
-  const primary = actions.primary;
+export function ProgramBar({ programs, current, uploading, onNew, ...rest }: ProgramBarProps) {
   return (
     <div className="flex flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex min-w-0 flex-col items-start gap-1">
         <ProgramPicker programs={programs} currentId={current.id} onNew={onNew} />
-        <RevisionLine program={current} inView={inView} revisions={revisions} />
+        {uploading ? null : (
+          <RevisionLine program={current} inView={rest.inView} revisions={rest.revisions} />
+        )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {status}
-        {tools}
-        {primary ? (
-          <Button
-            icon={primary === 'upload' ? 'upload' : 'circle-check'}
-            size="sm"
-            variant={primary === 'upload' ? 'secondary' : 'primary'}
-            disabled={busy}
-            onClick={() => onAction(primary)}
-          >
-            {primary === 'activate' && !neverInForce(revisions)
-              ? `Activar revisión ${inView.revision}`
-              : ACTION_LABELS[primary]}
-          </Button>
-        ) : null}
-        {actions.more.length > 0 ? (
-          <MoreActions actions={actions.more} disabled={busy} onAction={onAction} />
-        ) : null}
-      </div>
+      {uploading ? null : <BarTools current={current} {...rest} />}
     </div>
   );
 }

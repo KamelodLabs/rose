@@ -279,7 +279,6 @@ describe('detailValues', () => {
       startsOn: '2027-02-01',
       reason: '',
       endDay: null,
-      nameFrom: 'archivo',
       dateFrom: 'archivo',
     });
     expect(detailValues(NO_DETAILS, 'Torre B.xlsx', reading(null, '2027-01-04'))).toEqual(
@@ -297,7 +296,6 @@ describe('detailValues', () => {
       startsOn: '',
       reason: 'Lluvias',
       endDay: 45,
-      nameFrom: null,
       dateFrom: null,
     });
   });

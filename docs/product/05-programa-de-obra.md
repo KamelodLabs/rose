@@ -32,21 +32,21 @@ de la tarjeta:
    no se repite dentro de la obra, sin importar mayúsculas. Luego la fecha de inicio, el fin y, si la revisión
    reemplaza a una vigente, el motivo (se escribe o se parte de uno frecuente: atraso por lluvias,
    cambio de proyecto, falta de materiales, petición del cliente) y lo que cambia contra ella (día de
-   término y actividades que terminan antes o después, que se agregan o que ya no están). Debajo, lo
-   que falta para activar (nombre, fecha de inicio, motivo) se va marcando conforme se llena. Se
-   guarda como borrador o se activa.
+   término y actividades que terminan antes o después, que se agregan o que ya no están). Junto a
+   los botones, mientras falte algo para activar (nombre, fecha de inicio, motivo), se ve qué falta
+   y se va marcando conforme se llena; con todo listo, desaparece. Se guarda como borrador o se
+   activa.
 
 **Fecha de inicio.** Para activar hace falta. Se toma del archivo cuando la trae; si no, se propone la
-de la revisión vigente; si tampoco hay, se elige sin teclear: hoy o uno de los tres lunes siguientes
-en un clic, o cualquier día en el calendario del mes, siempre a la vista junto a los datos (semanas
-de lunes a domingo; se recorre con el teclado). Arriba, el calendario dice qué fecha elige (Inicio o
+de la revisión vigente; si tampoco hay, se elige sin teclear cualquier día en el calendario del
+mes, siempre a la vista junto a los datos (semanas de lunes a domingo; se recorre con el teclado). Arriba, el calendario dice qué fecha elige (Inicio o
 Fin) y el día bajo el puntero lo anuncia. Con la fecha se ven el día de inicio y el de término
 del programa, con sus días entre ambos, y el calendario marca el periodo que abarca. Sin fecha se
 puede guardar como borrador. Al activar un borrador desde la tarjeta se elige igual.
 
 **Fin.** Sale de la fecha de inicio y de los días del programa (hasta el último día en que termina
-una actividad). Por [DEC-029](./01-decisiones.md) se puede mover: al tocar la hoja del fin o «Fin»
-sobre el calendario, este elige el último día y el programa se estira o se acorta en proporción (cada actividad con
+una actividad). Por [DEC-029](./01-decisiones.md) se puede mover: al elegir «Fin» sobre el
+calendario, este elige el último día y el programa se estira o se acorta en proporción (cada actividad con
 su holgura y su avance, y los periodos) sin mover el inicio; si todavía no hay inicio, se calcula
 hacia atrás con los días del programa. A un clic están los días del archivo y 7, 15 o 30 días más.
 No baja de un día por periodo. Lo que cambia contra la vigente se cuenta con el programa ya estirado,

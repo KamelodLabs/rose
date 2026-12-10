@@ -112,6 +112,12 @@ metric 56 and data 13. Large headings use tight tracking; labels use slight posi
 - Spacing scale: 4, 8, 12, 16, 24, 32, 48, 64.
 - Radii: 10 for controls, 14 for containers, 20 for overlays.
 - Borders are 1px and use separate decorative and interactive line tokens.
+- Buttons are one shape (10 radius, 1px border) in three weights: primary is the one filled action
+  of a place, secondary an outline over whatever it sits on (never a box darker than its card),
+  ghost only its text until the pointer comes. Actions in a row or a footer are 36px tall (`sm`),
+  page actions 44 (`md`); choices are 28px pills (chips). A state beside the actions reads as text
+  or a filled badge, never as an outlined pill, and an action that waits (activate) is the primary
+  not yet armed, grey-filled, never an outline like the secondary beside it.
 - Shadows use neutral black with low opacity for elevation.
 - Web layout: maximum width 1440, navigation rail 64 that floats 12 inside the viewport with 20
   corners and opens to 248 over the content, a 64px row of top controls with no bar on any page,
@@ -307,17 +313,20 @@ month moved from, a Glacial disc pops in under the day picked and slides to the 
 slight overshoot),
 the program's span from it grows week by week like the Gantt's bars (560ms, 70ms apart) and fades
 out at the month's edge where it goes on, and its other end takes a Glacial ring. Beside the month,
-the program's first and last days stand as calendar pages that turn over to each new day (560ms,
-the last 140ms after the first), and the grain between them runs from one to the other in Glacial
-(900ms), each month it crosses popping up as the grain reaches it. Either page, like the switch,
-hands the calendar its end: the end in hand is outlined in Glacial with a faint halo, the other
-lifts 2px under the pointer and carries a pencil. While the end is picked, the days before the shortest program fade
-out of reach, the end's chips (the file's days, +7, +15, +30) take the start's place, and the days
-gained or lost pop up over the grain (360ms, a slight overshoot) as it runs again. The date's chips
-come in one after another, and what activating needs fills its rings as it is met, until the
-activate button, grey while anything is missing, arms with a run of grain as it turns primary. In
-the file step, the template's link drops its arrow 2px under the pointer (220ms, a slight
-overshoot).
+centred in their card, the program's first and last days stand as calendar pages that turn over to
+each new day (560ms, the last 140ms after the first), and the grain between them runs from one to
+the other in Glacial (900ms), each month it crosses popping up as the grain reaches it (four names
+at most; the other months keep their tick). The pages are only read: the switch is the one control
+that hands the calendar its end, and the page of the end in hand has its name in Glacial, as the
+switch has it. Under them goes one line at most, and only when it is worth a word: that the start
+is missing, where the day proposed came from, or, with the end in hand, that every activity
+stretches in proportion. While the end is picked, the days before the shortest program fade out of
+reach, its chips (the file's days, +7, +15, +30) come in under that line one after another, and
+the days gained or lost pop up over the grain (360ms, a slight overshoot) as it runs again. What
+activating needs shows beside the buttons only while something is missing, each filling its ring
+as it is met; once all are, it goes, and the activate button, grey-filled while it waits, arms with
+a run of grain as it turns primary. In the file step, the template's link drops its arrow 2px under
+the pointer (220ms, a slight overshoot).
 Its Gantt, there and on the
 page, grows its bars from their start one row after another (640ms, 40ms apart), then shows their
 figures and traces the S-curve left to right (1.1s), each period's point popping in as the line
@@ -535,7 +544,9 @@ straight on their content: they keep their
 `h1` for assistive technology and show at most one compact row with their status and actions. On the
 Programa that row starts with the program in view (the Gantt glyph, its name and a chevron), which
 opens the project's programs, each with its latest revision and the one in view with its glyph in
-Glacial, and "Nuevo programa" at the foot; switching never lives in a header menu. On
+Glacial, and "Nuevo programa" at the foot; switching never lives in a header menu. While a program
+or a revision is uploaded, the row holds that picker alone; the status, revision and actions of the
+program in view come back with it. On
 the dark ground, cards are graphite one step over the ground with the rail's rim of light (`.panel`),
 so they stand above the page. The row also holds the demo-mode badge (the
 shell's only demo notice) and the open alerts (a bell with a danger dot whose menu drops below; on

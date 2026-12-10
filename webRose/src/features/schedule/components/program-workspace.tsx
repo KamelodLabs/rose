@@ -77,6 +77,7 @@ export function ProgramWorkspace({
           status={status}
           tools={tools}
           busy={mode.kind !== 'view'}
+          uploading={target !== null}
           onNew={work.onNew}
           onAction={work.onAction}
         />

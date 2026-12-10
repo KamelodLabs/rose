@@ -114,8 +114,12 @@ function requirementsOf(values: DetailValues, named: boolean, replacing: boolean
   ];
 }
 
-/** Each need of the activation, its ring filling and its check drawing itself once it is met. */
+/**
+ * Each need of the activation, while any is missing: its ring fills and its check draws itself
+ * once it is met. With nothing missing it goes, and the activate button, armed, says so.
+ */
 function Requirements({ items }: { items: Requirement[] }) {
+  if (items.every((item) => item.done)) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
       <span aria-hidden="true" className="text-muted">
@@ -259,13 +263,7 @@ export function DetailsStep({
           onDays: (endDay) => onDetails({ endDay }),
         }}
       >
-        {named ? (
-          <NameField
-            value={values.name}
-            fromFile={values.nameFrom === 'archivo' && values.name !== ''}
-            onChange={(name) => onDetails({ name })}
-          />
-        ) : null}
+        {named ? <NameField value={values.name} onChange={(name) => onDetails({ name })} /> : null}
         {inForce ? (
           <ReasonField value={values.reason} onChange={(reason) => onDetails({ reason })} />
         ) : null}

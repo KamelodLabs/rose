@@ -105,14 +105,13 @@ export type UploadDetails = {
 
 export const NO_DETAILS: UploadDetails = { name: null, startsOn: null, reason: '', endDay: null };
 
-/** The details step's values, and where the name and the date came from when nobody typed them. */
+/** The details step's values, and where the date came from when nobody typed it. */
 export type DetailValues = {
   name: string;
   startsOn: string;
   reason: string;
   /** The day the program is asked to end on; `null` keeps its file's. */
   endDay: number | null;
-  nameFrom: 'archivo' | null;
   dateFrom: 'archivo' | 'vigente' | null;
 };
 
@@ -142,7 +141,6 @@ export function detailValues(
     startsOn: typed ? (details.startsOn ?? '') : proposed.startsOn,
     reason: details.reason,
     endDay: details.endDay,
-    nameFrom: details.name === null ? 'archivo' : null,
     dateFrom: typed ? null : proposed.dateFrom,
   };
 }

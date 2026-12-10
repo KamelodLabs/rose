@@ -155,24 +155,11 @@ export function monthTicks(start: string, until: string): MonthTick[] {
   return ticks;
 }
 
-/** The `count` Mondays after `today`, the next first. */
-export function nextMondays(today: string, count: number): string[] {
-  const first = addDays(today, 7 - weekdayOf(today));
-  return Array.from({ length: count }, (_, week) => addDays(first, week * 7));
-}
-
 const LONG = new Intl.DateTimeFormat('es-MX', {
   weekday: 'long',
   day: 'numeric',
   month: 'long',
   year: 'numeric',
-  timeZone: 'UTC',
-});
-
-const PARTS = new Intl.DateTimeFormat('es-MX', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
   timeZone: 'UTC',
 });
 
@@ -191,14 +178,6 @@ const MONTH_SHORT = new Intl.DateTimeFormat('es-MX', { month: 'short', timeZone:
 /** `lunes, 4 de enero de 2027`. */
 export function longDate(iso: string): string {
   return LONG.format(dateOf(iso));
-}
-
-/** `lun 4 ene`, short enough for a chip. */
-export function chipDate(iso: string): string {
-  const parts = Object.fromEntries(
-    PARTS.formatToParts(dateOf(iso)).map((part) => [part.type, part.value.replace('.', '')]),
-  );
-  return `${parts.weekday} ${parts.day} ${parts.month}`;
 }
 
 /** A day as a calendar page shows it: `{ weekday: 'lunes', day: '4', month: 'ene', year: '2027' }`. */

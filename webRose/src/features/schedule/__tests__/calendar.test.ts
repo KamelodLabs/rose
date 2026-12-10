@@ -4,14 +4,12 @@ import {
   addMonths,
   bandsOf,
   cellOf,
-  chipDate,
   isIsoDate,
   longDate,
   monthGrid,
   monthLabel,
   monthName,
   monthTicks,
-  nextMondays,
   partsOf,
   shiftMonth,
   weekdayOf,
@@ -81,15 +79,8 @@ describe('calendar', () => {
     expect(monthTicks('2027-01-04', '2027-01-04')).toEqual([]);
   });
 
-  it('offers the Mondays after today, the next first', () => {
-    expect(nextMondays('2026-12-08', 3)).toEqual(['2026-12-14', '2026-12-21', '2026-12-28']);
-    // From a Monday, the next one is a week later.
-    expect(nextMondays('2026-12-14', 1)).toEqual(['2026-12-21']);
-  });
-
   it('says days and months in Mexican Spanish', () => {
     expect(longDate('2027-01-04')).toBe('lunes, 4 de enero de 2027');
-    expect(chipDate('2026-12-14')).toBe('lun 14 dic');
     expect(monthLabel({ year: 2027, month: 0 })).toBe('enero de 2027');
     expect(monthName({ year: 2027, month: 0 })).toBe('enero');
     expect(partsOf('2027-06-27')).toEqual({
