@@ -5,6 +5,7 @@ import { addDays, isIsoDate } from '../lib/calendar';
 import type { DetailValues } from '../model/import-state';
 import { dayOf } from '../model/program-format';
 import { DateSummary, type DateEnd, type EndControl } from './date-summary';
+import { EndSwitch } from './end-switch';
 import { MonthCalendar } from './month-calendar';
 
 /** Where a part comes in as the step rises: the `rise` utility staggers by it. */
@@ -22,9 +23,9 @@ function datesOf(value: string, days: number | null) {
 }
 
 /**
- * What the calendar picks for each end: the start, its program's end ringed; or the end, from the
- * shortest length after the start, its start ringed. Without a start, the end picked brings the
- * start back from it by the program's days.
+ * What the calendar picks for each end, and what a day under the pointer says it becomes: the
+ * start, its program's end ringed; or the end, from the shortest length after the start, its start
+ * ringed. Without a start, the end picked brings the start back from it by the program's days.
  */
 function calendarFor(
   editing: DateEnd,
@@ -35,6 +36,7 @@ function calendarFor(
   if (editing === 'start' || !control) {
     return {
       label: 'Fecha de inicio',
+      tag: 'Inicio',
       value: picked,
       mark: until ? { iso: until, label: 'termina el programa' } : null,
       min: null,
@@ -43,6 +45,7 @@ function calendarFor(
   }
   return {
     label: 'Fecha de fin',
+    tag: 'Fin',
     value: until ?? '',
     mark: picked ? { iso: picked, label: 'empieza el programa' } : null,
     min: picked ? addDays(picked, control.shortest - 1) : null,
@@ -73,9 +76,10 @@ type StartDateFieldProps = {
 
 /**
  * The program's start date, picked without typing: a month always open beside the form's other
- * fields, and under them the program in dates, its first and last day with its length between
- * them, and today and the next Mondays a click away. With `end`, either page hands the calendar
- * its end: the end picked stretches the program to it, the start staying where it is.
+ * fields, saying over it that a day picked there is the start, and under the fields the program
+ * in dates, its first and last day with its length between them, and today and the next Mondays a
+ * click away. With `end`, the switch over the month or either page hands the calendar that end:
+ * the end picked stretches the program to it, the start staying where it is.
  */
 export function StartDateField({
   value,
@@ -91,6 +95,7 @@ export function StartDateField({
   const { picked, until, span } = datesOf(value, days);
   const control = days === null ? null : end;
   const calendar = calendarFor(editing, { picked, until, days: days ?? 0 }, control, onChange);
+  const ends = control ? { editing, onEditing: setEditing, control } : null;
   return (
     <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] md:gap-8">
       <div className="rise flex min-w-0 flex-col gap-5" style={rise(1)}>
@@ -102,11 +107,11 @@ export function StartDateField({
           origin={picked ? origin : null}
           today={today}
           onPick={onChange}
-          ends={control ? { editing, onEditing: setEditing, control } : null}
+          ends={ends}
         />
       </div>
       <div className="rise min-w-0" style={rise(2)}>
-        <MonthCalendar {...calendar} today={today} span={span} />
+        <MonthCalendar {...calendar} today={today} span={span} header={<EndSwitch ends={ends} />} />
       </div>
       {name ? <input type="hidden" name={name} value={picked} /> : null}
     </div>

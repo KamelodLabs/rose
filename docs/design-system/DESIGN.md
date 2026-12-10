@@ -298,15 +298,20 @@ the next step one after another; while the file is read or the upload saved, the
 towards the next step and the ring turns. The reading's figures count up from zero (900ms, easing
 out). In the details, a focused field's edge takes the focus colour as a row of Glacial grain runs
 along its foot. The start date is picked on a month that stays open beside the fields, six weeks
-tall whatever the month: its days come in one after another from the side the month moved from, a
-Glacial disc pops in under the day picked and slides to the next one (420ms, a slight overshoot),
+tall whatever the month, which says over it which end a day picked sets: a switch, Inicio and Fin,
+whose lens slides under the end in hand (420ms, a slight overshoot), its mark filling into a Glacial
+disc like the day it holds in the month while the other's stays a ring like the month's (with the
+start alone, its name). The day under the pointer or the keyboard pops a Glacial tag with the end it
+would become (220ms, a slight overshoot). Its days come in one after another from the side the
+month moved from, a Glacial disc pops in under the day picked and slides to the next one (420ms, a
+slight overshoot),
 the program's span from it grows week by week like the Gantt's bars (560ms, 70ms apart) and fades
 out at the month's edge where it goes on, and its other end takes a Glacial ring. Beside the month,
 the program's first and last days stand as calendar pages that turn over to each new day (560ms,
 the last 140ms after the first), and the grain between them runs from one to the other in Glacial
-(900ms), each month it crosses popping up as the grain reaches it. Either page hands the calendar
-its end: the end in hand is outlined in Glacial with a faint halo, the other lifts 2px under the
-pointer and carries a pencil. While the end is picked, the days before the shortest program fade
+(900ms), each month it crosses popping up as the grain reaches it. Either page, like the switch,
+hands the calendar its end: the end in hand is outlined in Glacial with a faint halo, the other
+lifts 2px under the pointer and carries a pencil. While the end is picked, the days before the shortest program fade
 out of reach, the end's chips (the file's days, +7, +15, +30) take the start's place, and the days
 gained or lost pop up over the grain (360ms, a slight overshoot) as it runs again. The date's chips
 come in one after another, and what activating needs fills its rings as it is met, until the

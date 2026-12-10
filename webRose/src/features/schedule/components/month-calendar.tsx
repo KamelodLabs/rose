@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Icon } from '@/shared/ui/icon';
 import {
   addDays,
@@ -100,14 +107,17 @@ type DayProps = {
   /** Out of reach: before the earliest day that may be picked. */
   off: boolean;
   tabbable: boolean;
+  /** What picking it makes the day, popped over it under the pointer or the keyboard. */
+  tag?: string | null;
   onPick: (iso: string) => void;
 };
 
 /**
  * A day of the month: past days are quieter, today has a Glacial grain, the program's other end a
- * ring; days out of reach are faint and do not answer.
+ * ring; under the pointer or the keyboard, it says what picking it makes it. Days out of reach are
+ * faint and do not answer.
  */
-function Day({ iso, index, value, today, mark, off, tabbable, onPick }: DayProps) {
+function Day({ iso, index, value, today, mark, off, tabbable, tag, onPick }: DayProps) {
   const marked = iso === mark?.iso;
   return (
     <span role="gridcell" className="cal-cell">
@@ -126,6 +136,11 @@ function Day({ iso, index, value, today, mark, off, tabbable, onPick }: DayProps
         style={vars({ '--i': index })}
       >
         {Number(iso.slice(8))}
+        {tag ? (
+          <span aria-hidden="true" className="cal-day__tag">
+            {tag}
+          </span>
+        ) : null}
       </button>
     </span>
   );
@@ -141,6 +156,7 @@ type DaysProps = {
   /** The day that takes the keyboard's focus. */
   focus: string;
   dir: number;
+  tag?: string | null;
   onPick: (iso: string) => void;
   onKey: (event: KeyboardEvent<HTMLDivElement>) => void;
 };
@@ -149,7 +165,7 @@ type DaysProps = {
  * The month's six weeks, from Monday. The days around it fill the first and last weeks, faint and
  * out of reach, so every month takes the same room; the days come in from the side it moved from.
  */
-function Days({ view, value, today, span, mark, min, focus, dir, onPick, onKey }: DaysProps) {
+function Days({ view, value, today, span, mark, min, focus, dir, tag, onPick, onKey }: DaysProps) {
   const grid = monthGrid(view);
   const tabbable = atLeast(sameMonth(monthOf(focus), view) ? focus : firstOf(view), min);
   return (
@@ -183,6 +199,7 @@ function Days({ view, value, today, span, mark, min, focus, dir, onPick, onKey }
                   mark={mark}
                   off={min !== null && iso < min}
                   tabbable={iso === tabbable}
+                  tag={tag}
                   onPick={onPick}
                 />
               ) : (
@@ -309,6 +326,10 @@ type CalendarProps = {
   mark?: CalendarMark | null;
   /** The earliest day that may be picked; `null` for any. */
   min?: string | null;
+  /** What picking a day makes it, said over the day under the pointer; `null` for nothing. */
+  tag?: string | null;
+  /** Over the month, inside its box: what a day picked on it sets. */
+  header?: ReactNode;
   onPick: (iso: string) => void;
 };
 
@@ -320,9 +341,10 @@ function atLeast(iso: string, min: string | null): string {
 /**
  * A month, always open, to pick a day in a click: weeks from Monday, the day picked under a
  * Glacial disc, the program's span laid week by week, its other end ringed; days before `min` are
- * out of reach. A day picked elsewhere brings its month into view. The arrows move by day and
- * week, Home and End to the week's ends, Page Up and Down by month (with Shift, by year); the
- * title opens the year's months to jump far in a click.
+ * out of reach, and the day under the pointer says what picking it makes it (`tag`). A day picked
+ * elsewhere brings its month into view. The arrows move by day and week, Home and End to the
+ * week's ends, Page Up and Down by month (with Shift, by year); the title opens the year's months
+ * to jump far in a click. Over it, `header` says what a day picked on it sets.
  */
 export function MonthCalendar({
   label,
@@ -331,6 +353,8 @@ export function MonthCalendar({
   span = null,
   mark = null,
   min = null,
+  tag,
+  header,
   onPick,
 }: CalendarProps) {
   const [view, setView] = useState<Month>(() => monthOf(value || today));
@@ -381,6 +405,7 @@ export function MonthCalendar({
 
   return (
     <div ref={box} role="group" aria-label={label} className="cal">
+      {header}
       <Head
         view={view}
         months={months}
@@ -411,6 +436,7 @@ export function MonthCalendar({
             min={min}
             focus={focus}
             dir={dir}
+            tag={tag}
             onPick={onPick}
             onKey={onKey}
           />

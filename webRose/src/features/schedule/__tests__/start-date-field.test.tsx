@@ -214,6 +214,42 @@ describe('StartDateField', () => {
     expect(chips('Fechas sugeridas')).toEqual(['Hoy', 'lun 14 dic', 'lun 21 dic', 'lun 28 dic']);
   });
 
+  it('says over the month which end a day picked sets, and switches it there or by its page', () => {
+    render(<Stretchable initial="2027-01-04" />);
+    const ends = within(screen.getByRole('group', { name: 'Qué fecha eliges' }));
+    const start = ends.getByRole('button', { name: 'Inicio' });
+    const finish = ends.getByRole('button', { name: 'Fin' });
+    expect(start.getAttribute('aria-pressed')).toBe('true');
+    expect(finish.getAttribute('aria-pressed')).toBe('false');
+    // Under the pointer, a day says what picking it makes it.
+    const tag = (cell: HTMLElement) => cell.querySelector('.cal-day__tag')?.textContent;
+    expect(tag(day('lunes, 11 de enero de 2027'))).toBe('Inicio');
+
+    fireEvent.click(finish);
+
+    expect(finish.getAttribute('aria-pressed')).toBe('true');
+    expect(start.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('grid', { name: 'febrero de 2027' })).toBeDefined();
+    const fin = within(calendar('Fecha de fin'));
+    expect(tag(fin.getByRole('button', { name: 'miércoles, 17 de febrero de 2027' }))).toBe('Fin');
+    const endPage = screen.getByRole('button', { name: 'Fin: miércoles, 10 de febrero de 2027.' });
+    expect(endPage.getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Inicio: lunes, 4 de enero de 2027.' }));
+
+    expect(start.getAttribute('aria-pressed')).toBe('true');
+    expect(calendar()).toBeDefined();
+  });
+
+  it('names the start over the month when it picks the start alone', () => {
+    render(<Field initial="2027-02-01" />);
+    expect(screen.queryByRole('group', { name: 'Qué fecha eliges' })).toBeNull();
+    expect(within(calendar()).getByText('Fecha de inicio')).toBeDefined();
+    expect(day('martes, 2 de febrero de 2027').querySelector('.cal-day__tag')?.textContent).toBe(
+      'Inicio',
+    );
+  });
+
   it('without a start, brings it back from the end picked by the program’s days', () => {
     render(<Stretchable />);
     fireEvent.click(screen.getByRole('button', { name: 'Fin: sin elegir.' }));
