@@ -1,0 +1,45 @@
+# Producto Duspine
+
+Esta carpeta reúne qué vamos a construir y por qué. Sale del análisis del PRD original, del documento
+de investigación del equipo ("Etapa 01: Investigación y fundamentos", v1.0) y de las respuestas del
+encargado del proyecto. Estado: 2026-12-07.
+
+## Qué manda sobre qué
+
+1. [01-decisiones.md](./01-decisiones.md): decisiones aprobadas. Mandan sobre todo lo demás.
+2. El documento de investigación Etapa 01. Vive fuera del repo; aquí solo se resume lo que afecta al
+   producto y se cita por sección (por ejemplo, "Etapa 01 §4.2").
+3. [prd-original.md](./prd-original.md): el PRD original, sin cambios. Donde choca con las
+   decisiones, pierde.
+
+## Archivos
+
+| Archivo                                              | Léelo cuando quieras...                                                                          |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [01-decisiones.md](./01-decisiones.md)               | Saber qué está decidido, qué corrige al PRD y qué sigue abierto                                  |
+| [02-dominio.md](./02-dominio.md)                     | Usar los términos correctos y entender roles, cantidades, bitácora, trabajo sin señal y permisos |
+| [03-hoja-de-ruta.md](./03-hoja-de-ruta.md)           | Saber en qué orden se construye y qué entra en el MVP                                            |
+| [04-plataforma-fase-0.md](./04-plataforma-fase-0.md) | Construir la API y conectarla con web y móvil (propuesta pendiente de visto bueno)               |
+| [05-programa-de-obra.md](./05-programa-de-obra.md)   | Saber cómo se lee el Excel del programa y qué recibe el Gantt                                    |
+| [prd-original.md](./prd-original.md)                 | Leer el PRD tal como llegó                                                                       |
+
+## Quién hace qué
+
+| Área                                                | Responsable            |
+| --------------------------------------------------- | ---------------------- |
+| Producto y decisiones                               | Encargado del proyecto |
+| Web, móvil y diseño (diseño aprobado el 2026-12-01) | Equipo de front        |
+| API (`apiRose`) y su conexión con web y móvil       | Responsable de la API  |
+
+## Para el agente del responsable de la API
+
+1. Lee `AGENTS.md` en la raíz del repo; sus reglas aplican a todo lo que sigue.
+2. Lee este README y después 01, 02 y 04, en ese orden. El 03 da el contexto de las fases.
+3. Revisa los puntos de visto bueno P-01 a P-05 en
+   [04-plataforma-fase-0.md](./04-plataforma-fase-0.md#puntos-de-visto-bueno). Para cada uno,
+   apruébalo o propón un cambio con su razón. Nada de eso es definitivo hasta que el responsable de
+   la API lo confirme.
+4. Registra lo aprobado en [01-decisiones.md](./01-decisiones.md) antes de escribir código, para que
+   el front sepa qué esperar.
+5. Si una pregunta abierta (Q-xx) bloquea tu trabajo, llévala al encargado del proyecto. No la
+   resuelvas suponiendo.

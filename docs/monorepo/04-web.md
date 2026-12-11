@@ -34,8 +34,8 @@ pnpm exec turbo run build --filter=@rose/webRose
 | `src/shared/`         | reusable app code: `ui`, `lib`, `hooks`, `types`, `config`                                                        |
 | `src/__tests__/`      | app-level Vitest tests                                                                                            |
 | `public/`             | static assets                                                                                                     |
-| `next.config.ts`      | standalone output, cache components, Tailwind                                                                     |
-| `vitest.config.mts`   | jsdom, `@` alias, test include                                                                                    |
+| `next.config.ts`      | standalone output, cache components, Tailwind, 64 MB Server Action bodies                                         |
+| `vitest.config.mts`   | jsdom, `@` alias, test include, `vitest.setup.ts` cleanup                                                         |
 | `tsconfig.json`       | extends `../tsconfig.base.json`                                                                                   |
 
 Alias: `@/*` resolves to `webRose/src/*`.
@@ -53,6 +53,59 @@ Alias: `@/*` resolves to `webRose/src/*`.
 - Small features collapse layers. Never create empty folders or a `package.json` inside `src`.
 
 Full standard: [09-modularization.md](./09-modularization.md). Run `pnpm modularity`.
+
+## Data flow
+
+Every feature reads its data through its own `api/` module. Most of those functions resolve typed
+demo fixtures; the Programa, the obras and Evidencia's incidencias read a local SQLite database
+(below). When apiRose exposes an endpoint, only the `api/` function changes.
+
+```text
+src/app/<route>/page.tsx      async Server Component: await feature api, pass data as props
+  -> @/features/<f>           public index exports getX() and <XPage />
+       api/<f>-api.ts         getX(): Promise<Model>  (port; today fromFixture(fixture))
+       api/fixtures.ts        typed demo data, only imported by api/
+       model/                 types, tones, labels and business rules
+       components/            pure UI: data arrives by props, no fetching
+```
+
+- **Components never import fixtures or call `api/`.** Routes in `src/app` await the feature's public
+  `get*()` functions and pass the result down. Client components receive serializable props.
+- **Cross-feature screens compose in `src/app`.** The overview takes other features' UI as
+  `ReactNode` slots (`criticalPath`, `alerts`, `insight`, `portfolio`). The root layout fills
+  `AppShell`'s `projectSwitcher` and `notifications` slots and its `navBadges` (the open-alert
+  count on `/alertas`). No feature imports another.
+- **`shared/lib/mock-api.ts`** (`fromFixture`) resolves a fixture asynchronously as an independent
+  copy, like a network response. Add the shared HTTP client in `shared/lib` with the first real
+  endpoint, not before.
+- **Streaming and errors.** `src/app/loading.tsx` is the route skeleton and `src/app/error.tsx` the
+  route error boundary (`retry()`, Next 16). Layout data that may be slow is wrapped in `<Suspense>`
+  so the shell renders immediately; this matters once `cacheComponents` meets real I/O.
+- **Local SQLite (temporary, DEC-018).** `shared/lib/database.ts` opens
+  `webRose/.data/duspine.sqlite` (gitignored; `pnpm guard` blocks it) with Node's built-in
+  `node:sqlite`, so no package is involved. `DUSPINE_DB_PATH` overrides the file (`:memory:`
+  included); a read-only app directory, as in the image, falls back to the system temp folder. Each
+  feature creates its own tables from its `api/` (the Programa: `schedule_program*`; the obras:
+  `projects`; Evidencia: `evidence_issues`, `evidence_events`, `evidence_photos` and
+  `evidence_marks`, a note's brush strokes on one of the incidencia's photos (DEC-035), where
+  triggers refuse any update or delete, DEC-032). Reads call `await io()` from `next/cache` before the
+  synchronous query, so they stay out of the prerendered shell, and the route wraps them in
+  `<Suspense>`. Delete the file to start over.
+- **Uploads.** The Programa's Excel goes through a Server Action (`submitProgramFile`) that first
+  returns a preview and saves only on confirmation. Evidencia's `reportIssue` and `changeIssue`
+  receive the photos (up to six of 10 MB, each with a 360 px JPEG copy made in the browser) with the
+  record's id, device, time and location; `next.config.ts` raises Server Action bodies to 64 MB for
+  them. The Route Handler `/evidencia/foto/[id]` serves a stored photo (`?mini=1`, its copy) with
+  `nosniff` and a `sandbox` Content Security Policy; only raster images are accepted.
+- **Obras (DEC-030).** The obras are real, in the local database: `getProjects()` lists them and
+  `getActiveProject()` from `@/features/projects` returns the one chosen in the top bar's switcher
+  (an httpOnly cookie, `duspine-obra`, set by the `chooseProject` Server Action) or the first, and
+  `null` while there is none. Routes stay flat (`/campo`, `/programa`, …): the Programa reads its
+  programs under that obra's id and asks for an obra first when there is none; Campo takes its name
+  and shows it empty (field reports are not stored yet, DEC-021); Evidencia lists that obra's
+  incidencias (DEC-031). Both also ask for an obra first. Their demo data lives only in their tests
+  (`__tests__/*-fixture.ts`). `saveProject` creates or renames one; its id never changes.
+  `/resumen`'s portfolio is still demo data (`getDemoPortfolio()`).
 
 ## Commands
 
@@ -86,10 +139,13 @@ the image with `load: true` and smoke-tests `GET /` on host port 13000 before th
 ## Testing
 
 Vitest + jsdom + Testing Library. `vitest.config.mts` sets `environment: 'jsdom'`, maps the `@` alias
-to `src`, and includes `src/**/*.test.{ts,tsx}`.
+to `src`, includes `src/**/*.test.{ts,tsx}`, and loads `vitest.setup.ts`, which unmounts rendered trees
+after each test (Testing Library only auto-cleans with Vitest globals).
 
-`src/__tests__/home.test.tsx` is the starter test. It mocks `next/image` with a plain `<img>` because
-there is no Next image optimizer under jsdom; keep that stub in tests that render images.
+- Feature tests live in `src/features/<feature>/__tests__/` and import the public index plus `model/`
+  rules. Feed components with the feature's own `get*()` so tests follow the fixtures.
+- `src/__tests__/home.test.tsx` renders the composed overview route with `render(await HomePage())`
+  and the shell with stub slots. It mocks `next/navigation` and `next/link` for jsdom.
 
 | Task     | Command                                  |
 | -------- | ---------------------------------------- |

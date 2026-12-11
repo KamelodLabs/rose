@@ -1,0 +1,41 @@
+import type { Metadata } from 'next';
+import { changeIssue, EvidenceBoard, getIssues, reportIssue } from '@/features/evidence';
+import { FirstProject, getActiveProject, saveProject } from '@/features/projects';
+import { getActivityOptions, todayIso } from '@/features/schedule';
+
+export const metadata: Metadata = {
+  title: 'Evidencia',
+};
+
+/**
+ * The incidencias of the obra in view (DEC-031), read at request time with the activities of its
+ * programs in force, for a report to point at; with no obra, the form to create one.
+ */
+export default async function EvidenciaPage() {
+  const project = await getActiveProject();
+  if (!project) {
+    return (
+      <>
+        <h1 className="sr-only">Evidencia</h1>
+        <FirstProject save={saveProject} />
+      </>
+    );
+  }
+  const today = todayIso();
+  const [issues, activities] = await Promise.all([
+    getIssues(project.id),
+    getActivityOptions(project.id, today),
+  ]);
+  // Keyed by obra: a report open in one obra never carries over to another.
+  return (
+    <EvidenceBoard
+      key={project.id}
+      projectName={project.name}
+      issues={issues}
+      activities={activities}
+      today={today}
+      report={reportIssue.bind(null, project.id)}
+      change={changeIssue.bind(null, project.id)}
+    />
+  );
+}

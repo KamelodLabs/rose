@@ -3,9 +3,9 @@
  */
 
 export const user = {
-  firstName: 'Mariana',
-  fullName: 'Mariana Quiroz',
-  initials: 'MQ',
+  firstName: 'Uzi',
+  fullName: 'Uziel Pech',
+  initials: 'UP',
   role: 'Gerencia de obra',
 };
 
