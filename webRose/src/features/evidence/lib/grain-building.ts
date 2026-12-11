@@ -8,7 +8,6 @@ import {
   inkLine,
   inkMark,
   inkOf,
-  inkSet,
   inkSolid,
   lerp,
   phaseOf,
@@ -22,8 +21,8 @@ import {
  * grain whose frame shows on its facade, glazed bays with their mullions, transoms and sills,
  * stacks of balconies with their railings, rooms lit in Polar and a few blinds down; a glazed shop
  * floor under a canopy at its door; a glazed core whose lift rides from floor to floor; a low wing
- * with ribbon windows and a terrace on its roof; and on the roof a plant room, two water tanks and
- * a mast whose light blinks. Trees and street lamps stand on the pavement. A report points at its
+ * with ribbon windows and a railed terrace on its roof; and on the roof a plant room, two water
+ * tanks and a mast whose light blinks. Street lamps stand on the pavement. A report points at its
  * floors (counted from the ground floor, 1) and its axes (lettered from A at its left).
  */
 
@@ -49,7 +48,6 @@ export type BuildingLayout = {
   plant: Box;
   core: Box;
   wing: Box | null;
-  trees: Point[];
   lamps: number[];
   /** The glass of each bay above the shop floor, for the rooms that light and the glint. */
   windows: Box[];
@@ -124,9 +122,6 @@ export function buildingLayout(columns: number, rows: number): BuildingLayout {
     },
     core,
     wing,
-    trees: besides(left, end, columns, [Math.round(bay * 1.35), Math.round(bay * 0.8)]).map(
-      (x) => ({ x, y: ground }),
-    ),
     lamps: besides(left, end, columns, [Math.round(bay * 2.4), Math.round(bay * 1.8)]),
     windows: windowsOf(axes, levels, floor),
   };
@@ -151,7 +146,6 @@ const PLANT: Paint = { cover: 0.66, hue: 'glacial' };
 const LOUVER: Paint = { cover: 0.32, hue: 'glacial' };
 const TANK: Paint = { cover: 0.6, hue: 'polar' };
 const MAST: Paint = { cover: 0.58, hue: 'polar' };
-const TRUNK: Paint = { cover: 0.5, hue: 'polar' };
 const POLE: Paint = { cover: 0.44, hue: 'polar' };
 const LAMP: Paint = { cover: 0.9, hue: 'polar' };
 
@@ -295,24 +289,9 @@ function drawCore(ink: Ink, layout: BuildingLayout): void {
   for (const y of levels.slice(1)) inkLine(ink, [core.x, y, core.x + core.w, y], MULLION);
 }
 
-/** A crown of leaves round `center`, over what is behind it, lit from the upper left. */
-function drawCrown(ink: Ink, center: Point, radius: number): void {
-  for (let dy = -radius; dy <= radius; dy += 1) {
-    for (let dx = -radius - 1; dx <= radius + 1; dx += 1) {
-      const [x, y] = [center.x + dx, center.y + dy];
-      if (Math.hypot(dx * 0.85, dy) > radius - hash(x * 3, y * 7) * 1.6) continue;
-      const lit = dx + dy < -radius * 0.4 && hash(x + 9, y * 5) > 0.62;
-      inkSet(ink, x, y, {
-        cover: 0.3 + 0.26 * hash(x * 5 + 1, y * 3 + 2),
-        hue: lit ? 'polar' : 'glacial',
-      });
-    }
-  }
-}
-
-/** The low wing: three floors of ribbon windows and a terrace with two planted trees. */
+/** The low wing: three floors of ribbon windows and a terrace on its roof behind a railing. */
 function drawWing(ink: Ink, layout: BuildingLayout): void {
-  const { wing, levels, ground, floor } = layout;
+  const { wing, levels, ground } = layout;
   if (!wing) return;
   const end = wing.x + wing.w;
   inkBeam(ink, [end - 1, ground, end - 1, wing.y], FRAME);
@@ -332,21 +311,6 @@ function drawWing(ink: Ink, layout: BuildingLayout): void {
   }
   inkLine(ink, [wing.x, wing.y - 5, end, wing.y - 5], RAIL);
   for (let x = wing.x + 1; x < end; x += 3) inkLine(ink, [x, wing.y - 4, x, wing.y - 2], BALUSTER);
-  for (const x of [wing.x + Math.round(wing.w * 0.3), wing.x + Math.round(wing.w * 0.72)]) {
-    inkBox(ink, [x - 3, wing.y - 5, 6, 3], PLANT);
-    drawCrown(
-      ink,
-      { x, y: wing.y - 6 - Math.round(floor * 0.3) },
-      Math.max(3, Math.round(floor * 0.28)),
-    );
-  }
-}
-
-function drawTree(ink: Ink, base: Point, floor: number): void {
-  const radius = Math.round(floor * 0.78);
-  const crown = { x: base.x, y: base.y - Math.round(floor * 1.6) };
-  inkBeam(ink, [base.x, base.y, base.x, crown.y + radius - 2], TRUNK);
-  drawCrown(ink, crown, radius);
 }
 
 function drawLamp(ink: Ink, x: number, { ground, floor }: BuildingLayout): void {
@@ -366,7 +330,6 @@ export function drawBuilding(layout: BuildingLayout): Ink {
   drawFloors(ink, layout);
   drawFrame(ink, layout);
   drawRoof(ink, layout);
-  for (const tree of layout.trees) drawTree(ink, tree, layout.floor);
   for (const x of layout.lamps) drawLamp(ink, x, layout);
   return ink;
 }

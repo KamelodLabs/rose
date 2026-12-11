@@ -1,6 +1,7 @@
 import { clamp, hash, lerp, phaseOf, smooth, type Hue } from '@/shared/lib/grain-ink';
 import { ISSUE_KINDS, type IssueKind, type IssuePriority } from '../model/issue';
 import { FLOORS, type Box, type BuildingLayout, type Point } from './grain-building';
+import type { DepthView } from './grain-depth';
 import type { LabelView, MarkView, PinView, PrintView, RingView } from './grain-mark';
 import { pointsAtPart, readPlace, wholeZone, zoneOf, type Target } from './grain-place';
 import { axisLetter } from './grain-type';
@@ -11,8 +12,10 @@ import { axisLetter } from './grain-type';
  * bay (the obra's own while it names none) and the rest of the obra steps back; the pin stands over
  * it with the kind's mark; a high priority pulses in Glacial and a critical one turns it all Racing
  * and pulses faster; each photo flashes, closes a shot's corners and flies down to the report;
- * sending makes grain rise from the pin; saved, the pin lands, a ring goes out, a check is drawn
- * and a scan climbs the obra. While nothing is said, a run of grain goes round the obra, looking.
+ * sending makes grain rise from the pin and draws the obra's depth (grain-depth.ts), a plane
+ * sweeping through it while the report is on its way; saved, the depth fades, the pin lands, a
+ * ring goes out, a check is drawn and a scan climbs the obra. While nothing is said, a run of grain
+ * goes round the obra, looking.
  * The empty page plays the same marks from a script (`StoryDirector`): a report from start to
  * end every nine seconds.
  */
@@ -39,6 +42,17 @@ export const BLANK_DRAFT: ReportDraft = {
 
 /** How long a saved report's seal plays before the report closes, in milliseconds. */
 export const SEAL_MS = 1400;
+/**
+ * How long the obra's depth takes to draw while a report is sent, in milliseconds: a report saved
+ * sooner holds its seal until it is drawn.
+ */
+export const DEPTH_MS = 800;
+
+const DEPTH_BUILD = DEPTH_MS / 1000;
+const SWEEP_EVERY = 1.2;
+/** Once the report is saved or sent back, how long its depth stays, then fades. */
+const DEPTH_STAYS = 0.3;
+const DEPTH_FADES = 0.5;
 
 const EASE = 9;
 const COMET_SPEED = 150;
@@ -160,6 +174,9 @@ export class ReportMarks {
   private target: Target | null = null;
   private phase: ScenePhase = 'writing';
   private phaseSince = 0;
+  /** When the report was sent, and when its sending ended, saved or sent back. */
+  private sendingSince: number | null = null;
+  private sentAt: number | null = null;
   private shots: Shot[] = [];
   private zone: Box | null = null;
   private alpha = 0;
@@ -183,6 +200,8 @@ export class ReportMarks {
 
   setPhase(phase: ScenePhase, time: number): void {
     if (phase === this.phase) return;
+    if (phase === 'sending') [this.sendingSince, this.sentAt] = [time, null];
+    else if (this.phase === 'sending') this.sentAt = time;
     this.phase = phase;
     this.phaseSince = time;
   }
@@ -264,6 +283,21 @@ export class ReportMarks {
     };
   }
 
+  /** The obra's depth: drawn while the report is sent and swept once drawn, then faded. */
+  private depth(time: number): DepthView | null {
+    if (this.sendingSince === null) return null;
+    const age = (this.sentAt ?? time) - this.sendingSince;
+    const since = this.sentAt === null ? 0 : time - this.sentAt;
+    const alpha = 1 - smooth((since - DEPTH_STAYS) / DEPTH_FADES);
+    if (alpha <= 0.01) return null;
+    const sweeping = this.sentAt === null && age > DEPTH_BUILD;
+    return {
+      build: age / DEPTH_BUILD,
+      sweep: sweeping ? phaseOf(age - DEPTH_BUILD, SWEEP_EVERY) : null,
+      alpha,
+    };
+  }
+
   view(time: number): MarkView {
     const sealAge = this.phase === 'sealed' ? time - this.phaseSince : null;
     const pointing = this.pointing(time, sealAge);
@@ -277,6 +311,7 @@ export class ReportMarks {
       flash: shots.flash,
       corners: shots.corners,
       stream: this.phase === 'sending' ? time - this.phaseSince : null,
+      depth: this.depth(time),
       check: seal.check,
       scan: seal.scan,
       labels: this.labels(),

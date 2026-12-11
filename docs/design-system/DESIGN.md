@@ -44,7 +44,8 @@ The work is pictured in three places only, all drawn in grain (4.7): the site on
 horizon, the project's tower in frame and its cranes as they would stand on the day; the tower
 cranes that build a program in the Programa's upload, setting its bars like beams, with an excavator
 and a concrete mixer truck at work on the ground under them; and Evidencia's finished obra, where a
-report traces the silhouette of what it points at, pins it and seals it once saved.
+report traces the silhouette of what it points at, pins it, draws the obra's depth while it is sent
+and seals it once saved.
 
 ## 3. Affinity and visual identity
 
@@ -347,9 +348,11 @@ options coming in one after another (18ms apart), a lens sliding under the one i
 check drawing itself by the one picked. A closing's photos drop into its roll (520ms, a slight
 overshoot). The record's stamp looks for the place with a Glacial ring breathing round its grain (a
 loop only while the browser looks) and, found, fills it and sends out a ring (900ms). The report's
-requirements fill their rings as they are met and Reportar arms with a run of grain; saved, the bar
-says which incidencia was reported as its check draws itself, the scene seals it (1.4s), and the
-report closes onto the new incidencia's row, which lands lit in Glacial with a run of grain (900ms)
+requirements fill their rings as they are met and Reportar arms with a run of grain; while it is
+sent the scene draws the obra's depth (800ms, held that long even when the server answers sooner),
+then a plane sweeps through it until the answer comes; saved, the bar says which incidencia was
+reported as its check draws itself, the scene seals it (1.4s), and the report closes onto the new
+incidencia's row, which lands lit in Glacial with a run of grain (900ms)
 and scrolls into view. A
 state that changes slides into place like any value (`.odometer`), the history's newest mark pops
 in, and an incidencia opens its detail with a rise as its chevron turns.
@@ -459,13 +462,14 @@ from assistive tech and from the pointer.
 
 Evidencia's obra (`features/evidence/components/evidence-scene.tsx`, drawn by
 `lib/grain-evidence.ts` with `lib/grain-building.ts`, `lib/grain-place.ts`, `lib/grain-report.ts`,
-`lib/grain-mark.ts` and `lib/grain-type.ts`, on the ink of `shared/lib/grain-ink.ts`) heads the page
+`lib/grain-mark.ts`, `lib/grain-depth.ts` and `lib/grain-type.ts`, on the ink of
+`shared/lib/grain-ink.ts`) heads the page
 while it has no incidencias and stands beside the report's head while one is written. The obra is
 finished: an eight-floor tower whose glass sits in Glacial between its columns and slabs, a few
 rooms lit in Polar behind their blinds and balconies up its face, a taller shop floor with its
 lobby and canopy, a plant room, water tanks and a mast whose light blinks on the roof, a glazed core
-whose lift rides from floor to floor, a low wing with a planted terrace where the scene is wide, and
-trees and street lamps along the pavement; now and then a glint crosses its glass. Its floors count
+whose lift rides from floor to floor, a low wing with a railed terrace where the scene is wide, and
+street lamps along the pavement, with no trees; now and then a glint crosses its glass. Its floors count
 from the ground floor, 1, and its axes are lettered from A at its left, as the site says them.
 Writing a report, the obra follows what it says. `Dónde` traces the silhouette of what it names (a
 floor's band for "Nivel 3", an axis's column for "eje C", the bay where both meet, the roof for
@@ -474,13 +478,19 @@ line a step outside them, while the rest of the obra steps back; while `Dónde` 
 floors' numbers and the axes' letters show at its side and under it. A pin stands over it with the
 kind's mark; a high priority pulses in Glacial, and a critical one turns the silhouette and the pin
 Racing and pulses faster. Each photo added flashes over it, closes a shot's corners on it and sends
-its print flying down to the report; sending makes grain rise from the pin; saved, the pin lands, a
-ring goes out, a check draws itself over what was reported and a scan climbs the obra before the
-report closes. While nothing is said, a run of grain goes round the obra, looking. On the empty page
+its print flying down to the report. Sending makes grain rise from the pin and gives the obra its
+depth in an architect's traces, seen from above its left (two pixels back to the left for each one
+up, inside the scene): its edges run back from the corners, the back edges close its side and its
+roof, the slabs cross the side and the axes the roof, and the side shades in a faint stipple, all
+in Glacial within 800ms; the core runs back as far as the sky lets it, and the wing's terrace until
+the core hides it. Built, a Polar plane sweeps through it from the facade to the back while the
+report is on its way. Saved, the depth fades, the pin lands, a ring goes out, a check draws itself
+over what was reported and a scan climbs the obra before the report closes; sent back, the depth
+fades. While nothing is said, a run of grain goes round the obra, looking. On the empty page
 the scene plays the same marks from a script: a report from start to end every nine seconds. Its
 grain is the orb's (8 x 8 Bayer, a dot per CSS pixel); it paints at 30 frames a second, fades in
 with its first frame, pauses off screen and holds a still frame under reduced motion (the report as
-it stands, or on the empty page the story's report sealed). It is decoration: hidden from assistive
+it stands, its depth whole while it is sent, or on the empty page the story's report sealed). It is decoration: hidden from assistive
 tech and from the pointer.
 
 The composer's grain (`features/assistant/components/composer-grain.tsx`, drawn by

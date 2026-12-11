@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { inkAt } from '@/shared/lib/grain-ink';
+import { inkAt, inkOf } from '@/shared/lib/grain-ink';
 import { buildingLayout, drawBuilding, FLOORS, liftAt } from '../lib/grain-building';
+import { depthOf, drawDepth } from '../lib/grain-depth';
 import { readPlace, wholeZone, zoneOf } from '../lib/grain-place';
 import {
   BLANK_DRAFT,
@@ -59,6 +60,17 @@ describe('buildingLayout', () => {
     const column = (layout.axes[0] ?? 0) - 1;
     expect(inkAt(ink, column, (layout.levels[3] ?? 0) - 5)?.cover ?? 0).toBeGreaterThan(0.5);
     expect(inkAt(ink, 2, 2)).toBeNull();
+  });
+
+  it('leaves the pavement to the street lamps: no trees beside the obra', () => {
+    const ink = drawBuilding(layout);
+    const lamp = layout.lamps[0] ?? 0;
+    expect(lamp).toBeLessThan(layout.left);
+    for (let x = lamp + 8; x < layout.left - 10; x += 1) {
+      for (let y = layout.ground - layout.floor * 2; y < layout.ground - 1; y += 1) {
+        expect(inkAt(ink, x, y)).toBeNull();
+      }
+    }
   });
 
   it('rides the lift between the ground and the roof', () => {
@@ -163,6 +175,67 @@ describe('the marks of a report', () => {
     const sealed = marks.view(6.3);
     expect(sealed.check).toBe(1);
     expect(sealed.pin?.lift).toBe(0);
+  });
+});
+
+describe("the obra's depth", () => {
+  it('runs back inside the scene, from a phone to a wide report', () => {
+    for (const [wide, tall] of [
+      [WIDE, TALL],
+      [390, 208],
+      [1100, 208],
+      [560, 300],
+    ] as const) {
+      const scene = buildingLayout(wide, tall);
+      const rise = depthOf(scene);
+      expect(rise).toBeGreaterThanOrEqual(8);
+      expect(scene.left - 2 * rise).toBeGreaterThanOrEqual(0);
+      expect((scene.levels[FLOORS] ?? 0) - rise).toBeGreaterThan(0);
+    }
+  });
+
+  it('draws its edges back from the corners as it builds, and sweeps a plane through it', () => {
+    const rise = depthOf(layout);
+    const roof = layout.levels[FLOORS] ?? 0;
+    const half = Math.floor(rise / 2) * 2;
+    // Two to the left for each one up, from the tower's top left corner.
+    const onEdge = { x: layout.left - half, y: roof - half / 2 };
+    const nothing = inkOf(WIDE, TALL);
+    drawDepth(nothing, layout, { build: 0, sweep: null, alpha: 1 });
+    expect(nothing.cover.some((cover) => cover > 0)).toBe(false);
+    const built = inkOf(WIDE, TALL);
+    drawDepth(built, layout, { build: 1, sweep: null, alpha: 1 });
+    expect(inkAt(built, onEdge.x, onEdge.y)).toMatchObject({ hue: 'glacial' });
+    expect(inkAt(built, onEdge.x, onEdge.y)?.cover ?? 0).toBeGreaterThan(0.7);
+    const back = { x: layout.left - 2 * rise, y: (roof + layout.ground) / 2 - rise };
+    expect(inkAt(built, back.x, back.y)?.cover ?? 0).toBeGreaterThan(0.5);
+    const swept = inkOf(WIDE, TALL);
+    drawDepth(swept, layout, { build: 1, sweep: 0.5, alpha: 1 });
+    const plane = { x: layout.left - half, y: (roof + layout.ground) / 2 - half / 2 };
+    expect(inkAt(swept, plane.x, plane.y)).toMatchObject({ hue: 'polar' });
+  });
+
+  it('builds while the report is sent, sweeps once built, and fades once saved', () => {
+    const marks = settled({ place: 'Nivel 3', kind: 'delay' });
+    expect(marks.view(3).depth).toBeNull();
+    marks.setPhase('sending', 4);
+    expect(marks.view(4.4).depth).toMatchObject({ sweep: null, alpha: 1 });
+    expect(marks.view(4.4).depth?.build).toBeCloseTo(0.5);
+    expect(marks.view(5.4).depth?.sweep).toBeGreaterThan(0);
+    marks.setPhase('sealed', 5.5);
+    expect(marks.view(5.6).depth).toMatchObject({ sweep: null, alpha: 1 });
+    expect(marks.view(5.6).depth?.build).toBeCloseTo(1.5 / 0.8);
+    expect(marks.view(5.95).depth?.alpha).toBeLessThan(1);
+    expect(marks.view(6.4).depth).toBeNull();
+  });
+
+  it('fades too when the report comes back unsaved', () => {
+    const marks = settled({ place: 'Nivel 3', kind: 'delay' });
+    marks.setPhase('sending', 4);
+    marks.setPhase('writing', 4.2);
+    expect(marks.view(4.3).depth).toMatchObject({ sweep: null, alpha: 1 });
+    expect(marks.view(4.3).depth?.build).toBeCloseTo(0.25);
+    expect(marks.view(5.2).depth).toBeNull();
   });
 });
 

@@ -14,7 +14,7 @@ import type { Requirement } from '@/shared/ui/requirements';
 import { modifierKey } from '../hooks/use-page-shortcuts';
 import type { PhotoPicks } from '../hooks/use-photo-picks';
 import { useRecordForm, type Saved } from '../hooks/use-record-form';
-import { SEAL_MS, type ReportDraft, type ScenePhase } from '../lib/grain-report';
+import { DEPTH_MS, SEAL_MS, type ReportDraft, type ScenePhase } from '../lib/grain-report';
 import { dueChoices, formatDay } from '../model/format';
 import {
   ASSIGNEE_MAX,
@@ -200,28 +200,41 @@ function ReportDetails({ values, set, activities, recentAssignees, today }: Repo
   );
 }
 
-function phaseOf(pending: boolean, sealed: boolean): ScenePhase {
+function phaseOf(sending: boolean, sealed: boolean): ScenePhase {
   if (sealed) return 'sealed';
-  return pending ? 'sending' : 'writing';
+  return sending ? 'sending' : 'writing';
 }
 
+/** A saved report the form still holds: until its obra's depth is drawn, then while it seals. */
+type Held = { saved: Saved; sealed: boolean; wait: number };
+
 /**
- * Holds a saved report while the scene seals it, then lets it go to `onSaved`; at once under
- * reduced motion, which has no seal to watch.
+ * Holds a saved report while the scene finishes drawing the obra's depth and seals it, then lets
+ * it go to `onSaved`; at once under reduced motion, which has neither to watch. `send` marks when
+ * the report left, which the depth counts from.
  */
 function useSeal(onSaved: (saved: Saved) => void) {
-  const [sealed, setSealed] = useState<Saved | null>(null);
+  const sentAt = useRef(0);
+  const [held, setHeld] = useState<Held | null>(null);
   const release = useEffectEvent((saved: Saved) => onSaved(saved));
   useEffect(() => {
-    if (!sealed) return;
-    const timer = window.setTimeout(() => release(sealed), SEAL_MS);
+    if (!held) return;
+    const timer = held.sealed
+      ? window.setTimeout(() => release(held.saved), SEAL_MS)
+      : window.setTimeout(() => setHeld({ ...held, sealed: true }), held.wait);
     return () => window.clearTimeout(timer);
-  }, [sealed]);
+  }, [held]);
+  const send = () => {
+    sentAt.current = performance.now();
+  };
   const seal = (saved: Saved) => {
     if (stillMotion()) onSaved(saved);
-    else setSealed(saved);
+    else {
+      const wait = Math.max(0, sentAt.current + DEPTH_MS - performance.now());
+      setHeld({ saved, sealed: false, wait });
+    }
   };
-  return { sealed, seal };
+  return { saved: held?.saved ?? null, sealed: held?.sealed ?? false, send, seal };
 }
 
 type IssueReportProps = {
@@ -249,8 +262,8 @@ type IssueReportProps = {
  * kind. Under them, its photos large on the left, and on the right its priority and, if it helps,
  * the program activity it touches, who attends it and by when; on one column they stack. The bar
  * under it says what reporting still needs and stamps where the device is, which device and the
- * hour; the button arms once nothing is missing, ⌘↵ sends it from any field, and saved, the scene
- * seals it before it closes.
+ * hour; the button arms once nothing is missing, ⌘↵ sends it from any field. While it is sent the
+ * scene draws the obra's depth, and saved, it seals it before the report closes.
  */
 export function IssueReport({
   code,
@@ -269,8 +282,9 @@ export function IssueReport({
   const [values, setValues] = useState(EMPTY);
   const [aiming, setAiming] = useState(false);
   const set: SetValues = (change) => setValues((now) => ({ ...now, ...change }));
-  const { sealed, seal } = useSeal(onSaved);
+  const { saved, sealed, send, seal } = useSeal(onSaved);
   const form = useRecordForm({ action: report, idName: 'id', photos: photos.picks, onSaved: seal });
+  const sending = form.pending || (saved !== null && !sealed);
   const requirements = requirementsOf(values, photos.picks.length);
   const ready = requirements.every((item) => item.done);
   const key = modifierKey();
@@ -282,11 +296,12 @@ export function IssueReport({
   const sendOnShortcut = (event: KeyboardEvent<HTMLFormElement>) => {
     if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
     event.preventDefault();
-    if (ready && !form.pending && !sealed) event.currentTarget.requestSubmit();
+    if (ready && !sending && !sealed) event.currentTarget.requestSubmit();
   };
   return (
     <form
       action={form.submit}
+      onSubmit={send}
       onKeyDown={sendOnShortcut}
       aria-labelledby={headingId}
       className="evidence-report"
@@ -294,20 +309,20 @@ export function IssueReport({
       <EvidenceScene
         mode="capture"
         draft={draft}
-        phase={phaseOf(form.pending, sealed !== null)}
+        phase={phaseOf(sending, sealed)}
         shot={shot}
         className="evidence-report__scene"
       />
       <ReportHead
         headingId={headingId}
-        code={sealed ? issueCode(sealed.number) : code}
+        code={saved ? issueCode(saved.number) : code}
         values={values}
         set={set}
         recentPlaces={recent.places}
         onAim={setAiming}
-        sealed={sealed !== null}
+        sealed={sealed}
       />
-      <div className="report-body" inert={sealed !== null}>
+      <div className="report-body" inert={sealed}>
         <PhotoStage
           picks={photos.picks}
           max={PHOTOS_MAX}
@@ -332,8 +347,8 @@ export function IssueReport({
         label="Para reportar"
         requirements={requirements}
         action={{ label: 'Reportar', icon: 'viewfinder', shortcut: `${key} ↵` }}
-        pending={form.pending}
-        done={sealed ? `${issueCode(sealed.number)} reportada` : null}
+        pending={sending}
+        done={saved && sealed ? `${issueCode(saved.number)} reportada` : null}
         onCancel={onCancel}
       />
     </form>

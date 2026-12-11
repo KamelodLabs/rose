@@ -68,6 +68,11 @@ function grainAt({ building, over, look }: Layers, x: number, y: number): Hue | 
   return cover * (1 - 0.5 * look.focus) > threshold ? hueAt(building, at) : null;
 }
 
+/** Held still, the obra's depth shows whole while the report is sent, and nothing sweeps it. */
+function stillDepth(view: MarkView): MarkView {
+  return view.depth ? { ...view, depth: { build: 1, sweep: null, alpha: view.depth.alpha } } : view;
+}
+
 function paintScene(target: Target, layers: Layers, palette: GrainPalette): void {
   target.pixels.fill(0);
   const { columns, rows } = layers.building;
@@ -237,7 +242,7 @@ class EvidenceStage implements SceneHandle {
     if (this.moving()) return marks.view(time);
     if (this.mode === 'capture') {
       marks.step(Infinity);
-      return marks.view(time);
+      return stillDepth(marks.view(time));
     }
     const still = new ReportMarks(layout);
     new StoryDirector(this.seed).play(still, layout, STORY_SEALED);

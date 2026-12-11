@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EvidenceBoard } from '../components/evidence-board';
-import { SEAL_MS } from '../lib/grain-report';
+import { DEPTH_MS, SEAL_MS } from '../lib/grain-report';
 import type { ActivityChoice, Issue, IssueFormState, ReportAction } from '../model/issue';
 import { sampleEvent, sampleIssue, samplePhoto } from './issue-fixture';
 
@@ -174,7 +174,7 @@ describe('reporting an incidencia', () => {
     expect(screen.queryByRole('form', { name: /Nueva incidencia/ })).toBeNull();
   });
 
-  it('seals the saved report with its code before it closes', async () => {
+  it("draws the obra's depth while it sends, then seals the report with its code and closes", async () => {
     vi.stubGlobal(
       'matchMedia',
       vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
@@ -188,9 +188,18 @@ describe('reporting an incidencia', () => {
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: /Reportar$/ }));
       });
+      // Saved at once, it still shows sending until the scene has drawn the obra's depth.
+      expect(screen.getByRole('form', { name: 'Nueva incidencia INC-004' })).toBeTruthy();
+      expect(screen.queryByText('INC-004 reportada')).toBeNull();
+      expect(
+        (screen.getByRole('button', { name: /Guardando/ }) as HTMLButtonElement).disabled,
+      ).toBe(true);
+      act(() => {
+        vi.advanceTimersByTime(DEPTH_MS);
+      });
       expect(screen.getByText('INC-004 reportada').closest('[role="status"]')).not.toBeNull();
       expect(screen.getByRole('form', { name: 'Nueva incidencia INC-004' })).toBeTruthy();
-      expect(screen.queryByRole('button', { name: /Reportar$/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Reportar$|Guardando/ })).toBeNull();
       act(() => {
         vi.advanceTimersByTime(SEAL_MS);
       });

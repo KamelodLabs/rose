@@ -16,15 +16,17 @@ import {
 } from '@/shared/lib/grain-ink';
 import type { IssueKind } from '../model/issue';
 import { FLOORS, type Box, type BuildingLayout, type Point } from './grain-building';
+import { drawDepth, type DepthView } from './grain-depth';
 import { axisLetter, drawText, textWidth } from './grain-type';
 
 /**
  * What a report draws over the obra in Evidencia's scene (grain-report.ts says what and when): the
  * silhouette of what it points at, traced round in dashes that march; the pin standing over it with
  * the kind's mark; the rings of its priority; the flash and corners of each photo, and its print
- * flying down to the report; the grain that rises while it is sent; and, saved, the pin landing,
- * a ring, a check and a scan up the obra. The floors are numbered at the tower's side and the axes
- * lettered under it, lit when the report names them.
+ * flying down to the report; the grain that rises while it is sent and the obra's depth
+ * (grain-depth.ts); and, saved, the pin landing, a ring, a check and a scan up the obra. The
+ * floors are numbered at the tower's side and the axes lettered under it, lit when the report
+ * names them.
  */
 
 export type PinView = { at: Point; lift: number; kind: IssueKind | null; alpha: number };
@@ -49,6 +51,8 @@ export type MarkView = {
   corners: { open: number; alpha: number } | null;
   /** Seconds into sending, while the report is sent. */
   stream: number | null;
+  /** The obra's depth, drawn while the report is sent. */
+  depth: DepthView | null;
   /** 0 to 1, the check drawn over the zone once it is saved, and the scan up the obra after it. */
   check: number;
   scan: { zone: Box; p: number } | null;
@@ -331,6 +335,7 @@ export function drawMarks(
   building: Ink,
   { layout, view, time }: { layout: BuildingLayout; view: MarkView; time: number },
 ): void {
+  if (view.depth) drawDepth(ink, layout, view.depth);
   drawPointing(ink, layout, view);
   drawHappening(ink, building, view, time);
 }
