@@ -1,6 +1,15 @@
 import { clamp, hash, lerp, phaseOf, smooth, type Hue } from '@/shared/lib/grain-ink';
 import { ISSUE_KINDS, type IssueKind, type IssuePriority } from '../model/issue';
 import { FLOORS, type Box, type BuildingLayout, type Point } from './grain-building';
+import {
+  aimSeconds,
+  goingOut,
+  shooting,
+  touring,
+  wholeView,
+  type Aim,
+  type Camera,
+} from './grain-camera';
 import type { DepthView } from './grain-depth';
 import type { LabelView, MarkView, PinView, PrintView, RingView } from './grain-mark';
 import { pointsAtPart, readPlace, wholeZone, zoneOf, type Target } from './grain-place';
@@ -11,13 +20,15 @@ import { axisLetter } from './grain-type';
  * it). The marks follow what the report says: `Dónde` traces the silhouette of its floor, axis or
  * bay (the obra's own while it names none) and the rest of the obra steps back; the pin stands over
  * it with the kind's mark; a high priority pulses in Glacial and a critical one turns it all Racing
- * and pulses faster; each photo flashes, closes a shot's corners and flies down to the report;
- * sending makes grain rise from the pin and draws the obra's depth (grain-depth.ts), a plane
- * sweeping through it while the report is on its way; saved, the depth fades, the pin lands, a
- * ring goes out, a check is drawn and a scan climbs the obra. While nothing is said, a run of grain
- * goes round the obra, looking.
- * The empty page plays the same marks from a script (`StoryDirector`): a report from start to
- * end every nine seconds.
+ * and pulses faster. The first photo draws the obra's depth (grain-depth.ts), which it keeps while
+ * the report is open; in the report each photo takes the camera near what it frames, there it
+ * flashes and closes a shot's corners, and its print flies down to the report as the camera goes
+ * back out (grain-camera.ts). Sending makes grain rise from the pin and takes the camera near the
+ * obra section by section; saved, the camera goes back out, the pin lands, a ring goes out, a
+ * check is drawn, a scan climbs the obra and the depth fades. While nothing is said, a run of
+ * grain goes round the obra, looking.
+ * The empty page plays the same marks from a script (`StoryDirector`), a report from start to end
+ * every nine seconds, with the camera held on the whole scene.
  */
 
 export type SceneMode = 'story' | 'capture';
@@ -43,22 +54,27 @@ export const BLANK_DRAFT: ReportDraft = {
 /** How long a saved report's seal plays before the report closes, in milliseconds. */
 export const SEAL_MS = 1400;
 /**
- * How long the obra's depth takes to draw while a report is sent, in milliseconds: a report saved
- * sooner holds its seal until it is drawn.
+ * How long a report shows as sent at the least, in milliseconds: the camera's tour of the obra's
+ * three sections (grain-camera.ts). A report saved sooner holds its seal until the tour is done.
  */
-export const DEPTH_MS = 800;
+export const SENDING_MS = 1500;
 
-const DEPTH_BUILD = DEPTH_MS / 1000;
-const SWEEP_EVERY = 1.2;
+/** How long the obra's depth takes to draw, in seconds. */
+const DEPTH_BUILD = 0.8;
 /** Once the report is saved or sent back, how long its depth stays, then fades. */
-const DEPTH_STAYS = 0.3;
-const DEPTH_FADES = 0.5;
+const DEPTH_STAYS = 0.75;
+const DEPTH_FADES = 0.45;
 
 const EASE = 9;
 const COMET_SPEED = 150;
 const MARCH_SPEED = 9;
 
 type Shot = { since: number; count: number; framed: Box };
+
+/** Where the camera went last, from where it was then: near a shot, round the obra, back out. */
+type Move =
+  | { kind: 'shot'; since: number; from: Camera; aim: Aim }
+  | { kind: 'tour' | 'out'; since: number; from: Camera };
 
 function approach(from: Box, to: Box, k: number): Box {
   return {
@@ -167,16 +183,16 @@ function pulseOf(at: Point, priority: IssuePriority, time: number): RingView[] {
 
 /**
  * The marks of one report, eased towards what it says: in the report it follows the form, on the
- * empty page the story's script.
+ * empty page the story's script. `near` says whether the camera goes near: in the report.
  */
 export class ReportMarks {
   private draft: ReportDraft = BLANK_DRAFT;
   private target: Target | null = null;
   private phase: ScenePhase = 'writing';
   private phaseSince = 0;
-  /** When the report was sent, and when its sending ended, saved or sent back. */
-  private sendingSince: number | null = null;
-  private sentAt: number | null = null;
+  /** When the obra began to draw its depth: at its first photo, or as the report was sent. */
+  private depthSince: number | null = null;
+  private move: Move | null = null;
   private shots: Shot[] = [];
   private zone: Box | null = null;
   private alpha = 0;
@@ -185,12 +201,16 @@ export class ReportMarks {
   private pinIn = 0;
   private show = 0;
 
-  constructor(private layout: BuildingLayout) {}
+  constructor(
+    private layout: BuildingLayout,
+    private readonly near = true,
+  ) {}
 
   relayout(layout: BuildingLayout): void {
     this.layout = layout;
     this.zone = this.goal();
     this.shots = [];
+    this.move = null;
   }
 
   setDraft(draft: ReportDraft): void {
@@ -198,20 +218,29 @@ export class ReportMarks {
     this.target = readPlace(draft.place);
   }
 
+  /** Sent, the camera tours the obra; back from sending it goes out; a new report starts flat. */
   setPhase(phase: ScenePhase, time: number): void {
     if (phase === this.phase) return;
-    if (phase === 'sending') [this.sendingSince, this.sentAt] = [time, null];
-    else if (this.phase === 'sending') this.sentAt = time;
+    if (phase === 'sending') {
+      this.depthSince ??= time;
+      this.move = { kind: 'tour', since: time, from: this.camera(time) };
+    } else if (this.phase === 'sending') {
+      this.move = { kind: 'out', since: time, from: this.camera(time) };
+    } else if (this.phase === 'sealed') {
+      this.depthSince = null;
+    }
     this.phase = phase;
     this.phaseSince = time;
   }
 
+  /** Photos added: the first draws the depth; near, the shot fires once the camera is there. */
   shoot(count: number, time: number): void {
     const framed = framedIn(this.layout, this.goal() ?? wholeZone(this.layout));
-    this.shots = [
-      ...this.shots.filter((shot) => time - shot.since < 2),
-      { since: time, count, framed },
-    ];
+    const aim: Aim = { framed, first: this.depthSince === null };
+    this.depthSince ??= time;
+    if (this.near) this.move = { kind: 'shot', since: time, from: this.camera(time), aim };
+    const since = this.near ? time + aimSeconds(aim.first) : time;
+    this.shots = [...this.shots.filter((shot) => time - shot.since < 2), { since, count, framed }];
   }
 
   /** Where the report points: its place, or the whole obra once its kind says it reports. */
@@ -283,19 +312,22 @@ export class ReportMarks {
     };
   }
 
-  /** The obra's depth: drawn while the report is sent and swept once drawn, then faded. */
+  /** The obra's depth: drawn from its first photo, or as it is sent; faded once it is saved. */
   private depth(time: number): DepthView | null {
-    if (this.sendingSince === null) return null;
-    const age = (this.sentAt ?? time) - this.sendingSince;
-    const since = this.sentAt === null ? 0 : time - this.sentAt;
+    if (this.depthSince === null) return null;
+    const since = this.phase === 'sealed' ? time - this.phaseSince : 0;
     const alpha = 1 - smooth((since - DEPTH_STAYS) / DEPTH_FADES);
-    if (alpha <= 0.01) return null;
-    const sweeping = this.sentAt === null && age > DEPTH_BUILD;
-    return {
-      build: age / DEPTH_BUILD,
-      sweep: sweeping ? phaseOf(age - DEPTH_BUILD, SWEEP_EVERY) : null,
-      alpha,
-    };
+    return alpha > 0.01 ? { build: (time - this.depthSince) / DEPTH_BUILD, alpha } : null;
+  }
+
+  /** Where the scene looks: whole, but near a shot, round the obra while sent, then going out. */
+  private camera(time: number): Camera {
+    const { move, layout } = this;
+    if (!this.near || !move) return wholeView(layout);
+    const age = time - move.since;
+    if (move.kind === 'shot') return shooting(layout, move.aim, age, move.from);
+    if (move.kind === 'tour') return touring(layout, this.goal(), age, move.from);
+    return goingOut(layout, move.from, age);
   }
 
   view(time: number): MarkView {
@@ -312,6 +344,7 @@ export class ReportMarks {
       corners: shots.corners,
       stream: this.phase === 'sending' ? time - this.phaseSince : null,
       depth: this.depth(time),
+      camera: this.camera(time),
       check: seal.check,
       scan: seal.scan,
       labels: this.labels(),
@@ -338,9 +371,9 @@ export function storyCues(layout: BuildingLayout, round: number, seed: number): 
     { at: 0, draft: BLANK_DRAFT, phase: 'writing' },
     { at: 1.4, draft: { place: `Nivel ${floor}`, kind: null, priority, aiming: true } },
     { at: 2.4, draft: { place: `Nivel ${floor}, eje ${axis}`, kind, priority, aiming: false } },
-    { at: 3.3, shoot: 1 },
-    { at: 3.9, phase: 'sending' },
-    { at: 5.1, phase: 'sealed' },
+    { at: 3, shoot: 1 },
+    { at: 3.4, phase: 'sending' },
+    { at: 5, phase: 'sealed' },
     { at: 6.9, draft: BLANK_DRAFT, phase: 'writing' },
   ];
 }

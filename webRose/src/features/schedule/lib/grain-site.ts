@@ -1,4 +1,4 @@
-import { craneAt, drawCraneFrame, drawTackle, PICKUP, type Crane } from './grain-crane';
+import { craneAt, drawCraneFrame, drawTackle, PICKUP, type Crane } from '@/shared/lib/grain-crane';
 import {
   blink,
   clamp,
@@ -15,11 +15,12 @@ import {
   type Ink,
   type Paint,
 } from '@/shared/lib/grain-ink';
-import { drawVehicles, laneHeight, yardOf } from './grain-vehicles';
+import { drawVehicles, laneHeight, yardOf } from '@/shared/lib/grain-vehicles';
 
 /**
  * The site in the Programa's grain stage (see grain-gantt.ts): tower cranes building the program
- * in the making (grain-crane.ts), and machines working the ground under it (grain-vehicles.ts).
+ * in the making (shared/lib/grain-crane.ts), and machines working the ground under it
+ * (shared/lib/grain-vehicles.ts).
  * Every bar is a beam. A crane slings it end on from the stack by its mast, hoists it, runs it out
  * along its jib as it turns square to the view, lowers it into its row, and a welder's flash fixes
  * it there. A wide stage has two cranes, each taking the bars on its side, their jibs at two
@@ -36,7 +37,7 @@ import { drawVehicles, laneHeight, yardOf } from './grain-vehicles';
  * grid behind them.
  */
 
-export type { Crane } from './grain-crane';
+export type { Crane } from '@/shared/lib/grain-crane';
 
 /** The ground the cranes stand on, the area the bars take, and the cranes round it. */
 export type SiteLayout = {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { inkAt, inkOf } from '@/shared/lib/grain-ink';
-import { buildingLayout, drawBuilding, FLOORS, liftAt } from '../lib/grain-building';
-import { depthOf, drawDepth } from '../lib/grain-depth';
+import { buildingLayout, drawBuilding, FLOORS, liftAt, mastOf } from '../lib/grain-building';
+import { aimSeconds, sectionsOf, wholeView, type Camera } from '../lib/grain-camera';
+import { drawDepth } from '../lib/grain-depth';
 import { readPlace, wholeZone, zoneOf } from '../lib/grain-place';
 import {
   BLANK_DRAFT,
@@ -14,20 +15,45 @@ import {
   type ReportDraft,
 } from '../lib/grain-report';
 import { axisLetter, textWidth } from '../lib/grain-type';
+import { CRANE_SECONDS, drawYard, drawYardLife, dropOf, tackleAt, yardOf } from '../lib/grain-yard';
 
 const [WIDE, TALL] = [620, 280];
 const layout = buildingLayout(WIDE, TALL);
+/** The scenes the obra is drawn in: a phone, the report's on a desk, the empty page's. */
+const SCENES = [
+  [343, 224],
+  [675, 288],
+  [1286, 288],
+  [WIDE, TALL],
+] as const;
 
 function draft(change: Partial<ReportDraft>): ReportDraft {
   return { ...BLANK_DRAFT, ...change };
 }
 
-/** Marks that already show all the report says. */
-function settled(change: Partial<ReportDraft>): ReportMarks {
-  const marks = new ReportMarks(layout);
+/** Marks that already show all the report says: in the report, or on the empty page. */
+function settled(change: Partial<ReportDraft>, near = true): ReportMarks {
+  const marks = new ReportMarks(layout, near);
   marks.setDraft(draft(change));
   marks.step(Infinity);
   return marks;
+}
+
+function expectCamera(camera: Camera, toBe: Camera): void {
+  expect(camera.x).toBeCloseTo(toBe.x, 6);
+  expect(camera.y).toBeCloseTo(toBe.y, 6);
+  expect(camera.scale).toBeCloseTo(toBe.scale, 6);
+}
+
+/** Whether `camera`'s view of the scene holds `box` whole. */
+function inView(camera: Camera, box: { x: number; y: number; w: number; h: number }): boolean {
+  const [halfWide, halfTall] = [WIDE / (2 * camera.scale), TALL / (2 * camera.scale)];
+  return (
+    box.x >= camera.x - halfWide &&
+    box.x + box.w <= camera.x + halfWide &&
+    box.y >= camera.y - halfTall &&
+    box.y + box.h <= camera.y + halfTall
+  );
 }
 
 describe('buildingLayout', () => {
@@ -62,15 +88,13 @@ describe('buildingLayout', () => {
     expect(inkAt(ink, 2, 2)).toBeNull();
   });
 
-  it('leaves the pavement to the street lamps: no trees beside the obra', () => {
-    const ink = drawBuilding(layout);
-    const lamp = layout.lamps[0] ?? 0;
-    expect(lamp).toBeLessThan(layout.left);
-    for (let x = lamp + 8; x < layout.left - 10; x += 1) {
-      for (let y = layout.ground - layout.floor * 2; y < layout.ground - 1; y += 1) {
-        expect(inkAt(ink, x, y)).toBeNull();
-      }
-    }
+  it('keeps room for its yard at its sides where six bays still fit, and none on a phone', () => {
+    const report = buildingLayout(675, 288);
+    expect(report.axes.length - 1).toBe(8);
+    expect(report.left).toBeGreaterThanOrEqual(150);
+    expect(report.columns - report.end).toBeGreaterThanOrEqual(150);
+    expect(buildingLayout(1286, 288).axes.length - 1).toBe(10);
+    expect(buildingLayout(343, 224).axes.length - 1).toBe(9);
   });
 
   it('rides the lift between the ground and the roof', () => {
@@ -152,7 +176,7 @@ describe('the marks of a report', () => {
   });
 
   it('flashes with each photo, closes its corners and sends its print down', () => {
-    const marks = settled({ place: 'Nivel 3' });
+    const marks = settled({ place: 'Nivel 3' }, false);
     marks.shoot(1, 10);
     const shot = marks.view(10.02);
     expect(shot.flash).toBeGreaterThan(0.8);
@@ -179,63 +203,175 @@ describe('the marks of a report', () => {
 });
 
 describe("the obra's depth", () => {
-  it('runs back inside the scene, from a phone to a wide report', () => {
-    for (const [wide, tall] of [
-      [WIDE, TALL],
-      [390, 208],
-      [1100, 208],
-      [560, 300],
-    ] as const) {
+  it('runs back up to the right inside the scene, from a phone to the empty page', () => {
+    for (const [wide, tall] of SCENES) {
       const scene = buildingLayout(wide, tall);
-      const rise = depthOf(scene);
-      expect(rise).toBeGreaterThanOrEqual(8);
-      expect(scene.left - 2 * rise).toBeGreaterThanOrEqual(0);
-      expect((scene.levels[FLOORS] ?? 0) - rise).toBeGreaterThan(0);
+      expect(scene.depth).toBeGreaterThanOrEqual(8);
+      expect(scene.end + 2 * scene.depth).toBeLessThanOrEqual(wide - 8);
+      expect(scene.core.y - scene.depth).toBeGreaterThan(0);
     }
   });
 
-  it('draws its edges back from the corners as it builds, and sweeps a plane through it', () => {
-    const rise = depthOf(layout);
+  it('draws its edges back from the corners as it builds, hidden where the core stands', () => {
+    const { depth, left, core } = layout;
     const roof = layout.levels[FLOORS] ?? 0;
-    const half = Math.floor(rise / 2) * 2;
-    // Two to the left for each one up, from the tower's top left corner.
-    const onEdge = { x: layout.left - half, y: roof - half / 2 };
+    const k = Math.floor(depth / 2);
     const nothing = inkOf(WIDE, TALL);
-    drawDepth(nothing, layout, { build: 0, sweep: null, alpha: 1 });
+    drawDepth(nothing, layout, { build: 0, alpha: 1 });
     expect(nothing.cover.some((cover) => cover > 0)).toBe(false);
     const built = inkOf(WIDE, TALL);
-    drawDepth(built, layout, { build: 1, sweep: null, alpha: 1 });
-    expect(inkAt(built, onEdge.x, onEdge.y)).toMatchObject({ hue: 'glacial' });
-    expect(inkAt(built, onEdge.x, onEdge.y)?.cover ?? 0).toBeGreaterThan(0.7);
-    const back = { x: layout.left - 2 * rise, y: (roof + layout.ground) / 2 - rise };
-    expect(inkAt(built, back.x, back.y)?.cover ?? 0).toBeGreaterThan(0.5);
-    const swept = inkOf(WIDE, TALL);
-    drawDepth(swept, layout, { build: 1, sweep: 0.5, alpha: 1 });
-    const plane = { x: layout.left - half, y: (roof + layout.ground) / 2 - half / 2 };
-    expect(inkAt(swept, plane.x, plane.y)).toMatchObject({ hue: 'polar' });
+    drawDepth(built, layout, { build: 1, alpha: 1 });
+    // Two to the right for each one up, from the tower's top left corner.
+    expect(inkAt(built, left + 2 * k, roof - k)).toMatchObject({ hue: 'glacial' });
+    expect(inkAt(built, left + 2 * k, roof - k)?.cover ?? 0).toBeGreaterThan(0.7);
+    // The core's right side runs back too: its back edge, as far over as the depth.
+    const middle = Math.round((core.y + (layout.wing?.y ?? layout.ground)) / 2);
+    expect(inkAt(built, core.x + core.w + 2 * depth, middle - depth)?.cover ?? 0).toBeGreaterThan(
+      0.5,
+    );
+    // The roof's back edge runs until the core, taller, stands in front of it.
+    const back = roof - depth;
+    expect(inkAt(built, core.x + 20, back)?.cover ?? 0).toBeGreaterThan(0.5);
+    expect(inkAt(built, core.x + 40, back)).toBeNull();
   });
 
-  it('builds while the report is sent, sweeps once built, and fades once saved', () => {
+  it('draws from the first photo, stays while the report is open, and fades once saved', () => {
     const marks = settled({ place: 'Nivel 3', kind: 'delay' });
     expect(marks.view(3).depth).toBeNull();
-    marks.setPhase('sending', 4);
-    expect(marks.view(4.4).depth).toMatchObject({ sweep: null, alpha: 1 });
+    marks.shoot(1, 4);
+    expect(marks.view(4.4).depth).toMatchObject({ alpha: 1 });
     expect(marks.view(4.4).depth?.build).toBeCloseTo(0.5);
-    expect(marks.view(5.4).depth?.sweep).toBeGreaterThan(0);
-    marks.setPhase('sealed', 5.5);
-    expect(marks.view(5.6).depth).toMatchObject({ sweep: null, alpha: 1 });
-    expect(marks.view(5.6).depth?.build).toBeCloseTo(1.5 / 0.8);
-    expect(marks.view(5.95).depth?.alpha).toBeLessThan(1);
-    expect(marks.view(6.4).depth).toBeNull();
+    // Another photo, or a report sent back unsaved, keeps it as it is.
+    marks.shoot(1, 6);
+    marks.setPhase('sending', 8);
+    marks.setPhase('writing', 8.3);
+    expect(marks.view(10).depth).toMatchObject({ alpha: 1 });
+    expect(marks.view(10).depth?.build).toBeCloseTo(6 / 0.8);
+    marks.setPhase('sending', 11);
+    marks.setPhase('sealed', 12);
+    expect(marks.view(12.5).depth?.alpha).toBe(1);
+    expect(marks.view(12.95).depth?.alpha).toBeLessThan(1);
+    expect(marks.view(13.3).depth).toBeNull();
   });
 
-  it('fades too when the report comes back unsaved', () => {
-    const marks = settled({ place: 'Nivel 3', kind: 'delay' });
+  it('draws as the report is sent if no photo drew it, and the next story starts flat', () => {
+    const marks = settled({ place: 'Nivel 3' }, false);
     marks.setPhase('sending', 4);
-    marks.setPhase('writing', 4.2);
-    expect(marks.view(4.3).depth).toMatchObject({ sweep: null, alpha: 1 });
-    expect(marks.view(4.3).depth?.build).toBeCloseTo(0.25);
-    expect(marks.view(5.2).depth).toBeNull();
+    expect(marks.view(4.4).depth?.build).toBeCloseTo(0.5);
+    marks.setPhase('sealed', 5);
+    marks.setPhase('writing', 6.9);
+    expect(marks.view(7).depth).toBeNull();
+  });
+});
+
+describe("the obra's yard", () => {
+  it('stands a crane at its left and a mixer past its depth, where the scene keeps room', () => {
+    for (const [wide, tall] of SCENES.slice(1)) {
+      const scene = buildingLayout(wide, tall);
+      const { crane, mixer, scale } = yardOf(scene);
+      expect(crane?.mast).toBeLessThan(scene.left - 30);
+      expect(crane?.counter).toBeGreaterThan(0);
+      // Its jib over the roof's first bays, clear of the obra's depth.
+      expect(crane?.tip).toBeGreaterThan(scene.left);
+      expect(crane?.top).toBeLessThan((scene.levels[FLOORS] ?? 0) - scene.depth);
+      expect(mixer).toBeGreaterThan(scene.end + 2 * scene.depth);
+      expect((mixer ?? wide) + 53 * scale).toBeLessThan(wide);
+    }
+    expect(yardOf(buildingLayout(343, 224))).toMatchObject({ crane: null, mixer: null });
+  });
+
+  it('runs the hook out and down to the roof, between its mast and the plant room, and back', () => {
+    const crane = yardOf(layout).crane;
+    if (!crane) throw new Error('The scene has room for a crane.');
+    const drop = dropOf(layout);
+    expect(drop.x).toBeGreaterThan(mastOf(layout).x);
+    expect(drop.x).toBeLessThan(layout.plant.x);
+    const down = tackleAt(crane, layout, 0);
+    expect(down.trolley).toBeCloseTo(crane.pickup);
+    expect(down.hook).toBeCloseTo(layout.ground - 22);
+    const out = tackleAt(crane, layout, CRANE_SECONDS * 0.46);
+    expect(out.trolley).toBeCloseTo(drop.x);
+    expect(out.hook).toBeCloseTo(drop.y);
+    for (let time = 0; time < CRANE_SECONDS; time += 0.25) {
+      const { trolley, hook } = tackleAt(crane, layout, time);
+      expect(trolley).toBeGreaterThanOrEqual(crane.pickup - 0.01);
+      expect(trolley).toBeLessThan(crane.tip);
+      expect(hook).toBeGreaterThan(crane.top);
+      expect(hook).toBeLessThan(layout.ground);
+    }
+  });
+
+  it('draws the crane once, and its hook and the turning drum each frame', () => {
+    const yard = yardOf(layout);
+    const still = inkOf(WIDE, TALL);
+    drawYard(still, layout, yard);
+    // The mast's left chord, from the ground up to the jib.
+    expect(inkAt(still, (yard.crane?.mast ?? 0) - 6, layout.ground - 60)?.cover).toBe(1);
+    const life = inkOf(WIDE, TALL);
+    drawYardLife(life, layout, yard, { time: 3, still: false });
+    const truck = { x: yard.mixer ?? 0, w: Math.round(53 * yard.scale) };
+    let grain = 0;
+    for (let x = truck.x; x < truck.x + truck.w; x += 1) {
+      for (let y = layout.ground - 30; y < layout.ground; y += 1) {
+        grain += inkAt(life, x, y) ? 1 : 0;
+      }
+    }
+    expect(grain).toBeGreaterThan(100);
+  });
+});
+
+describe('the camera', () => {
+  it('goes near no more than 1.8 times, its view kept inside the scene', () => {
+    for (const camera of sectionsOf(layout, zoneOf(layout, { floor: 5, axis: 3, roof: false }))) {
+      expect(camera.scale).toBeGreaterThan(1);
+      expect(camera.scale).toBeLessThanOrEqual(1.8);
+      const [halfWide, halfTall] = [WIDE / (2 * camera.scale), TALL / (2 * camera.scale)];
+      expect(camera.x - halfWide).toBeGreaterThanOrEqual(-1e-9);
+      expect(camera.x + halfWide).toBeLessThanOrEqual(WIDE + 1e-9);
+      expect(camera.y - halfTall).toBeGreaterThanOrEqual(-1e-9);
+      expect(camera.y + halfTall).toBeLessThanOrEqual(TALL + 1e-9);
+    }
+  });
+
+  it('takes the report near each photo: by the corner first, the shot fired once there', () => {
+    const marks = settled({ place: 'Nivel 3, eje C' });
+    marks.shoot(1, 10);
+    const aim = 10 + aimSeconds(true);
+    expect(marks.view(10.3).flash).toBe(0);
+    expect(marks.view(10.3).camera.scale).toBeGreaterThan(1.2);
+    expect(marks.view(aim + 0.02).flash).toBeGreaterThan(0.8);
+    const framed = framedIn(layout, zoneOf(layout, { floor: 3, axis: 2, roof: false }));
+    expect(inView(marks.view(aim + 0.1).camera, framed)).toBe(true);
+    expectCamera(marks.view(13).camera, wholeView(layout));
+    // The next photo goes straight to its shot.
+    marks.shoot(1, 20);
+    expect(marks.view(20 + aimSeconds(false) + 0.02).flash).toBeGreaterThan(0.8);
+    expect(aimSeconds(false)).toBeLessThan(aimSeconds(true));
+  });
+
+  it('tours the obra section by section while the report is sent, then goes back out', () => {
+    const marks = settled({ place: 'Nivel 5, eje D' });
+    const [corner, side, place] = sectionsOf(
+      layout,
+      zoneOf(layout, { floor: 5, axis: 3, roof: false }),
+    );
+    marks.setPhase('sending', 4);
+    expectCamera(marks.view(4.45).camera, corner!);
+    expectCamera(marks.view(4.95).camera, side!);
+    expectCamera(marks.view(5.45).camera, place!);
+    marks.setPhase('sealed', 5.5);
+    expectCamera(marks.view(5.5).camera, place!);
+    expectCamera(marks.view(6.1).camera, wholeView(layout));
+  });
+
+  it("keeps the empty page's story on the whole scene", () => {
+    const marks = settled({ place: 'Nivel 3' }, false);
+    marks.shoot(1, 10);
+    expect(marks.view(10.02).flash).toBeGreaterThan(0.8);
+    marks.setPhase('sending', 11);
+    for (const time of [10.3, 11.4, 12]) {
+      expect(marks.view(time).camera).toEqual(wholeView(layout));
+    }
   });
 });
 
@@ -258,7 +394,7 @@ describe('the story on the empty page', () => {
   });
 
   it("plays the script on a report's marks, sealed by its end", () => {
-    const marks = new ReportMarks(layout);
+    const marks = new ReportMarks(layout, false);
     new StoryDirector(7).play(marks, layout, STORY_SEALED);
     marks.step(Infinity);
     const view = marks.view(STORY_SEALED);

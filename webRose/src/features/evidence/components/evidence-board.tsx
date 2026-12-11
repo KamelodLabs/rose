@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { PageHeader } from '@/shared/ui/page-header';
@@ -49,9 +50,9 @@ function CountsLine({ counts }: { counts: IssueCounts }) {
   );
 }
 
-function ReportButton({ onClick, size }: { onClick: () => void; size: 'sm' | 'md' }) {
+function ReportButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button size={size} icon="viewfinder" onClick={onClick}>
+    <Button size="sm" icon="viewfinder" onClick={onClick}>
       Reportar incidencia
       <kbd aria-hidden="true" className="keycap">
         N
@@ -63,29 +64,44 @@ function ReportButton({ onClick, size }: { onClick: () => void; size: 'sm' | 'md
 type EmptyCardProps = { projectName: string; dragging: boolean; onOpen: () => void };
 
 /**
- * The page with no incidencias yet: the scene plays a report from start to end over the finished
- * obra, above the call to report the first; photos dragged over the page say they can be dropped.
+ * The page with no incidencias yet, framed as the Programa frames its first program: its heading,
+ * then a box with the scene, which plays a report from start to end over the finished obra, and
+ * under it the call to report the first. Photos dragged over the page light the box and say they
+ * can be dropped.
  */
 function EmptyCard({ projectName, dragging, onOpen }: EmptyCardProps) {
   return (
-    <Card className="evidence-card evidence-card--empty" aria-label="Sin incidencias">
-      <EvidenceScene
-        mode="story"
-        draft={BLANK_DRAFT}
-        phase="writing"
-        shot={null}
-        className="evidence-card__scene"
-      />
-      <div className="evidence-card__empty">
-        <h2 className="text-base font-semibold text-ink">
-          Aún no hay incidencias en {projectName}
-        </h2>
-        <p key={dragging ? 'drop' : 'call'} className="odometer max-w-[62ch] text-sm text-muted">
-          {dragging
-            ? 'Suelta las fotos para reportar la primera con ellas.'
-            : 'Repórtala con una foto, qué pasó y dónde: queda con la hora, la ubicación y el dispositivo, y con su historia hasta que se cierra.'}
-        </p>
-        <ReportButton size="md" onClick={onOpen} />
+    <Card className="evidence-card" aria-label="Sin incidencias">
+      <h2 className="px-4 py-3 text-[13.5px] font-medium text-ink">
+        Aún no hay incidencias en {projectName}
+      </h2>
+      <div
+        className={cn(
+          'mx-4 mb-4 overflow-hidden rounded-container border bg-raised/40 transition-colors duration-180',
+          dragging ? 'border-focus' : 'border-line',
+        )}
+      >
+        <EvidenceScene
+          mode="story"
+          draft={BLANK_DRAFT}
+          phase="writing"
+          shot={null}
+          className="evidence-card__scene"
+        />
+        <div className="flex flex-col gap-3 border-t border-line/60 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div aria-live="polite" className="min-w-0">
+            <p key={dragging ? 'drop' : 'call'} className="odometer text-sm font-semibold text-ink">
+              {dragging
+                ? 'Suelta las fotos para reportar la primera con ellas.'
+                : 'Repórtala con una foto, qué pasó y dónde'}
+            </p>
+            <p className="mt-0.5 text-xs text-muted">
+              Queda con la hora, la ubicación y el dispositivo, y con su historia hasta que se
+              cierra.
+            </p>
+          </div>
+          <ReportButton onClick={onOpen} />
+        </div>
       </div>
     </Card>
   );
@@ -158,7 +174,7 @@ export function EvidenceBoard({
       <PageHeader
         title="Evidencia"
         meta={empty ? null : <CountsLine counts={countIssues(issues, today)} />}
-        actions={empty || reporting ? null : <ReportButton size="sm" onClick={open} />}
+        actions={empty || reporting ? null : <ReportButton onClick={open} />}
       />
       {reporting ? (
         <Card className="evidence-card" aria-label="Reportar incidencia">

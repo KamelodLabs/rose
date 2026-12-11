@@ -14,7 +14,7 @@ import type { Requirement } from '@/shared/ui/requirements';
 import { modifierKey } from '../hooks/use-page-shortcuts';
 import type { PhotoPicks } from '../hooks/use-photo-picks';
 import { useRecordForm, type Saved } from '../hooks/use-record-form';
-import { DEPTH_MS, SEAL_MS, type ReportDraft, type ScenePhase } from '../lib/grain-report';
+import { SEAL_MS, SENDING_MS, type ReportDraft, type ScenePhase } from '../lib/grain-report';
 import { dueChoices, formatDay } from '../model/format';
 import {
   ASSIGNEE_MAX,
@@ -205,13 +205,13 @@ function phaseOf(sending: boolean, sealed: boolean): ScenePhase {
   return sending ? 'sending' : 'writing';
 }
 
-/** A saved report the form still holds: until its obra's depth is drawn, then while it seals. */
+/** A saved report the form still holds: until the scene's tour is done, then while it seals. */
 type Held = { saved: Saved; sealed: boolean; wait: number };
 
 /**
- * Holds a saved report while the scene finishes drawing the obra's depth and seals it, then lets
- * it go to `onSaved`; at once under reduced motion, which has neither to watch. `send` marks when
- * the report left, which the depth counts from.
+ * Holds a saved report while the scene finishes its tour of the obra (the camera near it section
+ * by section) and seals it, then lets it go to `onSaved`; at once under reduced motion, which has
+ * neither to watch. `send` marks when the report left, which the tour counts from.
  */
 function useSeal(onSaved: (saved: Saved) => void) {
   const sentAt = useRef(0);
@@ -230,7 +230,7 @@ function useSeal(onSaved: (saved: Saved) => void) {
   const seal = (saved: Saved) => {
     if (stillMotion()) onSaved(saved);
     else {
-      const wait = Math.max(0, sentAt.current + DEPTH_MS - performance.now());
+      const wait = Math.max(0, sentAt.current + SENDING_MS - performance.now());
       setHeld({ saved, sealed: false, wait });
     }
   };
@@ -262,8 +262,9 @@ type IssueReportProps = {
  * kind. Under them, its photos large on the left, and on the right its priority and, if it helps,
  * the program activity it touches, who attends it and by when; on one column they stack. The bar
  * under it says what reporting still needs and stamps where the device is, which device and the
- * hour; the button arms once nothing is missing, ⌘↵ sends it from any field. While it is sent the
- * scene draws the obra's depth, and saved, it seals it before the report closes.
+ * hour; the button arms once nothing is missing, ⌘↵ sends it from any field. Each photo takes the
+ * scene near what it frames, the first giving the obra its depth; while it is sent the scene goes
+ * round the obra section by section, and saved, it seals it before the report closes.
  */
 export function IssueReport({
   code,

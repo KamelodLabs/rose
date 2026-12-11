@@ -204,7 +204,7 @@ export function FileStep({
         over ? 'border-focus' : 'border-line',
       )}
     >
-      <div ref={box} className="h-56 sm:h-72">
+      <div ref={box} className="h-(--stage-height)">
         <GrainStage ref={stage} settleTo={settleTo} onSettled={onSettled} className="h-full" />
       </div>
       <div className="flex flex-col gap-3 border-t border-line/60 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">

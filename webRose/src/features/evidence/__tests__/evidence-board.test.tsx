@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EvidenceBoard } from '../components/evidence-board';
-import { DEPTH_MS, SEAL_MS } from '../lib/grain-report';
+import { SEAL_MS, SENDING_MS } from '../lib/grain-report';
 import type { ActivityChoice, Issue, IssueFormState, ReportAction } from '../model/issue';
 import { sampleEvent, sampleIssue, samplePhoto } from './issue-fixture';
 
@@ -188,14 +188,14 @@ describe('reporting an incidencia', () => {
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: /Reportar$/ }));
       });
-      // Saved at once, it still shows sending until the scene has drawn the obra's depth.
+      // Saved at once, it still shows sending until the scene has toured the obra.
       expect(screen.getByRole('form', { name: 'Nueva incidencia INC-004' })).toBeTruthy();
       expect(screen.queryByText('INC-004 reportada')).toBeNull();
       expect(
         (screen.getByRole('button', { name: /Guardando/ }) as HTMLButtonElement).disabled,
       ).toBe(true);
       act(() => {
-        vi.advanceTimersByTime(DEPTH_MS);
+        vi.advanceTimersByTime(SENDING_MS);
       });
       expect(screen.getByText('INC-004 reportada').closest('[role="status"]')).not.toBeNull();
       expect(screen.getByRole('form', { name: 'Nueva incidencia INC-004' })).toBeTruthy();

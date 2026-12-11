@@ -1,29 +1,27 @@
-import {
-  inkLine,
-  inkMark,
-  lerp,
-  smooth,
-  type Ink,
-  type Paint,
-  type Segment,
-} from '@/shared/lib/grain-ink';
+import { inkMark, lerp, smooth, type Ink, type Paint } from '@/shared/lib/grain-ink';
 import { FLOORS, type BuildingLayout, type Point } from './grain-building';
 
 /**
  * The obra's depth, which Evidencia's scene draws while a report is sent (grain-report.ts says
- * when): an architect's traces that give the finished obra its volume, seen from above its left.
- * Its edges run back from its corners, two pixels to the left for each one up; the back edges
- * close its side and its roof; the slabs cross its side and the axes its roof, one after another,
- * and the side shades in. Built, a plane sweeps through it from the facade to the back while the
- * report is on its way. The glazed core, taller, runs back as far as the sky lets it; the wing's
- * terrace runs back until the core hides it.
+ * when): an architect's traces that give the finished obra its volume, seen from above its right.
+ * Everything runs back two pixels to the right for each one up, as far as the layout's `depth`:
+ * the tower's roof, from its left edge back to where the core, taller, hides it, crossed by the
+ * axes; the core's top and its right side, crossed by the slabs; the wing's terrace and its right
+ * side. The edges come first, then the back edges, then the slabs and the axes, one after another,
+ * and the sides shade in.
  */
 
-/** How far the traces are built (0 to 1), where the sweep is (0 to 1, front to back), how strong. */
-export type DepthView = { build: number; sweep: number | null; alpha: number };
+/** How far the traces are built (0 to 1, and on) and how strong they are. */
+export type DepthView = { build: number; alpha: number };
+
+/** Whether a point is behind something that stands in front of it. */
+type Hidden = (x: number, y: number) => boolean;
 
 /** A trace: from a corner back to where it ends, growing from `at` into the build. */
-type Trace = { from: Point; to: Point; at: number; paint: Paint };
+type Trace = { from: Point; to: Point; at: number; paint: Paint; hidden?: Hidden };
+
+/** A side that shows: its front edge, from `top` down to `bottom` at `x`. */
+type Side = { x: number; top: number; bottom: number };
 
 /** Each trace grows over this much of the build; the last starts by 0.6, all are done by 0.9. */
 const GROW = 0.3;
@@ -33,140 +31,114 @@ const EDGE: Paint = { cover: 0.78, hue: 'glacial' };
 const BACK: Paint = { cover: 0.6, hue: 'glacial' };
 const LINE: Paint = { cover: 0.42, hue: 'glacial' };
 const SHADE: Paint = { cover: 0.06, hue: 'glacial' };
-const SWEEP: Paint = { cover: 0.9, hue: 'polar' };
 
-/** How far the tower runs back, in pixels up (and twice as many to the left), inside the scene. */
-export function depthOf(layout: BuildingLayout): number {
-  const roof = layout.levels[FLOORS] ?? 0;
-  return Math.max(0, Math.floor(Math.min(roof - 6, layout.floor * 1.4, (layout.left - 8) / 2)));
-}
-
-/** How far the core runs back: as far as the tower, unless the sky above it is short. */
-function coreDepthOf({ core, levels }: BuildingLayout, rise: number): number {
-  const roof = levels[FLOORS] ?? 0;
-  return core.y < roof ? Math.max(0, Math.min(rise, core.y - 3)) : 0;
-}
-
-/** The point `rise` back from (x, y): two to the left for each one up. */
+/** The point `rise` back from (x, y): two to the right for each one up. */
 function back(x: number, y: number, rise: number): Point {
-  return { x: x - 2 * rise, y: y - rise };
+  return { x: x + 2 * rise, y: y - rise };
 }
 
-/** The tower's traces: its three edges running back, its back edges, its slabs and its axes. */
-function towerTraces({ left, right, ground, levels, axes }: BuildingLayout, rise: number): Trace[] {
-  const roof = levels[FLOORS] ?? 0;
-  const corner = back(left, roof, rise);
-  return [
-    { from: { x: left, y: roof }, to: corner, at: 0, paint: EDGE },
-    { from: { x: left, y: ground }, to: back(left, ground, rise), at: 0.04, paint: EDGE },
-    { from: { x: right, y: roof }, to: back(right, roof, rise), at: 0.08, paint: EDGE },
-    { from: corner, to: back(left, ground, rise), at: 0.3, paint: BACK },
-    { from: corner, to: back(right, roof, rise), at: 0.3, paint: BACK },
-    ...levels.slice(1, FLOORS).map((y, index) => ({
-      from: { x: left, y },
-      to: back(left, y, rise),
-      at: 0.42 + index * 0.025,
-      paint: LINE,
-    })),
-    ...axes.slice(1, -1).map((x, index) => ({
-      from: { x, y: roof },
-      to: back(x, roof, rise),
-      at: 0.42 + index * 0.018,
-      paint: LINE,
-    })),
-  ];
-}
-
-/** The core over the roof: its top's two edges back, its back edge and its side's. */
-function coreTraces(layout: BuildingLayout, rise: number): Trace[] {
-  const { core } = layout;
-  const depth = coreDepthOf(layout, rise);
-  if (depth < 3) return [];
-  const corner = back(core.x, core.y, depth);
-  const far = back(core.x + core.w, core.y, depth);
-  return [
-    { from: { x: core.x, y: core.y }, to: corner, at: 0.06, paint: EDGE },
-    { from: { x: core.x + core.w, y: core.y }, to: far, at: 0.1, paint: EDGE },
-    { from: corner, to: far, at: 0.32, paint: BACK },
-    { from: corner, to: back(core.x, layout.levels[FLOORS] ?? 0, depth), at: 0.32, paint: BACK },
-  ];
-}
-
-/** The wing's terrace: its far edge back, and its back edge until the core hides it. */
-function wingTraces({ wing }: BuildingLayout, rise: number): Trace[] {
-  if (!wing) return [];
-  const end = wing.x + wing.w;
-  const corner = back(end, wing.y, rise);
-  if (corner.x <= wing.x) return [];
-  return [
-    { from: { x: end, y: wing.y }, to: corner, at: 0.1, paint: EDGE },
-    { from: corner, to: { x: wing.x, y: corner.y }, at: 0.34, paint: BACK },
-  ];
-}
-
-/** Every trace of the obra's depth, the tower `rise` back. */
-function depthTraces(layout: BuildingLayout, rise: number): Trace[] {
-  return [...towerTraces(layout, rise), ...coreTraces(layout, rise), ...wingTraces(layout, rise)];
+/** A line from `from` back as far as the obra runs. */
+function receding(from: Point, rise: number, at: number, paint: Paint): Trace {
+  return { from, to: back(from.x, from.y, rise), at, paint };
 }
 
 /**
- * Where the sweep crosses the obra `depth` back, the tower being `rise` deep: down the sides that
- * show, across the roofs, the core's while it is that deep.
+ * Whether a point of the tower's roof is behind the core, which rises over it at its right: past
+ * the core's front up to its top, past its top's left edge above that.
  */
-function sweepAt(layout: BuildingLayout, rise: number, depth: number): Segment[] {
-  const { left, right, ground, levels, core, wing } = layout;
-  const roof = levels[FLOORS] ?? 0;
-  const [x, y] = [left - 2 * depth, roof - depth];
-  const segments: Segment[] = [
-    [x, y, x, ground - depth],
-    [x, y, right - 2 * depth, y],
-  ];
-  if (depth <= coreDepthOf(layout, rise)) {
-    const [cx, cy] = [core.x - 2 * depth, core.y - depth];
-    segments.push([cx, cy, cx, roof - depth], [cx, cy, cx + core.w, cy]);
-  }
-  if (wing && wing.w > 2 * depth) {
-    segments.push([wing.x, wing.y - depth, wing.x + wing.w - 2 * depth, wing.y - depth]);
-  }
-  return segments;
+function behindCore({ core }: BuildingLayout): Hidden {
+  return (x, y) => x > core.x + 2 * Math.max(0, core.y - y);
 }
 
-/** The first `grown` of the line from `from` to `to`, grain for grain as the whole line lays it. */
-function drawGrown(ink: Ink, [from, to]: readonly [Point, Point], grown: number, paint: Paint) {
+/** The tower's roof: its left edge back, its back edge and the axes until the core hides them. */
+function roofTraces(layout: BuildingLayout): Trace[] {
+  const { left, right, levels, axes, depth } = layout;
+  const roof = levels[FLOORS] ?? 0;
+  const hidden = behindCore(layout);
+  return [
+    receding({ x: left, y: roof }, depth, 0, EDGE),
+    { from: back(left, roof, depth), to: back(right, roof, depth), at: 0.3, paint: BACK, hidden },
+    ...axes.slice(1, -1).map((x, index) => ({
+      ...receding({ x, y: roof }, depth, 0.42 + index * 0.018, LINE),
+      hidden,
+    })),
+  ];
+}
+
+/** The sides that show at the right: the core's over the wing (or to the ground), the wing's. */
+function sidesOf({ core, wing, ground }: BuildingLayout): Side[] {
+  const coreSide = { x: core.x + core.w, top: core.y, bottom: wing ? wing.y : ground };
+  return wing ? [coreSide, { x: wing.x + wing.w, top: wing.y, bottom: ground }] : [coreSide];
+}
+
+/** A side's back edge, its foot back and its slabs back. */
+function sideTraces(side: Side, levels: readonly number[], rise: number): Trace[] {
+  const slabs = levels.filter((y) => y > side.top && y < side.bottom);
+  return [
+    {
+      from: back(side.x, side.top, rise),
+      to: back(side.x, side.bottom, rise),
+      at: 0.3,
+      paint: BACK,
+    },
+    receding({ x: side.x, y: side.bottom }, rise, 0.04, EDGE),
+    ...slabs.map((y, index) => receding({ x: side.x, y }, rise, 0.42 + index * 0.025, LINE)),
+  ];
+}
+
+/** A top, from `x0` to `x1` at `y`: its two edges back and its back edge. */
+function topTraces(x0: number, x1: number, y: number, rise: number): Trace[] {
+  return [
+    receding({ x: x0, y }, rise, 0.06, EDGE),
+    receding({ x: x1, y }, rise, 0.08, EDGE),
+    { from: back(x0, y, rise), to: back(x1, y, rise), at: 0.3, paint: BACK },
+  ];
+}
+
+/** Every trace of the obra's depth. */
+function depthTraces(layout: BuildingLayout): Trace[] {
+  const { core, wing, levels, depth } = layout;
+  const slabs = levels.slice(1);
+  return [
+    ...roofTraces(layout),
+    ...topTraces(core.x, core.x + core.w, core.y, depth),
+    ...(wing ? topTraces(wing.x, wing.x + wing.w, wing.y, depth) : []),
+    ...sidesOf(layout).flatMap((side) => sideTraces(side, slabs, depth)),
+  ];
+}
+
+/** The first `grown` of a trace, grain for grain as the whole line lays it, but where hidden. */
+function drawGrown(ink: Ink, trace: Trace, grown: number, paint: Paint): void {
+  const { from, to, hidden } = trace;
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y))));
   const reach = Math.round(steps * grown);
   for (let step = 0; step <= reach; step += 1) {
-    inkMark(ink, lerp(from.x, to.x, step / steps), lerp(from.y, to.y, step / steps), paint);
+    const [x, y] = [lerp(from.x, to.x, step / steps), lerp(from.y, to.y, step / steps)];
+    if (!hidden?.(x, y)) inkMark(ink, x, y, paint);
   }
 }
 
-/** The tower's side shading in: a faint stipple between its front edge and its back. */
-function drawShade(ink: Ink, layout: BuildingLayout, rise: number, cover: number): void {
-  const { left, ground, levels } = layout;
-  const roof = levels[FLOORS] ?? 0;
+/** A side shading in: a faint stipple between its front edge and its back. */
+function drawShade(ink: Ink, side: Side, rise: number, cover: number): void {
   const paint: Paint = { cover, hue: SHADE.hue };
-  for (let x = left - 2 * rise + 1; x < left; x += 1) {
-    const lift = (left - x) / 2;
-    for (let y = Math.ceil(roof - lift) + 1; y < ground - lift; y += 1) inkMark(ink, x, y, paint);
+  for (let x = side.x + 1; x < side.x + 2 * rise; x += 1) {
+    const lift = (x - side.x) / 2;
+    for (let y = Math.ceil(side.top - lift) + 1; y < side.bottom - lift; y += 1) {
+      inkMark(ink, x, y, paint);
+    }
   }
 }
 
-/** The obra's depth as far as `view` has built it, and the plane sweeping through it. */
+/** The obra's depth, as far as `view` has built it. */
 export function drawDepth(ink: Ink, layout: BuildingLayout, view: DepthView): void {
-  const rise = depthOf(layout);
-  if (rise < 4 || view.alpha <= 0.01) return;
-  const shade = smooth((view.build - SHADE_AT) / GROW);
-  if (shade > 0) drawShade(ink, layout, rise, SHADE.cover * shade * view.alpha);
-  for (const trace of depthTraces(layout, rise)) {
+  if (layout.depth < 4 || view.alpha <= 0.01) return;
+  const shade = smooth((view.build - SHADE_AT) / GROW) * view.alpha;
+  if (shade > 0) {
+    for (const side of sidesOf(layout)) drawShade(ink, side, layout.depth, SHADE.cover * shade);
+  }
+  for (const trace of depthTraces(layout)) {
     const grown = smooth((view.build - trace.at) / GROW);
     if (grown <= 0) continue;
-    const paint = { cover: trace.paint.cover * view.alpha, hue: trace.paint.hue };
-    drawGrown(ink, [trace.from, trace.to], grown, paint);
+    drawGrown(ink, trace, grown, { cover: trace.paint.cover * view.alpha, hue: trace.paint.hue });
   }
-  if (view.sweep === null) return;
-  const paint = {
-    cover: SWEEP.cover * Math.sin(Math.PI * view.sweep) * view.alpha,
-    hue: SWEEP.hue,
-  };
-  for (const segment of sweepAt(layout, rise, rise * view.sweep)) inkLine(ink, segment, paint);
 }

@@ -8,7 +8,7 @@ import {
   MIXER_SECONDS,
   mixerPose,
   yardOf,
-} from '../lib/grain-vehicles';
+} from '@/shared/lib/grain-vehicles';
 
 const [WIDE, TALL] = [1000, 256];
 

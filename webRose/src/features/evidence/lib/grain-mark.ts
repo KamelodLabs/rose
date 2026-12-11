@@ -16,6 +16,7 @@ import {
 } from '@/shared/lib/grain-ink';
 import type { IssueKind } from '../model/issue';
 import { FLOORS, type Box, type BuildingLayout, type Point } from './grain-building';
+import type { Camera } from './grain-camera';
 import { drawDepth, type DepthView } from './grain-depth';
 import { axisLetter, drawText, textWidth } from './grain-type';
 
@@ -53,6 +54,8 @@ export type MarkView = {
   stream: number | null;
   /** The obra's depth, drawn while the report is sent. */
   depth: DepthView | null;
+  /** Where the scene looks: near a photo's shot, round the obra while the report is sent. */
+  camera: Camera;
   /** 0 to 1, the check drawn over the zone once it is saved, and the scan up the obra after it. */
   check: number;
   scan: { zone: Box; p: number } | null;

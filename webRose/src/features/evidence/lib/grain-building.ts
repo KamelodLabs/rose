@@ -22,8 +22,9 @@ import {
  * stacks of balconies with their railings, rooms lit in Polar and a few blinds down; a glazed shop
  * floor under a canopy at its door; a glazed core whose lift rides from floor to floor; a low wing
  * with ribbon windows and a railed terrace on its roof; and on the roof a plant room, two water
- * tanks and a mast whose light blinks. Street lamps stand on the pavement. A report points at its
- * floors (counted from the ground floor, 1) and its axes (lettered from A at its left).
+ * tanks and a mast whose light blinks. A report points at its floors (counted from the ground
+ * floor, 1) and its axes (lettered from A at its left). The obra leaves sky over it for its depth
+ * (grain-depth.ts) and room round it for the yard (grain-yard.ts).
  */
 
 export type Point = { x: number; y: number };
@@ -48,13 +49,20 @@ export type BuildingLayout = {
   plant: Box;
   core: Box;
   wing: Box | null;
-  lamps: number[];
+  /** Where the obra ends at its right: the wing's end, or the core's without the wing. */
+  end: number;
+  /** How far the obra runs back, in pixels up and twice as many to the right (grain-depth.ts). */
+  depth: number;
   /** The glass of each bay above the shop floor, for the rooms that light and the glint. */
   windows: Box[];
 };
 
 const MARGIN = 14;
 const PAVEMENT = 14;
+/** The sky kept over the floors: the plant room and the mast, and the depth over the core. */
+const SKY = 56;
+/** The room kept at each side of the obra for its yard (grain-yard.ts), in floors. */
+const YARD = 6.8;
 
 function levelsOf(ground: number, floor: number): number[] {
   const shop = Math.round(floor * 1.35);
@@ -76,22 +84,32 @@ function windowsOf(axes: number[], levels: number[], floor: number): Box[] {
   );
 }
 
-/** What stands on the pavement beside the obra, kept inside the scene. */
-function besides(left: number, end: number, columns: number, reach: readonly [number, number]) {
-  return [left - reach[0], end + reach[1]].filter((x) => x > 8 && x < columns - 8);
+/** How far the obra runs back: as far as the sky over its core and the room at its right let it. */
+function depthOf(core: Box, end: number, columns: number, floor: number): number {
+  return Math.max(0, Math.floor(Math.min(core.y - 4, floor * 1.4, (columns - 8 - end) / 2)));
 }
 
 /**
- * The obra laid out on `columns` x `rows` CSS pixels, centred, as wide as the scene lets it be: up
- * to ten bays, and the wing where it fits.
+ * The room kept at each side of an obra `width` wide besides its bays: the yard's, the crane at its
+ * left and its depth and the mixer at its right, where six bays still fit; else a margin and a bay.
+ */
+function sideOf(columns: number, floor: number, bay: number, width: number): number {
+  const yard = Math.round(floor * YARD);
+  return columns - yard * 2 - width >= bay * 6 ? yard : MARGIN + bay;
+}
+
+/**
+ * The obra laid out on `columns` x `rows` CSS pixels, centred, as wide as the scene lets it be
+ * once its yard has room: up to ten bays, and the wing where it fits.
  */
 export function buildingLayout(columns: number, rows: number): BuildingLayout {
   const ground = rows - PAVEMENT;
-  const floor = Math.round(clamp((ground - 28) / (FLOORS + 0.35), 12, 22));
+  const floor = Math.round(clamp((ground - SKY) / (FLOORS + 0.35), 12, 22));
   const bay = Math.round(floor * 1.45);
   const coreWidth = Math.round(bay * 0.6);
   const wingWidth = columns >= 420 ? bay * 3 : 0;
-  const room = columns - MARGIN * 2 - coreWidth - wingWidth - bay * 2;
+  const side = sideOf(columns, floor, bay, coreWidth + wingWidth);
+  const room = columns - side * 2 - coreWidth - wingWidth;
   const bays = clamp(Math.floor(room / bay), 4, 10);
   const left = Math.round((columns - bays * bay - coreWidth - wingWidth) / 2);
   const right = left + bays * bay;
@@ -122,7 +140,8 @@ export function buildingLayout(columns: number, rows: number): BuildingLayout {
     },
     core,
     wing,
-    lamps: besides(left, end, columns, [Math.round(bay * 2.4), Math.round(bay * 1.8)]),
+    end,
+    depth: depthOf(core, end, columns, floor),
     windows: windowsOf(axes, levels, floor),
   };
 }
@@ -146,18 +165,15 @@ const PLANT: Paint = { cover: 0.66, hue: 'glacial' };
 const LOUVER: Paint = { cover: 0.32, hue: 'glacial' };
 const TANK: Paint = { cover: 0.6, hue: 'polar' };
 const MAST: Paint = { cover: 0.58, hue: 'polar' };
-const POLE: Paint = { cover: 0.44, hue: 'polar' };
-const LAMP: Paint = { cover: 0.9, hue: 'polar' };
 
 /** The pavement: its edge and kerb, fading at the scene's ends, and joints clear of the obra. */
 function drawPavement(ink: Ink, layout: BuildingLayout): void {
-  const { columns, ground, left, wing, core } = layout;
-  const end = (wing ? wing.x + wing.w : core.x + core.w) + 4;
+  const { columns, ground, left, end } = layout;
   for (let x = 0; x < columns; x += 1) {
     const fade = smooth(x / 56) * smooth((columns - x) / 24);
     inkMark(ink, x, ground + 1, { cover: 0.55 * fade, hue: 'polar' });
     inkMark(ink, x, ground + 10, { cover: 0.28 * fade, hue: 'polar' });
-    if (x % 18 === 0 && (x < left - 4 || x > end)) {
+    if (x % 18 === 0 && (x < left - 4 || x > end + 4)) {
       inkLine(ink, [x, ground + 3, x - 2, ground + 8], { cover: 0.16 * fade, hue: 'polar' });
     }
   }
@@ -313,13 +329,6 @@ function drawWing(ink: Ink, layout: BuildingLayout): void {
   for (let x = wing.x + 1; x < end; x += 3) inkLine(ink, [x, wing.y - 4, x, wing.y - 2], BALUSTER);
 }
 
-function drawLamp(ink: Ink, x: number, { ground, floor }: BuildingLayout): void {
-  const top = ground - Math.round(floor * 1.5);
-  inkLine(ink, [x, ground, x, top], POLE);
-  inkLine(ink, [x, top, x + 3, top], POLE);
-  inkLight(ink, [x + 3, top + 2], LAMP);
-}
-
 /** What stands still of the scene: drawn once per size. */
 export function drawBuilding(layout: BuildingLayout): Ink {
   const ink = inkOf(layout.columns, layout.rows);
@@ -330,7 +339,6 @@ export function drawBuilding(layout: BuildingLayout): Ink {
   drawFloors(ink, layout);
   drawFrame(ink, layout);
   drawRoof(ink, layout);
-  for (const x of layout.lamps) drawLamp(ink, x, layout);
   return ink;
 }
 

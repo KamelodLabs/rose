@@ -85,6 +85,17 @@
   }
 }
 
+/* The height of a card's grain stage, the Programa's site and Evidencia's obra: one for all. */
+:root {
+  --stage-height: 14rem;
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --stage-height: 18rem;
+  }
+}
+
 @theme inline {
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -3290,17 +3301,18 @@
 }
 
 /*
- * Evidencia, see features/evidence. Its card opens with the grain scene, the finished obra
- * (evidence-scene.tsx): empty, over the call to report the first incidencia; reporting, beside
- * the report's head (its code, its title as the headline and where), which rises in. Under them,
- * the photos large, each developing out of Glacial grain as it comes, with the strip of all of
- * them, and the fields beside. Photos dragged over the page light the place that takes them. The
- * activity is picked from Duspine's own select (shared/ui/search-select.tsx): its list drops open
- * with its search, its options coming in one after another, a lens sliding under the one in hand
- * and a check drawing itself by the one picked. Saved, the bar says so as its check draws. Each
- * record's stamp breathes while the browser looks for the place and turns Glacial once it has it.
- * The list opens an incidencia in place, its chevron turning and its photos popping in; the one
- * just reported lands with a run of Glacial grain, and a state that changes slides in
+ * Evidencia, see features/evidence. Its cards frame the grain scene, the finished obra
+ * (evidence-scene.tsx), in a box of its own as the Programa frames its site, at the same height
+ * (--stage-height): empty, with the call to report the first incidencia under it in the box;
+ * reporting, beside the report's head (its code, its title as the headline and where), which rises
+ * in. Under them, the photos large, each developing out of Glacial grain as it comes, with the
+ * strip of all of them, and the fields beside. Photos dragged over the page light the place that
+ * takes them. The activity is picked from Duspine's own select (shared/ui/search-select.tsx): its
+ * list drops open with its search, its options coming in one after another, a lens sliding under
+ * the one in hand and a check drawing itself by the one picked. Saved, the bar says so as its check
+ * draws. Each record's stamp breathes while the browser looks for the place and turns Glacial once
+ * it has it. The list opens an incidencia in place, its chevron turning and its photos popping in;
+ * the one just reported lands with a run of Glacial grain, and a state that changes slides in
  * (`.odometer`). Critical things carry a Racing dot, never Racing text. Keyboard shortcuts show as
  * keycaps where there is a keyboard. Under reduced motion all of it is simply in place.
  */
@@ -3314,27 +3326,14 @@
   .evidence-card__scene,
   .evidence-report__scene {
     position: relative;
-    height: 13rem;
+    height: var(--stage-height);
     overflow: hidden;
-    border-radius: calc(var(--radius-container) - 1px) calc(var(--radius-container) - 1px) 0 0;
   }
 
   .evidence-card__scene > canvas,
   .evidence-report__scene > canvas {
     position: absolute;
     inset: 0;
-  }
-
-  .evidence-card__empty {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem;
-    padding: 0.25rem 1.25rem 1.25rem;
-  }
-
-  .evidence-card__empty > :last-child {
-    margin-top: 0.5rem;
   }
 
   /* The report: on one column the scene, its head, the photos, the fields and the bar; on a desk
@@ -3349,7 +3348,9 @@
   }
 
   .evidence-report__scene {
-    margin: -1rem -1rem -0.5rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-container);
+    background-color: color-mix(in oklab, var(--raised) 40%, transparent);
   }
 
   .report-head {
@@ -3393,18 +3394,9 @@
     .evidence-report {
       padding: 1.25rem 1.5rem 1.5rem;
     }
-
-    .evidence-report__scene {
-      height: 15rem;
-      margin: -1.25rem -1.5rem -0.5rem;
-    }
   }
 
   @media (min-width: 64rem) {
-    .evidence-card__scene {
-      height: 15rem;
-    }
-
     .evidence-report,
     .report-body {
       grid-template-columns: minmax(0, 23fr) minmax(0, 27fr);
@@ -3418,10 +3410,6 @@
     .evidence-report__scene {
       grid-column: 2;
       grid-row: 1;
-      height: auto;
-      min-height: 17.5rem;
-      margin: -1.25rem -1.5rem 0 0;
-      border-radius: 0 calc(var(--radius-container) - 1px) 0 0;
     }
 
     .report-head {

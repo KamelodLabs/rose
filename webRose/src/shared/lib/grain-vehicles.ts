@@ -18,11 +18,13 @@ import {
 } from '@/shared/lib/grain-ink';
 
 /**
- * The machines on the ground of the Programa's site (grain-site.ts), under the bars: an excavator
- * digging a trench at the start of the calendar, where the earthworks go, and a concrete mixer
- * truck that backs in under the program, pours from its chute while its drum turns faster, and
- * drives off, to come back a while later. Like the cranes they are Polar steel with Glacial
- * glass, and a Racing beacon blinks on the excavator's cab and on the truck's while it moves.
+ * The machines of the grain sites. On the Programa's (features/schedule/lib/grain-site.ts), under
+ * the bars: an excavator digging a trench at the start of the calendar, where the earthworks go,
+ * and a concrete mixer truck that backs in under the program, pours from its chute while its drum
+ * turns faster, and drives off, to come back a while later. By Evidencia's finished obra
+ * (features/evidence), the mixer stands parked, its drum turning. Like the cranes they are Polar
+ * steel with Glacial glass, and a Racing beacon blinks on the excavator's cab and on the truck's
+ * while it moves.
  *
  * They are drawn in their own units, a little larger than the cranes would have them so they read
  * on the stage: x from the machine's left end, y up from the ground.
@@ -211,11 +213,19 @@ function pour(pen: Pen, from: Point, time: number): void {
   }
 }
 
-/** The mixer truck, rear end at `pose.x`, facing right: cab, chassis, wheels, drum and chute. */
-function drawMixer(ink: Ink, yard: Yard, pose: MixerPose, time: number): void {
-  const pen: Pen = { ink, x: Math.round(pose.x), ground: yard.ground, scale: yard.scale };
+/**
+ * The mixer truck on `ground`, drawn `scale` times its units, rear end at `pose.x`, facing right:
+ * cab, chassis, wheels, drum and chute.
+ */
+export function drawMixer(
+  ink: Ink,
+  { ground, scale }: Pick<Yard, 'ground' | 'scale'>,
+  pose: MixerPose,
+  time: number,
+): void {
+  const pen: Pen = { ink, x: Math.round(pose.x), ground, scale };
   panel(pen, [1, 8, 52, 2.5], PLATE);
-  const turn = pose.x / (3.6 * yard.scale);
+  const turn = pose.x / (3.6 * scale);
   for (const x of [11, 19.5, 45]) wheel(pen, [x, 4], turn);
   panel(pen, [41, 10, 12, 12]);
   glass(pen, [46, 15, 5, 5]);
