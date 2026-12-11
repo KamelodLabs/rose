@@ -36,7 +36,7 @@ example without Go installed). For front-end-only work, use the commands above.
 | `/resumen`   | Resumen   | `src/features/overview`  |
 | `/programa`  | Programa  | `src/features/schedule`  |
 | `/campo`     | Campo     | `src/features/field`     |
-| `/evidencia` | Evidencia | `src/features/drive`     |
+| `/evidencia` | Evidencia | `src/features/evidence`  |
 | `/alertas`   | Alertas   | `src/features/alerts`    |
 | `/asistente` | Asistente | `src/features/assistant` |
 

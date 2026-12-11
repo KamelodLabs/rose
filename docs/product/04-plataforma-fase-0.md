@@ -15,8 +15,12 @@ aprobado hasta que el responsable de la API dé su visto bueno en
 - En `webRose`, cada feature lee datos de demostración con `fromFixture`
   (`webRose/src/shared/lib/mock-api.ts`) desde `src/features/<feature>/api/`. Ese archivo es el único
   que cambia por feature cuando exista su endpoint.
-- El selector de obra es visual: `getActiveProject`
-  (`webRose/src/features/projects/api/projects-api.ts`) siempre devuelve la primera obra.
+- Las obras viven en el SQLite local de webRose ([DEC-030](./01-decisiones.md)): el selector de la
+  barra las lista, da de alta y renombra, y `getActiveProject`
+  (`webRose/src/features/projects/api/projects-api.ts`) devuelve la que se eligió (cookie
+  `duspine-obra`) o la primera. Campo y Evidencia leen esa obra. Campo, sin registros guardados
+  todavía, se muestra vacío; Evidencia guarda sus incidencias en el mismo SQLite (DEC-031), con sus
+  fotos dentro de la base, y las sirve en `/evidencia/foto/<id>`.
 - En `mobileRose`, las pantallas leen `src/shared/fixtures/demo-data.ts` directamente; todavía no hay
   capa `api/`.
 - Los tipos del front están pensados para las pantallas: dinero como texto, fechas relativas

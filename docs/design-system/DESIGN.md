@@ -25,7 +25,8 @@ Backend behavior is out of scope. Every project, task, document, alert and assis
 product is local demo data: web keeps it in each feature's `api/fixtures.ts`
 (`webRose/src/features/<feature>/api`) and mobile in `mobileRose/src/shared/fixtures`. The one
 exception is the web Programa's master schedule: it is read from the uploaded Excel and kept in a
-local SQLite file until apiRose has the endpoint ([05-programa-de-obra.md](../product/05-programa-de-obra.md)).
+local SQLite file until apiRose has the endpoint ([05-programa-de-obra.md](../product/05-programa-de-obra.md)),
+and what the Programa shows under it (critical path, cost by partida) is computed from it.
 No API, notification delivery, transcription or AI generation is claimed. Actions that need a backend are marked as demo actions in the UI. The
 home's composer keeps attached files in the page, by name, and dictates with the browser's own
 speech recognition, which Chrome and Edge run on their vendor's service; neither reaches apiRose.
@@ -39,8 +40,13 @@ Brand line: **Duspine, obra bajo control.**
 Personality: precise, calm, field-grade, transparent, operational. The interface should read like a
 site instrument panel: quiet surfaces, strong numeric hierarchy, explicit states and no decorative
 noise. It avoids construction clichés (hard hats, cones, blueprint grids) and startup gradients.
-The one picture of the work is the site itself, drawn in grain on the conversation's horizon (4.7):
-the project's tower in frame and its cranes, as they would stand on the day.
+The work is pictured in three places only, all drawn in grain (4.7): the site on the conversation's
+horizon, the project's tower in frame and its cranes as they would stand on the day; the tower
+cranes that build a program in the Programa's upload, setting its bars like beams, with an excavator
+and a concrete mixer truck at work on the ground under them; and Evidencia's finished obra, with a
+crane and a mixer truck by it, where a report traces the silhouette of what it points at, pins it,
+gives the obra its depth with the first photo, goes near it for each photo and while it is sent,
+and seals it once saved.
 
 ## 3. Affinity and visual identity
 
@@ -78,7 +84,15 @@ retain labels plus solid/dashed lines on web and fixed left/right positions in t
 The grain details (4.7) paint with KDL's three anchors: Polar as the text colour (so Carbon on the
 light canvas), Glacial as `chart-financial`, and Racing as the anchor itself, `#E4002B`
 (racing-500), on both canvases, because AMOLED's primary reads pink in specks. Racing stays a few
-points of light there (a crane's warning lights, a welder's sparks), never near a danger state. The
+points of light there (a crane's warning lights, a welder's sparks), never near a danger state.
+Evidencia is the one place where it marks a problem: in its scene a critical report turns the
+silhouette of what it points at and its pin Racing, as a critical activity is in the Gantt, and
+every other mark there is Glacial or Polar; on an incidencia's photos the brush (DEC-035) draws in
+Racing by default, since what it points at is the problem, or in Glacial or Polar to tell marks
+apart. Each stroke goes over a dark halo so it reads on any photo, and keeps its width in CSS pixels
+at any size; its numbered pin is a disc of the ink, white on Racing, `#001E2C` on Glacial and Carbon
+on Polar, and a marked note carries the same disc in the notes' thread. On Evidencia's page, a critical or late incidencia carries a 6px Racing dot before its word, as the
+critical chip does; the word keeps the text colour. The
 web rail leaves Racing out: its grain pairs Glacial with a steel grey from KDL's neutrals
 (neutral-500 `#747879`, neutral-400 `#9EA2A3` on the light rail).
 Status badges pair KDL foregrounds with their feedback backgrounds and retain text labels. Numeric
@@ -109,6 +123,12 @@ metric 56 and data 13. Large headings use tight tracking; labels use slight posi
 - Spacing scale: 4, 8, 12, 16, 24, 32, 48, 64.
 - Radii: 10 for controls, 14 for containers, 20 for overlays.
 - Borders are 1px and use separate decorative and interactive line tokens.
+- Buttons are one shape (10 radius, 1px border) in three weights: primary is the one filled action
+  of a place, secondary an outline over whatever it sits on (never a box darker than its card),
+  ghost only its text until the pointer comes. Actions in a row or a footer are 36px tall (`sm`),
+  page actions 44 (`md`); choices are 28px pills (chips). A state beside the actions reads as text
+  or a filled badge, never as an outlined pill, and an action that waits (activate) is the primary
+  not yet armed, grey-filled, never an outline like the secondary beside it.
 - Shadows use neutral black with low opacity for elevation.
 - Web layout: maximum width 1440, navigation rail 64 that floats 12 inside the viewport with 20
   corners and opens to 248 over the content, a 64px row of top controls with no bar on any page,
@@ -259,17 +279,126 @@ edge.
 ### 4.5 Motion
 
 Motion is feedback and presence, never noise: it says something changed or that the assistant is
-there. Durations: 80ms press, 180ms state, 220ms enter, 280ms transition, 360ms navigation, and up
+there.
+
+**Micro-animations are the rule.** Every control answers the pointer and the keyboard with a small
+motion of its own, and every change of state moves instead of swapping: a control lifts under the
+pointer and presses in (80ms), its glyph plays (4.6), a choice made fills and draws its check, a
+value that changes slides up into place out of a slight blur (`.odometer`, 420ms), a requirement
+met fills its ring and draws its check, an action that becomes possible arms with a run of grain
+across it, an action under way shows its grain flowing, and parts of a list come in one after
+another (`--i` or `--rise`), from the side they come from. Each motion is short (80 to 520ms; a
+glyph or a burst of grain up to 900ms), says what changed, ends on the resting state, loops only
+while work is under way, and collapses to that resting state under reduced motion. A new
+component ships with its micro-animations, not after them.
+
+Durations: 80ms press, 180ms state, 220ms enter, 280ms transition, 360ms navigation, and up
 to 900ms for a glyph's motion. Easing is `cubic-bezier(0.2, 0, 0, 1)` for standard state and
 `cubic-bezier(0.16, 1, 0.3, 1)` for entry. Animate transform and opacity. The exceptions are the web
 navigation rail, which widens over the content without reflowing the page, the grain that runs
-through its labels (`background-position`), glyph strokes that draw
-themselves (`stroke-dashoffset`), the blur a reply's words clear as they flow in, and Dosp's notch
+through its labels (`background-position`), glyph strokes and checks that draw
+themselves (`stroke-dashoffset`), the Programa's S-curve tracing itself (`clip-path`), the lens of
+its upload's steps, which resizes as it slides (`width`), the grain that runs along a focused
+field's foot and between the start date's pages (`clip-path`), the blur a reply's words and a
+changed value clear as they come in, an incidencia's card growing to its glance
+(`grid-template-rows`) as its cover steps aside (`width`), a mark drawing itself stroke after stroke
+(`stroke-dashoffset`) and the pin of one being drawn following its corner (`left`, `top`), a note's
+block making room for its mark
+and the inspector's data opening beside the photo (`grid-template-columns`), the photo flying out of
+its thumbnail into the inspector (`clip-path`), the run of grain over what just landed
+(`mask-position`),
+and Dosp's notch
 (4.8), whose shape (`clip-path`) unfolds and folds on two springs sampled as `linear()` curves. The home opens with a
 staggered rise (the `rise` utility, `--rise` orders it) and each question rises in; the composer's
 parts rise, not its sticky wrapper, which would otherwise hold the horizon's fixed box. Its grain
 (4.7) lifts away as typing starts, gathers back when the field empties, and rises from a question
 sent.
+The Programa's upload moves through its three steps the same way. Each step slides in from the side
+it is on, from the right going on and from the left going back (480ms). Over the step list a raised
+lens slides to the step reached (420ms, a slight overshoot) and its number pops in sending out a
+Glacial ring; a step done draws its check in a burst of eight grains and lights the five grains to
+the next step one after another; while the file is read or the upload saved, the grains run on
+towards the next step and the ring turns. The reading's figures count up from zero (900ms, easing
+out). In the details, a focused field's edge takes the focus colour as a row of Glacial grain runs
+along its foot. The start date is picked on a month that stays open beside the fields, six weeks
+tall whatever the month, which says over it which end a day picked sets: a switch, Inicio and Fin,
+whose lens slides under the end in hand (420ms, a slight overshoot), its mark filling into a Glacial
+disc like the day it holds in the month while the other's stays a ring like the month's (with the
+start alone, its name). The day under the pointer or the keyboard pops a Glacial tag with the end it
+would become (220ms, a slight overshoot). Its days come in one after another from the side the
+month moved from, a Glacial disc pops in under the day picked and slides to the next one (420ms, a
+slight overshoot),
+the program's span from it grows week by week like the Gantt's bars (560ms, 70ms apart) and fades
+out at the month's edge where it goes on, and its other end takes a Glacial ring. Beside the month,
+centred in their card, the program's first and last days stand as calendar pages that turn over to
+each new day (560ms, the last 140ms after the first), and the grain between them runs from one to
+the other in Glacial (900ms), each month it crosses popping up as the grain reaches it (four names
+at most; the other months keep their tick). The pages are only read: the switch is the one control
+that hands the calendar its end, and the page of the end in hand has its name in Glacial, as the
+switch has it. Under them goes one line at most, and only when it is worth a word: that the start
+is missing, where the day proposed came from, or, with the end in hand, that every activity
+stretches in proportion. While the end is picked, the days before the shortest program fade out of
+reach, its chips (the file's days, +7, +15, +30) come in under that line one after another, and
+the days gained or lost pop up over the grain (360ms, a slight overshoot) as it runs again. What
+activating needs shows beside the buttons only while something is missing, each filling its ring
+as it is met; once all are, it goes, and the activate button, grey-filled while it waits, arms with
+a run of grain as it turns primary. In the file step, the template's link drops its arrow 2px under
+the pointer (220ms, a slight overshoot).
+Its Gantt, there and on the
+page, grows its bars from their start one row after another (640ms, 40ms apart), then shows their
+figures and traces the S-curve left to right (1.1s), each period's point popping in as the line
+reaches it; the cost by partida under the program grows its bars the same way. What was done, a save
+or a change of life cycle, rises in as a note with its check drawn.
+Evidencia moves with its scene (4.7). The report rises in with it; a run of Glacial grain crosses
+the title's hairline while it is written in, and the pin before `Dónde` hops as the field is
+entered. Each photo added, chosen, dropped or pasted, comes into view developing out of Glacial
+grain (760ms) as the scene shoots it, and its thumbnail pops into the strip (420ms, a slight
+overshoot) and runs its grain while its small copy is made; photos dragged over the page light the
+photos' stage, its grain drifting. The activity's list drops open from its field (240ms), its
+options coming in one after another (18ms apart), a lens sliding under the one in hand (200ms) and a
+check drawing itself by the one picked. A note's box (the report's comments, how it was solved, why
+it is reopened) grows line by line as it is written, up to eight, and the count of what is left
+fades in with its focus. A closing's photos drop into its roll (520ms, a slight overshoot). The record's stamp looks for the place with a Glacial ring breathing round its grain (a
+loop only while the browser looks) and, found, fills it and sends out a ring (900ms). The report's
+requirements fill their rings as they are met and Reportar arms with a run of grain; while it is
+sent the scene's camera tours the obra (1.5s, held that long even when the server answers sooner);
+saved, the bar says which incidencia was reported as its check draws itself, the scene seals it
+(1.4s), and the report closes onto the new incidencia's row, which lands lit in Glacial with a run
+of grain (900ms) and scrolls into view. A
+state that changes slides into place like any value (`.odometer`) and the history's newest mark
+pops in. In the list each incidencia is a card led by its first photo: under the pointer the photo
+comes nearer (520ms) and a sheet for each other photo fans out from behind it (360ms, a slight
+overshoot). Its chevron, apart from the card, gives a glance in place: the card grows to it (360ms)
+as the chevron turns and the glance rises in; its cover steps aside, the text sliding into its
+place, since the photos show large below, and comes back as it closes. Pressing the card instead
+opens its detail in a panel beside the list, which slides in from the right (420ms) and out to it
+(240ms); on a phone it takes the screen, rising from below. The card whose detail is open stays
+lit, a Glacial ring settling round it (360ms, a slight overshoot), and pressing another card swaps
+what the panel shows, its head and then its body rising in. A photo tile lifts under the pointer,
+its photo comes nearer and a viewfinder snaps round it (380ms, a slight overshoot). A photo pressed grows out of its
+thumbnail into the inspector (480ms) over a ground that darkens and blurs; closing flies it back
+into its thumbnail if one is in view (380ms) and fades out if not (220ms). In the inspector the next
+photo slides in from the side it comes from, out of a blur (480ms), as the one it replaces leaves to
+the other side (300ms), and its whole copy develops out of Glacial grain (760ms); the count and the
+caption slide like any value, a lens slides along the strip to the photo in view (420ms, a slight
+overshoot), a click on the photo goes near the place clicked (420ms) and the photo's data opens as a
+column beside it (360ms). A note is written in blocks: a new block rises in (220ms), a block turned
+into a list pops in its bullet or its number, a quote draws its rule down and a heading grows into
+its size (280ms); the `/` menu drops open from its line like the activity's list, or rises over it
+near the foot of the screen. While the note is empty its foot offers the brush; its hint, count and
+actions rise in once something is written, and a saved note lands lit in Glacial with a run of
+grain, like a new incidencia's card. The notes run down a thread, each rising in after the one
+before (50ms apart), a marked note's number popping in its ink (420ms, a slight overshoot); a marked
+note leads with the part of the photo round its mark, which comes nearer under the pointer and grows
+from there into the inspector. Marks draw themselves over their photo stroke after stroke (620ms
+each, 90ms apart; a dot pops in), once the photo has landed, and their numbered pins then pop onto
+their corner (420ms, a slight overshoot). In the inspector a pin opens its note beside it (240ms), on
+the side that leaves the mark in view, and the mark the inspector was opened on stands out while the
+others step back; in the detail a pin brings its note into view and rings it in Glacial (1.2s). With
+the brush in hand the marks left step back, a line comes down over the photo saying it takes
+strokes until the first one, the strokes follow the pointer with no delay, the new mark's pin
+follows its corner (120ms), the column beside the photo rises in part by part and a ring slides to
+the ink in hand (360ms, a slight overshoot); a mark saved draws itself again as it lands (900ms).
 Each step of a turn has its own transition (see 4.4): the thinking stage pops in, its sign's
 letters drop into place one after another (`cubic-bezier(0.34, 1.4, 0.64, 1)`, a slight overshoot,
 so they land with weight), each step swaps the last sign for its own as its work pops out of the
@@ -292,20 +421,37 @@ and solid grain dots, the orb's grain, as the signature accent. Glyphs take the 
 control that holds them; their lines are never tinted (no Glacial or amber strokes), and an
 accent, such as the danger dot on the alerts bell, is a separate mark. `Icon` renders them inline
 so CSS can move their parts. A moving part carries `data-m` with its motion (draw, twinkle, pop, slide, hop,
-squash, drop, swing, lift, nudge, dip, turn, flow, grow or blink) and `--i` to stagger it; the rules live in
+squash, drop, swing, lift, nudge, back, dip, turn, flow, grow, snap, shutter or blink) and `--i` to stagger it; the rules live in
 `globals.css`. A glyph plays while the link or button holding it is hovered or focused, once when a
 navigation link becomes current, and on mount with `play` (the alerts bell swings once while
 something is open). Every motion ends on the resting drawing, so reduced motion shows the full
-glyph. The navigation uses `summary`, `gantt`, `site`, `folder` and `bell`, and the orb itself
+glyph. The navigation uses `gantt`, `site`, `viewfinder` and `bell`, and the orb itself
 for Dosp (see 4.4), at 24px on the desktop rail and 18px in the tab bar; the prepared questions use `pour`, `facade`, `logbook` and `report`; the composer's tools
 use `attach` (a plus that turns a quarter, ending where it started), `mic` (its capsule hops while
-its cradle draws in under it) and `send` (an arrow that lifts). Utility glyphs keep Lucide geometry
+its cradle draws in under it) and `send` (an arrow that lifts); the Programa's start date uses
+`calendar` on its page while no day is picked (its rings hop and the day picked, a grain, pops),
+its month `chevron-left` and
+`chevron-right`, and the upload's way back `arrow-left` (it leans back the way it points). Evidencia uses
+`viewfinder` for its link and its report action (its corners snap in from wider, with a slight
+overshoot, and its grain pops in the middle), `pin` before where (its head hops and its grain pops;
+a glyph inside a field box plays as the field is entered) and `camera` where photos are added (its
+lens closes like a shutter, 520ms, and its flash twinkles; on the empty stage it plays while photos
+are dragged over the page; on a card, beside how many photos it has). An incidencia's properties
+are led by `gantt` (activity), `user` (responsible), `calendar` (due date) and `clock` (reported), as
+in Notion; a card without photos shows `image`. The inspector uses `info` for the photo's data,
+`download` for the original, `x` to close and `chevron-left` and `chevron-right` to step through
+the photos. The brush uses `brush` (it dips as the stroke under it draws itself and its grain pops),
+`undo` to take a stroke back (its path draws and its arrow leans back the way it points) and
+`layers` to show or hide the marks; a card's glance opens its detail with `panel` (its divider
+slides back and its grains pop). Duspine's select uses `chevron-down`, which turns as its list opens,
+and `search` in its search. Utility glyphs keep Lucide geometry
 (ISC) until they are redrawn. No icon package is added.
 
 ### 4.7 Grain details
 
-The orb's grain is the product's identity, and three details carry it, with the three anchors,
-past the orb (4.1): the horizon, the composer's grain and the rail.
+The orb's grain is the product's identity, and five details carry it, with the three anchors,
+past the orb (4.1): the horizon, the Programa's stage, Evidencia's obra, the composer's grain and
+the rail.
 
 The grain horizon (`features/assistant/components/grain-horizon.tsx`, drawn by
 `lib/grain-horizon.ts` on a 2D canvas) is the site of the work, low along the foot of the screen in
@@ -333,6 +479,90 @@ stands behind it at half strength. It paints at 30 frames a second, draws what s
 per size, fades in with its first frame, pauses off screen and holds a still frame under reduced
 motion, the beam in the air over the tower. It is decoration: hidden from assistive tech and from
 the pointer.
+
+The Programa's stage (`features/schedule/components/grain-stage.tsx`, drawn by
+`lib/grain-gantt.ts` and `lib/grain-site.ts` on a 2D canvas, its machines from
+`shared/lib/grain-crane.ts` and `shared/lib/grain-vehicles.ts`) fills the drop area of the upload's
+first step: a site where tower cranes build a program in the making. The drop area is a box of its
+own in the card, the stage over the call to drop the file, and every card's grain stage, Evidencia's
+too, follows one rule (`.grain-stage`): as tall as its width keeps the picture whole (12:5), at
+least 224px (288px from 640px) and at most what the screen leaves under the top bar, the card's
+own rows and the page's foot (`--stage-height`, up to 576px), so on a desk a card as wide as the page
+nearly fills the screen and the report's scene, half as wide, keeps its height. A wide stage has two cranes at
+its ends, their jibs at two heights reaching past the middle, as on a real site; under 640px one
+crane at the right reaches over all of it. Each bar is a beam: its crane slings it end on from the
+I-beams stacked by its mast, hoists it, runs it out along the jib as it turns square to the view and
+lowers it into its row, critical ones in Racing and the rest in Glacial, where a welder's flash in
+Polar fixes it. Once every bar is set, the S-curve traces itself in Polar over them, holds, and the
+program dissolves grain by grain to be built again a little different (about 17s a round with two
+cranes, 21s with one); the cranes stay. Their steel is Polar at part strength, so they read as
+structure behind the data, and their warning lights blink in Racing. Each crane stands as a real
+one does: a footing, a K-braced lattice mast, the slewing unit with a glazed cab, a lattice jib
+tapering to its tip, a counter-jib with three blocks of counterweight, and a cat-head whose
+pendants hold both arms; the trolley, its ropes and the hook block run along the jib. On the
+ground under the bars, in a lane of their own, an excavator digs a trench at the start of the
+calendar and dumps on a spoil heap (a dig every 5.6s), and a concrete mixer truck backs in under
+the middle of the program, lowers its chute and pours while its drum turns faster, then drives
+off and comes back (a 24s round); a Racing beacon blinks on the excavator's cab, and on the
+truck's while it drives. The machines'
+bodies are solid, so the bars and the grid do not show through them. The stage answers the upload:
+a file dragged over it brings the nearest hook down to the pointer as the grain gathers there;
+dropped or chosen, the file hangs from that hook, a sheet with a folded corner and a grid of
+Glacial cells, and is hoisted up under the jib while a band of light sweeps the bars; once it is
+read, the bars move to where the program's own activities are as the site fades away, and the
+reading step rises in with the real Gantt. Its grain is the orb's (8 x 8 Bayer, a dot per CSS
+pixel). It paints at 30 frames a second, draws what stands still once per size, fades in with its
+first frame, pauses off screen and holds a still frame under reduced motion: the program built, the
+cranes at rest, the excavator's arm out and the truck parked at its stop. It is decoration: hidden
+from assistive tech and from the pointer.
+
+Evidencia's obra (`features/evidence/components/evidence-scene.tsx`, drawn by
+`lib/grain-evidence.ts` with `lib/grain-building.ts`, `lib/grain-yard.ts`, `lib/grain-place.ts`,
+`lib/grain-report.ts`, `lib/grain-mark.ts`, `lib/grain-depth.ts`, `lib/grain-camera.ts` and
+`lib/grain-type.ts`, on the ink of `shared/lib/grain-ink.ts`) is framed as the Programa frames its
+site: in a box of its own, by the same rule (`.grain-stage`). With no incidencias the card is headed by the
+obra's name and the box holds the scene over the call to report the first; while one is written,
+the box stands beside the report's head. The obra is finished: an eight-floor tower whose glass
+sits in Glacial between its columns and slabs, a few rooms lit in Polar behind their blinds and
+balconies up its face, a taller shop floor with its lobby and canopy, a plant room, water tanks and
+a mast whose light blinks on the roof, a glazed core whose lift rides from floor to floor, and a low
+wing with a railed terrace where the scene is wide; now and then a glint crosses its glass. Where
+the scene keeps room at its sides (six bays still fit), the Programa's machines stand by it: a
+tower crane at its left, its jib over the roof's first bays, its hook going out and down to the roof
+between the mast and the plant room and back down by the mast (an 18s round, its light blinking in
+Polar); a mixer truck parked at its right past the obra's depth, its drum turning; and street lamps,
+with no trees. On a phone the obra stands alone. Its floors stand up to 22px tall; on a larger scene
+the whole of it grows, as far as the floors and the crane over them, and the yard with eight bays
+between its sides, still fit, so a card that fills the screen is filled by its obra. Its floors count from the ground floor, 1, and its
+axes are lettered from A at its left, as the site says them.
+Writing a report, the obra follows what it says. `Dónde` traces the silhouette of what it names (a
+floor's band for "Nivel 3", an axis's column for "eje C", the bay where both meet, the roof for
+"azotea", the whole obra while it names nothing it knows) in dashes that march round it, a faint
+line a step outside them, while the rest of the obra steps back; while `Dónde` has the focus, the
+floors' numbers and the axes' letters show at its side and under it. A pin stands over it with the
+kind's mark; a high priority pulses in Glacial, and a critical one turns the silhouette and the pin
+Racing and pulses faster. The first photo gives the obra its depth in an architect's traces, seen
+from above its right (two pixels back to the right for each one up, inside the scene): its edges
+run back from the corners, the back edges close the roof, the core's top and its right side, the
+slabs cross the sides and the axes the roof, and the sides shade in a faint stipple, all in Glacial
+within 800ms; the roof runs back until the core, taller, stands in front of it. The obra keeps its
+depth while the report is open (sending draws it if no photo did). In the report each photo takes
+the camera near: by the corner where the depth is drawing, for the first photo, then onto what the
+shot frames, where it flashes, closes a shot's corners and sends its print flying down to the
+report as the camera goes back out (a stop every 500ms, the shot fired once the camera is there).
+Sending makes grain rise from the pin and takes the camera round the obra section by section, a
+stop every 500ms: the depth's corner over the core, the right side down to the pavement, then what
+the report points at. The camera goes no nearer than 1.8 times, so what it frames is always whole
+in view; near, each dot reads the scene where it falls, so the lines thicken while the grain stays
+as fine. Saved, the camera goes back out (450ms), the pin lands, a ring goes out, a check draws
+itself over what was reported, a scan climbs the obra and the depth fades before the report closes.
+While nothing is said, a run of grain goes round the obra, looking. On the empty page the scene
+plays the same marks from a script, a report from start to end every nine seconds, with its camera
+held on the whole scene. Its grain is the orb's (8 x 8 Bayer, a dot per CSS pixel); it paints at
+30 frames a second, fades in with its first frame, pauses off screen and holds a still frame under
+reduced motion (the report as it stands, the whole obra with its depth whole once drawn, or on the
+empty page the story's report sealed). It is decoration: hidden from assistive tech and from the
+pointer.
 
 The composer's grain (`features/assistant/components/composer-grain.tsx`, drawn by
 `lib/composer-grain.ts` on a 2D canvas laid over the box, under the field's text, and reaching
@@ -397,15 +627,19 @@ On every web page but the home, which is the conversation itself, Dosp waits in 
 right edge of the screen (`features/assistant/components/dosp-notch.tsx`), after the side notch of
 Codenotch (MIT). It is a body of pure black welded to the edge, 36 x 104px, with 16px corners on
 the inside and its ends flaring back into the edge through 12px inverse corners, so it reads as
-part of the screen rather than a panel laid on it. It stands at the middle of the edge; on small
-screens, at the middle of the room between the top bar and the tab bar. Shut, it spells Dosp down
+part of the screen rather than a panel laid on it. It starts at the middle of the edge (on small
+screens, the middle of the room between the top bar and the tab bar), and a drag slides it up and
+down between the bars, following the pointer at once; it stays where it is let go, on every page and
+on the next visit, and the arrow keys move it too. A press that travels less than 4px is still a
+click, and the click that ends a drag does not open it. Shut, it spells Dosp down
 its middle in 16px Space Grotesk, with even gaps between the inks: D, the orb for the o, s, p.
 The o is Dosp itself, 17px in Glacial like the home's orb and still, like an icon: a `listening`
 frame that faces the user, and the pose of each step while it works. It keeps its 17px in the
 header too, a little larger than the letters, so Dosp shows in its own name. Down the notch the s
 stands at 1.26 times its lowercase height, still under the D, by the owner's call: a little
 smaller than its neighbours, it gives the name its edge. The page shows no scrollbar, so the notch meets the screen's own edge. Under the pointer or
-a keyboard it swells 6px. Pressed, the same black unfolds into a chat window: 400px wide (the
+a keyboard, and while dragged, it swells 6px. Pressed, the same black unfolds into a chat window
+as near the notch as it fits: 400px wide (the
 screen less 16px on small screens), up to 600px tall and clear of the bars, with 24px inner
 corners, still welded to the edge and flared at its ends. The letters fly into the window's header,
 40ms apart, where Dosp's name stands next to the module in view; the module's name, the
@@ -413,6 +647,7 @@ conversation and a one-line field come in after the black has started to open (f
 apart). The window holds its own conversation: the module's prepared questions first, the same
 thinking stage and replies as the home, and the field takes the focus. Escape or its close button
 folds it; the parts leave first, the letters fly back together and the tab gets the focus back.
+No drag starts until the fold has finished, so it is never cut short.
 
 The body is one black panel clipped to the notch or to the window, so the shape itself moves, and
 the flares ride its ends on the same curve. It unfolds on a spring that overshoots by 4% and
@@ -438,10 +673,28 @@ grain copies of itself in Glacial and steel grey: the D while the rail is closed
 opens.
 Its first link, Dosp, is the home; the Alertas link carries the open-alert count. The top of every
 page is a 64px row of controls with no bar: no background, border or blur, and it scrolls away with
-the page, so the content gets the screen. It holds the project switcher (the project's name over a
-native select) followed by the module's name (`Torre Alba Norte / Programa`), so module pages open
+the page, so the content gets the screen. It holds the obra switcher (the obra's name and a chevron,
+opening the obras, the one in view with its building in Glacial, then "Nueva obra" and "Editar esta
+obra", which turn the panel into their two-field form) followed by the module's name
+(`Torre Alba Norte / Programa`), so module pages open
 straight on their content: they keep their
-`h1` for assistive technology and show at most one compact row with their status and actions. On
+`h1` for assistive technology and show at most one compact row with their status and actions. On the
+Programa that row starts with the program in view (the Gantt glyph, its name and a chevron), which
+opens the project's programs, each with its latest revision and the one in view with its glyph in
+Glacial, and "Nuevo programa" at the foot; switching never lives in a header menu. While a program
+or a revision is uploaded, the row holds that picker alone; the status, revision and actions of the
+program in view come back with it. On Evidencia the row counts the incidencias (por resolver, then
+críticas and vencidas, each after a Racing dot, then cerradas) and holds "Reportar incidencia" with
+its key, N; the page is one list, those to solve first, with the closed ones folded under it. The
+report opens in the card with the scene. On a desk its head stands beside the scene: its code over
+its title, which is the card's headline (Space Grotesk, no box, a hairline under it), then where,
+with the pin's glyph, and its kind. Under them, its photos large on the left (the one in view whole
+over a blur of itself on a 3:2 stage and the strip of all of them under it; empty, the whole stage
+is the place to drop, paste or choose them), and on the right its priority, the program activity,
+who, by when and its comments, last, whose box takes the room left down to the foot of the photos'
+strip. On one column the scene, the head, the photos and the fields stack. The activity
+is picked from Duspine's own select (`shared/ui/search-select.tsx`), a field box whose list brings
+its own search, those under way today first; native selects are not used. On
 the dark ground, cards are graphite one step over the ground with the rail's rim of light (`.panel`),
 so they stand above the page. The row also holds the demo-mode badge (the
 shell's only demo notice) and the open alerts (a bell with a danger dot whose menu drops below; on

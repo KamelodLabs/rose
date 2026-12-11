@@ -1,5 +1,6 @@
 'use client';
 
+import type { CSSProperties } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { formatPercent } from '@/shared/lib/format';
 import type { CurveStep } from '../model/program';
@@ -57,7 +58,8 @@ type CurveLayerProps = {
 /**
  * The programmed S-curve drawn over the Gantt, as the Excel does: 0 % at the foot of the last
  * activity, 100 % at the top of the first, a point at each period's close, and its axis on the
- * right. Only the points take the pointer, so the bars under the line stay reachable.
+ * right. Only the points take the pointer, so the bars under the line stay reachable. It traces
+ * itself once the bars have grown, each point popping in as the line reaches it (globals.css).
  */
 export function CurveLayer({
   steps,
@@ -75,13 +77,16 @@ export function CurveLayer({
   const activeStep = active === null ? undefined : steps[active];
   const activePoint = active === null ? undefined : points[active + 1];
   return (
-    <div className={cn(TIMELINE_GRID, 'pointer-events-none absolute inset-0')}>
+    <div
+      className={cn(TIMELINE_GRID, 'pointer-events-none absolute inset-0')}
+      style={{ '--rows': rows } as CSSProperties}
+    >
       <div className="col-span-3" />
       <div className="relative">
         <svg
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
-          className="absolute inset-0 h-full w-full overflow-visible"
+          className="gantt-curve absolute inset-0 h-full w-full overflow-visible"
           aria-hidden="true"
         >
           <polyline
@@ -108,9 +113,10 @@ export function CurveLayer({
           >
             <span
               className={cn(
-                'rounded-full bg-ink ring-2 ring-[var(--panel)] transition-[width,height] duration-180',
+                'gantt-point rounded-full bg-ink ring-2 ring-[var(--panel)] transition-[width,height] duration-180',
                 index - 1 === active ? 'h-3 w-3' : 'h-2 w-2',
               )}
+              style={{ '--at': point.x / 100 } as CSSProperties}
             />
           </span>
         ))}

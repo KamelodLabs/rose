@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FocusEvent, type PointerEvent } from 'react';
+import { useState, type CSSProperties, type FocusEvent, type PointerEvent } from 'react';
 import { cn } from '@/shared/lib/cn';
 import {
   activityEndDay,
@@ -34,50 +34,88 @@ function spanWidth(fromDay: number, toDay: number, totalDays: number): string {
   return `${dayEnd(toDay, totalDays) - dayStart(fromDay, totalDays)}%`;
 }
 
-function GanttHeader({ calendar }: { calendar: ProgramCalendar }) {
-  const stride = Math.max(1, Math.ceil(calendar.periods.length / MAX_PERIOD_LABELS));
+/** Whether today falls inside the program: only once it has a start date. */
+function todayIn(calendar: ProgramCalendar, today: string): number | null {
+  if (!calendar.startsOn) return null;
+  const day = dayOf(calendar.startsOn, today);
+  return day >= 1 && day <= calendar.totalDays ? day : null;
+}
+
+/**
+ * "Hoy" over the line that marks it, in a strip of its own under the periods, so it never sits on
+ * a bar's percentages or on the S-curve.
+ */
+function TodayTag({ day, totalDays }: { day: number; totalDays: number }) {
   return (
-    <div
-      className={cn(
-        TIMELINE_GRID,
-        'border-b-2 border-line text-[11px] font-semibold uppercase tracking-[0.06em] text-muted',
-      )}
-    >
-      <div className="sticky left-0 z-[2] bg-[var(--panel)] py-3">Actividad</div>
-      <div className="py-3 text-right">Duración</div>
-      <div className="py-3 pr-3 text-right">Costo</div>
-      <div className="relative" aria-hidden="true">
-        {calendar.periods.map((period, index) => (
-          <span
-            key={period.label}
-            className="numeric absolute inset-y-0 flex flex-col items-center justify-center gap-0.5 whitespace-nowrap border-l border-line font-mono normal-case tracking-normal text-ink"
-            style={{
-              left: `${dayStart(period.fromDay, calendar.totalDays)}%`,
-              width: spanWidth(period.fromDay, period.toDay, calendar.totalDays),
-            }}
-          >
-            <span>{index % stride === 0 ? period.label : ''}</span>
-            {calendar.startsOn && index % stride === 0 ? (
-              <span className="text-[10px] font-normal text-muted">
-                {formatDayRange(period.fromDay, period.fromDay, calendar.startsOn)}
-              </span>
-            ) : null}
-          </span>
-        ))}
+    <div className={cn(TIMELINE_GRID, 'h-5')} aria-hidden="true">
+      <div className="sticky left-0 z-[2] bg-[var(--panel)]" />
+      <div />
+      <div />
+      <div className="relative">
+        <span
+          className="rise absolute bottom-1 -translate-x-1/2 rounded bg-chart-financial/15 px-1.5 text-[10px] font-medium leading-4 text-ink"
+          style={{ left: `${dayStart(day, totalDays)}%` }}
+        >
+          Hoy
+        </span>
       </div>
-      <div className="border-l border-line py-3 pl-2">%</div>
+      <div />
     </div>
   );
 }
 
-/** Period lines, the faint day columns between them, and today once the program has a date. */
+function GanttHeader({
+  calendar,
+  todayDay,
+}: {
+  calendar: ProgramCalendar;
+  todayDay: number | null;
+}) {
+  const stride = Math.max(1, Math.ceil(calendar.periods.length / MAX_PERIOD_LABELS));
+  return (
+    <div className="border-b-2 border-line">
+      <div
+        className={cn(
+          TIMELINE_GRID,
+          'text-[11px] font-semibold uppercase tracking-[0.06em] text-muted',
+        )}
+      >
+        <div className="sticky left-0 z-[2] bg-[var(--panel)] py-3">Actividad</div>
+        <div className="py-3 text-right">Duración</div>
+        <div className="py-3 pr-3 text-right">Costo</div>
+        <div className="relative" aria-hidden="true">
+          {calendar.periods.map((period, index) => (
+            <span
+              key={period.label}
+              className="numeric absolute inset-y-0 flex flex-col items-center justify-center gap-0.5 whitespace-nowrap border-l border-line font-mono normal-case tracking-normal text-ink"
+              style={{
+                left: `${dayStart(period.fromDay, calendar.totalDays)}%`,
+                width: spanWidth(period.fromDay, period.toDay, calendar.totalDays),
+              }}
+            >
+              <span>{index % stride === 0 ? period.label : ''}</span>
+              {calendar.startsOn && index % stride === 0 ? (
+                <span className="text-[10px] font-normal text-muted">
+                  {formatDayRange(period.fromDay, period.fromDay, calendar.startsOn)}
+                </span>
+              ) : null}
+            </span>
+          ))}
+        </div>
+        <div className="border-l border-line py-3 pl-2">%</div>
+      </div>
+      {todayDay === null ? null : <TodayTag day={todayDay} totalDays={calendar.totalDays} />}
+    </div>
+  );
+}
+
+/** Period lines, the faint day columns between them, and today's line once the program has a date. */
 function GanttGrid({ calendar, todayDay }: { calendar: ProgramCalendar; todayDay: number | null }) {
   const total = calendar.totalDays;
   const first = calendar.periods[0];
   const step = first ? minorStep(first.toDay - first.fromDay + 1) : total;
   const boundaries = new Set(calendar.periods.map((period) => period.fromDay - 1));
   const minor = Array.from({ length: Math.floor(total / step) }, (_, index) => (index + 1) * step);
-  const showToday = todayDay !== null && todayDay >= 1 && todayDay <= total;
   return (
     <div className={cn(TIMELINE_GRID, 'pointer-events-none absolute inset-0')} aria-hidden="true">
       <div className="col-span-3" />
@@ -98,33 +136,37 @@ function GanttGrid({ calendar, todayDay }: { calendar: ProgramCalendar; todayDay
             style={{ left: `${dayStart(period.fromDay, total)}%` }}
           />
         ))}
-        {showToday ? (
+        {todayDay === null ? null : (
           <span
-            className="absolute inset-y-0 w-0.5 bg-chart-financial"
+            className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-chart-financial"
             style={{ left: `${dayStart(todayDay, total)}%` }}
-          >
-            <span className="absolute -top-0.5 left-1 rounded bg-raised px-1 text-[10px] font-medium text-ink">
-              Hoy
-            </span>
-          </span>
-        ) : null}
+          />
+        )}
       </div>
       <div className="border-l border-line" />
     </div>
   );
 }
 
-function Bar({ activity, totalDays }: { activity: ProgramActivity; totalDays: number }) {
+/** A row's place in the Gantt's entry: its bar grows, then its figures come in (globals.css). */
+function entry(row: number, style: CSSProperties): CSSProperties {
+  return { ...style, '--row': row } as CSSProperties;
+}
+
+type BarProps = { activity: ProgramActivity; totalDays: number; row: number };
+
+function Bar({ activity, totalDays, row }: BarProps) {
   const end = activityEndDay(activity);
   const late = latestFinishDay(activity);
   const left = dayStart(activity.startDay, totalDays);
   return (
     <div className="relative h-11" aria-hidden="true">
+      {/* Over the S-curve, with a halo of the card's colour so the line never crosses a figure. */}
       {activity.plannedProgress.map((point) => (
         <span
           key={point.day}
-          className="numeric absolute top-1 -translate-x-full pr-0.5 font-mono text-[10px] leading-none text-muted"
-          style={{ left: `${dayEnd(point.day, totalDays)}%` }}
+          className="gantt-mark numeric absolute top-1 z-[1] -translate-x-full pr-0.5 font-mono text-[10px] leading-none text-muted [text-shadow:0_0_2px_var(--panel),0_0_2px_var(--panel),0_0_4px_var(--panel)]"
+          style={entry(row, { left: `${dayEnd(point.day, totalDays)}%` })}
         >
           {Math.round(point.cumulative * 100)}%
         </span>
@@ -132,24 +174,24 @@ function Bar({ activity, totalDays }: { activity: ProgramActivity; totalDays: nu
       {late !== null && late > end ? (
         <>
           <span
-            className="absolute bottom-[17px] h-0.5 bg-control-line"
-            style={{
+            className="gantt-mark absolute bottom-[17px] h-0.5 bg-control-line"
+            style={entry(row, {
               left: `${dayEnd(end, totalDays)}%`,
               width: spanWidth(end + 1, late, totalDays),
-            }}
+            })}
           />
           <span
-            className="absolute bottom-[13px] h-2.5 w-0.5 -translate-x-full bg-control-line"
-            style={{ left: `${dayEnd(late, totalDays)}%` }}
+            className="gantt-mark absolute bottom-[13px] h-2.5 w-0.5 -translate-x-full bg-control-line"
+            style={entry(row, { left: `${dayEnd(late, totalDays)}%` })}
           />
         </>
       ) : null}
       <span
         className={cn(
-          'absolute bottom-3 h-3 min-w-1 rounded-[4px]',
+          'gantt-bar absolute bottom-3 h-3 min-w-1 rounded-[4px]',
           isCritical(activity) ? 'bg-chart-critical' : 'bg-chart-financial',
         )}
-        style={{ left: `${left}%`, width: `${dayEnd(end, totalDays) - left}%` }}
+        style={entry(row, { left: `${left}%`, width: `${dayEnd(end, totalDays) - left}%` })}
       />
     </div>
   );
@@ -158,11 +200,13 @@ function Bar({ activity, totalDays }: { activity: ProgramActivity; totalDays: nu
 type RowProps = {
   activity: ProgramActivity;
   calendar: ProgramCalendar;
+  /** Its place down the Gantt, which staggers its entry. */
+  row: number;
   active: boolean;
   onShow: (event: PointerEvent<HTMLLIElement> | FocusEvent<HTMLLIElement>) => void;
 };
 
-function GanttRow({ activity, calendar, active, onShow }: RowProps) {
+function GanttRow({ activity, calendar, row, active, onShow }: RowProps) {
   return (
     <li
       tabIndex={0}
@@ -184,11 +228,6 @@ function GanttRow({ activity, calendar, active, onShow }: RowProps) {
         <span className="truncate font-medium text-ink" title={activity.name}>
           {activity.name}
         </span>
-        {isCritical(activity) ? (
-          <span className="shrink-0 rounded-full bg-chart-critical/15 px-1.5 py-px text-[10px] font-semibold text-ink">
-            Crítica
-          </span>
-        ) : null}
       </div>
       <div className="numeric py-2 text-right font-mono text-[12px] text-ink">
         {Math.round(activity.durationDays)}
@@ -196,7 +235,7 @@ function GanttRow({ activity, calendar, active, onShow }: RowProps) {
       <div className="numeric py-2 pr-3 text-right font-mono text-[12px] text-ink">
         {activity.cost === null ? '—' : formatMoney(activity.cost, true)}
       </div>
-      <Bar activity={activity} totalDays={calendar.totalDays} />
+      <Bar activity={activity} totalDays={calendar.totalDays} row={row} />
       <div />
     </li>
   );
@@ -247,12 +286,14 @@ type Hover = { kind: 'row'; id: string; top: number } | { kind: 'point'; index: 
 /**
  * The master schedule laid out like the Excel it came from: bars with their programmed
  * percentages, float to the last possible day, the S-curve over the bars with its axis, and the
- * period sums underneath. Critical activities in Racing, the rest in Glacial.
+ * period sums underneath. Critical activities in Racing, the rest in Glacial. As it comes in, the
+ * bars grow from their start one row after another and the curve traces itself over them.
  */
 export function ProgramGantt({ program, today }: { program: WorkProgram; today: string }) {
   const [hover, setHover] = useState<Hover>(null);
   const { calendar } = program;
   const steps = programmedCurve(program);
+  const todayDay = todayIn(calendar, today);
   const activeRow =
     hover?.kind === 'row'
       ? program.activities.find((activity) => activity.id === hover.id)
@@ -265,18 +306,16 @@ export function ProgramGantt({ program, today }: { program: WorkProgram; today: 
     });
   return (
     <div>
-      <GanttHeader calendar={calendar} />
+      <GanttHeader calendar={calendar} todayDay={todayDay} />
       <div className="relative" onPointerLeave={() => setHover(null)} onBlur={() => setHover(null)}>
-        <GanttGrid
-          calendar={calendar}
-          todayDay={calendar.startsOn ? dayOf(calendar.startsOn, today) : null}
-        />
+        <GanttGrid calendar={calendar} todayDay={todayDay} />
         <ol aria-label="Actividades del programa" className="relative">
-          {program.activities.map((activity) => (
+          {program.activities.map((activity, row) => (
             <GanttRow
               key={activity.id}
               activity={activity}
               calendar={calendar}
+              row={row}
               active={hover?.kind === 'row' && hover.id === activity.id}
               onShow={show(activity.id)}
             />

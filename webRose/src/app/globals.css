@@ -85,6 +85,25 @@
   }
 }
 
+/*
+ * The height of a card's grain stage, the Programa's site and Evidencia's obra: one rule for all
+ * (.grain-stage). A stage is as tall as its width keeps the picture whole, 12:5, at least
+ * --stage-min and at most --stage-height, what the screen leaves under the top bar, the card's own
+ * rows and the page's foot: on a desk a card as wide as the page nearly fills the screen, and the
+ * report's scene, half as wide, keeps its height.
+ */
+:root {
+  --stage-min: 14rem;
+  --stage-height: 14rem;
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --stage-min: 18rem;
+    --stage-height: clamp(18rem, 100svh - 16rem, 36rem);
+  }
+}
+
 @theme inline {
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -230,11 +249,15 @@
    * canvas it draws in Carbon. Racing, only on the horizon too, is the anchor itself on both
    * canvases (KDL racing-500): AMOLED's primary is a lighter coral that reads pink in specks. The
    * rail's second colour is a steel grey from KDL's neutrals (neutral-500, neutral-400 on the light
-   * rail). The horizon fades in once its first frame is painted. The composer's grain (see
-   * features/assistant/components/composer-grain.tsx) sets its hint in the placeholder's grey and
-   * starts a sent question in the text colour.
+   * rail). The horizon fades in once its first frame is painted; so do the Programa's grain
+   * Gantt (features/schedule/components/grain-stage.tsx) and Evidencia's finished obra
+   * (features/evidence/components/evidence-scene.tsx), which paint with the horizon's anchors.
+   * The composer's grain (see features/assistant/components/composer-grain.tsx) sets its
+   * hint in the placeholder's grey and starts a sent question in the text colour.
    */
   .grain-horizon,
+  .grain-gantt,
+  .grain-evidence,
   .rail,
   .composer-grain {
     --grain-glacial: var(--chart-financial);
@@ -245,15 +268,35 @@
     --grain-ink: var(--ink);
   }
 
-  .grain-horizon {
+  .grain-horizon,
+  .grain-gantt,
+  .grain-evidence {
     --grain-polar: var(--ink);
     --grain-racing: #e4002b;
     opacity: 0;
     transition: opacity 900ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .grain-horizon[data-render] {
+  .grain-horizon[data-render],
+  .grain-gantt[data-render],
+  .grain-evidence[data-render] {
     opacity: 1;
+  }
+
+  /* A card's grain stage, at the height every stage keeps (--stage-height, above); what it holds
+     is laid over it, so the canvas never sizes the box. */
+  .grain-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 12 / 5;
+    min-height: var(--stage-min);
+    max-height: var(--stage-height);
+    overflow: hidden;
+  }
+
+  .grain-stage > * {
+    position: absolute;
+    inset: 0;
   }
 
   .rail {
@@ -917,9 +960,10 @@
  * Dosp's notch, see features/assistant/components/dosp-notch.tsx. On every page but the home, a body
  * of pure black welded to the right edge of the screen, its ends flaring back into the edge (inverse
  * corners), so it reads as part of the screen rather than a panel laid on it. Shut, it spells Dosp
- * down its middle, the orb for the o, and swells a little under the pointer. Open, the same black
- * unfolds into the chat window and the letters fly into its header one after another. The body is
- * one black panel clipped to the notch or to the window (`clip-path`), so the shape itself is what
+ * down its middle, the orb for the o, swells a little under the pointer and can be dragged up and
+ * down the edge, where it stays. Open, the same black unfolds into the chat window, as near the
+ * notch as it fits, and the letters fly into its header one after another. The body is one black
+ * panel clipped to the notch or to the window (`clip-path`), so the shape itself is what
  * moves, and the flares ride its ends on the same curve. It unfolds on a spring that overshoots a
  * little and settles, so the black moves like a liquid (response 0.62 s, damping 0.72, sampled as
  * `linear()`), and folds on a firmer one (0.42 s, 0.92); the window's parts come in once the black
@@ -1029,16 +1073,31 @@
     --notch-fold-time: 500ms;
     --curve: var(--notch-fold);
     --time: var(--notch-fold-time);
-    /* The shut notch, the window, the flares and the notch's middle along the edge. */
+    /* The shut notch, the window and the flares. */
     --flare: 12px;
     --rest-depth: 36px;
     --rest-length: 104px;
     --rest-radius: 16px;
     --window-depth: min(25rem, 100vw - 1rem);
-    /* Centred on the middle, it keeps clear of the top bar (4rem) above it and as much below. */
-    --window-length: min(37.5rem, 100dvh - 2 * (4rem + var(--flare) + 0.75rem));
+    /* Room kept clear at the ends of the edge: the top bar (4rem) above, and as much below. */
+    --top-clear: calc(4rem + var(--flare) + 0.75rem);
+    --bottom-clear: var(--top-clear);
+    --window-length: min(37.5rem, 100dvh - var(--top-clear) - var(--bottom-clear));
     --window-radius: 24px;
-    --mid: 50dvh;
+    /*
+     * Middles along the edge. The shut notch's stands at `--notch-at` along its way between the
+     * clear ends (0 the top, 1 the bottom, the middle until it is dragged; use-notch-drag.ts); the
+     * window's, as near it as the window fits. `--mid` is the one the black takes.
+     */
+    --rest-min: calc(var(--top-clear) + var(--rest-length) / 2);
+    --rest-max: calc(100dvh - var(--bottom-clear) - var(--rest-length) / 2);
+    --rest-mid: calc(var(--rest-min) + var(--notch-at, 0.5) * (var(--rest-max) - var(--rest-min)));
+    --open-mid: clamp(
+      var(--top-clear) + var(--window-length) / 2,
+      var(--rest-mid),
+      100dvh - var(--bottom-clear) - var(--window-length) / 2
+    );
+    --mid: var(--rest-mid);
     --swell: 0px;
     --depth: calc(var(--rest-depth) + var(--swell));
     --length: var(--rest-length);
@@ -1055,13 +1114,12 @@
     opacity: 0;
   }
 
-  /* On small screens it stands between the top bar (4rem) and the tab bar (4.3125rem, safe area). */
+  /* On small screens it keeps between the top bar (4rem) and the tab bar (4.3125rem, safe area). */
   @media (width < 64rem) {
     .dosp-notch {
-      --mid: calc((100dvh + 4rem - 4.3125rem - env(safe-area-inset-bottom)) / 2);
-      --window-length: calc(
-        100dvh - 8.3125rem - env(safe-area-inset-bottom) - 2 * (var(--flare) + 0.5rem)
-      );
+      --top-clear: calc(4rem + var(--flare) + 0.5rem);
+      --bottom-clear: calc(4.3125rem + env(safe-area-inset-bottom) + var(--flare) + 0.5rem);
+      --window-length: calc(100dvh - var(--top-clear) - var(--bottom-clear));
     }
   }
 
@@ -1083,6 +1141,7 @@
   }
 
   .dosp-notch[data-open] {
+    --mid: var(--open-mid);
     --depth: var(--window-depth);
     --length: var(--window-length);
     --radius: var(--window-radius);
@@ -1139,16 +1198,27 @@
     transition: transform var(--time) var(--curve);
   }
 
-  /* The shut notch's hit area, over the stacked name. */
+  /* The shut notch's hit area, over the stacked name; a drag on it moves the notch, not the page. */
   .dosp-notch__tab {
     position: absolute;
-    top: calc(var(--mid) - var(--rest-length) / 2);
+    top: calc(var(--rest-mid) - var(--rest-length) / 2);
     right: 0;
     width: var(--rest-depth);
     height: var(--rest-length);
     border-radius: var(--rest-radius) 0 0 var(--rest-radius);
     cursor: pointer;
     pointer-events: auto;
+    touch-action: none;
+  }
+
+  /* The way the shut notch's middle travels, measured as a drag begins; never seen. */
+  .dosp-notch__track {
+    position: absolute;
+    top: var(--rest-min);
+    right: 0;
+    width: 0;
+    height: max(0px, var(--rest-max) - var(--rest-min));
+    visibility: hidden;
   }
 
   .dosp-notch[data-open] .dosp-notch__tab {
@@ -1203,9 +1273,28 @@
     transition-delay: calc(var(--i) * 40ms);
   }
 
+  /* Dragged, it follows the pointer at once, swollen as under the pointer, until it is let go. */
+  .dosp-notch[data-dragging] {
+    --swell: 6px;
+  }
+
+  .dosp-notch[data-dragging] .dosp-notch__body,
+  .dosp-notch[data-dragging] .dosp-notch__flare,
+  .dosp-notch[data-dragging] .dosp-notch__glyph {
+    transition: none;
+  }
+
+  .dosp-notch[data-dragging] .dosp-notch__tab {
+    cursor: grabbing;
+  }
+
+  /*
+   * Always where it opens, shut or not, so each letter's way from its slot to the stack, measured
+   * while shut, still holds as it flies there and back.
+   */
   .dosp-notch__window {
     position: absolute;
-    top: calc(var(--mid) - var(--window-length) / 2);
+    top: calc(var(--open-mid) - var(--window-length) / 2);
     right: 0;
     display: flex;
     width: var(--window-depth);
@@ -1239,8 +1328,9 @@
 
 /*
  * Glyphs, see shared/ui/glyphs.tsx. A part with `data-m` plays its motion while the control that
- * holds the glyph is hovered or focused, once when a navigation link becomes current, and on mount
- * with `play`. Every motion ends on the glyph's resting drawing.
+ * holds the glyph is hovered or focused (or the field box it marks is entered), once when a
+ * navigation link becomes current, and on mount with `play`. Every motion ends on the glyph's
+ * resting drawing.
  */
 @layer components {
   .glyph {
@@ -1289,6 +1379,9 @@
   .glyph [data-m='nudge'] {
     --motion: glyph-nudge;
   }
+  .glyph [data-m='back'] {
+    --motion: glyph-back;
+  }
   .glyph [data-m='turn'] {
     --motion: glyph-turn;
     --motion-ease: cubic-bezier(0.34, 1.4, 0.64, 1);
@@ -1306,6 +1399,14 @@
     --motion: glyph-grow;
     transform-origin: 50% 100%;
   }
+  .glyph [data-m='snap'] {
+    --motion: glyph-snap;
+    --motion-ease: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .glyph [data-m='shutter'] {
+    --motion: glyph-shutter;
+    --motion-time: 520ms;
+  }
   .glyph [data-m='blink'] {
     --motion: glyph-blink;
     --motion-time: 1200ms;
@@ -1315,6 +1416,7 @@
   }
 
   :is(a, button, summary, label):is(:hover, :focus-visible) .glyph [data-m],
+  .field:focus-within .field__icon [data-m],
   [aria-current='page'] .glyph [data-m],
   .glyph[data-play] [data-m] {
     animation: var(--motion) var(--motion-time, 640ms)
@@ -1415,6 +1517,12 @@
   }
 }
 
+@keyframes glyph-back {
+  45% {
+    transform: translateX(-3px);
+  }
+}
+
 @keyframes glyph-dip {
   45% {
     transform: translateY(2px);
@@ -1445,6 +1553,20 @@
   }
 }
 
+/* A viewfinder's corners closing on what they frame. */
+@keyframes glyph-snap {
+  from {
+    transform: scale(1.24);
+  }
+}
+
+/* A camera's shutter closing and opening again. */
+@keyframes glyph-shutter {
+  40% {
+    transform: scale(0.4);
+  }
+}
+
 @keyframes glyph-blink {
   50% {
     opacity: 0.2;
@@ -1463,4 +1585,5223 @@
   /* Backwards only: once in place the element keeps no transform, so no stacking context. */
   animation: rise 700ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   animation-delay: calc(var(--rise, 0) * 90ms);
+}
+
+/*
+ * The Programa's upload and Gantt, see features/schedule. The steps (program-flow-steps.tsx): a
+ * lens slides under the step reached, whose mark pops in and sends out a Glacial ring; a step done
+ * draws its check in a burst of grain and lights the grain to the next step, dot after dot; while
+ * the file is read or the upload saved, the grain runs on to the next step and the ring turns.
+ * Each step slides in from its side (`.step-in`). The Gantt (program-gantt.tsx, program-curve.tsx)
+ * comes in with its bars growing from their start one row after another, their figures after
+ * them, and the S-curve tracing itself left to right once they are up, each period's point
+ * popping in as the line reaches it. Under reduced motion all of it is simply there.
+ */
+@layer components {
+  .flow-steps {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  .flow-steps__lens {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--lens-w, 0px);
+    height: var(--lens-h, 0px);
+    translate: var(--lens-x, 0px) var(--lens-y, 0px);
+    border-radius: 999px;
+    background-color: var(--raised);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--ink) 13%, transparent),
+      0 1px 2px color-mix(in srgb, black 8%, transparent);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .flow-steps[data-ready] .flow-steps__lens {
+    opacity: 1;
+    transition:
+      translate 420ms cubic-bezier(0.34, 1.3, 0.64, 1),
+      width 420ms cubic-bezier(0.34, 1.3, 0.64, 1),
+      height 420ms cubic-bezier(0.34, 1.3, 0.64, 1),
+      opacity 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .flow-step {
+    display: flex;
+    align-items: center;
+    color: var(--muted);
+  }
+
+  .flow-step__body {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.25rem 0.625rem 0.25rem 0.25rem;
+    transition: color 280ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .flow-step[aria-current='step'] .flow-step__body {
+    color: var(--ink);
+  }
+
+  .flow-step__mark {
+    position: relative;
+    display: grid;
+    width: 1.25rem;
+    height: 1.25rem;
+    place-items: center;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    transition:
+      background-color 280ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 280ms cubic-bezier(0.2, 0, 0, 1),
+      color 280ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .flow-step[aria-current='step'] .flow-step__mark {
+    border-color: transparent;
+    background-color: var(--ink);
+    color: var(--surface);
+    animation: step-pop 480ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .flow-step[aria-current='step'] .flow-step__mark::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border: 1.5px solid var(--chart-financial);
+    border-radius: inherit;
+    opacity: 0;
+    animation: step-ring 900ms cubic-bezier(0.16, 1, 0.3, 1) 120ms;
+  }
+
+  .flow-steps[data-working] .flow-step[aria-current='step'] .flow-step__mark::after {
+    border-color: color-mix(in oklab, var(--chart-financial) 22%, transparent);
+    border-top-color: var(--chart-financial);
+    opacity: 1;
+    animation: step-turn 900ms linear infinite;
+  }
+
+  .flow-step[data-step='done'] .flow-step__mark {
+    border-color: transparent;
+    background-color: var(--info-bg);
+    color: var(--chart-financial);
+  }
+
+  .flow-step__check {
+    width: 0.875rem;
+    height: 0.875rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .flow-step__check path {
+    stroke-dasharray: 1;
+    animation: draw-in 420ms cubic-bezier(0.65, 0, 0.35, 1) 140ms backwards;
+  }
+
+  .flow-step__burst {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .flow-step__burst i {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 2px;
+    height: 2px;
+    margin: -1px;
+    background-color: var(--chart-financial);
+    opacity: 0;
+    animation: step-burst 720ms cubic-bezier(0.16, 1, 0.3, 1) 100ms;
+  }
+
+  .flow-step__link {
+    display: inline-flex;
+    gap: 3px;
+    margin: 0 0.25rem;
+  }
+
+  .flow-step__link i {
+    width: 2px;
+    height: 2px;
+    background-color: var(--line);
+    transition: background-color 280ms cubic-bezier(0.2, 0, 0, 1) calc(160ms + var(--dot) * 70ms);
+  }
+
+  .flow-step[data-step='done'] .flow-step__link i {
+    background-color: var(--chart-financial);
+    animation: link-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(160ms + var(--dot) * 70ms);
+  }
+
+  .flow-steps[data-working] .flow-step[aria-current='step'] .flow-step__link i {
+    animation: link-flow 1100ms cubic-bezier(0.4, 0, 0.6, 1) calc(var(--dot) * 110ms) infinite;
+  }
+
+  .step-in {
+    animation: step-in 480ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .step-in[data-dir='back'] {
+    --step-from: -24px;
+  }
+
+  .gantt-bar {
+    transform-origin: left center;
+    animation: gantt-grow 640ms cubic-bezier(0.16, 1, 0.3, 1) calc(80ms + var(--row, 0) * 40ms)
+      backwards;
+  }
+
+  .gantt-mark {
+    animation: gantt-fade 320ms cubic-bezier(0.2, 0, 0, 1) calc(420ms + var(--row, 0) * 40ms)
+      backwards;
+  }
+
+  .gantt-curve {
+    animation: gantt-trace 1100ms cubic-bezier(0.2, 0, 0, 1) calc(240ms + var(--rows, 0) * 40ms)
+      backwards;
+  }
+
+  .gantt-point {
+    animation: gantt-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1)
+      calc(240ms + var(--rows, 0) * 40ms + var(--at, 0) * 1000ms) backwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .flow-steps[data-ready] .flow-steps__lens {
+      transition: none;
+    }
+
+    .flow-step[aria-current='step'] .flow-step__mark,
+    .flow-step__burst,
+    .step-in,
+    .gantt-bar,
+    .gantt-mark,
+    .gantt-curve,
+    .gantt-point {
+      animation: none;
+    }
+  }
+}
+
+@keyframes step-pop {
+  40% {
+    transform: scale(1.2);
+  }
+}
+
+@keyframes step-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@keyframes step-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes step-burst {
+  from {
+    opacity: 1;
+    transform: rotate(var(--turn)) translateX(7px);
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--turn)) translateX(16px);
+  }
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--step-from, 24px));
+  }
+}
+
+@keyframes link-pop {
+  50% {
+    transform: scale(2);
+  }
+}
+
+@keyframes link-flow {
+  0%,
+  100% {
+    background-color: var(--line);
+  }
+  40% {
+    background-color: var(--chart-financial);
+    transform: scale(1.6);
+  }
+}
+
+/* A stroke drawn from its start: give the path `pathLength="1"`. */
+@keyframes draw-in {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes gantt-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes gantt-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes gantt-trace {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+@keyframes gantt-pop {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+
+/*
+ * The Programa's details (details-step.tsx, detail-fields.tsx, start-date-field.tsx,
+ * date-summary.tsx, end-switch.tsx, month-calendar.tsx, chip.tsx). A field is a box with its label
+ * inside: focused, its edge takes the focus colour and a row of Glacial grain runs along its foot;
+ * a value that changes slides up into place (`.odometer`). Chips rise in one after another, lift
+ * under the pointer and, pressed, fill and draw their check. The start date's summary shows the
+ * program's first and last day as calendar pages that turn over to each new day, centred in their
+ * box and joined by a line of grain that runs from one to the other in Glacial, the months it
+ * crosses popping up as it reaches them; the page of the end the calendar picks has its name in
+ * Glacial, and moved, the end pops how many days the program gained or lost over the line. The
+ * month beside it is always open, six weeks tall whatever the month, and says over it which end a
+ * day picked sets: a switch whose lens slides under the end in hand, its mark filling like the
+ * month's disc while the other's is a ring like the month's (with the start alone, its name). Its
+ * days come in from the side the month moved from, the day under the pointer or the keyboard pops a
+ * tag with the end it would become, a Glacial disc pops in under the day picked and slides to the
+ * next one, the program's span grows from it week by week like the Gantt's bars, its other end
+ * takes a ring, days out of reach fade, and today carries a Glacial grain. What activating needs
+ * shows while anything is missing, each need filling its ring and drawing its check as it is met;
+ * with nothing missing it goes, and the activate button, shaped as a primary button and grey until
+ * then, arms: a run of grain crosses it as it turns primary. Under reduced motion everything is
+ * simply in its place.
+ */
+@layer components {
+  .field {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background-color: color-mix(in oklab, var(--raised) 55%, transparent);
+    padding: 0.5rem 0.75rem 0.75rem;
+    transition:
+      border-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .field:hover {
+    border-color: color-mix(in oklab, var(--control-line) 55%, var(--line));
+  }
+
+  .field:focus-within {
+    border-color: var(--focus);
+    background-color: var(--raised);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus) 16%, transparent);
+  }
+
+  .field::after {
+    content: '';
+    position: absolute;
+    right: 0.75rem;
+    bottom: 0.3rem;
+    left: 0.75rem;
+    height: 2px;
+    background: repeating-linear-gradient(90deg, var(--chart-financial) 0 2px, transparent 2px 6px);
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path 520ms cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+  }
+
+  .field:focus-within::after {
+    clip-path: inset(0);
+  }
+
+  .field__label {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    transition: color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .field:focus-within .field__label {
+    color: var(--ink);
+  }
+
+  .field__input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    margin-top: 0.125rem;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .field__input::placeholder {
+    color: color-mix(in oklab, var(--muted) 70%, transparent);
+  }
+
+  .field__input:focus-visible {
+    outline: none;
+  }
+
+  .field__input--title {
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+
+  .field__count {
+    color: var(--muted);
+    font-size: 11px;
+    opacity: 0;
+    transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .field:focus-within .field__count {
+    opacity: 1;
+  }
+
+  .field__hint {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--muted);
+    font-size: 11px;
+    animation: hint-in 360ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .field__hint-dot {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background-color: var(--chart-financial);
+    animation: hint-dot 1600ms cubic-bezier(0.4, 0, 0.6, 1) 300ms 2;
+  }
+
+  .field__hint[data-need] .field__hint-dot {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--control-line);
+    animation: none;
+  }
+
+  .odometer {
+    animation: odometer 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  /* The template's link: underlined; under the pointer its arrow drops, as a download would. */
+  .template-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
+    text-underline-offset: 2px;
+    transition: text-decoration-color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .template-link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .template-link__icon {
+    transition: translate 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .template-link:hover .template-link__icon {
+    translate: 0 2px;
+  }
+
+  .chip {
+    display: inline-flex;
+    height: 1.75rem;
+    align-items: center;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0 0.625rem;
+    background-color: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      translate 180ms cubic-bezier(0.2, 0, 0, 1),
+      scale 80ms cubic-bezier(0.2, 0, 0, 1);
+    animation: chip-in 420ms cubic-bezier(0.34, 1.4, 0.64, 1) calc(160ms + var(--i, 0) * 50ms)
+      backwards;
+  }
+
+  .chip:hover {
+    border-color: var(--control-line);
+    color: var(--ink);
+    translate: 0 -1px;
+  }
+
+  .chip:active {
+    translate: 0 0;
+    scale: 0.96;
+  }
+
+  .chip[aria-pressed='true'] {
+    border-color: color-mix(in oklab, var(--chart-financial) 55%, transparent);
+    background-color: var(--context);
+    color: var(--on-context);
+  }
+
+  .chip__check {
+    width: 0;
+    height: 0.75rem;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+    transition:
+      width 220ms cubic-bezier(0.2, 0, 0, 1),
+      margin 220ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .chip__check path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 320ms cubic-bezier(0.65, 0, 0.35, 1) 80ms;
+  }
+
+  .chip[aria-pressed='true'] .chip__check {
+    width: 0.75rem;
+    margin-right: 0.25rem;
+    opacity: 1;
+  }
+
+  .chip[aria-pressed='true'] .chip__check path {
+    stroke-dashoffset: 0;
+  }
+
+  .date-sum {
+    --tile-h: 7rem;
+    container-type: inline-size;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 0.875rem 1rem 1rem;
+    background-color: color-mix(in oklab, var(--raised) 55%, transparent);
+  }
+
+  /* The pages stand in the middle of the card; a word under them, if any, sits at its foot. */
+  .date-sum__row {
+    display: flex;
+    align-items: flex-end;
+    gap: 1rem;
+    margin-block: auto;
+  }
+
+  .date-sum__words {
+    align-self: center;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 500;
+  }
+
+  .date-sum__words::first-letter {
+    text-transform: uppercase;
+  }
+
+  .date-sum__foot {
+    display: grid;
+    gap: 0.625rem;
+  }
+
+  .date-tile {
+    display: grid;
+    width: 6.5rem;
+    flex: none;
+    justify-items: center;
+    gap: 0.375rem;
+  }
+
+  .date-tile__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    transition: color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* The end the calendar picks has its name in Glacial, as the switch over the month has it. */
+  .date-tile[data-active] .date-tile__label {
+    color: var(--chart-financial);
+  }
+
+  .date-tile__page {
+    display: grid;
+    width: 100%;
+    height: var(--tile-h);
+    grid-template-rows: 1.625rem 1fr auto;
+    justify-items: center;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background-color: var(--raised);
+    transform-origin: 50% 0;
+    animation: tile-turn 560ms cubic-bezier(0.34, 1.3, 0.64, 1) backwards;
+  }
+
+  .date-tile[data-kind='end'] .date-tile__page {
+    animation-delay: 140ms;
+  }
+
+  .date-tile__band {
+    display: grid;
+    width: 100%;
+    place-items: center;
+    background-color: var(--chart-financial);
+    color: var(--surface);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .date-tile[data-kind='end'] .date-tile__band {
+    background-color: color-mix(in oklab, var(--chart-financial) 16%, transparent);
+    color: var(--chart-financial);
+  }
+
+  .date-tile__day {
+    align-self: end;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 2.5rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+
+  .date-tile__weekday {
+    padding: 0.25rem 0 0.5rem;
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .date-tile[data-empty] .date-tile__page {
+    grid-template-rows: 1fr;
+    place-items: center;
+    border-style: dashed;
+    border-color: color-mix(in oklab, var(--control-line) 45%, transparent);
+    background-color: transparent;
+    color: var(--muted);
+  }
+
+  .date-tile__none {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+  }
+
+  .date-link {
+    position: relative;
+    height: var(--tile-h);
+    min-width: 2.5rem;
+    flex: 1;
+  }
+
+  .date-link__track,
+  .date-link__lit {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    left: 0;
+    height: 2px;
+    margin-top: -1px;
+    background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 6px);
+  }
+
+  .date-link__track {
+    color: var(--line);
+  }
+
+  .date-link__lit {
+    color: var(--chart-financial);
+    animation: gantt-trace 900ms linear 200ms backwards;
+  }
+
+  .date-link__days {
+    position: absolute;
+    bottom: calc(50% + 0.625rem);
+    left: 50%;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    translate: -50% 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .date-link__delta {
+    border-radius: 999px;
+    padding: 0 0.375rem;
+    background-color: color-mix(in oklab, var(--chart-financial) 16%, transparent);
+    color: var(--chart-financial);
+    font-size: 10px;
+    line-height: 1.6;
+    animation: gantt-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1) 240ms backwards;
+  }
+
+  .date-sum[data-picked] .date-link__days {
+    color: var(--ink);
+  }
+
+  .date-link__tick {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--at) * 100%);
+    animation: gantt-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(200ms + var(--at) * 900ms)
+      backwards;
+  }
+
+  .date-link__tick::before {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: -0.5px;
+    width: 1px;
+    height: 8px;
+    background-color: var(--control-line);
+  }
+
+  .date-link__tick span {
+    position: absolute;
+    top: 0.625rem;
+    translate: -50% 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+  }
+
+  /* Too narrow to name the months: the grain runs on alone. */
+  @container (max-width: 26rem) {
+    .date-link__tick {
+      display: none;
+    }
+  }
+
+  .cal {
+    --cal-row: 2.75rem;
+    --cal-disc: 2.375rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-container);
+    padding: 0.625rem 0.75rem 0.75rem;
+    background-color: color-mix(in oklab, var(--raised) 55%, transparent);
+  }
+
+  /* Over the month, which end a day picked sets: the end in hand on a lens that slides. */
+  .end-switch {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 0.5rem;
+    border-radius: 999px;
+    padding: 3px;
+    background-color: color-mix(in oklab, var(--ink) 5%, transparent);
+  }
+
+  .end-switch__lens {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    width: calc(50% - 3px);
+    border-radius: 999px;
+    background-color: var(--raised);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--chart-financial) 60%, transparent),
+      0 1px 2px color-mix(in srgb, black 10%, transparent);
+    translate: calc(var(--at, 0) * 100%) 0;
+    transition: translate 420ms cubic-bezier(0.34, 1.3, 0.64, 1);
+    pointer-events: none;
+  }
+
+  .end-switch__option {
+    position: relative;
+    display: inline-flex;
+    height: 2rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    transition:
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      scale 80ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .end-switch__option:hover,
+  .end-switch__option[aria-pressed='true'] {
+    color: var(--ink);
+  }
+
+  .end-switch__option:active {
+    scale: 0.96;
+  }
+
+  .end-switch__option:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+
+  /* An end's mark as the month draws it: a ring, filled into a disc for the end in hand. */
+  .end-switch__mark {
+    width: 0.625rem;
+    height: 0.625rem;
+    flex: none;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1.5px var(--chart-financial);
+    transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .end-switch__option[aria-pressed='true'] .end-switch__mark,
+  .end-label .end-switch__mark {
+    background-color: var(--chart-financial);
+  }
+
+  .end-switch__option[aria-pressed='true'] .end-switch__mark {
+    animation: cal-pick 460ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* With the start alone, its name over the month. */
+  .end-label {
+    display: flex;
+    height: 2rem;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+    padding: 0 0.5rem;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .cal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+  }
+
+  .cal-title,
+  .cal-nav {
+    display: inline-flex;
+    height: 2.25rem;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      scale 80ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .cal-title {
+    gap: 0.375rem;
+    border-radius: var(--radius-control);
+    padding: 0 0.5rem;
+    color: var(--ink);
+  }
+
+  .cal-title__text {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.375rem;
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    letter-spacing: -0.01em;
+  }
+
+  .cal-title__text[data-dir='back'] {
+    --odometer-from: -0.55em;
+  }
+
+  .cal-title__month {
+    display: inline-block;
+    font-weight: 600;
+  }
+
+  .cal-title__month::first-letter {
+    text-transform: uppercase;
+  }
+
+  .cal-title__year {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .cal-title[aria-expanded='true'] .cal-title__year {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .cal-nav {
+    width: 2.25rem;
+    border-radius: 999px;
+  }
+
+  .cal-title:hover,
+  .cal-nav:hover,
+  .cal-month:hover,
+  button.cal-day:not([aria-pressed='true'], :disabled):hover {
+    background-color: color-mix(in oklab, var(--ink) 8%, transparent);
+    color: var(--ink);
+  }
+
+  .cal-title:active,
+  .cal-nav:active,
+  .cal-month:active {
+    scale: 0.94;
+  }
+
+  .cal-title__chevron {
+    color: var(--muted);
+    transition: rotate 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .cal-title[aria-expanded='true'] .cal-title__chevron {
+    rotate: 180deg;
+  }
+
+  .cal-body {
+    height: calc(1.75rem + var(--cal-row) * 6);
+  }
+
+  .cal-row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .cal-weekday {
+    display: grid;
+    height: 1.75rem;
+    place-items: center;
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+
+  .cal-weeks {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .cal-cell {
+    display: grid;
+    height: var(--cal-row);
+    place-items: center;
+  }
+
+  .cal-day {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    width: var(--cal-disc);
+    height: var(--cal-disc);
+    place-items: center;
+    border-radius: 999px;
+    color: var(--ink);
+    font-size: 13.5px;
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      scale 80ms cubic-bezier(0.2, 0, 0, 1);
+    animation: cal-in 360ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i, 0) * 6ms) backwards;
+  }
+
+  .cal-days[data-dir='back'] .cal-day {
+    --cal-from: -10px;
+  }
+
+  .cal-day[data-past] {
+    color: color-mix(in oklab, var(--muted) 78%, transparent);
+  }
+
+  .cal-day--out,
+  button.cal-day:disabled {
+    color: color-mix(in oklab, var(--muted) 34%, transparent);
+  }
+
+  button.cal-day:disabled {
+    cursor: default;
+  }
+
+  /* The program's start stays legible under its ring while the end is picked. */
+  button.cal-day:disabled[data-mark] {
+    color: var(--muted);
+  }
+
+  button.cal-day:not(:disabled):active {
+    scale: 0.9;
+  }
+
+  /* The day's number darkens as the disc lands under it, not before. */
+  .cal-day[aria-pressed='true'] {
+    color: var(--surface);
+    font-weight: 600;
+    transition:
+      color 200ms cubic-bezier(0.2, 0, 0, 1) 160ms,
+      scale 80ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .cal-day[aria-current='date']::after {
+    content: '';
+    position: absolute;
+    bottom: 0.3125rem;
+    left: 50%;
+    width: 3px;
+    height: 3px;
+    margin-left: -1.5px;
+    background-color: var(--chart-financial);
+  }
+
+  .cal-day[aria-pressed='true']::after {
+    background-color: var(--surface);
+  }
+
+  .cal-day[data-mark]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1.5px var(--chart-financial);
+    animation: gantt-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 640ms backwards;
+  }
+
+  /* Under the pointer or the keyboard, a day pops what picking it makes it, over its top edge. */
+  .cal-day__tag {
+    position: absolute;
+    z-index: 3;
+    bottom: calc(100% - 0.375rem);
+    left: 50%;
+    border-radius: 999px;
+    padding: 0 0.3125rem;
+    background-color: var(--chart-financial);
+    color: var(--surface);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1.7;
+    text-transform: uppercase;
+    white-space: nowrap;
+    opacity: 0;
+    translate: -50% 3px;
+    scale: 0.7;
+    transform-origin: 50% 100%;
+    pointer-events: none;
+    transition:
+      opacity 140ms cubic-bezier(0.2, 0, 0, 1),
+      translate 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      scale 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  button.cal-day:focus-visible .cal-day__tag {
+    opacity: 1;
+    translate: -50% 0;
+    scale: 1;
+  }
+
+  @media (hover: hover) {
+    button.cal-day:not(:disabled):hover .cal-day__tag {
+      opacity: 1;
+      translate: -50% 0;
+      scale: 1;
+    }
+  }
+
+  .cal-span i {
+    --left: calc(var(--from) * 100% / 7);
+    --right: calc((var(--to) + 1) * 100% / 7);
+    position: absolute;
+    z-index: 0;
+    top: calc(var(--row) * var(--cal-row) + (var(--cal-row) - var(--cal-disc)) / 2);
+    left: var(--left);
+    width: calc(var(--right) - var(--left));
+    height: var(--cal-disc);
+    border-radius: 999px;
+    background-color: color-mix(in oklab, var(--chart-financial) 18%, transparent);
+    transform-origin: left center;
+    animation: gantt-grow 560ms cubic-bezier(0.16, 1, 0.3, 1) calc(120ms + var(--k) * 70ms)
+      backwards;
+  }
+
+  .cal-span i[data-starts] {
+    --left: calc((var(--from) + 0.5) * 100% / 7 - var(--cal-disc) / 2);
+  }
+
+  .cal-span i[data-ends] {
+    --right: calc((var(--to) + 0.5) * 100% / 7 + var(--cal-disc) / 2);
+  }
+
+  /* The span goes on into the month before or after: it fades out at this month's edge. */
+  .cal-span i[data-before] {
+    border-radius: 0 999px 999px 0;
+    -webkit-mask-image: linear-gradient(90deg, transparent, black 2.5rem);
+    mask-image: linear-gradient(90deg, transparent, black 2.5rem);
+  }
+
+  .cal-span i[data-after] {
+    border-radius: 999px 0 0 999px;
+    -webkit-mask-image: linear-gradient(270deg, transparent, black 2.5rem);
+    mask-image: linear-gradient(270deg, transparent, black 2.5rem);
+  }
+
+  .cal-disc {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 0;
+    display: grid;
+    width: calc(100% / 7);
+    height: var(--cal-row);
+    place-items: center;
+    translate: calc(var(--col) * 100%) calc(var(--row) * 100%);
+    pointer-events: none;
+    transition: translate 420ms cubic-bezier(0.34, 1.25, 0.64, 1);
+    animation: gantt-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  }
+
+  .cal-disc i {
+    width: var(--cal-disc);
+    height: var(--cal-disc);
+    border-radius: 999px;
+    background-color: var(--chart-financial);
+    animation: cal-pick 460ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .cal-months {
+    display: grid;
+    height: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: 0.375rem;
+    padding-top: 0.25rem;
+  }
+
+  .cal-month {
+    position: relative;
+    border-radius: var(--radius-control);
+    color: var(--ink);
+    font-size: 13px;
+    text-transform: capitalize;
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      scale 80ms cubic-bezier(0.2, 0, 0, 1);
+    animation: cal-in 320ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i, 0) * 18ms) backwards;
+  }
+
+  .cal-month[aria-pressed='true'] {
+    background-color: color-mix(in oklab, var(--ink) 9%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 20%, transparent);
+  }
+
+  .cal-month[data-picked] {
+    color: var(--chart-financial);
+    font-weight: 600;
+  }
+
+  .cal-month[aria-current='date']::after {
+    content: '';
+    position: absolute;
+    bottom: 0.5rem;
+    left: 50%;
+    width: 3px;
+    height: 3px;
+    margin-left: -1.5px;
+    background-color: var(--chart-financial);
+  }
+
+  .change__mark {
+    display: grid;
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    place-items: center;
+    border-radius: 5px;
+    background-color: color-mix(in oklab, var(--ink) 8%, transparent);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .change[data-kind='added'] .change__mark {
+    background-color: var(--info-bg);
+    color: var(--chart-financial);
+  }
+
+  .req {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--muted);
+    transition: color 280ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .req[data-done] {
+    color: var(--ink);
+  }
+
+  .req__mark {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex: none;
+    overflow: visible;
+  }
+
+  .req__mark circle {
+    fill: transparent;
+    stroke: var(--control-line);
+    stroke-width: 1.25;
+    transform-box: fill-box;
+    transform-origin: center;
+    transition:
+      fill 280ms cubic-bezier(0.2, 0, 0, 1),
+      stroke 280ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .req[data-done] .req__mark circle {
+    fill: var(--chart-financial);
+    stroke: var(--chart-financial);
+    animation: cal-pick 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .req__mark path {
+    fill: none;
+    stroke: var(--surface);
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 320ms cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  .req[data-done] .req__mark path {
+    stroke-dashoffset: 0;
+    transition-delay: 140ms;
+  }
+
+  /*
+   * The activate button, shaped and sized as a primary Button (sm): grey and filled while it
+   * waits, so it reads as the primary not yet armed, never as the outlined secondary beside it.
+   */
+  .arm {
+    position: relative;
+    display: inline-flex;
+    height: 2.25rem;
+    flex: none;
+    align-items: center;
+    gap: 0.375rem;
+    overflow: hidden;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    padding: 0 0.75rem;
+    background-color: color-mix(in oklab, var(--ink) 7%, transparent);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    transition:
+      background-color 280ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 280ms cubic-bezier(0.2, 0, 0, 1),
+      color 280ms cubic-bezier(0.2, 0, 0, 1),
+      translate 80ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .arm:disabled {
+    cursor: not-allowed;
+  }
+
+  .arm[data-ready] {
+    background-color: var(--primary);
+    color: var(--on-primary);
+  }
+
+  .arm[data-ready]:disabled {
+    cursor: progress;
+  }
+
+  .arm[data-ready]:enabled:hover {
+    background-color: var(--primary-hover);
+  }
+
+  .arm[data-ready]:enabled:active {
+    translate: 0 1px;
+    background-color: var(--primary-pressed);
+  }
+
+  .arm[data-ready]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        circle,
+        color-mix(in oklab, var(--on-primary) 75%, transparent) 0.7px,
+        transparent 1px
+      )
+      0 0 / 4px 4px;
+    -webkit-mask: linear-gradient(90deg, transparent, black 35%, black 65%, transparent);
+    mask: linear-gradient(90deg, transparent, black 35%, black 65%, transparent);
+    translate: -100% 0;
+    animation: arm-sweep 820ms cubic-bezier(0.4, 0, 0.2, 1) 60ms backwards;
+    pointer-events: none;
+  }
+
+  .pending-dots {
+    display: inline-flex;
+    gap: 3px;
+  }
+
+  .pending-dots i {
+    width: 3px;
+    height: 3px;
+    background-color: currentColor;
+    animation: pending 900ms cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  .pending-dots i:nth-child(2) {
+    animation-delay: 150ms;
+  }
+
+  .pending-dots i:nth-child(3) {
+    animation-delay: 300ms;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .field::after,
+    .chip__check,
+    .chip__check path,
+    .req__mark path,
+    .template-link__icon,
+    .end-switch__lens,
+    .cal-day__tag {
+      transition: none;
+    }
+
+    .odometer,
+    .field__hint,
+    .chip,
+    .date-tile__page,
+    .date-link__lit,
+    .date-link__tick,
+    .date-link__delta,
+    .cal-day,
+    .cal-day[data-mark]::before,
+    .cal-span i,
+    .cal-disc,
+    .cal-disc i,
+    .cal-month,
+    .end-switch__mark,
+    .arm[data-ready]::after {
+      animation: none;
+    }
+
+    .cal-disc {
+      transition: none;
+    }
+  }
+}
+
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes hint-dot {
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--chart-financial) 22%, transparent);
+  }
+}
+
+@keyframes odometer {
+  from {
+    opacity: 0;
+    transform: translateY(var(--odometer-from, 0.55em));
+    filter: blur(2px);
+  }
+}
+
+/* A calendar page turning over from its top edge onto the day it shows. */
+@keyframes tile-turn {
+  from {
+    opacity: 0;
+    transform: perspective(420px) rotateX(-86deg);
+  }
+}
+
+@keyframes chip-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+  }
+}
+
+@keyframes cal-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--cal-from, 10px));
+  }
+}
+
+@keyframes cal-pick {
+  40% {
+    transform: scale(1.16);
+  }
+}
+
+@keyframes arm-sweep {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 100% 0;
+  }
+}
+
+@keyframes pending {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+/*
+ * Duspine's own select, see shared/ui/search-select.tsx: a field box like the others, its label
+ * inside and what is picked under it, a chevron that turns as its list drops open (or rises, near
+ * the foot of the screen). The list brings its own search, which marks in Glacial what it matched;
+ * its options come in one after another, a lens slides under the one in hand, and a check draws
+ * itself by the one picked. Under reduced motion all of it is simply in place.
+ */
+@layer components {
+  .search-select {
+    position: relative;
+  }
+
+  .search-select__field {
+    display: flex;
+    align-items: center;
+    padding: 0;
+  }
+
+  .search-select__trigger {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    grid-template-areas:
+      'label chevron'
+      'value chevron';
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.5rem;
+    border-radius: inherit;
+    padding: 0.5rem 0.75rem 0.75rem;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .search-select[data-picked] .search-select__trigger {
+    padding-right: 2.75rem;
+  }
+
+  .search-select__trigger:focus-visible {
+    outline: none;
+  }
+
+  .search-select__trigger .field__label {
+    grid-area: label;
+  }
+
+  .search-select__value {
+    display: flex;
+    min-width: 0;
+    grid-area: value;
+    align-items: center;
+    margin-top: 0.125rem;
+    color: color-mix(in oklab, var(--muted) 70%, transparent);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .search-select[data-picked] .search-select__value {
+    color: var(--ink);
+  }
+
+  .search-select__chevron {
+    grid-area: chevron;
+    align-self: center;
+    color: var(--muted);
+    transition: rotate 240ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .search-select[data-open] .search-select__chevron {
+    rotate: 180deg;
+  }
+
+  .search-select__clear {
+    position: absolute;
+    top: 50%;
+    right: 2.125rem;
+    display: grid;
+    width: 1.5rem;
+    height: 1.5rem;
+    place-items: center;
+    border-radius: 999px;
+    color: var(--muted);
+    translate: 0 -50%;
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .search-select__clear:hover {
+    background-color: color-mix(in oklab, var(--ink) 8%, transparent);
+    color: var(--ink);
+  }
+
+  .search-select__pop {
+    --select-from: -6px;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    left: 0;
+    z-index: 30;
+    display: flex;
+    max-height: 21rem;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background-color: var(--raised);
+    box-shadow:
+      0 18px 40px -18px rgb(0 0 0 / 0.45),
+      0 2px 8px -2px rgb(0 0 0 / 0.18);
+    transform-origin: top center;
+    animation: select-in 240ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .search-select__pop[data-place='above'] {
+    --select-from: 6px;
+    top: auto;
+    bottom: calc(100% + 6px);
+    transform-origin: bottom center;
+  }
+
+  .search-select__search {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-bottom: 1px solid color-mix(in oklab, var(--line) 60%, transparent);
+    padding: 0.625rem 0.75rem;
+    color: var(--muted);
+    transition: color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .search-select__search:focus-within {
+    color: var(--ink);
+  }
+
+  .search-select__search input {
+    min-width: 0;
+    flex: 1;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 14px;
+  }
+
+  .search-select__search input::placeholder {
+    color: color-mix(in oklab, var(--muted) 70%, transparent);
+  }
+
+  .search-select__search input:focus-visible {
+    outline: none;
+  }
+
+  .search-select__list {
+    position: relative;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.25rem;
+  }
+
+  .search-select__lens {
+    position: absolute;
+    top: 0;
+    right: 0.25rem;
+    left: 0.25rem;
+    height: var(--lens-h, 0);
+    border-radius: 8px;
+    background-color: color-mix(in oklab, var(--chart-financial) 12%, transparent);
+    opacity: 0;
+    translate: 0 var(--lens-y, 0);
+    pointer-events: none;
+    transition:
+      translate 200ms cubic-bezier(0.2, 0, 0, 1),
+      height 200ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 150ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .search-select__lens[data-on] {
+    opacity: 1;
+  }
+
+  .search-select__group {
+    padding: 0.625rem 0.5rem 0.25rem;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+
+  .search-select__option {
+    position: relative;
+    display: flex;
+    min-height: 2.25rem;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 8px;
+    padding: 0.375rem 0.5rem;
+    color: var(--ink);
+    font-size: 13px;
+    cursor: pointer;
+    animation: option-in 320ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i, 0) * 18ms) backwards;
+  }
+
+  .search-select__option[aria-selected='true'] {
+    font-weight: 500;
+  }
+
+  .search-select__option .crit-dot {
+    margin-right: 0;
+  }
+
+  .search-select__check {
+    width: 12px;
+    height: 12px;
+    flex: none;
+    fill: none;
+    stroke: var(--chart-financial);
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.75;
+    transition: stroke-dashoffset 280ms cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  .search-select__option[aria-selected='true'] .search-select__check {
+    stroke-dashoffset: 0;
+  }
+
+  .search-select__label {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .search-select__label mark {
+    border-radius: 3px;
+    background-color: color-mix(in oklab, var(--chart-financial) 24%, transparent);
+    color: inherit;
+  }
+
+  .search-select__note {
+    max-width: 40%;
+    flex: none;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .search-select__empty {
+    padding: 0.75rem;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .search-select__pop,
+    .search-select__option {
+      animation: none;
+    }
+
+    .search-select__chevron,
+    .search-select__lens,
+    .search-select__check {
+      transition: none;
+    }
+  }
+}
+
+/* The select's list dropping open (or rising) from its field. */
+@keyframes select-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--select-from, -6px)) scale(0.98);
+  }
+}
+
+/* An option coming into the list, after the one before it. */
+@keyframes option-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+/*
+ * Evidencia, see features/evidence. Its cards frame the grain scene, the finished obra
+ * (evidence-scene.tsx), in a box of its own as the Programa frames its site, by the same rule
+ * (.grain-stage): empty, with the call to report the first incidencia under it in the box;
+ * reporting, beside the report's head (its code, its title as the headline and where), which rises
+ * in. Under them, the photos large, each developing out of Glacial grain as it comes, with the
+ * strip of all of them, and the fields beside. Photos dragged over the page light the place that
+ * takes them. The activity is picked from Duspine's own select (shared/ui/search-select.tsx): its
+ * list drops open with its search, its options coming in one after another, a lens sliding under
+ * the one in hand and a check drawing itself by the one picked. Saved, the bar says so as its check
+ * draws. Each record's stamp breathes while the browser looks for the place and turns Glacial once
+ * it has it. The list is a card per incidencia, led by its first photo; a card opens in place to
+ * its detail, its chevron turning, its cover stepping aside for the photos shown large and its
+ * notes beside its history. The one just reported, or a note just left, lands with a run of Glacial
+ * grain, and a state that changes slides in (`.odometer`). Photos open in the inspector, growing
+ * out of their thumbnail. Critical things carry a Racing dot, never Racing text. Keyboard shortcuts
+ * show as keycaps where there is a keyboard. Under reduced motion all of it is simply in place.
+ */
+@layer components {
+  /* The card lets the select's list out over the page; its scene keeps to its own box
+     (.grain-stage). */
+  .evidence-card {
+    position: relative;
+  }
+
+  /* The report: on one column the scene, its head, the photos, the fields and the bar; on a desk
+     the head (what the scene draws) stands beside the scene, the photos under the head and the
+     other fields under the scene. */
+  .evidence-report {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    padding: 1rem;
+    animation: rise 700ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  /* The scene keeps its height whatever the head beside it holds. */
+  .evidence-report__scene {
+    align-self: start;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-container);
+    background-color: color-mix(in oklab, var(--raised) 40%, transparent);
+  }
+
+  .report-head {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .report-eyebrow {
+    display: flex;
+    align-items: baseline;
+    gap: 0.625rem;
+    margin-bottom: -0.625rem;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .report-eyebrow__code {
+    color: var(--ink);
+    font-family: var(--font-mono);
+    letter-spacing: 0;
+  }
+
+  .report-body {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  .report-fields {
+    display: flex;
+    max-width: 42rem;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  @media (min-width: 40rem) {
+    .evidence-report {
+      padding: 1.25rem 1.5rem 1.5rem;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .evidence-report,
+    .report-body {
+      grid-template-columns: minmax(0, 23fr) minmax(0, 27fr);
+      column-gap: 2rem;
+    }
+
+    .evidence-report > * {
+      grid-column: 1 / -1;
+    }
+
+    .evidence-report__scene {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .report-head {
+      grid-column: 1;
+      grid-row: 1;
+      padding-top: 0.25rem;
+    }
+
+    .report-body {
+      align-items: start;
+    }
+
+    /* Beside the photos the fields reach the foot of their strip: the comments, last, take the
+       room left and grow past it with what is written. */
+    .report-fields {
+      max-width: none;
+      align-self: stretch;
+    }
+
+    .report-fields > :last-child,
+    .report-fields .note-field {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+    }
+
+    .report-fields .note-field__input {
+      flex: 1;
+      max-height: none;
+    }
+  }
+
+  /* The title, the report's headline: no box, a hairline under it that a run of Glacial grain
+     crosses while it is written in; it grows to three lines, then scrolls. */
+  .headline {
+    position: relative;
+    padding-bottom: 0.625rem;
+  }
+
+  .headline::before,
+  .headline::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    pointer-events: none;
+  }
+
+  .headline::before {
+    height: 1px;
+    background-color: color-mix(in oklab, var(--line) 75%, transparent);
+  }
+
+  .headline::after {
+    bottom: -0.5px;
+    height: 2px;
+    background: repeating-linear-gradient(90deg, var(--chart-financial) 0 2px, transparent 2px 6px);
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .headline:focus-within::after {
+    clip-path: inset(0);
+  }
+
+  .headline__input {
+    display: block;
+    width: 100%;
+    max-height: 3.6em;
+    field-sizing: content;
+    resize: none;
+    overflow-y: auto;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 1.375rem;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    scrollbar-width: none;
+  }
+
+  .headline__input::placeholder {
+    color: color-mix(in oklab, var(--muted) 55%, transparent);
+  }
+
+  .headline__input:focus-visible {
+    outline: none;
+  }
+
+  .headline__count {
+    position: absolute;
+    right: 0;
+    bottom: -1.25rem;
+    color: var(--muted);
+    font-size: 11px;
+    opacity: 0;
+    transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .headline:focus-within .headline__count {
+    opacity: 1;
+  }
+
+  @media (min-width: 64rem) {
+    .headline__input {
+      font-size: 1.625rem;
+    }
+  }
+
+  /* A note's box: it shows its lines empty, grows as it is written up to eight, then scrolls; its
+     count of what is left fades in with the focus (.field__count). */
+  .note-field__input {
+    min-height: calc(var(--rows, 2) * 1.45em);
+    max-height: calc(8 * 1.45em);
+    field-sizing: content;
+    resize: none;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  /* A field box with a glyph before what is typed, which takes the text colour and plays as the
+     field is entered. */
+  .field__row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .field__icon {
+    flex: none;
+    margin-top: 0.125rem;
+    color: var(--muted);
+    transition: color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .field:focus-within .field__icon {
+    color: var(--ink);
+  }
+
+  /* A field with nothing to pick: dashed and flat. */
+  .field--quiet,
+  .field--quiet:hover {
+    border-style: dashed;
+    border-color: var(--line);
+    background-color: transparent;
+  }
+
+  /* The photos: the one in view large, whole over a blur of itself, and the strip of all. */
+  .photo-stage {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .photo-stage__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .photo-stage__view,
+  .photo-stage__drop {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+    border-radius: var(--radius-container);
+  }
+
+  .photo-stage__view {
+    margin: 0;
+    border: 1px solid var(--line);
+    background-color: var(--raised);
+  }
+
+  .photo-stage__backdrop {
+    object-fit: cover;
+    opacity: 0.5;
+    filter: blur(28px) saturate(1.15);
+    scale: 1.2;
+  }
+
+  .photo-stage__photo {
+    object-fit: contain;
+    animation: photo-develop 760ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  /* The grain the photo develops out of. */
+  .photo-stage__view::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        circle,
+        color-mix(in oklab, var(--chart-financial) 90%, transparent) 0.8px,
+        transparent 1.3px
+      )
+      0 0 / 5px 5px;
+    opacity: 0;
+    pointer-events: none;
+    animation: photo-grain 900ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .photo-stage__none {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .photo-stage__remove {
+    position: absolute;
+    top: 0.625rem;
+    right: 0.625rem;
+    z-index: 1;
+    display: inline-flex;
+    height: 1.75rem;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 999px;
+    padding: 0 0.625rem 0 0.5rem;
+    background-color: color-mix(in oklab, var(--surface) 82%, transparent);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 500;
+    backdrop-filter: blur(6px);
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      translate 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .photo-stage__remove:hover {
+    background-color: var(--surface);
+    translate: 0 -1px;
+  }
+
+  .photo-stage__remove:active {
+    translate: 0 0;
+  }
+
+  .photo-stage__strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .photo-stage__thumb,
+  .photo-stage__slot {
+    width: 3.5rem;
+    height: 3.5rem;
+    animation: chip-in 420ms cubic-bezier(0.34, 1.4, 0.64, 1) calc(var(--i, 0) * 50ms) backwards;
+  }
+
+  .photo-stage__thumb button,
+  .photo-stage__add {
+    position: relative;
+    display: flex;
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 10px;
+    color: var(--muted);
+    transition:
+      opacity 180ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 180ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      translate 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .photo-stage__thumb button {
+    border: 1px solid var(--line);
+    background-color: var(--raised);
+    opacity: 0.7;
+  }
+
+  .photo-stage__thumb button:hover,
+  .photo-stage__add:hover {
+    translate: 0 -1px;
+  }
+
+  .photo-stage__thumb button:hover,
+  .photo-stage__thumb button[aria-pressed='true'] {
+    opacity: 1;
+  }
+
+  /* The one in view: a Glacial ring a step off its edge. */
+  .photo-stage__thumb button[aria-pressed='true'] {
+    box-shadow:
+      0 0 0 2px var(--panel, var(--surface)),
+      0 0 0 4px var(--chart-financial);
+  }
+
+  /* While its small copy is made, a run of grain crosses it. */
+  .photo-stage__thumb button::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        circle,
+        color-mix(in oklab, var(--chart-financial) 85%, transparent) 0.7px,
+        transparent 1px
+      )
+      0 0 / 4px 4px;
+    -webkit-mask: linear-gradient(90deg, transparent, black 35%, black 65%, transparent);
+    mask: linear-gradient(90deg, transparent, black 35%, black 65%, transparent);
+    translate: -100% 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .photo-stage__thumb:not([data-ready]) button::after {
+    opacity: 1;
+    animation: arm-sweep 900ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  .photo-stage__add {
+    border: 1px dashed var(--control-line);
+  }
+
+  .photo-stage__add:hover {
+    border-color: var(--chart-financial);
+    background-color: color-mix(in oklab, var(--chart-financial) 8%, transparent);
+    color: var(--ink);
+  }
+
+  .photo-stage__thumb button:active,
+  .photo-stage__add:active {
+    translate: 0 0;
+  }
+
+  /* Empty, the whole stage takes photos: dropped, pasted or chosen. */
+  .photo-stage__drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border: 1px dashed var(--control-line);
+    padding: 1.5rem;
+    color: var(--muted);
+    text-align: center;
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .photo-stage__drop .glyph {
+    margin-bottom: 0.375rem;
+  }
+
+  .photo-stage__drop:hover,
+  .photo-stage[data-drag] .photo-stage__drop {
+    border-color: var(--chart-financial);
+    background-color: color-mix(in oklab, var(--chart-financial) 6%, transparent);
+    color: var(--ink);
+  }
+
+  .photo-stage[data-drag] .photo-stage__drop {
+    border-style: solid;
+    background-image: radial-gradient(
+      circle,
+      color-mix(in oklab, var(--chart-financial) 45%, transparent) 0.8px,
+      transparent 1.2px
+    );
+    background-size: 8px 8px;
+    animation: drop-drift 1600ms linear infinite;
+  }
+
+  .photo-stage[data-drag] .photo-stage__view {
+    outline: 2px dashed var(--chart-financial);
+    outline-offset: 3px;
+  }
+
+  .photo-stage__call {
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .photo-stage__how {
+    font-size: 11px;
+  }
+
+  .record-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+    border-top: 1px solid color-mix(in oklab, var(--line) 60%, transparent);
+    padding-top: 1rem;
+  }
+
+  /* Saved: what was saved, in place of the action, its ring and check drawing themselves. */
+  .record-done {
+    display: inline-flex;
+    min-height: 2rem;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 500;
+    animation: odometer 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .record-done__mark {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    fill: none;
+    stroke: var(--chart-financial);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
+  }
+
+  .record-done__mark circle,
+  .record-done__mark path {
+    stroke-dasharray: 1;
+    animation: draw-in 480ms cubic-bezier(0.65, 0, 0.35, 1) backwards;
+  }
+
+  .record-done__mark path {
+    stroke-width: 1.75;
+    animation-delay: 320ms;
+  }
+
+  .choice__label {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+
+  .chip[data-tone='critical']::before,
+  .crit-dot {
+    content: '';
+    width: 6px;
+    height: 6px;
+    flex: none;
+    margin-right: 0.375rem;
+    border-radius: 999px;
+    background-color: var(--color-chart-critical);
+  }
+
+  .crit-dot {
+    display: inline-block;
+  }
+
+  .keycap {
+    display: inline-flex;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    align-items: center;
+    justify-content: center;
+    margin-left: 0.375rem;
+    border: 1px solid color-mix(in oklab, currentColor 30%, transparent);
+    border-radius: 6px;
+    padding: 0 0.3rem;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1;
+    opacity: 0.8;
+  }
+
+  @media (hover: none) {
+    .keycap,
+    .keys-only {
+      display: none;
+    }
+  }
+
+  .stamp {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.375rem;
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .stamp__where {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stamp__dot {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1.5px var(--control-line);
+  }
+
+  .stamp[data-fix='asking'] .stamp__dot {
+    animation: stamp-seek 1400ms cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  .stamp[data-fix='fixed'] .stamp__dot {
+    background-color: var(--chart-financial);
+    box-shadow: none;
+    animation: stamp-fix 900ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .photo-roll {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  .photo-roll__item {
+    position: relative;
+    width: 4.5rem;
+    height: 4.5rem;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background-color: var(--raised);
+    animation: photo-land 520ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
+  }
+
+  .photo-roll__item::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        circle,
+        color-mix(in oklab, var(--chart-financial) 85%, transparent) 0.7px,
+        transparent 1px
+      )
+      0 0 / 4px 4px;
+    -webkit-mask: linear-gradient(90deg, transparent, black 35%, black 65%, transparent);
+    mask: linear-gradient(90deg, transparent, black 35%, black 65%, transparent);
+    translate: -100% 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .photo-roll__item:not([data-ready])::after {
+    opacity: 1;
+    animation: arm-sweep 900ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  .photo-roll__none {
+    display: flex;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+  }
+
+  .photo-roll__remove {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    z-index: 1;
+    display: flex;
+    width: 1.375rem;
+    height: 1.375rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background-color: color-mix(in oklab, var(--surface) 85%, transparent);
+    color: var(--ink);
+    opacity: 0;
+    scale: 0.8;
+    transition:
+      opacity 180ms cubic-bezier(0.2, 0, 0, 1),
+      scale 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .photo-roll__item:hover .photo-roll__remove,
+  .photo-roll__remove:focus-visible {
+    opacity: 1;
+    scale: 1;
+  }
+
+  @media (hover: none) {
+    .photo-roll__remove {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+
+  .photo-roll__add {
+    display: flex;
+    width: 4.5rem;
+    height: 4.5rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    border: 1px dashed var(--control-line);
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: 11px;
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      translate 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .photo-roll__slot[data-empty] {
+    flex: 1 1 100%;
+  }
+
+  .photo-roll__add[data-empty] {
+    width: 100%;
+    flex-direction: row;
+    gap: 0.5rem;
+    padding: 0 1.25rem;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .photo-roll__add:hover {
+    border-color: var(--chart-financial);
+    background-color: color-mix(in oklab, var(--chart-financial) 8%, transparent);
+    color: var(--ink);
+    translate: 0 -1px;
+  }
+
+  .photo-roll__add:active {
+    translate: 0 0;
+  }
+
+  .list-heading {
+    padding: 0 0.25rem;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  /* The list of incidencias: each a card of its own over the ground, its first photo large. */
+  .issue-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .issue {
+    position: relative;
+  }
+
+  .issue__row {
+    display: flex;
+    align-items: stretch;
+    gap: 0.25rem;
+    border-radius: calc(var(--radius-container) - 1px);
+    padding: 0.75rem;
+    transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .issue__row:has(.issue__toggle:hover) {
+    background-color: color-mix(in oklab, var(--ink) 3%, transparent);
+  }
+
+  @media (min-width: 40rem) {
+    .issue__row {
+      gap: 0.5rem;
+      padding: 0.875rem;
+    }
+  }
+
+  /* On a phone the state goes under what happened; from 40rem it stands beside it. */
+  .issue__toggle {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    grid-template-areas:
+      'main'
+      'state';
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 0.5rem 0.75rem;
+    border-radius: 10px;
+    padding: 0.125rem 0.25rem 0.125rem 0.625rem;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  @media (min-width: 40rem) {
+    .issue__toggle {
+      grid-template-areas: 'main state';
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.5rem 1rem;
+    }
+  }
+
+  .issue__toggle:focus-visible,
+  .issue__peek:focus-visible,
+  .issue__cover:focus-visible,
+  .photo-tile:focus-visible,
+  .note__crop:focus-visible,
+  .note-composer__tool:focus-visible,
+  .issue-panel__close:focus-visible,
+  .shots__photo:focus-visible,
+  .shots__brush:focus-visible,
+  .shots__thumb:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  /* The chevron, apart from the card: a glance in place, its arrow dipping towards where the card
+     will grow. Pressing the card instead opens its detail beside the list. */
+  .issue__peek {
+    display: inline-flex;
+    width: 2.25rem;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-control);
+    color: var(--muted);
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      translate 80ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .issue__peek:hover {
+    background-color: color-mix(in oklab, var(--ink) 6%, transparent);
+    color: var(--ink);
+  }
+
+  .issue__peek:active {
+    translate: 0 1px;
+  }
+
+  /* The card whose detail is open beside the list stays lit: a Glacial ring settles round it. */
+  .issue::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    box-shadow:
+      0 0 0 1.5px var(--chart-financial),
+      0 0 0 5px color-mix(in oklab, var(--chart-financial) 14%, transparent);
+    opacity: 0;
+    scale: 1.015;
+    transition:
+      opacity 220ms cubic-bezier(0.2, 0, 0, 1),
+      scale 360ms cubic-bezier(0.34, 1.4, 0.64, 1);
+    pointer-events: none;
+  }
+
+  .issue[data-selected]::before {
+    opacity: 1;
+    scale: 1;
+  }
+
+  /* The first photo: under the pointer it comes nearer, and a sheet for each other photo fans out
+     from behind it. While the card is open its photos show large below, so it steps away, the
+     text sliding into its place. */
+  .issue__cover {
+    position: relative;
+    isolation: isolate;
+    display: block;
+    width: 4.5rem;
+    height: 4.5rem;
+    flex: none;
+    border-radius: 10px;
+    cursor: zoom-in;
+    transition:
+      translate 80ms cubic-bezier(0.2, 0, 0, 1),
+      width 360ms cubic-bezier(0.2, 0, 0, 1),
+      height 360ms cubic-bezier(0.2, 0, 0, 1),
+      margin 360ms cubic-bezier(0.2, 0, 0, 1),
+      scale 360ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  @media (min-width: 40rem) {
+    .issue__cover {
+      width: 8.5rem;
+      height: 6.375rem;
+      border-radius: 12px;
+    }
+  }
+
+  .issue__cover:active {
+    translate: 0 1px;
+  }
+
+  .issue[data-open] .issue__cover {
+    width: 0;
+    height: 2.5rem;
+    margin-right: -0.25rem;
+    opacity: 0;
+    scale: 0.6;
+  }
+
+  @media (min-width: 40rem) {
+    .issue[data-open] .issue__cover {
+      margin-right: -0.5rem;
+    }
+  }
+
+  .issue__cover-photo {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: inherit;
+    background-color: var(--raised);
+    color: var(--muted);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 10%, transparent);
+  }
+
+  .issue__cover-photo img {
+    object-fit: cover;
+    transition: scale 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .issue__cover:hover .issue__cover-photo img {
+    scale: 1.07;
+  }
+
+  .issue__cover[data-count='2']::before,
+  .issue__cover[data-count='3']::before,
+  .issue__cover[data-count='3']::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background-color: color-mix(in oklab, var(--ink) 12%, var(--raised));
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 14%, transparent);
+    transition:
+      rotate 360ms cubic-bezier(0.34, 1.4, 0.64, 1),
+      translate 360ms cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+
+  .issue__cover::before {
+    rotate: -4deg;
+    translate: -3px 2px;
+  }
+
+  .issue__cover::after {
+    rotate: 5deg;
+    translate: 3px 3px;
+  }
+
+  .issue__cover:hover::before {
+    rotate: -9deg;
+    translate: -8px 3px;
+  }
+
+  .issue__cover:hover::after {
+    rotate: 10deg;
+    translate: 8px 4px;
+  }
+
+  .issue__count,
+  .photo-tile__marks {
+    position: absolute;
+    right: 0.375rem;
+    bottom: 0.375rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 999px;
+    padding: 0.125rem 0.4375rem 0.125rem 0.375rem;
+    background-color: rgb(0 0 0 / 0.6);
+    color: #f1f3f4;
+    font-size: 11px;
+    font-weight: 500;
+    backdrop-filter: blur(6px);
+  }
+
+  .issue__main {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.25rem;
+    grid-area: main;
+  }
+
+  .issue__eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.02em;
+  }
+
+  .issue__title {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: -0.005em;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  @media (min-width: 40rem) {
+    .issue__title {
+      font-size: 1.0625rem;
+    }
+  }
+
+  .issue__facts {
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .issue__excerpt {
+    overflow: hidden;
+    color: color-mix(in oklab, var(--ink) 70%, var(--muted));
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .issue__state {
+    grid-area: state;
+    justify-self: start;
+  }
+
+  .issue__chevron {
+    transition:
+      rotate 280ms cubic-bezier(0.2, 0, 0, 1),
+      translate 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .issue__peek:hover .issue__chevron {
+    translate: 0 2px;
+  }
+
+  .issue[data-open] .issue__peek:hover .issue__chevron {
+    translate: 0 -2px;
+  }
+
+  .issue[data-open] .issue__chevron,
+  .closed-fold[open] .closed-fold__chevron {
+    rotate: 180deg;
+  }
+
+  /* Opening grows the card to its detail (its rows from 0fr to 1fr), clipped only while it grows. */
+  .issue__fold {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 360ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .issue__fold[data-open] {
+    grid-template-rows: 1fr;
+  }
+
+  .issue__fold-inner {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .issue__fold[data-open] .issue__fold-inner {
+    overflow: visible;
+    animation: fold-clip 360ms;
+  }
+
+  .issue[data-fresh] {
+    animation: issue-fresh 900ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* A run of Glacial grain across what just landed, kept inside its rounded box. */
+  .issue[data-fresh]::after,
+  .note[data-fresh] .note__card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+        circle,
+        color-mix(in oklab, var(--chart-financial) 70%, transparent) 0.7px,
+        transparent 1px
+      )
+      0 0 / 4px 4px;
+    -webkit-mask: linear-gradient(90deg, transparent, black 35%, black 65%, transparent) 200% 0 /
+      50% 100% no-repeat;
+    mask: linear-gradient(90deg, transparent, black 35%, black 65%, transparent) 200% 0 / 50% 100%
+      no-repeat;
+    animation: grain-run 820ms cubic-bezier(0.4, 0, 0.2, 1) 60ms backwards;
+    pointer-events: none;
+  }
+
+  .closed-fold__summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .closed-fold__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .closed-fold__chevron {
+    transition: rotate 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .issue__detail {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    border-top: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
+    padding: 1.25rem 1rem 1.5rem;
+    animation: rise 520ms cubic-bezier(0.16, 1, 0.3, 1) 60ms backwards;
+  }
+
+  @media (min-width: 40rem) {
+    .issue__detail {
+      padding: 1.5rem 1.5rem 1.75rem;
+    }
+  }
+
+  /* The glance at a card (issue-peek.tsx): what the detail shows, shorter, and the way into it. */
+  .issue-peek {
+    gap: 1.25rem;
+  }
+
+  .issue-peek__note {
+    margin-bottom: 0;
+  }
+
+  .issue-peek__foot {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .issue__lead {
+    max-width: 72ch;
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.55;
+    white-space: pre-line;
+  }
+
+  /* A record's photos: tiles that open the inspector, a viewfinder snapping round the one under
+     the pointer as it comes nearer. */
+  .photo-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+  }
+
+  .photo-tiles li {
+    animation: chip-in 420ms cubic-bezier(0.34, 1.4, 0.64, 1) calc(var(--i, 0) * 60ms) backwards;
+  }
+
+  .photo-tile {
+    position: relative;
+    container-type: size;
+    display: block;
+    width: 10rem;
+    height: 7.5rem;
+    overflow: hidden;
+    border-radius: 12px;
+    background-color: var(--raised);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 10%, transparent);
+    cursor: zoom-in;
+    transition:
+      translate 180ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  @media (min-width: 40rem) {
+    .photo-tiles[data-size='large'] .photo-tile {
+      width: 15rem;
+      height: 11.25rem;
+    }
+  }
+
+  .photo-tiles[data-size='small'] {
+    margin-top: 0.5rem;
+    gap: 0.5rem;
+  }
+
+  .photo-tiles[data-size='small'] .photo-tile {
+    width: 5.5rem;
+    height: 4.125rem;
+    border-radius: 10px;
+  }
+
+  .photo-tile__img {
+    object-fit: cover;
+    transition: scale 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .photo-tile:hover {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--ink) 22%, transparent),
+      0 12px 28px -14px rgb(0 0 0 / 0.65);
+    translate: 0 -2px;
+  }
+
+  .photo-tile:active {
+    translate: 0 0;
+    transition-duration: 80ms;
+  }
+
+  .photo-tile:hover .photo-tile__img {
+    scale: 1.05;
+  }
+
+  .photo-tile__frame {
+    --c: #f1f3f4;
+    --l: 0.875rem;
+    position: absolute;
+    inset: 0.5rem;
+    background:
+      linear-gradient(var(--c), var(--c)) top left / var(--l) 2px,
+      linear-gradient(var(--c), var(--c)) top left / 2px var(--l),
+      linear-gradient(var(--c), var(--c)) top right / var(--l) 2px,
+      linear-gradient(var(--c), var(--c)) top right / 2px var(--l),
+      linear-gradient(var(--c), var(--c)) bottom left / var(--l) 2px,
+      linear-gradient(var(--c), var(--c)) bottom left / 2px var(--l),
+      linear-gradient(var(--c), var(--c)) bottom right / var(--l) 2px,
+      linear-gradient(var(--c), var(--c)) bottom right / 2px var(--l);
+    background-repeat: no-repeat;
+    opacity: 0;
+    filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.55));
+    scale: 1.16;
+    transition:
+      opacity 160ms cubic-bezier(0.2, 0, 0, 1),
+      scale 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    pointer-events: none;
+  }
+
+  .photo-tiles[data-size='small'] .photo-tile__frame {
+    --l: 0.5rem;
+    inset: 0.3125rem;
+  }
+
+  .photo-tile:hover .photo-tile__frame,
+  .photo-tile:focus-visible .photo-tile__frame,
+  .note__crop:hover .photo-tile__frame,
+  .note__crop:focus-visible .photo-tile__frame {
+    opacity: 1;
+    scale: 1;
+  }
+
+  /* The incidencia's properties, as a page's in Notion: glyph and name, then the value. */
+  .props {
+    display: grid;
+    gap: 0.125rem 2rem;
+  }
+
+  @media (min-width: 48rem) {
+    .props {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .prop {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.75rem;
+    margin: 0 -0.5rem;
+    border-radius: 8px;
+    padding: 0.4375rem 0.5rem;
+    transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .prop:hover {
+    background-color: color-mix(in oklab, var(--ink) 4%, transparent);
+  }
+
+  .prop__term {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+
+  .prop__value {
+    min-width: 0;
+    color: var(--ink);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .prop__value[data-none] {
+    color: var(--muted);
+  }
+
+  .issue-section-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+
+  .history {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+  }
+
+  .history__item {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+
+  .history__item:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: 1.1rem;
+    bottom: -0.875rem;
+    left: 4px;
+    width: 1px;
+    background-color: var(--line);
+  }
+
+  .history__mark {
+    position: absolute;
+    top: 0.3rem;
+    left: 0;
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1.5px var(--control-line);
+  }
+
+  .history__item[data-kind='attending'] .history__mark {
+    box-shadow: inset 0 0 0 1.5px var(--info);
+  }
+
+  .history__item[data-kind='closed'] .history__mark {
+    background-color: var(--success);
+    box-shadow: none;
+  }
+
+  .history__item[data-kind='reopened'] .history__mark {
+    box-shadow: inset 0 0 0 1.5px var(--warning);
+  }
+
+  .history__item:last-child .history__mark {
+    animation: cal-pick 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 200ms backwards;
+  }
+
+  .issue-section-heading__count {
+    display: inline-flex;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    padding: 0 0.375rem;
+    background-color: color-mix(in oklab, var(--ink) 8%, transparent);
+    color: var(--ink);
+    font-size: 11px;
+  }
+
+  /*
+   * The notes left on it (issue-notes.tsx), a bitácora: a thread runs down a gutter through each
+   * note's dot, a grain of Glacial or, for a note left with the brush, its mark's number in its ink.
+   * Its card says who left it and when, then its blocks as they were written; a marked note leads
+   * with the part of the photo round its mark, which opens the inspector on it.
+   */
+  .notes {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    margin-bottom: 1rem;
+  }
+
+  .note {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr);
+    align-items: start;
+    gap: 0.75rem;
+    animation: rise 520ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i, 0) * 50ms) backwards;
+  }
+
+  .note:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: 2.25rem;
+    bottom: -0.625rem;
+    left: calc(0.75rem - 0.5px);
+    width: 1px;
+    background: linear-gradient(var(--line), color-mix(in oklab, var(--line) 30%, transparent));
+  }
+
+  .note__dot {
+    position: relative;
+    display: inline-flex;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-top: 0.625rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--chart-financial) 45%, transparent);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .note:not([data-ink]) .note__dot::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background-color: var(--chart-financial);
+  }
+
+  .note[data-ink] .note__dot {
+    background-color: var(--mark-ink);
+    color: var(--on-ink);
+    box-shadow:
+      0 0 0 1.5px rgb(0 0 0 / 0.35),
+      0 0 0 4px color-mix(in oklab, var(--mark-ink) 18%, transparent);
+    animation: cal-pick 420ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(240ms + var(--i, 0) * 50ms)
+      backwards;
+  }
+
+  .note__card {
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 14px;
+    padding: 0.75rem 1rem 0.9375rem;
+    background-color: color-mix(in oklab, var(--ink) 4%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 8%, transparent);
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .note:hover .note__card {
+    background-color: color-mix(in oklab, var(--ink) 5.5%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 13%, transparent);
+  }
+
+  .note[data-ink] .note__card {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--ink) 8%, transparent),
+      inset 3px 0 0 color-mix(in oklab, var(--mark-ink) 80%, transparent);
+  }
+
+  .note[data-fresh] .note__card {
+    animation: issue-fresh 900ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .note__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+    margin-bottom: 0.5rem;
+    font-size: 12px;
+  }
+
+  .note__label {
+    border-radius: 999px;
+    padding: 0.0625rem 0.5rem;
+    background-color: color-mix(in oklab, var(--chart-financial) 16%, transparent);
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .note__who {
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .note__when {
+    color: var(--muted);
+  }
+
+  .note__when::before {
+    content: '·';
+    margin-right: 0.5rem;
+  }
+
+  .note__content {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.875rem;
+  }
+
+  .note__body {
+    min-width: 0;
+    flex: 1;
+    font-size: 15px;
+  }
+
+  /* A marked note's lead: the part of the photo round its mark, which comes a little nearer under
+     the pointer as the viewfinder snaps round it. */
+  .note__crop {
+    position: relative;
+    display: block;
+    width: 7.5rem;
+    flex: none;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: 10px;
+    background-color: #0b0d0e;
+    cursor: zoom-in;
+    transition:
+      translate 180ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  @media (min-width: 40rem) {
+    .note__crop {
+      width: 9rem;
+    }
+  }
+
+  .note__crop:hover {
+    box-shadow: 0 12px 28px -14px rgb(0 0 0 / 0.65);
+    translate: 0 -2px;
+  }
+
+  .note__crop:active {
+    translate: 0 0;
+    transition-duration: 80ms;
+  }
+
+  .note__crop .photo-tile__frame {
+    --l: 0.625rem;
+    inset: 0.375rem;
+  }
+
+  .note-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+
+  .note-body__heading {
+    margin-top: 0.125rem;
+    font-family: var(--font-display);
+    font-size: 15.5px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+  }
+
+  .note-body ul,
+  .note-body ol {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding-left: 1.375rem;
+  }
+
+  .note-body ul li {
+    position: relative;
+  }
+
+  .note-body ul li::before {
+    content: '';
+    position: absolute;
+    top: 0.62em;
+    left: -0.875rem;
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    background-color: var(--muted);
+  }
+
+  .note-body ol {
+    list-style: decimal;
+  }
+
+  .note-body ol li::marker {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .note-body blockquote {
+    border-left: 2px solid var(--control-line);
+    padding-left: 0.75rem;
+    color: color-mix(in oklab, var(--ink) 80%, var(--muted));
+  }
+
+  .note-body__gap {
+    height: 0.25rem;
+  }
+
+  /* The note to leave, a field box of blocks; its foot rises in once something is written. */
+  .note-composer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.625rem 0.75rem 0.875rem;
+  }
+
+  .note-composer__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .note-composer__foot:empty {
+    display: none;
+  }
+
+  .note-composer__tool {
+    display: inline-flex;
+    height: 2rem;
+    align-items: center;
+    gap: 0.375rem;
+    margin-left: -0.375rem;
+    border-radius: 8px;
+    padding: 0 0.625rem 0 0.5rem;
+    color: var(--muted);
+    font-size: 12.5px;
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      translate 80ms cubic-bezier(0.2, 0, 0, 1);
+    animation: block-in 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .note-composer__tool:hover {
+    background-color: color-mix(in oklab, var(--ink) 6%, transparent);
+    color: var(--ink);
+  }
+
+  .note-composer__tool:active {
+    translate: 0 1px;
+  }
+
+  .note-composer__save {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    animation: rise 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .note-composer__hint {
+    margin-right: auto;
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .note-composer__hint [data-over] {
+    color: var(--danger);
+  }
+
+  .note-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+
+  /* A block: its mark's column opens as it turns into a list or a quote, sliding its text over. */
+  .note-block {
+    position: relative;
+    display: grid;
+    grid-template-columns: 0 minmax(0, 1fr);
+    align-items: start;
+    transition: grid-template-columns 220ms cubic-bezier(0.2, 0, 0, 1);
+    animation: block-in 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .note-block[data-kind='bullet'],
+  .note-block[data-kind='number'],
+  .note-block[data-kind='quote'] {
+    grid-template-columns: 1.375rem minmax(0, 1fr);
+  }
+
+  .note-block__mark {
+    position: relative;
+    height: 1.5em;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.75;
+  }
+
+  .note-block[data-kind='bullet'] .note-block__mark::before {
+    content: '';
+    position: absolute;
+    top: 0.68em;
+    left: 0.4375rem;
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    background-color: var(--muted);
+    animation: cal-pick 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .note-block[data-kind='number'] .note-block__mark {
+    animation: chip-in 280ms cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+
+  .note-block[data-kind='quote'] .note-block__mark {
+    height: auto;
+    align-self: stretch;
+  }
+
+  .note-block[data-kind='quote'] .note-block__mark::before {
+    content: '';
+    position: absolute;
+    top: 0.2em;
+    bottom: 0.2em;
+    left: 0.3125rem;
+    width: 2px;
+    border-radius: 2px;
+    background-color: var(--control-line);
+    transform-origin: top;
+    animation: quote-in 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .note-block__input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 1.5em;
+    resize: none;
+    overflow: hidden;
+    border: 0;
+    padding: 0.125rem 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.5;
+    field-sizing: content;
+  }
+
+  .note-block__input:focus-visible {
+    outline: none;
+  }
+
+  .note-block__input::placeholder {
+    color: color-mix(in oklab, var(--muted) 70%, transparent);
+  }
+
+  .note-block[data-kind='heading'] .note-block__input {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    transform-origin: left center;
+    animation: heading-in 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .note-block[data-kind='quote'] .note-block__input {
+    color: color-mix(in oklab, var(--ink) 80%, var(--muted));
+  }
+
+  /* The kinds of block a `/` offers, dropping open under the line, a lens on the one in hand. */
+  .block-menu {
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    left: 0;
+    z-index: 30;
+    width: min(16rem, 100%);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 0.25rem;
+    background-color: var(--raised);
+    box-shadow:
+      0 18px 40px -18px rgb(0 0 0 / 0.45),
+      0 2px 8px -2px rgb(0 0 0 / 0.18);
+    transform-origin: top left;
+    animation: select-in 240ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  /* Near the bottom of the screen it opens over the line instead. */
+  .block-menu[data-up] {
+    --select-from: 6px;
+    top: auto;
+    bottom: calc(100% + 0.25rem);
+    transform-origin: bottom left;
+  }
+
+  .block-menu__lens {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    left: 0.25rem;
+    height: 2.5rem;
+    border-radius: 8px;
+    background-color: color-mix(in oklab, var(--chart-financial) 12%, transparent);
+    translate: 0 calc(var(--at, 0) * 2.5rem);
+    transition: translate 200ms cubic-bezier(0.2, 0, 0, 1);
+    pointer-events: none;
+  }
+
+  .block-menu__option {
+    position: relative;
+    display: flex;
+    height: 2.5rem;
+    align-items: center;
+    gap: 0.625rem;
+    border-radius: 8px;
+    padding: 0 0.5rem;
+    color: var(--ink);
+    font-size: 13px;
+    cursor: pointer;
+    animation: option-in 320ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i, 0) * 18ms) backwards;
+  }
+
+  .block-menu__sample {
+    display: inline-flex;
+    width: 1.75rem;
+    height: 1.75rem;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background-color: color-mix(in oklab, var(--ink) 4%, transparent);
+    font-size: 12px;
+    font-weight: 600;
+    transition: border-color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .block-menu__option[aria-selected='true'] .block-menu__sample {
+    border-color: var(--control-line);
+  }
+
+  .block-menu__sample[data-kind='heading'],
+  .block-menu__sample[data-kind='quote'] {
+    font-family: var(--font-display);
+    font-size: 15px;
+  }
+
+  .block-menu__label {
+    flex: 1;
+  }
+
+  .block-menu__mark {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+
+  /*
+   * The photos' inspector (photo-inspector.tsx), over everything in the top layer. Photos read on
+   * a dark ground whatever the appearance, so it takes the dark tokens. The photo flies out of its
+   * thumbnail (`.inspector__flyer`, moved by the script), each next one slides in from its side
+   * developing out of Glacial grain, the lens slides along the strip and the data's column opens.
+   */
+  html:has(.inspector[open]) {
+    overflow: hidden;
+  }
+
+  .inspector {
+    --ink: #f1f3f4;
+    --muted: #a3a7a8;
+    --line: rgb(255 255 255 / 0.12);
+    --control-line: rgb(255 255 255 / 0.3);
+    --raised: rgb(255 255 255 / 0.06);
+    --chart-financial: #9cc6e0;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--ink);
+    color-scheme: dark;
+  }
+
+  .inspector::backdrop {
+    background-color: rgb(4 5 6 / 0.9);
+    backdrop-filter: blur(10px);
+    animation: inspector-fade 260ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .inspector[data-phase='closing']::backdrop,
+  .inspector[data-phase='leaving']::backdrop {
+    animation: inspector-fade-out 260ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  .inspector[data-phase='leaving'] .inspector__frame,
+  .inspector[data-phase='closing'] .inspector__head,
+  .inspector[data-phase='closing'] .inspector__strip,
+  .inspector[data-phase='closing'] .inspector__info,
+  .inspector[data-phase='closing'] .inspector__ambient,
+  .inspector[data-phase='closing'] .inspector__step {
+    animation: inspector-fade-out 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  .inspector__frame {
+    display: grid;
+    height: 100%;
+    grid-template-areas:
+      'head'
+      'stage'
+      'strip';
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inspector__frame[data-info] {
+    grid-template-areas:
+      'head'
+      'stage'
+      'info'
+      'strip';
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+
+  @media (min-width: 64rem) {
+    .inspector__frame,
+    .inspector__frame[data-info] {
+      grid-template-areas:
+        'head head'
+        'stage info'
+        'strip info';
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr) 0;
+      transition: grid-template-columns 360ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    .inspector__frame[data-info] {
+      grid-template-columns: minmax(0, 1fr) 21rem;
+    }
+  }
+
+  .inspector__head {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    grid-area: head;
+    padding: 0.75rem 0.75rem 0.625rem 1.25rem;
+    animation: rise 520ms cubic-bezier(0.16, 1, 0.3, 1) 120ms backwards;
+  }
+
+  .inspector__title {
+    overflow: hidden;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .inspector__caption {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .inspector__count {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .inspector__tools {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .inspector__tool {
+    display: inline-flex;
+    width: 2.25rem;
+    height: 2.25rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    color: var(--muted);
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      translate 80ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .inspector__tool:hover,
+  .inspector__tool[aria-pressed='true'] {
+    background-color: rgb(255 255 255 / 0.09);
+    color: var(--ink);
+  }
+
+  .inspector__tool:active {
+    translate: 0 1px;
+  }
+
+  .inspector__tool:disabled {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  /* The brush in hand: its tool lit in Glacial. */
+  .inspector__tool[data-tool='brush'][aria-pressed='true'] {
+    background-color: color-mix(in oklab, var(--chart-financial) 22%, transparent);
+    color: var(--chart-financial);
+  }
+
+  .inspector__tool:focus-visible,
+  .inspector__step:focus-visible,
+  .inspector__thumb:focus-visible {
+    outline: 2px solid var(--chart-financial);
+    outline-offset: 2px;
+  }
+
+  .inspector__stage {
+    position: relative;
+    min-height: 0;
+    grid-area: stage;
+    margin: 0 0.75rem;
+    overflow: hidden;
+    border-radius: 16px;
+    touch-action: pan-y;
+  }
+
+  .inspector__stage[data-zoom] {
+    touch-action: none;
+  }
+
+  .inspector__ambient {
+    position: absolute;
+    inset: 0;
+    opacity: 0.4;
+    animation: inspector-fade 620ms cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+
+  .inspector__ambient img {
+    object-fit: cover;
+    filter: blur(48px) saturate(1.25);
+    scale: 1.25;
+  }
+
+  .inspector__photo {
+    position: absolute;
+    container-type: size;
+    inset: 0.75rem;
+    margin: 0;
+    cursor: zoom-in;
+  }
+
+  @media (min-width: 40rem) {
+    .inspector__photo {
+      inset: 1rem 4.5rem;
+    }
+  }
+
+  .inspector__photo[data-zoom] {
+    cursor: zoom-out;
+  }
+
+  .inspector[data-phase='flying'] .inspector__photo,
+  .inspector[data-phase='closing'] .inspector__photo {
+    visibility: hidden;
+  }
+
+  .inspector__photo[data-motion='first'] {
+    animation: inspector-pop 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .inspector__photo[data-motion='in'] {
+    --from: 7%;
+    animation: inspector-in 480ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .inspector__photo[data-motion='in'][data-dir='previous'] {
+    --from: -7%;
+  }
+
+  .inspector__photo[data-motion='out'] {
+    --to: -7%;
+    pointer-events: none;
+    animation: inspector-out 300ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  .inspector__photo[data-motion='out'][data-dir='previous'] {
+    --to: 7%;
+  }
+
+  /* The grain each photo develops out of, as in the report's photos. */
+  .inspector__photo::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        circle,
+        color-mix(in oklab, var(--chart-financial) 90%, transparent) 0.8px,
+        transparent 1.3px
+      )
+      0 0 / 5px 5px;
+    -webkit-mask: radial-gradient(closest-side, black 55%, transparent);
+    mask: radial-gradient(closest-side, black 55%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    animation: photo-grain 900ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .inspector__photo[data-motion='out']::after {
+    animation: none;
+  }
+
+  .inspector__img {
+    object-fit: contain;
+    transform-origin: var(--zx, 50%) var(--zy, 50%);
+    transition:
+      transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform-origin 140ms linear;
+  }
+
+  .inspector__photo[data-zoom] .inspector__img {
+    transform: scale(2.4);
+  }
+
+  .inspector__img--whole {
+    opacity: 0;
+  }
+
+  .inspector__img--whole[data-sharp] {
+    opacity: 1;
+    animation: photo-develop 760ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .inspector__step {
+    position: absolute;
+    top: 50%;
+    z-index: 1;
+    display: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background-color: rgb(0 0 0 / 0.45);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+    backdrop-filter: blur(8px);
+    translate: 0 -50%;
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 180ms cubic-bezier(0.2, 0, 0, 1),
+      scale 80ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  @media (min-width: 40rem) {
+    .inspector__step {
+      display: inline-flex;
+    }
+  }
+
+  .inspector__step[data-side='previous'] {
+    left: 0.75rem;
+  }
+
+  .inspector__step[data-side='next'] {
+    right: 0.75rem;
+  }
+
+  .inspector__step:hover {
+    background-color: rgb(0 0 0 / 0.68);
+  }
+
+  .inspector__step:active {
+    scale: 0.94;
+  }
+
+  .inspector__step:disabled {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .inspector__info {
+    min-width: 0;
+    grid-area: info;
+    overflow: hidden;
+  }
+
+  .inspector__info:not([data-open]) {
+    display: none;
+  }
+
+  @media (min-width: 64rem) {
+    .inspector__info {
+      border-left: 1px solid var(--line);
+    }
+
+    .inspector__info:not([data-open]) {
+      display: block;
+      visibility: hidden;
+      transition: visibility 0s 360ms;
+    }
+  }
+
+  .inspector__data {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    padding: 0.75rem 1.25rem 0.5rem;
+  }
+
+  @media (min-width: 64rem) {
+    .inspector__data {
+      width: 21rem;
+      padding: 0.25rem 1.25rem 1.25rem;
+    }
+  }
+
+  .inspector__datum dt {
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.02em;
+  }
+
+  .inspector__datum dd {
+    margin-top: 0.125rem;
+    font-size: 13px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  .inspector__datum dd.font-mono {
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .inspector__strip {
+    position: relative;
+    display: flex;
+    max-width: 100%;
+    justify-self: center;
+    grid-area: strip;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding: 0.75rem 1rem 1rem;
+    scrollbar-width: none;
+    transition: opacity 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* While a mark is drawn on the photo in view, the others wait. */
+  .inspector__strip[data-locked] {
+    opacity: 0.35;
+  }
+
+  .inspector__strip li {
+    flex: none;
+    animation: chip-in 420ms cubic-bezier(0.34, 1.4, 0.64, 1) calc(200ms + var(--i, 0) * 40ms)
+      backwards;
+  }
+
+  .inspector__thumb {
+    position: relative;
+    display: block;
+    width: 3.5rem;
+    height: 2.625rem;
+    overflow: hidden;
+    border-radius: 8px;
+    opacity: 0.5;
+    transition:
+      opacity 180ms cubic-bezier(0.2, 0, 0, 1),
+      translate 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .inspector__thumb img {
+    object-fit: cover;
+  }
+
+  .inspector__thumb:hover {
+    opacity: 0.85;
+    translate: 0 -2px;
+  }
+
+  .inspector__thumb[aria-current] {
+    opacity: 1;
+  }
+
+  .inspector__lens {
+    position: absolute;
+    top: calc(0.75rem - 4px);
+    left: calc(1rem - 4px);
+    width: calc(3.5rem + 8px);
+    height: calc(2.625rem + 8px);
+    border: 1.5px solid var(--ink);
+    border-radius: 11px;
+    translate: calc(var(--at, 0) * 4rem) 0;
+    transition: translate 420ms cubic-bezier(0.34, 1.4, 0.64, 1);
+    pointer-events: none;
+  }
+
+  .inspector__flyer {
+    position: fixed;
+    z-index: 2;
+    overflow: hidden;
+    visibility: hidden;
+    transform-origin: 0 0;
+    pointer-events: none;
+  }
+
+  .inspector__flyer img {
+    object-fit: cover;
+  }
+
+  .inspector[data-phase='flying'] .inspector__flyer,
+  .inspector[data-phase='closing'] .inspector__flyer {
+    visibility: visible;
+  }
+
+  /*
+   * An incidencia's detail beside the list (issue-panel.tsx), a card of the overlay's radius under
+   * the top bar, over the list's right side: it slides in from the right and out to it, and when
+   * another card swaps what it shows, its head and body rise in. Its head stays while the body
+   * scrolls under it. On a phone it takes the screen, rising from below.
+   */
+  .issue-panel {
+    position: fixed;
+    top: 4.5rem;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    z-index: 25;
+    display: flex;
+    width: min(44rem, calc(100vw - 1.5rem));
+    flex-direction: column;
+    overflow: hidden;
+    border-width: 1px;
+    border-radius: var(--radius-overlay);
+    box-shadow:
+      var(--shadow-raised),
+      0 30px 80px -30px rgb(0 0 0 / 0.45);
+    animation: panel-in 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  /* Over the list, its rim of light sits on the ground's colour, so nothing shows through it. */
+  @media (prefers-color-scheme: dark) {
+    .module-ground .issue-panel {
+      background-color: var(--ground, #191c1d);
+      box-shadow:
+        inset 0 1px 0 color-mix(in oklab, var(--ink) 8%, transparent),
+        0 0 0 1px #000000,
+        0 36px 90px -30px rgb(0 0 0 / 0.95);
+    }
+  }
+
+  .issue-panel[data-leaving] {
+    pointer-events: none;
+    animation: panel-out 240ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  @media (width < 40rem) {
+    html:has(.issue-panel) {
+      overflow: hidden;
+    }
+
+    .issue-panel {
+      inset: 0;
+      z-index: 45;
+      width: auto;
+      border-width: 0;
+      border-radius: 0;
+      animation-name: panel-rise;
+    }
+
+    .issue-panel[data-leaving] {
+      animation-name: panel-sink;
+    }
+  }
+
+  .issue-panel__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    border-bottom: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
+    padding: 1rem 0.75rem 1rem 1.25rem;
+  }
+
+  @media (min-width: 40rem) {
+    .issue-panel__head {
+      padding: 1.25rem 1rem 1.125rem 1.5rem;
+    }
+  }
+
+  .issue-panel__heading {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.3125rem;
+    animation: panel-swap 420ms cubic-bezier(0.16, 1, 0.3, 1) 60ms backwards;
+  }
+
+  .issue-panel__title {
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 1.1875rem;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+
+  @media (min-width: 40rem) {
+    .issue-panel__title {
+      font-size: 1.375rem;
+    }
+  }
+
+  .issue-panel__title:focus {
+    outline: none;
+  }
+
+  .issue-panel__state {
+    flex: none;
+    margin-top: 0.375rem;
+  }
+
+  .issue-panel__close {
+    display: inline-flex;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-control);
+    color: var(--muted);
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      translate 80ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .issue-panel__close:hover {
+    background-color: color-mix(in oklab, var(--ink) 7%, transparent);
+    color: var(--ink);
+  }
+
+  .issue-panel__close:active {
+    translate: 0 1px;
+  }
+
+  .issue-panel__body {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1.25rem 1.25rem 2rem;
+    scrollbar-gutter: stable;
+    animation: panel-swap 520ms cubic-bezier(0.16, 1, 0.3, 1) 140ms backwards;
+  }
+
+  @media (min-width: 40rem) {
+    .issue-panel__body {
+      padding: 1.5rem 1.5rem 2.5rem;
+    }
+  }
+
+  .issue-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 1.75rem;
+  }
+
+  /*
+   * The detail's photos (marked-photos.tsx): the one in view whole, in its own shape, over a blur
+   * of itself, with its marks; Señalar at its corner; under it the strip, a lens sliding to the one
+   * in view and a grain on those that carry marks. Photos read on a dark ground in any appearance.
+   */
+  .shots__stage {
+    position: relative;
+    container-type: size;
+    isolation: isolate;
+    width: 100%;
+    max-height: 28rem;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+    border-radius: 14px;
+    background-color: #0b0d0e;
+  }
+
+  .shots__ambient {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    opacity: 0.5;
+    animation: inspector-fade 620ms cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+
+  .shots__ambient img {
+    object-fit: cover;
+    filter: blur(36px) saturate(1.25);
+    scale: 1.25;
+  }
+
+  .shots__frame {
+    --mark-delay: 260ms;
+    position: absolute;
+    inset: 0;
+    width: min(100cqw - 1.5rem, (100cqh - 1.5rem) * var(--aspect));
+    height: min((100cqw - 1.5rem) / var(--aspect), 100cqh - 1.5rem);
+    margin: auto;
+    animation: inspector-pop 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .shots__photo {
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+    border-radius: 8px;
+    box-shadow: 0 18px 40px -20px rgb(0 0 0 / 0.9);
+    cursor: zoom-in;
+  }
+
+  .shots__photo img {
+    object-fit: cover;
+  }
+
+  .shots__brush {
+    position: absolute;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    z-index: 2;
+    display: inline-flex;
+    height: 2.25rem;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: var(--radius-control);
+    padding: 0 0.875rem 0 0.75rem;
+    background-color: rgb(0 0 0 / 0.55);
+    color: #f1f3f4;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+    backdrop-filter: blur(8px);
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 180ms cubic-bezier(0.2, 0, 0, 1),
+      translate 80ms cubic-bezier(0.2, 0, 0, 1);
+    animation: chip-in 420ms cubic-bezier(0.34, 1.4, 0.64, 1) 320ms backwards;
+  }
+
+  .shots__brush:hover {
+    background-color: rgb(0 0 0 / 0.72);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3);
+  }
+
+  .shots__brush:active {
+    translate: 0 1px;
+  }
+
+  .shots__strip {
+    position: relative;
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    overflow-x: auto;
+    padding: 0.25rem;
+    scrollbar-width: none;
+  }
+
+  .shots__strip li {
+    flex: none;
+    animation: chip-in 420ms cubic-bezier(0.34, 1.4, 0.64, 1) calc(120ms + var(--i, 0) * 40ms)
+      backwards;
+  }
+
+  .shots__thumb {
+    position: relative;
+    display: block;
+    width: 3.5rem;
+    height: 2.625rem;
+    overflow: hidden;
+    border-radius: 8px;
+    opacity: 0.55;
+    transition:
+      opacity 180ms cubic-bezier(0.2, 0, 0, 1),
+      translate 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .shots__thumb img {
+    object-fit: cover;
+  }
+
+  .shots__thumb:hover {
+    opacity: 0.85;
+    translate: 0 -2px;
+  }
+
+  .shots__thumb[aria-current] {
+    opacity: 1;
+  }
+
+  .shots__marked {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border-radius: 999px;
+    background-color: #9cc6e0;
+    box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.55);
+  }
+
+  .shots__lens {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: calc(3.5rem + 8px);
+    height: calc(2.625rem + 8px);
+    border: 1.5px solid var(--ink);
+    border-radius: 11px;
+    translate: calc(var(--at, 0) * 4rem) 0;
+    transition: translate 420ms cubic-bezier(0.34, 1.4, 0.64, 1);
+    pointer-events: none;
+  }
+
+  /*
+   * Marks on a photo (photo-marks.tsx, DEC-035). Inks: Racing, which marks the problem, Glacial
+   * and Polar, each with the colour of what is written on it. The box is laid exactly over the
+   * photo as its container shows it (whole, cropped to fill, or the box itself); each stroke goes
+   * over a dark halo so it reads on any photo, keeps its width in CSS pixels at any size (`--unit`)
+   * and draws itself after the one before; a dot lands. The pins land on their corner once their
+   * strokes are drawn.
+   */
+  :is(.mark, .mark-pin, .mark-surface, .note, .inks__ink) {
+    --mark-ink: #e4002b;
+    --on-ink: #ffffff;
+  }
+
+  :is(.mark, .mark-pin, .mark-surface, .note, .inks__ink)[data-ink='glacial'] {
+    --mark-ink: #9cc6e0;
+    --on-ink: #001e2c;
+  }
+
+  :is(.mark, .mark-pin, .mark-surface, .note, .inks__ink)[data-ink='polar'] {
+    --mark-ink: #f1f3f4;
+    --on-ink: #0b0d0e;
+  }
+
+  .mark-box {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(100cqw, 100cqh * var(--aspect));
+    height: min(100cqh, 100cqw / var(--aspect));
+    translate: -50% -50%;
+    pointer-events: none;
+  }
+
+  .mark-box[data-fit='cover'] {
+    width: max(100cqw, 100cqh * var(--aspect));
+    height: max(100cqh, 100cqw / var(--aspect));
+  }
+
+  .mark-box[data-fit='fill'] {
+    inset: 0;
+    width: auto;
+    height: auto;
+    translate: none;
+  }
+
+  .marks {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .mark {
+    transition: opacity 240ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .mark__halo,
+  .mark__ink {
+    fill: none;
+    stroke-dasharray: 1 1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    animation: mark-draw 620ms cubic-bezier(0.65, 0, 0.35, 1)
+      calc(var(--mark-delay, 240ms) + var(--i, 0) * 90ms) backwards;
+  }
+
+  .mark__halo {
+    stroke: rgb(0 0 0 / 0.5);
+    stroke-width: calc(var(--unit, 2) * (var(--ink-px, 3) + 2.5));
+  }
+
+  .mark__ink {
+    stroke: var(--mark-ink);
+    stroke-width: calc(var(--unit, 2) * var(--ink-px, 3));
+  }
+
+  .mark [data-dot] path {
+    stroke-dasharray: none;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation-name: mark-dot;
+    animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .mark[data-look='fresh'] path {
+    animation-duration: 900ms;
+  }
+
+  .mark[data-look='focus'] {
+    --ink-px: 5;
+  }
+
+  .mark[data-look='dim'] {
+    opacity: 0.35;
+  }
+
+  .mark[data-look='dim'] path,
+  .mark[data-look='live'] path {
+    animation: none;
+  }
+
+  .mark[data-look='live'] path {
+    stroke-dasharray: none;
+  }
+
+  .inspector .mark {
+    --ink-px: 4;
+  }
+
+  .photo-tile .mark {
+    --ink-px: 2;
+  }
+
+  .photo-tiles[data-size='small'] .mark {
+    --ink-px: 1.5;
+  }
+
+  .note__crop .mark {
+    --ink-px: 2.5;
+  }
+
+  .mark-pin {
+    position: absolute;
+    z-index: 1;
+    display: inline-flex;
+    width: 1.375rem;
+    height: 1.375rem;
+    align-items: center;
+    justify-content: center;
+    margin: -0.6875rem 0 0 -0.6875rem;
+    border-radius: 999px;
+    background-color: var(--mark-ink);
+    color: var(--on-ink);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    box-shadow:
+      0 0 0 2px rgb(0 0 0 / 0.4),
+      0 6px 14px -6px rgb(0 0 0 / 0.8);
+    transition:
+      opacity 220ms cubic-bezier(0.2, 0, 0, 1),
+      scale 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      box-shadow 180ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1);
+    animation: pin-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1)
+      calc(var(--mark-delay, 240ms) + 420ms + var(--i, 0) * 90ms) backwards;
+  }
+
+  button.mark-pin {
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  button.mark-pin:hover {
+    scale: 1.14;
+  }
+
+  button.mark-pin:active {
+    scale: 0.94;
+    transition-duration: 80ms;
+  }
+
+  button.mark-pin[aria-expanded='true'] {
+    box-shadow:
+      0 0 0 2px rgb(0 0 0 / 0.4),
+      0 0 0 4px var(--mark-ink),
+      0 6px 14px -6px rgb(0 0 0 / 0.8);
+  }
+
+  button.mark-pin:focus-visible {
+    outline: 2px solid #9cc6e0;
+    outline-offset: 3px;
+  }
+
+  .mark-pin[data-look='dim'] {
+    opacity: 0.45;
+  }
+
+  /* The pin of the mark being drawn follows its corner as the strokes grow. */
+  .mark-pin[data-look='live'] {
+    transition:
+      left 120ms linear,
+      top 120ms linear,
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1);
+    animation-delay: 0ms;
+  }
+
+  /* The number the mark will take, beside what it says. */
+  .mark-pin[data-look='chip'] {
+    position: relative;
+    flex: none;
+    margin: 0.125rem 0 0;
+    animation: none;
+  }
+
+  /* What a mark's note says, opened from its pin on the side with room. */
+  .mark-note {
+    position: absolute;
+    z-index: 2;
+    width: min(18rem, 64cqw);
+    margin: 1rem 0 0 1rem;
+    border-radius: 12px;
+    padding: 0.625rem 0.75rem 0.75rem;
+    background-color: rgb(11 13 14 / 0.88);
+    color: #f1f3f4;
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.12),
+      0 18px 40px -18px rgb(0 0 0 / 0.9);
+    backdrop-filter: blur(12px);
+    transform-origin: top left;
+    pointer-events: auto;
+    animation: select-in 240ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .mark-note[data-side='left'] {
+    margin-left: 0;
+    translate: calc(-100% - 1rem) 0;
+    transform-origin: top right;
+  }
+
+  .mark-note[data-up] {
+    --select-from: 6px;
+    margin-top: 0;
+    translate: 0 calc(-100% - 1rem);
+    transform-origin: bottom left;
+  }
+
+  .mark-note[data-side='left'][data-up] {
+    translate: calc(-100% - 1rem) calc(-100% - 1rem);
+    transform-origin: bottom right;
+  }
+
+  .mark-note__meta {
+    display: flex;
+    gap: 0.375rem;
+    margin-bottom: 0.25rem;
+    color: #a3a7a8;
+    font-size: 11px;
+  }
+
+  .mark-note__body {
+    font-size: 13.5px;
+  }
+
+  .inspector__photo[data-zoom] .mark-pin,
+  .inspector__photo[data-zoom] .mark-note {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* The surface the brush draws on: the photo itself, its pointer a disc of the ink in hand. */
+  .mark-surface {
+    position: absolute;
+    inset: 0;
+    cursor:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='10' cy='10' r='4.5' fill='%23e4002b' stroke='%23000' stroke-opacity='.6' stroke-width='2'/%3E%3C/svg%3E")
+        10 10,
+      crosshair;
+    touch-action: none;
+    pointer-events: auto;
+  }
+
+  .mark-surface[data-ink='glacial'] {
+    cursor:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='10' cy='10' r='4.5' fill='%239cc6e0' stroke='%23000' stroke-opacity='.6' stroke-width='2'/%3E%3C/svg%3E")
+        10 10,
+      crosshair;
+  }
+
+  .mark-surface[data-ink='polar'] {
+    cursor:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='10' cy='10' r='4.5' fill='%23f1f3f4' stroke='%23000' stroke-opacity='.6' stroke-width='2'/%3E%3C/svg%3E")
+        10 10,
+      crosshair;
+  }
+
+  /* A note's thumbnail: the part of the photo round its mark, coming nearer under the pointer. */
+  .mark-crop {
+    position: absolute;
+    inset: 0;
+    transition: scale 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .note__crop:hover .mark-crop {
+    scale: 1.06;
+  }
+
+  .mark-crop__photo {
+    position: absolute;
+  }
+
+  .mark-crop__photo img {
+    object-fit: cover;
+  }
+
+  /* The marks over the photo in the inspector move with it as it comes near. */
+  .inspector__layer {
+    position: absolute;
+    inset: 0;
+    transform-origin: var(--zx, 50%) var(--zy, 50%);
+    transition:
+      transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform-origin 140ms linear;
+    pointer-events: none;
+  }
+
+  .inspector__photo[data-zoom] .inspector__layer {
+    transform: scale(2.4);
+  }
+
+  .inspector__photo[data-motion='first'] .mark-box {
+    --mark-delay: 440ms;
+  }
+
+  .inspector__photo[data-motion='in'] .mark-box {
+    --mark-delay: 320ms;
+  }
+
+  .inspector__stage[data-marking] .inspector__photo {
+    cursor: default;
+  }
+
+  /* With the brush in hand, until the first stroke: a line over the photo says it takes them. */
+  .inspector__hint {
+    position: absolute;
+    top: 1rem;
+    left: 50%;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    padding: 0.4375rem 0.875rem 0.4375rem 0.625rem;
+    background-color: rgb(0 0 0 / 0.55);
+    color: var(--ink);
+    font-size: 12.5px;
+    white-space: nowrap;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+    backdrop-filter: blur(8px);
+    translate: -50% 0;
+    pointer-events: none;
+    animation: hint-in 420ms cubic-bezier(0.16, 1, 0.3, 1) 160ms backwards;
+  }
+
+  /* The column of the mark being drawn: its ink, undo, what it points at, saving it. */
+  .marking {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    max-height: 50dvh;
+    overflow-y: auto;
+    padding: 0.75rem 1.25rem 1rem;
+  }
+
+  .marking > * {
+    animation: rise 520ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .marking > :nth-child(n + 8) {
+    animation-delay: 60ms;
+  }
+
+  .marking > :nth-child(n + 9) {
+    animation-delay: 120ms;
+  }
+
+  .marking > :nth-child(n + 10) {
+    animation-delay: 180ms;
+  }
+
+  @media (min-width: 64rem) {
+    .marking {
+      width: 21rem;
+      max-height: none;
+      padding: 0.25rem 1.25rem 1.25rem;
+    }
+  }
+
+  .marking__title {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .marking__photo {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .marking__tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .marking__undo {
+    display: inline-flex;
+    height: 2rem;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: 8px;
+    padding: 0 0.625rem 0 0.5rem;
+    color: var(--muted);
+    font-size: 12.5px;
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 180ms cubic-bezier(0.2, 0, 0, 1),
+      translate 80ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .marking__undo:hover:not(:disabled) {
+    background-color: rgb(255 255 255 / 0.08);
+    color: var(--ink);
+  }
+
+  .marking__undo:active:not(:disabled) {
+    translate: 0 1px;
+  }
+
+  .marking__undo:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .marking__undo:focus-visible,
+  .inks__ink:has(:focus-visible) {
+    outline: 2px solid var(--chart-financial);
+    outline-offset: 2px;
+  }
+
+  .marking__note {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 0.625rem;
+    padding: 0.625rem 0.75rem 0.875rem;
+  }
+
+  .marking__foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: auto;
+  }
+
+  /* The inks, each a disc of its colour; a ring slides to the one in hand. */
+  .inks {
+    position: relative;
+    display: flex;
+    gap: 0.375rem;
+    border-radius: 999px;
+    padding: 0.25rem;
+    background-color: rgb(255 255 255 / 0.06);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+
+  .inks__lens {
+    position: absolute;
+    top: 0.25rem;
+    left: 0.25rem;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 999px;
+    box-shadow: 0 0 0 1.5px var(--ink);
+    translate: calc(var(--at, 0) * 2.125rem) 0;
+    transition: translate 360ms cubic-bezier(0.34, 1.4, 0.64, 1);
+    pointer-events: none;
+  }
+
+  .inks__ink {
+    position: relative;
+    display: inline-flex;
+    width: 1.75rem;
+    height: 1.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .inks__ink::before {
+    content: '';
+    width: 1.125rem;
+    height: 1.125rem;
+    border-radius: 999px;
+    background-color: var(--mark-ink);
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.35);
+    scale: 0.86;
+    transition: scale 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .inks__ink:hover::before,
+  .inks__ink:has(:checked)::before {
+    scale: 1;
+  }
+
+  .change-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 1rem;
+    background-color: color-mix(in oklab, var(--raised) 40%, transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .evidence-report,
+    .stamp__dot,
+    .photo-stage__photo,
+    .photo-stage__view::after,
+    .photo-stage__thumb,
+    .photo-stage__slot,
+    .photo-stage__thumb button::after,
+    .photo-stage[data-drag] .photo-stage__drop,
+    .record-done,
+    .record-done__mark circle,
+    .record-done__mark path,
+    .photo-roll__item,
+    .photo-roll__item::after,
+    .photo-tiles li,
+    .issue__detail,
+    .issue__fold[data-open] .issue__fold-inner,
+    .issue[data-fresh],
+    .issue[data-fresh]::after,
+    .note,
+    .note[data-ink] .note__dot,
+    .note[data-fresh] .note__card,
+    .note[data-fresh] .note__card::after,
+    .note-composer__tool,
+    .note-composer__save,
+    .issue-panel,
+    .issue-panel__heading,
+    .issue-panel__body,
+    .shots__ambient,
+    .shots__frame,
+    .shots__brush,
+    .shots__strip li,
+    .mark__halo,
+    .mark__ink,
+    .mark-pin,
+    .mark-note,
+    .inspector__hint,
+    .marking > *,
+    .note-block,
+    .note-block__mark,
+    .note-block__mark::before,
+    .note-block__input,
+    .block-menu,
+    .block-menu__option,
+    .history__mark,
+    .inspector::backdrop,
+    .inspector__frame,
+    .inspector__head,
+    .inspector__strip,
+    .inspector__strip li,
+    .inspector__info,
+    .inspector__ambient,
+    .inspector__step,
+    .inspector__photo,
+    .inspector__photo::after,
+    .inspector__img--whole[data-sharp] {
+      animation: none !important;
+    }
+
+    .inspector__photo[data-motion='out'] {
+      visibility: hidden;
+    }
+
+    .headline::after,
+    .field__icon,
+    .photo-stage__remove,
+    .photo-stage__thumb button,
+    .photo-stage__add,
+    .photo-stage__drop,
+    .issue__chevron,
+    .issue__fold,
+    .issue__cover,
+    .issue__cover::before,
+    .issue__cover::after,
+    .issue__cover-photo img,
+    .closed-fold__chevron,
+    .photo-roll__remove,
+    .photo-roll__add,
+    .photo-tile,
+    .photo-tile__img,
+    .photo-tile__frame,
+    .issue::before,
+    .issue__peek,
+    .issue-panel__close,
+    .shots__brush,
+    .shots__thumb,
+    .shots__lens,
+    .mark,
+    .mark-pin,
+    .mark-crop,
+    .note__card,
+    .note__crop,
+    .note-composer__tool,
+    .marking__undo,
+    .inks__lens,
+    .inks__ink::before,
+    .note-block,
+    .block-menu__lens,
+    .inspector__frame,
+    .inspector__img,
+    .inspector__layer,
+    .inspector__strip,
+    .inspector__step,
+    .inspector__thumb,
+    .inspector__lens {
+      transition: none;
+    }
+  }
+}
+
+/* The photo in view developing: out of a blur, its contrast settling, over the grain it comes from. */
+@keyframes photo-develop {
+  from {
+    opacity: 0;
+    filter: blur(10px) contrast(1.35);
+    scale: 1.03;
+  }
+}
+
+@keyframes photo-grain {
+  from {
+    opacity: 1;
+  }
+}
+
+/* Photos dragged over the empty stage: its grain drifts towards them. */
+@keyframes drop-drift {
+  to {
+    background-position: 8px 8px;
+  }
+}
+
+/* A photo dropping into a closing's roll. */
+@keyframes photo-land {
+  from {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.86) rotate(-4deg);
+  }
+}
+
+/* The device's stamp looking for the place: a ring of Glacial breathing round the grain. */
+@keyframes stamp-seek {
+  50% {
+    box-shadow:
+      inset 0 0 0 1.5px var(--control-line),
+      0 0 0 4px color-mix(in oklab, var(--chart-financial) 22%, transparent);
+  }
+}
+
+/* The place found: the grain fills and sends out a ring. */
+@keyframes stamp-fix {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--chart-financial) 50%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+/* The incidencia just reported, lit in Glacial as it lands in the list. */
+@keyframes issue-fresh {
+  from {
+    background-color: color-mix(in oklab, var(--chart-financial) 16%, transparent);
+  }
+}
+
+/* A run of grain crossing a box from its left edge to its right, through its mask. */
+@keyframes grain-run {
+  from {
+    -webkit-mask-position: -100% 0;
+    mask-position: -100% 0;
+  }
+  to {
+    -webkit-mask-position: 200% 0;
+    mask-position: 200% 0;
+  }
+}
+
+/* An incidencia opening: its detail stays clipped while the card grows to it. */
+@keyframes fold-clip {
+  from,
+  to {
+    overflow: hidden;
+  }
+}
+
+/* A block of a note made, or turned into a heading or a quote. */
+@keyframes block-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes heading-in {
+  from {
+    opacity: 0.4;
+    transform: scale(0.88);
+  }
+}
+
+@keyframes quote-in {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* The inspector: its ground and tools fading in and out, and its photos coming and going. */
+@keyframes inspector-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes inspector-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes inspector-pop {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
+/* The next photo sliding in from its side, out of a blur. */
+@keyframes inspector-in {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    scale: 0.97;
+    translate: var(--from, 0) 0;
+  }
+}
+
+/* The photo it replaces leaving to the other side. */
+@keyframes inspector-out {
+  to {
+    opacity: 0;
+    scale: 0.97;
+    translate: var(--to, 0) 0;
+  }
+}
+
+/* The detail beside the list sliding in from the right and out to it; on a phone, rising. */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(3rem);
+  }
+}
+
+@keyframes panel-out {
+  to {
+    opacity: 0;
+    transform: translateX(3rem);
+  }
+}
+
+@keyframes panel-rise {
+  from {
+    opacity: 0;
+    transform: translateY(2rem);
+  }
+}
+
+@keyframes panel-sink {
+  to {
+    opacity: 0;
+    transform: translateY(2rem);
+  }
+}
+
+/* What the detail shows rising in, when it opens or another card swaps it. */
+@keyframes panel-swap {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* A mark drawing itself, stroke after stroke (pathLength 1), and a dot of it landing. */
+@keyframes mark-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes mark-dot {
+  from {
+    opacity: 0;
+    scale: 0.2;
+  }
+}
+
+/* A mark's pin landing on its corner once its strokes are drawn. */
+@keyframes pin-in {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+
+/* The brush's line coming down onto the photo. */
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
 }

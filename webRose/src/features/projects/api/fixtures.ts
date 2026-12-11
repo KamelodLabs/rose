@@ -1,7 +1,10 @@
-import type { Project } from '../model/project';
+import type { PortfolioProject } from '../model/project';
 
-/** Demo portfolio. Values are intentionally non-round so the shell reads like an operating product. */
-export const projectsFixture: Project[] = [
+/**
+ * Demo portfolio for /resumen, never the obras of the switcher. Values are intentionally non-round
+ * so the shell reads like an operating product.
+ */
+export const projectsFixture: PortfolioProject[] = [
   {
     id: 'torre-alba-norte',
     name: 'Torre Alba Norte',

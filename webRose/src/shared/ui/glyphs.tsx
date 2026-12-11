@@ -59,7 +59,65 @@ const handcrafted = {
       <path d="M9 21.25h6" data-m="squash" />
     </>
   ),
-  /** Evidencia: a folder whose front lip drops open. */
+  /** Evidencia: a viewfinder whose corners close on what it frames, its focus point popping. */
+  viewfinder: (
+    <>
+      <g data-m="snap">
+        <path d="M4.25 8.75v-2.5a2 2 0 0 1 2-2h2.5" />
+        <path d="M15.25 4.25h2.5a2 2 0 0 1 2 2v2.5" />
+        <path d="M19.75 15.25v2.5a2 2 0 0 1-2 2h-2.5" />
+        <path d="M8.75 19.75h-2.5a2 2 0 0 1-2-2v-2.5" />
+      </g>
+      <Dot x={12} y={12} r={1.6} m="pop" i={3} />
+    </>
+  ),
+  /** A photo to take: a camera whose shutter blinks, its flash a grain that twinkles. */
+  camera: (
+    <>
+      <path d="M4.75 8.25a2 2 0 0 1 2-2h1.6l1.4-2h4.5l1.4 2h1.6a2 2 0 0 1 2 2v9.5a2 2 0 0 1-2 2H6.75a2 2 0 0 1-2-2z" />
+      <circle cx="12" cy="12.75" r="3.25" data-m="shutter" />
+      <Dot x={16.6} y={9.05} r={0.85} m="twinkle" i={2} />
+    </>
+  ),
+  /** Dónde: a pin that hops onto its place, its grain popping in. */
+  pin: (
+    <g data-m="hop">
+      <path d="M12 20.75s-6-5.2-6-10.25a6 6 0 0 1 12 0c0 5.05-6 10.25-6 10.25z" />
+      <Dot x={12} y={10.5} r={1.9} m="pop" i={2} />
+    </g>
+  ),
+  /**
+   * Señalar: a brush that dips to the photo and leaves its stroke, which draws itself, ending in
+   * the grain of a mark's pin.
+   */
+  brush: (
+    <>
+      <g data-m="dip">
+        <path d="M20.25 3.75 14.5 9.5" />
+        <path d="M13.45 8.45 15.55 10.55 13.55 12.55 11.45 10.45z" />
+        <path d="M11.45 10.45C10.03 11.15 8.61 13.97 8 16c2.03-.61 4.85-2.03 5.55-3.45" />
+      </g>
+      <path d="M3.75 19.75c2-1.6 4-1.6 6 0s4 1.6 6 0" pathLength={1} data-m="draw" style={at(1)} />
+      <Dot x={19} y={19.75} r={1.1} m="pop" i={5} />
+    </>
+  ),
+  /** Undo the last stroke: its line runs back to the arrow, which leans back the way it points. */
+  undo: (
+    <>
+      <path d="M10.75 19.5h3.5a5 5 0 0 0 0-10H5.5" pathLength={1} data-m="draw" />
+      <path d="M9.5 5.25 5.25 9.5l4.25 4.25" data-m="back" style={at(3)} />
+    </>
+  ),
+  /** A detail beside the list: a frame whose side column opens, its grain popping in. */
+  panel: (
+    <>
+      <rect x="3.75" y="4.75" width="16.5" height="14.5" rx="2.5" />
+      <path d="M13.75 4.75v14.5" data-m="back" />
+      <Dot x={17} y={9.25} r={0.95} m="pop" i={2} />
+      <Dot x={17} y={12.25} r={0.95} m="pop" i={3} />
+    </>
+  ),
+  /** A folder whose front lip drops open. */
   folder: (
     <>
       <path d="M3.75 17.25V6.75a2 2 0 0 1 2-2h3.6a1.5 1.5 0 0 1 1.2.6l1.35 1.8h6.35a2 2 0 0 1 2 2v8.1a2 2 0 0 1-2 2H5.75a2 2 0 0 1-2-2z" />
@@ -102,7 +160,28 @@ const handcrafted = {
       <path d="m13 6 6 6-6 6" />
     </g>
   ),
+  /** Back a step: an arrow that leans back the way it points. */
+  'arrow-left': (
+    <g data-m="back">
+      <path d="M19 12H5" />
+      <path d="m11 6-6 6 6 6" />
+    </g>
+  ),
   'chevron-down': <path d="m6.5 9.5 5.5 5.5 5.5-5.5" data-m="dip" />,
+  'chevron-left': <path d="m14.5 6.5-5.5 5.5 5.5 5.5" data-m="back" />,
+  'chevron-right': <path d="m9.5 6.5 5.5 5.5-5.5 5.5" data-m="nudge" />,
+  /** A date: a calendar page whose rings hop as it turns, and the day picked, a grain dot. */
+  calendar: (
+    <>
+      <rect x="3.75" y="5.25" width="16.5" height="15" rx="3" />
+      <path d="M3.75 10.25h16.5" />
+      <g data-m="hop">
+        <path d="M8.25 3.25v3.75" />
+        <path d="M15.75 3.25v3.75" />
+      </g>
+      <Dot x={15.5} y={15.25} r={1.4} m="pop" i={3} />
+    </>
+  ),
   info: (
     <>
       <circle cx="12" cy="12" r="8.5" />
@@ -221,7 +300,7 @@ const utility = {
   'circle-check': (
     <>
       <circle cx="12" cy="12" r="10" />
-      <path d="m16 9-5.5 5.5L8 12" />
+      <path d="m16 9-5.5 5.5L8 12" pathLength={1} data-m="draw" />
     </>
   ),
   'alert-triangle': (

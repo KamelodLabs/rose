@@ -1,61 +1,55 @@
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { inTransaction } from '@/shared/lib/database';
-import type { ProgramActivity, ProgramCheck, ProgramRevision, WorkProgram } from '../model/program';
+import type {
+  ProgramActivity,
+  ProgramCheck,
+  ProgramRevision,
+  ProgramSummary,
+  RevisionStatus,
+  RevisionSummary,
+  WorkProgram,
+} from '../model/program';
+import { ready, REVISION_COLUMNS } from './program-schema';
+
+export { FIRST_PROGRAM_NAME } from './program-schema';
 
 /**
- * Program revisions in the local SQLite database (temporary, until apiRose has the endpoint).
- * Every upload is a new revision; the original file is kept with its SHA-256.
+ * The obra's programs and their revisions in the local SQLite database (temporary, until apiRose
+ * has the endpoint). An obra holds several independent programs (DEC-020), each with a name unique
+ * in the obra; every upload is a revision of one, with the original file and its SHA-256, and
+ * enters as a draft or in force (DEC-027). The life-cycle changes are in program-lifecycle.ts.
  */
-const SCHEMA = `
-CREATE TABLE IF NOT EXISTS schedule_program_revisions (
-  id INTEGER PRIMARY KEY,
-  project_id TEXT NOT NULL,
-  revision INTEGER NOT NULL,
-  file_name TEXT NOT NULL,
-  file_sha256 TEXT NOT NULL,
-  file_bytes BLOB NOT NULL,
-  imported_at TEXT NOT NULL,
-  starts_on TEXT,
-  total_days INTEGER NOT NULL,
-  periods_json TEXT NOT NULL,
-  warnings_json TEXT NOT NULL,
-  check_json TEXT NOT NULL,
-  UNIQUE (project_id, revision)
-);
-CREATE TABLE IF NOT EXISTS schedule_program_activities (
-  revision_id INTEGER NOT NULL REFERENCES schedule_program_revisions (id) ON DELETE CASCADE,
-  position INTEGER NOT NULL,
-  activity_id TEXT NOT NULL,
-  code TEXT,
-  name TEXT NOT NULL,
-  parent_id TEXT,
-  start_day INTEGER NOT NULL,
-  duration_days REAL NOT NULL,
-  float_days REAL,
-  cost REAL,
-  progress_json TEXT NOT NULL,
-  predecessors_json TEXT NOT NULL,
-  PRIMARY KEY (revision_id, activity_id)
-);`;
 
-const prepared = new WeakSet<DatabaseSync>();
-
-function ready(database: DatabaseSync): DatabaseSync {
-  if (!prepared.has(database)) {
-    database.exec(SCHEMA);
-    prepared.add(database);
-  }
-  return database;
-}
-
-export type NewRevision = {
-  projectId: string;
+/** An uploaded program file, read and checked, ready to be stored as a revision. */
+export type ProgramUpload = {
   fileName: string;
   fileBytes: Uint8Array;
   check: ProgramCheck;
   program: WorkProgram;
 };
+
+/** Why a change was not made; the server actions say it in words. */
+export type Refusal =
+  /** The program is not one of the obra's. */
+  | 'not-found'
+  /** The program is closed: it takes no more revisions or changes. */
+  | 'closed'
+  | 'name-taken'
+  /** A revision cannot be put in force without a start date. */
+  | 'no-date'
+  /** Replacing the revision in force needs a reason. */
+  | 'no-reason'
+  | 'no-draft'
+  /** A program that was ever in force is closed, never deleted. */
+  | 'was-in-force'
+  /** Only a program that was in force is closed; a draft is deleted. */
+  | 'not-in-force'
+  /** A program with a draft pending is not closed until the draft is activated or discarded. */
+  | 'has-draft';
+
+/** A revision stored: its program, its number and where it stands. */
+export type Saved = { programId: string; revision: number; status: RevisionStatus };
 
 type Row = Record<string, unknown>;
 
@@ -66,6 +60,76 @@ const numeric = (row: Row, key: string): number => Number(row[key] ?? 0);
 const optionalNumber = (row: Row, key: string): number | null =>
   row[key] === null || row[key] === undefined ? null : Number(row[key]);
 const json = <T>(row: Row, key: string): T => JSON.parse(text(row, key)) as T;
+
+/** A program id from the outside world as SQLite's integer key; `null` when it cannot be one. */
+function programKey(programId: string): number | null {
+  const key = Number(programId);
+  return /^\d+$/.test(programId) && Number.isSafeInteger(key) ? key : null;
+}
+
+/** One of the obra's programs, by its id; `null` when it is not the obra's. */
+export function programRow(
+  database: DatabaseSync,
+  projectId: string,
+  programId: string,
+): { key: number; closed: boolean } | null {
+  const key = programKey(programId);
+  if (key === null) return null;
+  const row = database
+    .prepare('SELECT closed_at FROM schedule_programs WHERE id = ? AND project_id = ?')
+    .get(key, projectId);
+  return row ? { key, closed: row.closed_at !== null } : null;
+}
+
+/** The program's revision with that status (in force or draft: there is one at most). */
+export function revisionWith(
+  database: DatabaseSync,
+  programKey: number,
+  status: 'vigente' | 'borrador',
+): { id: number; revision: number; startsOn: string | null } | null {
+  const row = database
+    .prepare(
+      'SELECT id, revision, starts_on FROM schedule_program_revisions WHERE program_id = ? AND status = ?',
+    )
+    .get(programKey, status);
+  return row
+    ? {
+        id: numeric(row, 'id'),
+        revision: numeric(row, 'revision'),
+        startsOn: optionalText(row, 'starts_on'),
+      }
+    : null;
+}
+
+/** Deletes revisions, with their activities, that match `where` (a condition on `id`). */
+export function deleteRevisions(database: DatabaseSync, where: string, value: number) {
+  database
+    .prepare(
+      `DELETE FROM schedule_program_activities WHERE revision_id IN
+         (SELECT id FROM schedule_program_revisions WHERE ${where})`,
+    )
+    .run(value);
+  database.prepare(`DELETE FROM schedule_program_revisions WHERE ${where}`).run(value);
+}
+
+/** The revision in force, if any, becomes an earlier one: a new one is about to replace it. */
+export function retireInForce(database: DatabaseSync, programKey: number) {
+  database
+    .prepare(
+      "UPDATE schedule_program_revisions SET status = 'anterior' WHERE program_id = ? AND status = 'vigente'",
+    )
+    .run(programKey);
+}
+
+/** Why a revision cannot be put in force: no start date, or no reason to replace the one in force. */
+export function activationRefusal(
+  startsOn: string | null,
+  replacing: boolean,
+  reason: string | null,
+): Refusal | null {
+  if (!startsOn) return 'no-date';
+  return replacing && !reason ? 'no-reason' : null;
+}
 
 function insertActivities(
   database: DatabaseSync,
@@ -95,41 +159,181 @@ function insertActivities(
   );
 }
 
-/** Stores a new revision of the project's program and returns its number (1, 2, 3…). */
+type NewRevision = {
+  key: number;
+  revision: number;
+  status: 'borrador' | 'vigente';
+  reason: string | null;
+};
+
+function storeRevision(
+  database: DatabaseSync,
+  target: NewRevision,
+  upload: ProgramUpload,
+  importedAt: string,
+) {
+  const { calendar } = upload.program;
+  const inserted = database
+    .prepare(
+      `INSERT INTO schedule_program_revisions (program_id, status, activated_at, reason, ${REVISION_COLUMNS})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      target.key,
+      target.status,
+      target.status === 'vigente' ? importedAt : null,
+      target.reason,
+      target.revision,
+      upload.fileName,
+      createHash('sha256').update(upload.fileBytes).digest('hex'),
+      upload.fileBytes,
+      importedAt,
+      calendar.startsOn,
+      calendar.totalDays,
+      JSON.stringify(calendar.periods),
+      JSON.stringify(upload.program.warnings),
+      JSON.stringify(upload.check),
+    );
+  insertActivities(database, Number(inserted.lastInsertRowid), upload.program.activities);
+}
+
+function stateOf(row: Row): ProgramSummary['state'] {
+  if (row.closed_at !== null && row.closed_at !== undefined) return 'cerrado';
+  return numeric(row, 'in_force') > 0 ? 'vigente' : 'borrador';
+}
+
+/**
+ * The obra's programs, open ones first, each in the order it was created, with its state and its
+ * latest revision.
+ */
+export function listPrograms(database: DatabaseSync, projectId: string): ProgramSummary[] {
+  return ready(database)
+    .prepare(
+      `SELECT p.id, p.name, p.closed_at, p.closed_reason, MAX(r.revision) AS revision,
+         MAX(r.imported_at) AS imported_at, SUM(r.status = 'vigente') AS in_force
+       FROM schedule_programs p JOIN schedule_program_revisions r ON r.program_id = p.id
+       WHERE p.project_id = ? GROUP BY p.id ORDER BY p.closed_at IS NOT NULL, p.id`,
+    )
+    .all(projectId)
+    .map((row) => ({
+      id: text(row, 'id'),
+      name: text(row, 'name'),
+      state: stateOf(row),
+      closing: optionalText(row, 'closed_reason') as ProgramSummary['closing'],
+      revision: numeric(row, 'revision'),
+      importedAt: text(row, 'imported_at'),
+    }));
+}
+
+const SUMMARY_COLUMNS = `r.id, r.revision, r.status, r.file_name, r.imported_at, r.starts_on,
+  r.activated_at, r.reason, r.check_json`;
+
+function summaryOf(row: Row): RevisionSummary {
+  return {
+    revision: numeric(row, 'revision'),
+    status: text(row, 'status') as RevisionStatus,
+    fileName: text(row, 'file_name'),
+    importedAt: text(row, 'imported_at'),
+    startsOn: optionalText(row, 'starts_on'),
+    activatedAt: optionalText(row, 'activated_at'),
+    reason: optionalText(row, 'reason'),
+    check: json(row, 'check_json'),
+  };
+}
+
+/** The revisions of one of the obra's programs, newest first; none when it is not the obra's. */
+export function listRevisions(
+  database: DatabaseSync,
+  projectId: string,
+  programId: string,
+): RevisionSummary[] {
+  const key = programKey(programId);
+  if (key === null) return [];
+  return ready(database)
+    .prepare(
+      `SELECT ${SUMMARY_COLUMNS}
+       FROM schedule_programs p JOIN schedule_program_revisions r ON r.program_id = p.id
+       WHERE p.id = ? AND p.project_id = ? ORDER BY r.revision DESC`,
+    )
+    .all(key, projectId)
+    .map(summaryOf);
+}
+
+/** Whether the obra already has a program by that name, whatever its capitals. */
+function nameTaken(database: DatabaseSync, projectId: string, name: string): boolean {
+  const wanted = name.toLocaleLowerCase('es-MX');
+  return database
+    .prepare('SELECT name FROM schedule_programs WHERE project_id = ?')
+    .all(projectId)
+    .some((row) => text(row, 'name').toLocaleLowerCase('es-MX') === wanted);
+}
+
+/**
+ * Creates a program in the obra from its first upload, as its revision 1: a draft, or in force
+ * when `activate` (which needs a start date).
+ */
+export function insertProgram(
+  database: DatabaseSync,
+  input: { projectId: string; name: string; upload: ProgramUpload; activate: boolean },
+  importedAt: string,
+): Saved | Refusal {
+  return inTransaction(ready(database), () => {
+    if (input.activate && !input.upload.program.calendar.startsOn) return 'no-date';
+    if (nameTaken(database, input.projectId, input.name)) return 'name-taken';
+    const created = database
+      .prepare('INSERT INTO schedule_programs (project_id, name, created_at) VALUES (?, ?, ?)')
+      .run(input.projectId, input.name, importedAt);
+    const key = Number(created.lastInsertRowid);
+    const status = input.activate ? 'vigente' : 'borrador';
+    storeRevision(database, { key, revision: 1, status, reason: null }, input.upload, importedAt);
+    return { programId: String(key), revision: 1, status };
+  });
+}
+
+type RevisionInput = {
+  projectId: string;
+  programId: string;
+  upload: ProgramUpload;
+  activate: boolean;
+  /** Why it replaces the revision in force; needed to activate it over one. */
+  reason: string | null;
+};
+
+/**
+ * Stores an upload as the next revision of one of the obra's open programs, replacing its pending
+ * draft if it has one. Activated, it needs a start date and, over a revision in force, a reason;
+ * the one in force becomes an earlier revision.
+ */
 export function insertRevision(
   database: DatabaseSync,
-  input: NewRevision,
+  input: RevisionInput,
   importedAt: string,
-): number {
+): Saved | Refusal {
   return inTransaction(ready(database), () => {
+    const program = programRow(database, input.projectId, input.programId);
+    if (!program) return 'not-found';
+    if (program.closed) return 'closed';
+    const replacing = revisionWith(database, program.key, 'vigente') !== null;
+    const { startsOn } = input.upload.program.calendar;
+    const refusal = input.activate ? activationRefusal(startsOn, replacing, input.reason) : null;
+    if (refusal) return refusal;
+    deleteRevisions(database, "status = 'borrador' AND program_id = ?", program.key);
     const latest = database
       .prepare(
-        'SELECT MAX(revision) AS revision FROM schedule_program_revisions WHERE project_id = ?',
+        'SELECT MAX(revision) AS revision FROM schedule_program_revisions WHERE program_id = ?',
       )
-      .get(input.projectId);
-    const revision = Number(latest?.revision ?? 0) + 1;
-    const { calendar } = input.program;
-    const inserted = database
-      .prepare(
-        `INSERT INTO schedule_program_revisions (project_id, revision, file_name, file_sha256, file_bytes,
-           imported_at, starts_on, total_days, periods_json, warnings_json, check_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        input.projectId,
-        revision,
-        input.fileName,
-        createHash('sha256').update(input.fileBytes).digest('hex'),
-        input.fileBytes,
-        importedAt,
-        calendar.startsOn,
-        calendar.totalDays,
-        JSON.stringify(calendar.periods),
-        JSON.stringify(input.program.warnings),
-        JSON.stringify(input.check),
-      );
-    insertActivities(database, Number(inserted.lastInsertRowid), input.program.activities);
-    return revision;
+      .get(program.key);
+    const revision = numeric(latest ?? {}, 'revision') + 1;
+    if (input.activate) retireInForce(database, program.key);
+    const status = input.activate ? 'vigente' : 'borrador';
+    const reason = input.activate && replacing ? input.reason : null;
+    storeRevision(
+      database,
+      { key: program.key, revision, status, reason },
+      input.upload,
+      importedAt,
+    );
+    return { programId: input.programId, revision, status };
   });
 }
 
@@ -148,32 +352,45 @@ function activityOf(row: Row): ProgramActivity {
   };
 }
 
-/** The project's latest program revision, or `null` before the first upload. */
-export function selectLatestRevision(
+function revisionFilter(which?: number | 'vigente'): string {
+  if (which === undefined) return '';
+  return which === 'vigente' ? "AND r.status = 'vigente'" : 'AND r.revision = ?';
+}
+
+/**
+ * One revision of one of the obra's programs, whole: number `which`, or the one in force (`'vigente'`).
+ * Without `which`, the one in force, or the draft while there is none. `null` when there is no such
+ * revision or the program is not the obra's.
+ */
+export function selectRevision(
   database: DatabaseSync,
   projectId: string,
+  programId: string,
+  which?: number | 'vigente',
 ): ProgramRevision | null {
+  const key = programKey(programId);
+  if (key === null) return null;
+  const filter = revisionFilter(which);
   const row: Row | undefined = ready(database)
     .prepare(
-      `SELECT id, revision, file_name, imported_at, starts_on, total_days, periods_json, warnings_json,
-         check_json
-       FROM schedule_program_revisions WHERE project_id = ? ORDER BY revision DESC LIMIT 1`,
+      `SELECT ${SUMMARY_COLUMNS}, r.total_days, r.periods_json, r.warnings_json
+       FROM schedule_programs p JOIN schedule_program_revisions r ON r.program_id = p.id
+       WHERE p.id = ? AND p.project_id = ? ${filter}
+       ORDER BY r.status = 'vigente' DESC, r.revision DESC LIMIT 1`,
     )
-    .get(projectId);
+    .get(...(typeof which === 'number' ? [key, projectId, which] : [key, projectId]));
   if (!row) return null;
   const activities = database
     .prepare('SELECT * FROM schedule_program_activities WHERE revision_id = ? ORDER BY position')
     .all(numeric(row, 'id'))
     .map(activityOf);
+  const summary = summaryOf(row);
   return {
-    revision: numeric(row, 'revision'),
-    fileName: text(row, 'file_name'),
-    importedAt: text(row, 'imported_at'),
-    check: json(row, 'check_json'),
+    ...summary,
     program: {
       calendar: {
         totalDays: numeric(row, 'total_days'),
-        startsOn: optionalText(row, 'starts_on'),
+        startsOn: summary.startsOn,
         dayKind: 'natural',
         periods: json(row, 'periods_json'),
       },

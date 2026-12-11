@@ -18,11 +18,6 @@ export const scheduleFixture: Schedule = {
     { label: 'S14', physical: 62.8, financial: 59.2 },
     { label: 'S15', physical: 63.7, financial: 60.2 },
   ],
-  curing: {
-    title: 'Ventana de fraguado y curado',
-    body: 'Colado N-04: fraguado inicial 8 h, curado húmedo 7 días. La cimbra se libera el 18 dic si los cilindros a 7 días alcanzan 70% de f’c.',
-    detail: 'Temperatura registrada 19.4 °C. Sin riesgo de agrietamiento térmico.',
-  },
   criticalPath: [
     {
       id: 'cp-01',
@@ -55,70 +50,6 @@ export const scheduleFixture: Schedule = {
       window: 'Vence 11 dic',
       impact: 'Sin holgura disponible',
       status: 'Crítico',
-    },
-  ],
-  costs: [
-    {
-      concept: 'Concreto premezclado f’c 350',
-      unit: 'm³',
-      budget: '$12.40 M',
-      committed: '$12.96 M',
-      variance: '+4.5%',
-      tone: 'negative',
-    },
-    {
-      concept: 'Acero de refuerzo fy 4200',
-      unit: 't',
-      budget: '$18.70 M',
-      committed: '$19.96 M',
-      variance: '+6.8%',
-      tone: 'negative',
-    },
-    {
-      concept: 'Cimbra metálica',
-      unit: 'm²',
-      budget: '$4.30 M',
-      committed: '$4.12 M',
-      variance: '-4.2%',
-      tone: 'positive',
-    },
-    {
-      concept: 'Mano de obra, estructura',
-      unit: 'sem',
-      budget: '$9.80 M',
-      committed: '$9.54 M',
-      variance: '-2.7%',
-      tone: 'positive',
-    },
-  ],
-  materials: [
-    {
-      material: 'Acero de refuerzo',
-      projected: '742.0 t',
-      consumed: '768.4 t',
-      variance: '+3.6%',
-      tone: 'negative',
-    },
-    {
-      material: 'Concreto f’c 350',
-      projected: '4,860 m³',
-      consumed: '4,912 m³',
-      variance: '+1.1%',
-      tone: 'negative',
-    },
-    {
-      material: 'Cimbra metálica',
-      projected: '18,400 m²',
-      consumed: '17,260 m²',
-      variance: '-6.2%',
-      tone: 'positive',
-    },
-    {
-      material: 'Malla electrosoldada',
-      projected: '9,240 m²',
-      consumed: '9,318 m²',
-      variance: '+0.8%',
-      tone: 'negative',
     },
   ],
 };

@@ -124,6 +124,34 @@ muestran aparte. Se corrige al conectar datos reales.
   día se necesita valor legal fuerte, la vía ligera en México es la constancia de conservación
   NOM-151 (Etapa 01 §9.1).
 
+## Incidencias (DEC-031 a DEC-035)
+
+- Una incidencia es algo de la obra que hay que resolver: una grieta, un material que no llegó, un
+  riesgo. Se numera por obra (INC-001) y tiene tipo (calidad, seguridad, retraso, material o diseño) y
+  prioridad (normal, alta o crítica).
+- Su estado sale de su historia, que sigue la regla de la bitácora: solo se agregan registros. Cada
+  registro es reportada, en atención, cerrada, reabierta o una nota. Cerrar pide una foto de cómo
+  quedó; reabrir pide el motivo. Una nota se deja en cualquier estado y no lo cambia.
+- Cada registro guarda: identificador generado en el dispositivo (enviarlo dos veces lo guarda una
+  vez), hora del dispositivo, hora de recepción, nombre del dispositivo, ubicación del dispositivo si
+  el navegador la dio (latitud, longitud y precisión) y su nota: los comentarios del reporte, cómo se
+  resolvió, por qué se reabre o la nota misma. Una nota se guarda como texto, un bloque por línea:
+  `# ` título, `- ` lista, `1. ` lista numerada, `> ` cita; una línea que empieza con una de esas
+  marcas sin serlo lleva `\` antes. Cada foto guarda el archivo original,
+  su SHA-256, una copia chica para las listas, la hora y el lugar de su EXIF si los trae, y su fecha
+  de recepción.
+- Una nota puede llevar una marca hecha con el pincel sobre una de las fotos de la incidencia
+  (DEC-035): la foto, la tinta (Racing, Glacial o Polar), la forma de la foto (ancho entre alto) y
+  sus trazos, cada punto en fracciones de la foto (de 0 a 1, cuatro decimales), para que caiga en el
+  mismo lugar a cualquier tamaño. Hasta 24 trazos y 2000 puntos; una nota con marca pide texto. La
+  marca se guarda junto con su nota y, como ella, no se edita ni se borra. Se numeran por incidencia,
+  en el orden de sus notas.
+- Aún no hay autor: llega con el login (Etapa 01 §9.5). Mientras tanto, el dispositivo dice desde
+  dónde se registró.
+- Por resolver son las que no están cerradas; vencidas, las que no están cerradas y ya pasaron su
+  fecha límite. La lista ordena primero por prioridad y luego por la más reciente; las cerradas, por
+  su último cambio de estado, el más reciente primero (una nota no las mueve).
+
 ## Trabajo sin señal (DEC-004)
 
 | Operación                                        | Sin señal         |

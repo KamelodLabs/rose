@@ -1,65 +1,62 @@
-import { Badge } from '@/shared/ui/badge';
+import type { CSSProperties } from 'react';
 import { ButtonLink } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
-import { DemoAction } from '@/shared/ui/demo-action';
 import { Icon, type IconName } from '@/shared/ui/icon';
 import { PageHeader } from '@/shared/ui/page-header';
 import type { FieldTask } from '../model/field-task';
 import { FieldBoard } from './field-board';
 
-const reportCapabilities: Array<{ icon: IconName; title: string; detail: string }> = [
+/** What every field report carries, once the field team sends them. */
+const reportParts: Array<{ icon: IconName; title: string; detail: string }> = [
   {
     icon: 'image',
     title: 'Foto geolocalizada',
-    detail: 'Fecha, hora y ubicación del avance o incidencia.',
+    detail: 'Fecha, hora y ubicación del avance o de la incidencia.',
   },
   {
     icon: 'file-text',
     title: 'Nota de voz',
-    detail: 'Audio de campo con transcripción pendiente de conectar.',
+    detail: 'Lo que el cabo o el residente dicen en campo, transcrito.',
   },
   {
     icon: 'shield-check',
     title: 'Validación de supervisión',
-    detail: 'Cierre con nombre, rol y sello de tiempo local.',
+    detail: 'Quién lo revisó, con su rol y la hora.',
   },
 ];
 
-function ReportPanel() {
+/**
+ * The obra's field before anything is reported: field reports belong to an obra, so a new one
+ * starts with none. Says where they come from and what each one carries.
+ */
+function NoReports({ projectName }: { projectName: string }) {
   return (
-    <Card id="reporte" tone="soft" className="p-5 sm:p-6" aria-labelledby="reporte-title">
-      <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
+    <Card className="p-5 sm:p-6" aria-labelledby="sin-reportes-title">
+      <div className="rise grid gap-5 lg:grid-cols-12 lg:items-start">
         <div className="lg:col-span-5">
-          <Badge tone="primary" icon="info">
-            Módulo de demostración
-          </Badge>
-          <h2 id="reporte-title" className="mt-3 text-lg font-semibold text-ink">
-            Reporte de campo
+          <span className="flex h-10 w-10 items-center justify-center rounded-control border border-line text-muted">
+            <Icon name="site" size={20} />
+          </span>
+          <h2 id="sin-reportes-title" className="mt-4 text-base font-semibold text-ink">
+            Aún no hay reportes de campo en {projectName}
           </h2>
-          <p className="mt-1.5 max-w-[54ch] text-sm leading-relaxed text-muted">
-            La captura real se realiza en mobileRose y se consolida en la bitácora al conectar
-            apiRose. Esta vista solo muestra la estructura del reporte.
+          <p className="mt-1.5 max-w-[54ch] text-xs leading-relaxed text-muted">
+            El cabo y el residente reportan desde la app móvil; aquí se revisan y se validan, y de
+            ellos sale la evidencia de la obra.
           </p>
-          <div className="mt-4">
-            <DemoAction
-              label="Preparar reporte"
-              icon="plus"
-              variant="primary"
-              message="No se creó ningún reporte. La captura y el envío requieren apiRose y la app móvil."
-            />
-          </div>
         </div>
         <ul className="grid gap-3 sm:grid-cols-3 lg:col-span-7">
-          {reportCapabilities.map((capability) => (
+          {reportParts.map((part, index) => (
             <li
-              key={capability.title}
-              className="rounded-control border border-line/80 bg-surface p-3.5"
+              key={part.title}
+              className="rise rounded-control border border-line/80 p-3.5"
+              style={{ '--rise': index + 1 } as CSSProperties}
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-control bg-context text-on-context">
-                <Icon name={capability.icon} size={16} />
+              <span className="flex h-8 w-8 items-center justify-center rounded-control border border-line text-muted">
+                <Icon name={part.icon} size={16} />
               </span>
-              <p className="mt-2.5 text-[13px] font-semibold text-ink">{capability.title}</p>
-              <p className="mt-1 text-[11px] leading-relaxed text-muted">{capability.detail}</p>
+              <p className="mt-2.5 text-[13px] font-semibold text-ink">{part.title}</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted">{part.detail}</p>
             </li>
           ))}
         </ul>
@@ -69,37 +66,31 @@ function ReportPanel() {
 }
 
 type FieldPageProps = {
+  /** The obra in view: its field is its own. */
+  projectName: string;
   tasks: FieldTask[];
 };
 
-export function FieldPage({ tasks }: FieldPageProps) {
+export function FieldPage({ projectName, tasks }: FieldPageProps) {
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       <PageHeader
         title="Campo"
         meta={
-          <span className="inline-flex items-center gap-1.5">
-            <Icon name="users" size={13} />
-            Turno del 29 nov · {tasks.length} tareas · 4 cuadrillas
-          </span>
+          tasks.length > 0 ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Icon name="users" size={13} />
+              {tasks.length} tareas del turno
+            </span>
+          ) : undefined
         }
         actions={
-          <>
-            <ButtonLink href="/evidencia" variant="secondary" icon="folder">
-              Ver evidencia
-            </ButtonLink>
-            <DemoAction
-              label="Nuevo reporte"
-              icon="plus"
-              variant="primary"
-              message="El reporte se captura en mobileRose. Esta acción no envía datos."
-            />
-          </>
+          <ButtonLink href="/evidencia" variant="secondary" icon="viewfinder">
+            Ver evidencia
+          </ButtonLink>
         }
       />
-
-      <FieldBoard tasks={tasks} />
-      <ReportPanel />
+      {tasks.length > 0 ? <FieldBoard tasks={tasks} /> : <NoReports projectName={projectName} />}
     </div>
   );
 }

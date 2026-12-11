@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { getActiveProject } from '@/features/projects';
+import { FirstProject, getActiveProject, saveProject } from '@/features/projects';
 import {
-  getProgram,
-  getSchedule,
+  changeProgram,
+  getProgramView,
   ProgramCard,
   SchedulePage,
   submitProgramFile,
+  todayIso,
 } from '@/features/schedule';
 import { Card } from '@/shared/ui/card';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -15,35 +16,50 @@ export const metadata: Metadata = {
   title: 'Programa',
 };
 
-/** Reads the uploaded program at request time; the rest of the page does not wait for it. */
-async function ProgramSection({ projectId }: { projectId: string }) {
-  const revision = await getProgram(projectId);
+type ProgramSectionProps = Pick<PageProps<'/programa'>, 'searchParams'>;
+
+const single = (value: string | string[] | undefined) =>
+  typeof value === 'string' ? value : undefined;
+
+/**
+ * Reads the obra in view and its programs at request time, the one in view named by `?programa=`
+ * and its revision by `?revision=`; the rest of the page does not wait for it. With no obra yet,
+ * the form to create one, since programs are saved under an obra.
+ */
+async function ProgramSection({ searchParams }: ProgramSectionProps) {
+  const [project, { programa, revision }] = await Promise.all([getActiveProject(), searchParams]);
+  if (!project) return <FirstProject save={saveProject} />;
+  const view = await getProgramView(project.id, {
+    program: single(programa),
+    revision: single(revision),
+  });
+  // Keyed by obra: an upload or a change open in one obra never carries over to another.
   return (
     <ProgramCard
-      revision={revision}
-      action={submitProgramFile.bind(null, projectId)}
-      today={new Date().toISOString().slice(0, 10)}
+      key={project.id}
+      view={view}
+      upload={submitProgramFile.bind(null, project.id)}
+      change={changeProgram.bind(null, project.id)}
+      today={todayIso()}
     />
   );
 }
 
 function ProgramFallback() {
   return (
-    <Card className="p-4" aria-busy="true" aria-label="Cargando el programa maestro">
+    <Card className="p-4" aria-busy="true" aria-label="Cargando el programa de obra">
       <Skeleton className="h-5 w-48" />
       <Skeleton className="mt-4 h-64 w-full" />
     </Card>
   );
 }
 
-export default async function ProgramaPage() {
-  const [project, schedule] = await Promise.all([getActiveProject(), getSchedule()]);
+export default function ProgramaPage({ searchParams }: PageProps<'/programa'>) {
   return (
     <SchedulePage
-      schedule={schedule}
       program={
         <Suspense fallback={<ProgramFallback />}>
-          <ProgramSection projectId={project.id} />
+          <ProgramSection searchParams={searchParams} />
         </Suspense>
       }
     />

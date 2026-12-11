@@ -26,7 +26,7 @@ const FAILURES: Record<Failure | 'unreadable', string> = {
   'no-header':
     'No encontramos el encabezado del programa: una columna ACTIVIDAD (o CONCEPTO) junto a DURACIÓN o COSTO.',
   'no-calendar':
-    'Encontramos las actividades, pero no el calendario. Los periodos deben estar en días, como "1-20" y "21-40".',
+    'Encontramos las actividades, pero no el calendario. Escribe los periodos en días ("1-20", "21-40"), en semanas ("S1", "S2") o con la fecha en que empieza cada uno.',
   'no-activities': 'Encontramos el calendario, pero ninguna actividad tiene su barra pintada.',
 };
 
@@ -68,5 +68,7 @@ export function previewOf(
     check: file.check,
     warnings: program.warnings,
     colors: file.colors,
+    program,
+    inForce: null,
   };
 }
