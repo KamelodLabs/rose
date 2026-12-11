@@ -43,8 +43,8 @@ noise. It avoids construction clichés (hard hats, cones, blueprint grids) and s
 The work is pictured in three places only, all drawn in grain (4.7): the site on the conversation's
 horizon, the project's tower in frame and its cranes as they would stand on the day; the tower
 cranes that build a program in the Programa's upload, setting its bars like beams, with an excavator
-and a concrete mixer truck at work on the ground under them; and Evidencia's half-built obra, where
-a viewfinder finds a crack, shoots it and drops the print into the report.
+and a concrete mixer truck at work on the ground under them; and Evidencia's finished obra, where a
+report traces the silhouette of what it points at, pins it and seals it once saved.
 
 ## 3. Affinity and visual identity
 
@@ -83,9 +83,9 @@ The grain details (4.7) paint with KDL's three anchors: Polar as the text colour
 light canvas), Glacial as `chart-financial`, and Racing as the anchor itself, `#E4002B`
 (racing-500), on both canvases, because AMOLED's primary reads pink in specks. Racing stays a few
 points of light there (a crane's warning lights, a welder's sparks), never near a danger state.
-Evidencia's scene is the one place where it marks a problem: the crack its viewfinder locks on is
-Racing, as a critical activity is in the Gantt, and the welder's sparks mend it into Glacial. On
-Evidencia's page, a critical or late incidencia carries a 6px Racing dot before its word, as the
+Evidencia's scene is the one place where it marks a problem: a critical report turns the silhouette
+of what it points at and its pin Racing, as a critical activity is in the Gantt; every other mark
+there is Glacial or Polar. On Evidencia's page, a critical or late incidencia carries a 6px Racing dot before its word, as the
 critical chip does; the word keeps the text colour. The
 web rail leaves Racing out: its grain pairs Glacial with a steel grey from KDL's neutrals
 (neutral-500 `#747879`, neutral-400 `#9EA2A3` on the light rail).
@@ -337,13 +337,20 @@ page, grows its bars from their start one row after another (640ms, 40ms apart),
 figures and traces the S-curve left to right (1.1s), each period's point popping in as the line
 reaches it; the cost by partida under the program grows its bars the same way. What was done, a save
 or a change of life cycle, rises in as a note with its check drawn.
-Evidencia moves with its scene (4.7). The report opens under it as the scene passes from its story
-to the capture; each photo added, chosen, dropped or pasted, drops into the roll as the viewfinder
-shoots (520ms, a slight overshoot) and runs its grain while its small copy is made. The record's
-stamp looks for the place with a Glacial ring breathing round its grain (a loop only while the
-browser looks) and, found, fills it and sends out a ring (900ms). The report's requirements fill
-their rings as they are met and Reportar arms with a run of grain; saved, the report closes and the
-new incidencia's row lands lit in Glacial with a run of grain (900ms) and scrolls into view. A
+Evidencia moves with its scene (4.7). The report rises in with it; a run of Glacial grain crosses
+the title's hairline while it is written in, and the pin before `Dónde` hops as the field is
+entered. Each photo added, chosen, dropped or pasted, comes into view developing out of Glacial
+grain (760ms) as the scene shoots it, and its thumbnail pops into the strip (420ms, a slight
+overshoot) and runs its grain while its small copy is made; photos dragged over the page light the
+photos' stage, its grain drifting. The activity's list drops open from its field (240ms), its
+options coming in one after another (18ms apart), a lens sliding under the one in hand (200ms) and a
+check drawing itself by the one picked. A closing's photos drop into its roll (520ms, a slight
+overshoot). The record's stamp looks for the place with a Glacial ring breathing round its grain (a
+loop only while the browser looks) and, found, fills it and sends out a ring (900ms). The report's
+requirements fill their rings as they are met and Reportar arms with a run of grain; saved, the bar
+says which incidencia was reported as its check draws itself, the scene seals it (1.4s), and the
+report closes onto the new incidencia's row, which lands lit in Glacial with a run of grain (900ms)
+and scrolls into view. A
 state that changes slides into place like any value (`.odometer`), the history's newest mark pops
 in, and an incidencia opens its detail with a rise as its chevron turns.
 Each step of a turn has its own transition (see 4.4): the thinking stage pops in, its sign's
@@ -380,8 +387,11 @@ its cradle draws in under it) and `send` (an arrow that lifts); the Programa's s
 its month `chevron-left` and
 `chevron-right`, and the upload's way back `arrow-left` (it leans back the way it points). Evidencia uses
 `viewfinder` for its link and its report action (its corners snap in from wider, with a slight
-overshoot, and its grain pops in the middle) and `camera` on the roll's tile that adds photos (its
-lens closes like a shutter, 520ms, and its flash twinkles). Utility glyphs keep Lucide geometry
+overshoot, and its grain pops in the middle), `pin` before where (its head hops and its grain pops;
+a glyph inside a field box plays as the field is entered) and `camera` where photos are added (its
+lens closes like a shutter, 520ms, and its flash twinkles; on the empty stage it plays while photos
+are dragged over the page). Duspine's select uses `chevron-down`, which turns as its list opens,
+and `search` in its search. Utility glyphs keep Lucide geometry
 (ISC) until they are redrawn. No icon package is added.
 
 ### 4.7 Grain details
@@ -448,22 +458,30 @@ cranes at rest, the excavator's arm out and the truck parked at its stop. It is 
 from assistive tech and from the pointer.
 
 Evidencia's obra (`features/evidence/components/evidence-scene.tsx`, drawn by
-`lib/grain-evidence.ts`, `lib/grain-obra.ts`, `lib/grain-finder.ts` and `lib/grain-story.ts`, with
-the crane and ink of `shared/lib`) heads the page while it has no incidencias and the report while
-one is written. The obra is half built: six floors of frame in Glacial, the two lower ones closed in
-behind glass, a third walled in block, two bare and a top slab still on its formwork and props with
-rebar standing out of its columns, and beside it a tower crane hoisting a beam. Over it works a
-viewfinder, four Polar corners: on the empty page it roams the frame, out of focus inside it, heads
-for a crack that opens in Racing on a column or a slab, closes its corners on it, sharpens and
-shoots (a flash whitens it); the print, a grain copy of what it framed, flies down to the roll at
-the right (one on a phone, up to three on a desk) and lands with its hour typed under it, a welder's
-Polar sparks mend the crack in Glacial and the print gets its Glacial check: an incidencia from the
-moment it is seen to the moment it is closed, a round every 9.2s. Writing a report, it finds the
-crack and waits on it; each photo added makes it shoot, and its print flies down into the report's
-roll. Photos dragged over the page bring it after the pointer. Its grain is the orb's (8 x 8 Bayer,
-a dot per CSS pixel); it paints at 30 frames a second, fades in with its first frame, pauses off
-screen and holds a still frame under reduced motion. It is decoration: hidden from assistive tech
-and from the pointer.
+`lib/grain-evidence.ts` with `lib/grain-building.ts`, `lib/grain-place.ts`, `lib/grain-report.ts`,
+`lib/grain-mark.ts` and `lib/grain-type.ts`, on the ink of `shared/lib/grain-ink.ts`) heads the page
+while it has no incidencias and stands beside the report's head while one is written. The obra is
+finished: an eight-floor tower whose glass sits in Glacial between its columns and slabs, a few
+rooms lit in Polar behind their blinds and balconies up its face, a taller shop floor with its
+lobby and canopy, a plant room, water tanks and a mast whose light blinks on the roof, a glazed core
+whose lift rides from floor to floor, a low wing with a planted terrace where the scene is wide, and
+trees and street lamps along the pavement; now and then a glint crosses its glass. Its floors count
+from the ground floor, 1, and its axes are lettered from A at its left, as the site says them.
+Writing a report, the obra follows what it says. `Dónde` traces the silhouette of what it names (a
+floor's band for "Nivel 3", an axis's column for "eje C", the bay where both meet, the roof for
+"azotea", the whole obra while it names nothing it knows) in dashes that march round it, a faint
+line a step outside them, while the rest of the obra steps back; while `Dónde` has the focus, the
+floors' numbers and the axes' letters show at its side and under it. A pin stands over it with the
+kind's mark; a high priority pulses in Glacial, and a critical one turns the silhouette and the pin
+Racing and pulses faster. Each photo added flashes over it, closes a shot's corners on it and sends
+its print flying down to the report; sending makes grain rise from the pin; saved, the pin lands, a
+ring goes out, a check draws itself over what was reported and a scan climbs the obra before the
+report closes. While nothing is said, a run of grain goes round the obra, looking. On the empty page
+the scene plays the same marks from a script: a report from start to end every nine seconds. Its
+grain is the orb's (8 x 8 Bayer, a dot per CSS pixel); it paints at 30 frames a second, fades in
+with its first frame, pauses off screen and holds a still frame under reduced motion (the report as
+it stands, or on the empty page the story's report sealed). It is decoration: hidden from assistive
+tech and from the pointer.
 
 The composer's grain (`features/assistant/components/composer-grain.tsx`, drawn by
 `lib/composer-grain.ts` on a 2D canvas laid over the box, under the field's text, and reaching
@@ -587,10 +605,14 @@ or a revision is uploaded, the row holds that picker alone; the status, revision
 program in view come back with it. On Evidencia the row counts the incidencias (por resolver, then
 críticas and vencidas, each after a Racing dot, then cerradas) and holds "Reportar incidencia" with
 its key, N; the page is one list, those to solve first, with the closed ones folded under it. The
-report opens in the card under the scene: on a desk in two columns, the incidencia on the left (what
-happened, where, its kind and priority) and on the right, under the scene's roll, its photos, an
-empty roll spanning the column as the place to drop them, then the activity, who and by when; on one
-column the photos come first. On
+report opens in the card with the scene. On a desk its head stands beside the scene: its code over
+its title, which is the card's headline (Space Grotesk, no box, a hairline under it), then where,
+with the pin's glyph, and its kind. Under them, its photos large on the left (the one in view whole
+over a blur of itself on a 3:2 stage and the strip of all of them under it; empty, the whole stage
+is the place to drop, paste or choose them), and on the right its priority, the program activity,
+who and by when. On one column the scene, the head, the photos and the fields stack. The activity
+is picked from Duspine's own select (`shared/ui/search-select.tsx`), a field box whose list brings
+its own search, those under way today first; native selects are not used. On
 the dark ground, cards are graphite one step over the ground with the rail's rim of light (`.panel`),
 so they stand above the page. The row also holds the demo-mode badge (the
 shell's only demo notice) and the open alerts (a bell with a danger dot whose menu drops below; on

@@ -231,7 +231,7 @@
    * canvases (KDL racing-500): AMOLED's primary is a lighter coral that reads pink in specks. The
    * rail's second colour is a steel grey from KDL's neutrals (neutral-500, neutral-400 on the light
    * rail). The horizon fades in once its first frame is painted; so do the Programa's grain
-   * Gantt (features/schedule/components/grain-stage.tsx) and Evidencia's viewfinder over its obra
+   * Gantt (features/schedule/components/grain-stage.tsx) and Evidencia's finished obra
    * (features/evidence/components/evidence-scene.tsx), which paint with the horizon's anchors.
    * The composer's grain (see features/assistant/components/composer-grain.tsx) sets its
    * hint in the placeholder's grey and starts a sent question in the text colour.
@@ -1293,8 +1293,9 @@
 
 /*
  * Glyphs, see shared/ui/glyphs.tsx. A part with `data-m` plays its motion while the control that
- * holds the glyph is hovered or focused, once when a navigation link becomes current, and on mount
- * with `play`. Every motion ends on the glyph's resting drawing.
+ * holds the glyph is hovered or focused (or the field box it marks is entered), once when a
+ * navigation link becomes current, and on mount with `play`. Every motion ends on the glyph's
+ * resting drawing.
  */
 @layer components {
   .glyph {
@@ -1380,6 +1381,7 @@
   }
 
   :is(a, button, summary, label):is(:hover, :focus-visible) .glyph [data-m],
+  .field:focus-within .field__icon [data-m],
   [aria-current='page'] .glyph [data-m],
   .glyph[data-play] [data-m] {
     animation: var(--motion) var(--motion-time, 640ms)
@@ -3000,24 +3002,327 @@
 }
 
 /*
- * Evidencia, see features/evidence. Its card opens with the grain scene, the viewfinder over the
- * half-built obra (evidence-scene.tsx), and under it the call to report the first incidencia or
- * the report itself, which rises in. A photo picked drops into the report's roll with a bounce,
- * under the print the scene shot, and a run of grain crosses it while its small copy is made; the
- * camera tile lifts under the pointer and its shutter blinks. Each record's stamp breathes while
- * the browser looks for the place and turns Glacial once it has it. The list opens an incidencia
- * in place, its chevron turning and its photos popping in; the one just reported lands with a run
- * of Glacial grain, and a state that changes slides in (`.odometer`). Critical things carry a
- * Racing dot, never Racing text. Keyboard shortcuts show as keycaps where there is a keyboard.
- * Under reduced motion all of it is simply in place.
+ * Duspine's own select, see shared/ui/search-select.tsx: a field box like the others, its label
+ * inside and what is picked under it, a chevron that turns as its list drops open (or rises, near
+ * the foot of the screen). The list brings its own search, which marks in Glacial what it matched;
+ * its options come in one after another, a lens slides under the one in hand, and a check draws
+ * itself by the one picked. Under reduced motion all of it is simply in place.
  */
 @layer components {
-  .evidence-card {
-    overflow: hidden;
+  .search-select {
+    position: relative;
   }
 
-  .evidence-card__scene {
+  .search-select__field {
+    display: flex;
+    align-items: center;
+    padding: 0;
+  }
+
+  .search-select__trigger {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    grid-template-areas:
+      'label chevron'
+      'value chevron';
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.5rem;
+    border-radius: inherit;
+    padding: 0.5rem 0.75rem 0.75rem;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .search-select[data-picked] .search-select__trigger {
+    padding-right: 2.75rem;
+  }
+
+  .search-select__trigger:focus-visible {
+    outline: none;
+  }
+
+  .search-select__trigger .field__label {
+    grid-area: label;
+  }
+
+  .search-select__value {
+    display: flex;
+    min-width: 0;
+    grid-area: value;
+    align-items: center;
+    margin-top: 0.125rem;
+    color: color-mix(in oklab, var(--muted) 70%, transparent);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .search-select[data-picked] .search-select__value {
+    color: var(--ink);
+  }
+
+  .search-select__chevron {
+    grid-area: chevron;
+    align-self: center;
+    color: var(--muted);
+    transition: rotate 240ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .search-select[data-open] .search-select__chevron {
+    rotate: 180deg;
+  }
+
+  .search-select__clear {
+    position: absolute;
+    top: 50%;
+    right: 2.125rem;
+    display: grid;
+    width: 1.5rem;
+    height: 1.5rem;
+    place-items: center;
+    border-radius: 999px;
+    color: var(--muted);
+    translate: 0 -50%;
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .search-select__clear:hover {
+    background-color: color-mix(in oklab, var(--ink) 8%, transparent);
+    color: var(--ink);
+  }
+
+  .search-select__pop {
+    --select-from: -6px;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    left: 0;
+    z-index: 30;
+    display: flex;
+    max-height: 21rem;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background-color: var(--raised);
+    box-shadow:
+      0 18px 40px -18px rgb(0 0 0 / 0.45),
+      0 2px 8px -2px rgb(0 0 0 / 0.18);
+    transform-origin: top center;
+    animation: select-in 240ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .search-select__pop[data-place='above'] {
+    --select-from: 6px;
+    top: auto;
+    bottom: calc(100% + 6px);
+    transform-origin: bottom center;
+  }
+
+  .search-select__search {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-bottom: 1px solid color-mix(in oklab, var(--line) 60%, transparent);
+    padding: 0.625rem 0.75rem;
+    color: var(--muted);
+    transition: color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .search-select__search:focus-within {
+    color: var(--ink);
+  }
+
+  .search-select__search input {
+    min-width: 0;
+    flex: 1;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 14px;
+  }
+
+  .search-select__search input::placeholder {
+    color: color-mix(in oklab, var(--muted) 70%, transparent);
+  }
+
+  .search-select__search input:focus-visible {
+    outline: none;
+  }
+
+  .search-select__list {
+    position: relative;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.25rem;
+  }
+
+  .search-select__lens {
+    position: absolute;
+    top: 0;
+    right: 0.25rem;
+    left: 0.25rem;
+    height: var(--lens-h, 0);
+    border-radius: 8px;
+    background-color: color-mix(in oklab, var(--chart-financial) 12%, transparent);
+    opacity: 0;
+    translate: 0 var(--lens-y, 0);
+    pointer-events: none;
+    transition:
+      translate 200ms cubic-bezier(0.2, 0, 0, 1),
+      height 200ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 150ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .search-select__lens[data-on] {
+    opacity: 1;
+  }
+
+  .search-select__group {
+    padding: 0.625rem 0.5rem 0.25rem;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+
+  .search-select__option {
+    position: relative;
+    display: flex;
+    min-height: 2.25rem;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 8px;
+    padding: 0.375rem 0.5rem;
+    color: var(--ink);
+    font-size: 13px;
+    cursor: pointer;
+    animation: option-in 320ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i, 0) * 18ms) backwards;
+  }
+
+  .search-select__option[aria-selected='true'] {
+    font-weight: 500;
+  }
+
+  .search-select__option .crit-dot {
+    margin-right: 0;
+  }
+
+  .search-select__check {
+    width: 12px;
+    height: 12px;
+    flex: none;
+    fill: none;
+    stroke: var(--chart-financial);
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.75;
+    transition: stroke-dashoffset 280ms cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  .search-select__option[aria-selected='true'] .search-select__check {
+    stroke-dashoffset: 0;
+  }
+
+  .search-select__label {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .search-select__label mark {
+    border-radius: 3px;
+    background-color: color-mix(in oklab, var(--chart-financial) 24%, transparent);
+    color: inherit;
+  }
+
+  .search-select__note {
+    max-width: 40%;
+    flex: none;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .search-select__empty {
+    padding: 0.75rem;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .search-select__pop,
+    .search-select__option {
+      animation: none;
+    }
+
+    .search-select__chevron,
+    .search-select__lens,
+    .search-select__check {
+      transition: none;
+    }
+  }
+}
+
+/* The select's list dropping open (or rising) from its field. */
+@keyframes select-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--select-from, -6px)) scale(0.98);
+  }
+}
+
+/* An option coming into the list, after the one before it. */
+@keyframes option-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+/*
+ * Evidencia, see features/evidence. Its card opens with the grain scene, the finished obra
+ * (evidence-scene.tsx): empty, over the call to report the first incidencia; reporting, beside
+ * the report's head (its code, its title as the headline and where), which rises in. Under them,
+ * the photos large, each developing out of Glacial grain as it comes, with the strip of all of
+ * them, and the fields beside. Photos dragged over the page light the place that takes them. The
+ * activity is picked from Duspine's own select (shared/ui/search-select.tsx): its list drops open
+ * with its search, its options coming in one after another, a lens sliding under the one in hand
+ * and a check drawing itself by the one picked. Saved, the bar says so as its check draws. Each
+ * record's stamp breathes while the browser looks for the place and turns Glacial once it has it.
+ * The list opens an incidencia in place, its chevron turning and its photos popping in; the one
+ * just reported lands with a run of Glacial grain, and a state that changes slides in
+ * (`.odometer`). Critical things carry a Racing dot, never Racing text. Keyboard shortcuts show as
+ * keycaps where there is a keyboard. Under reduced motion all of it is simply in place.
+ */
+@layer components {
+  /* The card lets the select's list out over the page; its scene keeps to its own box, its
+     canvas laid over it so the canvas never sizes the box. */
+  .evidence-card {
+    position: relative;
+  }
+
+  .evidence-card__scene,
+  .evidence-report__scene {
+    position: relative;
     height: 13rem;
+    overflow: hidden;
+    border-radius: calc(var(--radius-container) - 1px) calc(var(--radius-container) - 1px) 0 0;
+  }
+
+  .evidence-card__scene > canvas,
+  .evidence-report__scene > canvas {
+    position: absolute;
+    inset: 0;
   }
 
   .evidence-card__empty {
@@ -3032,17 +3337,66 @@
     margin-top: 0.5rem;
   }
 
+  /* The report: on one column the scene, its head, the photos, the fields and the bar; on a desk
+     the head (what the scene draws) stands beside the scene, the photos under the head and the
+     other fields under the scene. */
   .evidence-report {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    padding: 1rem;
+    animation: rise 700ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .evidence-report__scene {
+    margin: -1rem -1rem -0.5rem;
+  }
+
+  .report-head {
     display: flex;
+    min-width: 0;
     flex-direction: column;
     gap: 1.25rem;
-    padding: 0.875rem 1rem 1rem;
-    animation: rise 700ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .report-eyebrow {
+    display: flex;
+    align-items: baseline;
+    gap: 0.625rem;
+    margin-bottom: -0.625rem;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .report-eyebrow__code {
+    color: var(--ink);
+    font-family: var(--font-mono);
+    letter-spacing: 0;
+  }
+
+  .report-body {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  .report-fields {
+    display: flex;
+    max-width: 42rem;
+    flex-direction: column;
+    gap: 1.25rem;
   }
 
   @media (min-width: 40rem) {
     .evidence-report {
-      padding: 1rem 1.25rem 1.25rem;
+      padding: 1.25rem 1.5rem 1.5rem;
+    }
+
+    .evidence-report__scene {
+      height: 15rem;
+      margin: -1.25rem -1.5rem -0.5rem;
     }
   }
 
@@ -3050,46 +3404,394 @@
     .evidence-card__scene {
       height: 15rem;
     }
+
+    .evidence-report,
+    .report-body {
+      grid-template-columns: minmax(0, 23fr) minmax(0, 27fr);
+      column-gap: 2rem;
+    }
+
+    .evidence-report > * {
+      grid-column: 1 / -1;
+    }
+
+    .evidence-report__scene {
+      grid-column: 2;
+      grid-row: 1;
+      height: auto;
+      min-height: 17.5rem;
+      margin: -1.25rem -1.5rem 0 0;
+      border-radius: 0 calc(var(--radius-container) - 1px) 0 0;
+    }
+
+    .report-head {
+      grid-column: 1;
+      grid-row: 1;
+      padding-top: 0.25rem;
+    }
+
+    .report-body {
+      align-items: start;
+    }
+
+    .report-fields {
+      max-width: none;
+    }
   }
 
-  /* The report's fields: on a desk two columns, the incidencia on the left and, under the scene's
-     roll, its photos and who and when on the right; on one column the photos come first, and the
-     fields keep a reading width. */
-  .report-grid {
-    display: flex;
-    max-width: 42rem;
-    flex-direction: column;
-    gap: 1.25rem;
+  /* The title, the report's headline: no box, a hairline under it that a run of Glacial grain
+     crosses while it is written in; it grows to three lines, then scrolls. */
+  .headline {
+    position: relative;
+    padding-bottom: 0.625rem;
   }
 
-  .report-col {
-    display: contents;
+  .headline::before,
+  .headline::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    pointer-events: none;
   }
 
-  .report-col > .photo-field {
-    order: -1;
+  .headline::before {
+    height: 1px;
+    background-color: color-mix(in oklab, var(--line) 75%, transparent);
+  }
+
+  .headline::after {
+    bottom: -0.5px;
+    height: 2px;
+    background: repeating-linear-gradient(90deg, var(--chart-financial) 0 2px, transparent 2px 6px);
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .headline:focus-within::after {
+    clip-path: inset(0);
+  }
+
+  .headline__input {
+    display: block;
+    width: 100%;
+    max-height: 3.6em;
+    field-sizing: content;
+    resize: none;
+    overflow-y: auto;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 1.375rem;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    scrollbar-width: none;
+  }
+
+  .headline__input::placeholder {
+    color: color-mix(in oklab, var(--muted) 55%, transparent);
+  }
+
+  .headline__input:focus-visible {
+    outline: none;
+  }
+
+  .headline__count {
+    position: absolute;
+    right: 0;
+    bottom: -1.25rem;
+    color: var(--muted);
+    font-size: 11px;
+    opacity: 0;
+    transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .headline:focus-within .headline__count {
+    opacity: 1;
   }
 
   @media (min-width: 64rem) {
-    .report-grid {
-      display: grid;
-      max-width: none;
-      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-      align-items: start;
-      column-gap: 2.5rem;
+    .headline__input {
+      font-size: 1.625rem;
     }
+  }
 
-    .report-col {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
+  /* A field box with a glyph before what is typed, which takes the text colour and plays as the
+     field is entered. */
+  .field__row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
 
-    /* Its name level with the name inside the box beside it. */
-    .report-col > .photo-field {
-      order: 0;
-      padding-top: calc(0.5rem + 1px);
-    }
+  .field__icon {
+    flex: none;
+    margin-top: 0.125rem;
+    color: var(--muted);
+    transition: color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .field:focus-within .field__icon {
+    color: var(--ink);
+  }
+
+  /* A field with nothing to pick: dashed and flat. */
+  .field--quiet,
+  .field--quiet:hover {
+    border-style: dashed;
+    border-color: var(--line);
+    background-color: transparent;
+  }
+
+  /* The photos: the one in view large, whole over a blur of itself, and the strip of all. */
+  .photo-stage {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .photo-stage__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .photo-stage__view,
+  .photo-stage__drop {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+    border-radius: var(--radius-container);
+  }
+
+  .photo-stage__view {
+    margin: 0;
+    border: 1px solid var(--line);
+    background-color: var(--raised);
+  }
+
+  .photo-stage__backdrop {
+    object-fit: cover;
+    opacity: 0.5;
+    filter: blur(28px) saturate(1.15);
+    scale: 1.2;
+  }
+
+  .photo-stage__photo {
+    object-fit: contain;
+    animation: photo-develop 760ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  /* The grain the photo develops out of. */
+  .photo-stage__view::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        circle,
+        color-mix(in oklab, var(--chart-financial) 90%, transparent) 0.8px,
+        transparent 1.3px
+      )
+      0 0 / 5px 5px;
+    opacity: 0;
+    pointer-events: none;
+    animation: photo-grain 900ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .photo-stage__none {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .photo-stage__remove {
+    position: absolute;
+    top: 0.625rem;
+    right: 0.625rem;
+    z-index: 1;
+    display: inline-flex;
+    height: 1.75rem;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 999px;
+    padding: 0 0.625rem 0 0.5rem;
+    background-color: color-mix(in oklab, var(--surface) 82%, transparent);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 500;
+    backdrop-filter: blur(6px);
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      translate 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .photo-stage__remove:hover {
+    background-color: var(--surface);
+    translate: 0 -1px;
+  }
+
+  .photo-stage__remove:active {
+    translate: 0 0;
+  }
+
+  .photo-stage__strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .photo-stage__thumb,
+  .photo-stage__slot {
+    width: 3.5rem;
+    height: 3.5rem;
+    animation: chip-in 420ms cubic-bezier(0.34, 1.4, 0.64, 1) calc(var(--i, 0) * 50ms) backwards;
+  }
+
+  .photo-stage__thumb button,
+  .photo-stage__add {
+    position: relative;
+    display: flex;
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 10px;
+    color: var(--muted);
+    transition:
+      opacity 180ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 180ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      translate 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .photo-stage__thumb button {
+    border: 1px solid var(--line);
+    background-color: var(--raised);
+    opacity: 0.7;
+  }
+
+  .photo-stage__thumb button:hover,
+  .photo-stage__add:hover {
+    translate: 0 -1px;
+  }
+
+  .photo-stage__thumb button:hover,
+  .photo-stage__thumb button[aria-pressed='true'] {
+    opacity: 1;
+  }
+
+  /* The one in view: a Glacial ring a step off its edge. */
+  .photo-stage__thumb button[aria-pressed='true'] {
+    box-shadow:
+      0 0 0 2px var(--panel, var(--surface)),
+      0 0 0 4px var(--chart-financial);
+  }
+
+  /* While its small copy is made, a run of grain crosses it. */
+  .photo-stage__thumb button::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        circle,
+        color-mix(in oklab, var(--chart-financial) 85%, transparent) 0.7px,
+        transparent 1px
+      )
+      0 0 / 4px 4px;
+    -webkit-mask: linear-gradient(90deg, transparent, black 35%, black 65%, transparent);
+    mask: linear-gradient(90deg, transparent, black 35%, black 65%, transparent);
+    translate: -100% 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .photo-stage__thumb:not([data-ready]) button::after {
+    opacity: 1;
+    animation: arm-sweep 900ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  .photo-stage__add {
+    border: 1px dashed var(--control-line);
+  }
+
+  .photo-stage__add:hover {
+    border-color: var(--chart-financial);
+    background-color: color-mix(in oklab, var(--chart-financial) 8%, transparent);
+    color: var(--ink);
+  }
+
+  .photo-stage__thumb button:active,
+  .photo-stage__add:active {
+    translate: 0 0;
+  }
+
+  /* Empty, the whole stage takes photos: dropped, pasted or chosen. */
+  .photo-stage__drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border: 1px dashed var(--control-line);
+    padding: 1.5rem;
+    color: var(--muted);
+    text-align: center;
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .photo-stage__drop .glyph {
+    margin-bottom: 0.375rem;
+  }
+
+  .photo-stage__drop:hover,
+  .photo-stage[data-drag] .photo-stage__drop {
+    border-color: var(--chart-financial);
+    background-color: color-mix(in oklab, var(--chart-financial) 6%, transparent);
+    color: var(--ink);
+  }
+
+  .photo-stage[data-drag] .photo-stage__drop {
+    border-style: solid;
+    background-image: radial-gradient(
+      circle,
+      color-mix(in oklab, var(--chart-financial) 45%, transparent) 0.8px,
+      transparent 1.2px
+    );
+    background-size: 8px 8px;
+    animation: drop-drift 1600ms linear infinite;
+  }
+
+  .photo-stage[data-drag] .photo-stage__view {
+    outline: 2px dashed var(--chart-financial);
+    outline-offset: 3px;
+  }
+
+  .photo-stage__call {
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .photo-stage__how {
+    font-size: 11px;
   }
 
   .record-bar {
@@ -3101,55 +3803,45 @@
     padding-top: 1rem;
   }
 
+  /* Saved: what was saved, in place of the action, its ring and check drawing themselves. */
+  .record-done {
+    display: inline-flex;
+    min-height: 2rem;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 500;
+    animation: odometer 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .record-done__mark {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    fill: none;
+    stroke: var(--chart-financial);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
+  }
+
+  .record-done__mark circle,
+  .record-done__mark path {
+    stroke-dasharray: 1;
+    animation: draw-in 480ms cubic-bezier(0.65, 0, 0.35, 1) backwards;
+  }
+
+  .record-done__mark path {
+    stroke-width: 1.75;
+    animation-delay: 320ms;
+  }
+
   .choice__label {
     color: var(--muted);
     font-size: 11px;
     font-weight: 500;
     letter-spacing: 0.02em;
-  }
-
-  .choice-select {
-    position: relative;
-    display: inline-flex;
-    height: 1.75rem;
-    align-items: center;
-    animation: chip-in 420ms cubic-bezier(0.34, 1.4, 0.64, 1) 360ms backwards;
-  }
-
-  .choice-select select {
-    height: 100%;
-    max-width: 16rem;
-    appearance: none;
-    border: 1px dashed var(--line);
-    border-radius: 999px;
-    padding: 0 1.75rem 0 0.75rem;
-    background-color: transparent;
-    color: var(--muted);
-    font-size: 12px;
-    text-overflow: ellipsis;
-    transition:
-      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
-      border-color 180ms cubic-bezier(0.2, 0, 0, 1),
-      color 180ms cubic-bezier(0.2, 0, 0, 1);
-  }
-
-  .choice-select select:hover {
-    border-color: var(--control-line);
-    color: var(--ink);
-  }
-
-  .choice-select[data-picked] select {
-    border-style: solid;
-    border-color: color-mix(in oklab, var(--chart-financial) 55%, transparent);
-    background-color: var(--context);
-    color: var(--on-context);
-  }
-
-  .choice-select .glyph {
-    position: absolute;
-    right: 0.5rem;
-    color: var(--muted);
-    pointer-events: none;
   }
 
   .chip[data-tone='critical']::before,
@@ -3602,8 +4294,16 @@
 
   @media (prefers-reduced-motion: reduce) {
     .evidence-report,
-    .choice-select,
     .stamp__dot,
+    .photo-stage__photo,
+    .photo-stage__view::after,
+    .photo-stage__thumb,
+    .photo-stage__slot,
+    .photo-stage__thumb button::after,
+    .photo-stage[data-drag] .photo-stage__drop,
+    .record-done,
+    .record-done__mark circle,
+    .record-done__mark path,
     .photo-roll__item,
     .photo-roll__item::after,
     .photo-strip li,
@@ -3614,6 +4314,12 @@
       animation: none !important;
     }
 
+    .headline::after,
+    .field__icon,
+    .photo-stage__remove,
+    .photo-stage__thumb button,
+    .photo-stage__add,
+    .photo-stage__drop,
     .issue__chevron,
     .closed-fold__chevron,
     .photo-roll__remove,
@@ -3624,7 +4330,29 @@
   }
 }
 
-/* A photo dropping into the report's roll from the print the scene shot over it. */
+/* The photo in view developing: out of a blur, its contrast settling, over the grain it comes from. */
+@keyframes photo-develop {
+  from {
+    opacity: 0;
+    filter: blur(10px) contrast(1.35);
+    scale: 1.03;
+  }
+}
+
+@keyframes photo-grain {
+  from {
+    opacity: 1;
+  }
+}
+
+/* Photos dragged over the empty stage: its grain drifts towards them. */
+@keyframes drop-drift {
+  to {
+    background-position: 8px 8px;
+  }
+}
+
+/* A photo dropping into a closing's roll. */
 @keyframes photo-land {
   from {
     opacity: 0;

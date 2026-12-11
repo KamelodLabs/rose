@@ -1,15 +1,26 @@
 'use client';
 
-import { useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
+import { stillMotion } from '@/shared/lib/motion';
 import type { Requirement } from '@/shared/ui/requirements';
 import { modifierKey } from '../hooks/use-page-shortcuts';
 import type { PhotoPicks } from '../hooks/use-photo-picks';
 import { useRecordForm, type Saved } from '../hooks/use-record-form';
+import { SEAL_MS, type ReportDraft, type ScenePhase } from '../lib/grain-report';
 import { dueChoices, formatDay } from '../model/format';
 import {
   ASSIGNEE_MAX,
   ISSUE_KINDS,
   ISSUE_PRIORITIES,
+  issueCode,
   kindLabel,
   PHOTOS_MAX,
   PLACE_MAX,
@@ -20,8 +31,9 @@ import {
   type IssuePriority,
   type ReportAction,
 } from '../model/issue';
+import { EvidenceScene, type SceneShot } from './evidence-scene';
 import { FormError } from './form-error';
-import { PhotoField } from './photo-field';
+import { PhotoStage } from './photo-stage';
 import { RecordBar } from './record-bar';
 import { ActivityField, ChoiceField, TextField, TitleField } from './report-fields';
 
@@ -34,6 +46,8 @@ type ReportValues = {
   assignee: string;
   dueOn: string | null;
 };
+
+type SetValues = (change: Partial<ReportValues>) => void;
 
 const EMPTY: ReportValues = {
   title: '',
@@ -52,11 +66,11 @@ const PRIORITIES = ISSUE_PRIORITIES.map((priority) => ({
   critical: priority === 'critical',
 }));
 
-/** What reporting needs: a photo, what happened, where and its kind. */
+/** What reporting needs: a photo, its title, where and its kind. */
 function requirementsOf(values: ReportValues, photos: number): Requirement[] {
   return [
     { label: 'Foto', done: photos > 0 },
-    { label: 'Qué pasó', done: values.title.trim() !== '' },
+    { label: 'Título', done: values.title.trim() !== '' },
     { label: 'Dónde', done: values.place.trim() !== '' },
     { label: 'Tipo', done: values.kind !== null },
   ];
@@ -75,10 +89,151 @@ function HiddenValues({ values }: { values: ReportValues }) {
   );
 }
 
+type ReportHeadProps = {
+  headingId: string;
+  code: string;
+  values: ReportValues;
+  set: SetValues;
+  recentPlaces: readonly string[];
+  /** `Dónde` takes or leaves the focus: the scene shows the obra's floors and axes. */
+  onAim: (aiming: boolean) => void;
+  sealed: boolean;
+};
+
+/**
+ * The top of the report, beside its scene: its code, its title as the headline, where and its
+ * kind, which the scene draws as they are said.
+ */
+function ReportHead({
+  headingId,
+  code,
+  values,
+  set,
+  recentPlaces,
+  onAim,
+  sealed,
+}: ReportHeadProps) {
+  const place = useRef<HTMLInputElement>(null);
+  return (
+    <div className="report-head" inert={sealed}>
+      <h2 id={headingId} className="report-eyebrow">
+        Nueva incidencia{' '}
+        <span key={code} className="report-eyebrow__code odometer numeric">
+          {code}
+        </span>
+      </h2>
+      <TitleField
+        value={values.title}
+        onChange={(title) => set({ title })}
+        onNext={() => place.current?.focus()}
+      />
+      <TextField
+        label="Dónde"
+        name="place"
+        icon="pin"
+        required
+        inputRef={place}
+        value={values.place}
+        max={PLACE_MAX}
+        placeholder="Ej. Nivel 3, eje C-4"
+        recent={recentPlaces}
+        onChange={(where) => set({ place: where })}
+        onFocusChange={onAim}
+      />
+      <ChoiceField
+        label="Tipo"
+        options={KINDS}
+        value={values.kind}
+        onChange={(kind) => set({ kind })}
+      />
+    </div>
+  );
+}
+
+type ReportDetailsProps = {
+  values: ReportValues;
+  set: SetValues;
+  activities: readonly ActivityChoice[];
+  recentAssignees: readonly string[];
+  today: string;
+};
+
+/** What says more of it, if it helps: its priority, the program activity it touches, who and by when. */
+function ReportDetails({ values, set, activities, recentAssignees, today }: ReportDetailsProps) {
+  return (
+    <div className="report-fields">
+      <ChoiceField
+        label="Prioridad"
+        options={PRIORITIES}
+        value={values.priority}
+        clearable={false}
+        onChange={(priority) => set({ priority: priority ?? 'normal' })}
+      />
+      <ActivityField
+        activities={activities}
+        value={values.activity}
+        onChange={(activity) => set({ activity })}
+      />
+      <TextField
+        label="Responsable"
+        name="assignee"
+        value={values.assignee}
+        max={ASSIGNEE_MAX}
+        placeholder="Quién la atiende"
+        recent={recentAssignees}
+        onChange={(assignee) => set({ assignee })}
+      />
+      <ChoiceField
+        label="Fecha límite"
+        options={dueChoices(today).map((choice) => ({ value: choice.day, label: choice.label }))}
+        value={values.dueOn}
+        onChange={(dueOn) => set({ dueOn })}
+        after={
+          values.dueOn ? (
+            <span key={values.dueOn} className="odometer ml-1 text-xs text-muted">
+              {formatDay(values.dueOn)}
+            </span>
+          ) : null
+        }
+      />
+    </div>
+  );
+}
+
+function phaseOf(pending: boolean, sealed: boolean): ScenePhase {
+  if (sealed) return 'sealed';
+  return pending ? 'sending' : 'writing';
+}
+
+/**
+ * Holds a saved report while the scene seals it, then lets it go to `onSaved`; at once under
+ * reduced motion, which has no seal to watch.
+ */
+function useSeal(onSaved: (saved: Saved) => void) {
+  const [sealed, setSealed] = useState<Saved | null>(null);
+  const release = useEffectEvent((saved: Saved) => onSaved(saved));
+  useEffect(() => {
+    if (!sealed) return;
+    const timer = window.setTimeout(() => release(sealed), SEAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [sealed]);
+  const seal = (saved: Saved) => {
+    if (stillMotion()) onSaved(saved);
+    else setSealed(saved);
+  };
+  return { sealed, seal };
+}
+
 type IssueReportProps = {
+  /** The code it should take, the obra's next: `INC-004`. The saved one says the code it took. */
+  code: string;
   /** The photos picked, kept by the page, where they also come in dropped or pasted. */
   photos: PhotoPicks;
   onPhotos: (files: File[]) => void;
+  /** Photos are being dragged over the page. */
+  dragging: boolean;
+  /** The photos just added, which the scene shoots. */
+  shot: SceneShot | null;
   activities: readonly ActivityChoice[];
   /** Places and people the obra already used, most recent first. */
   recent: { places: readonly string[]; assignees: readonly string[] };
@@ -89,16 +244,20 @@ type IssueReportProps = {
 };
 
 /**
- * Reporting an incidencia (DEC-031, DEC-033), in two columns on a desk: the incidencia itself on
- * the left (what happened, where, its kind and priority), and on the right, under the scene's roll,
- * its photos and, if it helps, the program activity it touches, who attends it and by when. On one
- * column the photos come first. The bar under it says what reporting still needs and stamps where
- * the device is, which device and the hour; the button arms once nothing is missing, and ⌘↵ sends
- * it from any field.
+ * Reporting an incidencia (DEC-031, DEC-033). Its head sits beside the scene: the code it will
+ * take, its title as the card's headline, where (which the obra traces as it is written) and its
+ * kind. Under them, its photos large on the left, and on the right its priority and, if it helps,
+ * the program activity it touches, who attends it and by when; on one column they stack. The bar
+ * under it says what reporting still needs and stamps where the device is, which device and the
+ * hour; the button arms once nothing is missing, ⌘↵ sends it from any field, and saved, the scene
+ * seals it before it closes.
  */
 export function IssueReport({
+  code,
   photos,
   onPhotos,
+  dragging,
+  shot,
   activities,
   recent,
   today,
@@ -106,102 +265,64 @@ export function IssueReport({
   onSaved,
   onCancel,
 }: IssueReportProps) {
+  const headingId = useId();
   const [values, setValues] = useState(EMPTY);
-  const set = (change: Partial<ReportValues>) => setValues((now) => ({ ...now, ...change }));
-  const form = useRecordForm({ action: report, idName: 'id', photos: photos.picks, onSaved });
+  const [aiming, setAiming] = useState(false);
+  const set: SetValues = (change) => setValues((now) => ({ ...now, ...change }));
+  const { sealed, seal } = useSeal(onSaved);
+  const form = useRecordForm({ action: report, idName: 'id', photos: photos.picks, onSaved: seal });
   const requirements = requirementsOf(values, photos.picks.length);
   const ready = requirements.every((item) => item.done);
   const key = modifierKey();
+  const { place, kind, priority } = values;
+  const draft = useMemo<ReportDraft>(
+    () => ({ place, kind, priority, aiming }),
+    [place, kind, priority, aiming],
+  );
   const sendOnShortcut = (event: KeyboardEvent<HTMLFormElement>) => {
     if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
     event.preventDefault();
-    if (ready && !form.pending) event.currentTarget.requestSubmit();
+    if (ready && !form.pending && !sealed) event.currentTarget.requestSubmit();
   };
   return (
     <form
       action={form.submit}
       onKeyDown={sendOnShortcut}
-      aria-labelledby="reporte-titulo"
+      aria-labelledby={headingId}
       className="evidence-report"
     >
-      <h2 id="reporte-titulo" className="sr-only">
-        Reportar incidencia
-      </h2>
-      <div className="report-grid">
-        <div className="report-col">
-          <TitleField value={values.title} onChange={(title) => set({ title })} />
-          <TextField
-            label="Dónde"
-            name="place"
-            required
-            value={values.place}
-            max={PLACE_MAX}
-            placeholder="Ej. Nivel 3, eje C-4"
-            recent={recent.places}
-            onChange={(place) => set({ place })}
-          />
-          <ChoiceField
-            label="Tipo"
-            options={KINDS}
-            value={values.kind}
-            onChange={(kind) => set({ kind })}
-          />
-          <ChoiceField
-            label="Prioridad"
-            options={PRIORITIES}
-            value={values.priority}
-            clearable={false}
-            onChange={(priority) => set({ priority: priority ?? 'normal' })}
-          />
-        </div>
-        <div className="report-col">
-          <PhotoField
-            label="Fotos"
-            picks={photos.picks}
-            max={PHOTOS_MAX}
-            onFiles={onPhotos}
-            onRemove={photos.remove}
-            hint={
-              <>
-                Hasta {PHOTOS_MAX} fotos.
-                <span className="keys-only">
-                  {' '}
-                  También puedes arrastrarlas o pegarlas ({key} V).
-                </span>
-              </>
-            }
-          />
-          <ActivityField
-            activities={activities}
-            value={values.activity}
-            onChange={(activity) => set({ activity })}
-          />
-          <TextField
-            label="Responsable"
-            name="assignee"
-            value={values.assignee}
-            max={ASSIGNEE_MAX}
-            placeholder="Quién la atiende"
-            recent={recent.assignees}
-            onChange={(assignee) => set({ assignee })}
-          />
-          <ChoiceField
-            label="Fecha límite"
-            options={dueChoices(today).map((choice) => ({
-              value: choice.day,
-              label: choice.label,
-            }))}
-            value={values.dueOn}
-            onChange={(dueOn) => set({ dueOn })}
-            after={
-              values.dueOn ? (
-                <span key={values.dueOn} className="odometer ml-1 text-xs text-muted">
-                  {formatDay(values.dueOn)}
-                </span>
-              ) : null
-            }
-          />
-        </div>
+      <EvidenceScene
+        mode="capture"
+        draft={draft}
+        phase={phaseOf(form.pending, sealed !== null)}
+        shot={shot}
+        className="evidence-report__scene"
+      />
+      <ReportHead
+        headingId={headingId}
+        code={sealed ? issueCode(sealed.number) : code}
+        values={values}
+        set={set}
+        recentPlaces={recent.places}
+        onAim={setAiming}
+        sealed={sealed !== null}
+      />
+      <div className="report-body" inert={sealed !== null}>
+        <PhotoStage
+          picks={photos.picks}
+          max={PHOTOS_MAX}
+          dragging={dragging}
+          onFiles={onPhotos}
+          onRemove={photos.remove}
+          modifier={key}
+        />
+        <ReportDetails
+          values={values}
+          set={set}
+          activities={activities}
+          recentAssignees={recent.assignees}
+          today={today}
+        />
       </div>
       <HiddenValues values={values} />
       {form.state.status === 'error' ? <FormError>{form.state.message}</FormError> : null}
@@ -212,6 +333,7 @@ export function IssueReport({
         requirements={requirements}
         action={{ label: 'Reportar', icon: 'viewfinder', shortcut: `${key} ↵` }}
         pending={form.pending}
+        done={sealed ? `${issueCode(sealed.number)} reportada` : null}
         onCancel={onCancel}
       />
     </form>

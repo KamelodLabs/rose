@@ -81,6 +81,15 @@ export function inkMark(ink: Ink, x: number, y: number, paint: Paint): void {
   ink.hue[at] = HUES.indexOf(paint.hue);
 }
 
+/** Puts grain at (x, y) over whatever was there, such as a tree in front of a facade. */
+export function inkSet(ink: Ink, x: number, y: number, paint: Paint): void {
+  const [column, row] = [Math.round(x), Math.round(y)];
+  if (column < 0 || row < 0 || column >= ink.columns || row >= ink.rows) return;
+  const at = row * ink.columns + column;
+  ink.cover[at] = paint.cover;
+  ink.hue[at] = HUES.indexOf(paint.hue);
+}
+
 export function inkLine(ink: Ink, [x0, y0, x1, y1]: Segment, paint: Paint): void {
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
   for (let step = 0; step <= steps; step += 1) {

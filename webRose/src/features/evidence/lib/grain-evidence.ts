@@ -1,116 +1,79 @@
 import { orderedThreshold } from '@/shared/lib/dither';
-import { clamp, hash, hueAt, inkOf, lerp, type Hue, type Ink } from '@/shared/lib/grain-ink';
+import { hueAt, inkOf, type Hue, type Ink } from '@/shared/lib/grain-ink';
 import { readPalette, type GrainPalette } from '@/shared/lib/grain-palette';
 import {
-  drawCheck,
-  drawCorners,
-  drawCrack,
-  drawCross,
-  drawPrint,
-  drawSparks,
-  drawStamp,
-  finderBox,
-  stampWidth,
-  type Shot,
-} from './grain-finder';
-import { drawCraneLife, drawObra, obraLayout, type Box, type ObraLayout } from './grain-obra';
+  buildingLayout,
+  drawBuilding,
+  drawBuildingLife,
+  type Box,
+  type BuildingLayout,
+} from './grain-building';
+import { drawMarks, type MarkView } from './grain-mark';
 import {
-  BEATS,
-  captureFrame,
-  shotsAt,
-  stillStory,
-  storyFrame,
-  type Frame,
-  type PrintView,
+  BLANK_DRAFT,
+  ReportMarks,
+  STORY_SEALED,
+  StoryDirector,
+  type ReportDraft,
   type SceneMode,
-  type ShotRecord,
-} from './grain-story';
+  type ScenePhase,
+} from './grain-report';
 
 /**
- * Evidencia's scene (components/evidence-scene.tsx): the half-built obra (grain-obra.ts) with the
- * viewfinder at work over it (grain-story.ts), in the orb's grain, 8 x 8 Bayer and a dot per CSS
- * pixel. Inside the viewfinder the obra is out of focus while it searches and sharpens once it
- * holds; a shot whitens it. The scene follows a pointer bringing photos (`aim`), shoots when they
- * are dropped (`shoot`) and passes from the empty page's story to the report's capture (`setMode`),
- * the roll's prints fading out. It paints at 30 frames a second, pauses off screen and holds a
- * still frame under reduced motion.
+ * Evidencia's scene (components/evidence-scene.tsx): the finished obra (grain-building.ts) and the
+ * marks of a report over it (grain-report.ts, grain-mark.ts), in the orb's grain, 8 x 8 Bayer and a
+ * dot per CSS pixel. While the report points at a part of the obra, the rest steps back and that
+ * part comes forward, faintly filled; a photo whitens it. The scene follows the report being
+ * written (`setDraft`, `setPhase`, `shoot`) and plays the story on the empty page (`setMode`). It
+ * paints at 30 frames a second, pauses off screen and holds a still frame under reduced motion.
  */
 
 export type SceneHandle = {
   setMode: (mode: SceneMode) => void;
-  /** Photos are dragged over the scene at (x, y), CSS pixels from its corner. */
-  aim: (x: number, y: number) => void;
-  release: () => void;
-  /** `count` photos were added: the viewfinder shoots, its prints flying down to the report. */
+  setDraft: (draft: ReportDraft) => void;
+  setPhase: (phase: ScenePhase) => void;
+  /** `count` photos were added: a flash over what is reported, and their prints fly down. */
   shoot: (count: number) => void;
   dispose: () => void;
 };
 
-/** The look inside the viewfinder: where it is, how blurred, how white from a shot. */
-type Lens = { box: Box; blur: number; flash: number; seed: number };
-
 type Target = { pixels: Uint8ClampedArray; width: number; height: number; ratio: number };
+/** What the paint needs of the marks: what is pointed at, how much, the flash, the hue. */
+type Look = { zone: Box | null; focus: number; flash: number; hue: Hue };
+type Layers = { building: Ink; over: Ink; look: Look };
 
 const FRAME_MS = 1000 / 30;
-const HALO = 8;
-const hour = new Intl.DateTimeFormat('es-MX', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-  timeZone: 'America/Mexico_City',
-});
 
-/** The hour a print was taken, `09:41`, as its stamp prints it. */
-export function stampText(time: number): string {
-  return hour.format(time).replace(/[^\d:]/g, '');
+function inside(zone: Box | null, x: number, y: number): boolean {
+  if (!zone) return false;
+  return x >= zone.x && x <= zone.x + zone.w && y >= zone.y && y <= zone.y + zone.h;
 }
 
-/** The obra's grain under the lens: displaced while it blurs, whitened by a shot and round it. */
-function lensAt(lens: Lens, x: number, y: number): { dx: number; dy: number; glow: number } | null {
-  const { box } = lens;
-  const outside = Math.max(box.x - x, x - box.x - box.w, box.y - y, y - box.y - box.h, 0);
-  if (outside > 0) {
-    if (lens.flash <= 0 || outside > HALO) return null;
-    return { dx: 0, dy: 0, glow: lens.flash * 0.4 * (1 - outside / HALO) };
-  }
-  const spread = lens.blur * 2;
-  return {
-    dx: Math.round((hash(x + lens.seed, y) - 0.5) * spread),
-    dy: Math.round((hash(y + lens.seed, x + 5) - 0.5) * spread),
-    glow: lens.flash * 0.92,
-  };
+/** The obra's grain inside what is pointed at: lit by a flash, its glass tinted, brought forward. */
+function zoneGrain(building: Ink, look: Look, at: number, threshold: number): Hue | null {
+  const cover = building.cover[at] ?? 0;
+  if (look.flash * 0.9 > Math.max(cover, threshold)) return 'polar';
+  if (cover === 0) return 0.1 * look.focus > threshold ? look.hue : null;
+  return Math.min(1, cover * (1 + 0.8 * look.focus)) > threshold ? hueAt(building, at) : null;
 }
 
-type Layers = { obra: Ink; over: Ink };
-
-const BARE = { dx: 0, dy: 0, glow: 0 };
-
-/** The pixel of the obra seen at (x, y) through the lens, and how much a shot lights it. */
-function sampleAt(obra: Ink, lens: Lens, x: number, y: number): { source: number; glow: number } {
-  const look = lensAt(lens, x, y) ?? BARE;
-  const sx = clamp(x + look.dx, 0, obra.columns - 1);
-  const sy = clamp(y + look.dy, 0, obra.rows - 1);
-  return { source: sy * obra.columns + sx, glow: look.glow };
-}
-
-/** The anchor lit at (x, y), if any: what moves over the obra first, then the obra itself. */
-function grainAt({ obra, over }: Layers, lens: Lens, x: number, y: number): Hue | null {
-  const at = y * obra.columns + x;
+/** The anchor lit at (x, y), if any: the marks first, then the obra, which the zone brings forward. */
+function grainAt({ building, over, look }: Layers, x: number, y: number): Hue | null {
+  const at = y * building.columns + x;
   const threshold = orderedThreshold(x, y);
   if ((over.cover[at] ?? 0) > threshold) return hueAt(over, at);
   if (over.solid[at]) return null;
-  const { source, glow } = sampleAt(obra, lens, x, y);
-  const cover = obra.cover[source] ?? 0;
-  if (glow > Math.max(cover, threshold)) return 'polar';
-  return cover > threshold ? hueAt(obra, source) : null;
+  if (inside(look.zone, x, y)) return zoneGrain(building, look, at, threshold);
+  const cover = building.cover[at] ?? 0;
+  return cover * (1 - 0.5 * look.focus) > threshold ? hueAt(building, at) : null;
 }
 
-function paintScene(target: Target, layers: Layers, lens: Lens, palette: GrainPalette) {
+function paintScene(target: Target, layers: Layers, palette: GrainPalette): void {
   target.pixels.fill(0);
-  const { obra } = layers;
-  for (let y = 0; y < obra.rows; y += 1) {
-    for (let x = 0; x < obra.columns; x += 1) {
-      const hue = grainAt(layers, lens, x, y);
+  const { columns, rows } = layers.building;
+  for (let y = 0; y < rows; y += 1) {
+    for (let x = 0; x < columns; x += 1) {
+      const hue = grainAt(layers, x, y);
       if (!hue) continue;
       const [r, g, b] = palette[hue];
       const px = Math.round(x * target.ratio);
@@ -122,20 +85,6 @@ function paintScene(target: Target, layers: Layers, lens: Lens, palette: GrainPa
   }
 }
 
-function drawPrints(over: Ink, obra: Ink, prints: readonly PrintView[]): void {
-  for (const print of prints) {
-    drawPrint(over, obra, print);
-    drawCheck(over, print.outer, print.check * print.alpha);
-    if (!print.stamp || print.alpha < 0.5) continue;
-    const { outer } = print;
-    const x = outer.x + Math.round((outer.w - stampWidth(print.stamp.text)) / 2);
-    drawStamp(over, print.stamp.text, { x, y: outer.y + outer.h + 3 }, print.stamp.shown);
-  }
-}
-
-/** Where the pointer bringing photos is, eased, and how much the viewfinder follows it (0 to 1). */
-type Aim = { x: number; y: number; to: { x: number; y: number }; pull: number; want: number };
-
 class EvidenceStage implements SceneHandle {
   private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   private readonly dark = window.matchMedia('(prefers-color-scheme: dark)');
@@ -143,22 +92,20 @@ class EvidenceStage implements SceneHandle {
   private readonly screenWatch?: IntersectionObserver;
   private readonly seed = Math.floor(Math.random() * 997);
   private palette: GrainPalette;
-  private layout: ObraLayout | null = null;
-  private obra: Ink | null = null;
+  private layout: BuildingLayout | null = null;
+  private building: Ink | null = null;
   private over: Ink | null = null;
   private image: ImageData | null = null;
+  private marks: ReportMarks | null = null;
+  private director = new StoryDirector(this.seed);
+  private draft: ReportDraft = BLANK_DRAFT;
+  private phase: ScenePhase = 'writing';
   private ratio = 1;
   private shown = true;
   private request = 0;
   private lastPaint = 0;
   private lastTick = 0;
   private origin = performance.now();
-  private epoch = Date.now();
-  private from = { x: 0, y: 0 };
-  private leaving: { prints: PrintView[]; since: number } | null = null;
-  private shots: ShotRecord[] = [];
-  private aimAt: Aim = { x: 0, y: 0, to: { x: 0, y: 0 }, pull: 0, want: 0 };
-  private current: Frame | null = null;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -184,45 +131,26 @@ class EvidenceStage implements SceneHandle {
 
   setMode(mode: SceneMode): void {
     if (mode === this.mode) return;
-    const now = performance.now();
-    if (this.mode === 'story' && this.current) {
-      this.leaving = { prints: this.current.prints, since: now };
-    }
-    this.from = this.current?.finder.center ?? this.from;
     this.mode = mode;
-    this.origin = now;
-    this.epoch = Date.now();
+    this.origin = performance.now();
+    this.restart();
     this.resume();
   }
 
-  aim(x: number, y: number): void {
-    const { aimAt, layout } = this;
-    if (!layout) return;
-    // A pointer off the scene still draws the viewfinder to the nearest edge, towards it.
-    const to = {
-      x: Math.min(layout.columns - 8, Math.max(8, x)),
-      y: Math.min(layout.ground - 8, Math.max(8, y)),
-    };
-    if (aimAt.want === 0 && aimAt.pull < 0.05) Object.assign(aimAt, to);
-    Object.assign(aimAt, { to, want: 1 });
+  setDraft(draft: ReportDraft): void {
+    this.draft = draft;
+    if (this.mode === 'capture') this.marks?.setDraft(draft);
     this.resume();
   }
 
-  release(): void {
-    this.aimAt.want = 0;
+  setPhase(phase: ScenePhase): void {
+    this.phase = phase;
+    if (this.mode === 'capture') this.marks?.setPhase(phase, this.seconds());
+    this.resume();
   }
 
   shoot(count: number): void {
-    if (!this.layout || count <= 0) return;
-    const center = this.current?.finder.center ?? { x: this.aimAt.x, y: this.aimAt.y };
-    const framed = finderBox(center, this.layout.finder);
-    const crack = this.current?.crack;
-    const inside =
-      crack &&
-      Math.abs(crack.at.x - center.x) < framed.w / 2 &&
-      Math.abs(crack.at.y - center.y) < framed.h / 2;
-    const shot: Shot = { framed, crack: inside ? crack.points : null };
-    this.shots = [...this.shots, { since: this.seconds(), shot, count }];
+    if (this.mode === 'capture' && count > 0) this.marks?.shoot(count, this.seconds());
     this.resume();
   }
 
@@ -243,9 +171,14 @@ class EvidenceStage implements SceneHandle {
     return (now - this.origin) / 1000;
   }
 
-  /** The roll's width for a scene this wide: a print on a phone, up to three on a desk. */
-  private rollFor(columns: number): number {
-    return Math.round(Math.min(172, Math.max(84, columns * 0.15)));
+  /** A fresh report's marks: in the report, what it says so far; on the empty page, the story. */
+  private restart(): void {
+    if (!this.layout) return;
+    this.marks = new ReportMarks(this.layout);
+    this.director = new StoryDirector(this.seed);
+    if (this.mode !== 'capture') return;
+    this.marks.setDraft(this.draft);
+    this.marks.setPhase(this.phase, this.seconds());
   }
 
   private measure(): void {
@@ -257,10 +190,12 @@ class EvidenceStage implements SceneHandle {
     this.canvas.width = Math.round(columns * ratio);
     this.canvas.height = Math.round(rows * ratio);
     this.ratio = ratio;
-    this.layout = obraLayout(columns, rows, this.rollFor(columns));
-    this.obra = drawObra(this.layout);
+    this.layout = buildingLayout(columns, rows);
+    this.building = drawBuilding(this.layout);
     this.over = inkOf(columns, rows);
     this.image = this.context.createImageData(this.canvas.width, this.canvas.height);
+    if (this.marks) this.marks.relayout(this.layout);
+    else this.restart();
     this.draw(performance.now());
     this.resume();
   }
@@ -284,7 +219,10 @@ class EvidenceStage implements SceneHandle {
     this.request = 0;
     const elapsed = Math.min(0.1, (now - this.lastTick) / 1000);
     this.lastTick = now;
-    this.follow(elapsed);
+    if (this.marks && this.layout) {
+      if (this.mode === 'story') this.director.play(this.marks, this.layout, this.seconds(now));
+      this.marks.step(elapsed);
+    }
     if (now - this.lastPaint >= FRAME_MS - 1) {
       this.lastPaint = now;
       this.draw(now);
@@ -292,76 +230,38 @@ class EvidenceStage implements SceneHandle {
     if (this.moving()) this.request = requestAnimationFrame(this.step);
   };
 
-  /** Eases the viewfinder's hold on the pointer in and out, and its place towards the pointer. */
-  private follow(elapsed: number): void {
-    const { aimAt } = this;
-    aimAt.pull += (aimAt.want - aimAt.pull) * Math.min(1, elapsed * 7);
-    aimAt.x += (aimAt.to.x - aimAt.x) * Math.min(1, elapsed * 10);
-    aimAt.y += (aimAt.to.y - aimAt.y) * Math.min(1, elapsed * 10);
-  }
-
-  private frameAt(time: number): Frame {
-    const layout = this.layout as ObraLayout;
-    const stampOf = (round: number) =>
-      stampText(this.epoch + (round * BEATS.round + BEATS.flash) * 1000);
-    if (!this.moving()) {
-      return this.mode === 'story'
-        ? stillStory(layout, this.seed, stampOf)
-        : captureFrame(layout, BEATS.focus + 0.01, this.seed, this.from);
+  /** The marks at `time`; held still, the report as it stands, or the story's report saved. */
+  private viewAt(time: number): MarkView | null {
+    const { marks, layout } = this;
+    if (!marks || !layout) return null;
+    if (this.moving()) return marks.view(time);
+    if (this.mode === 'capture') {
+      marks.step(Infinity);
+      return marks.view(time);
     }
-    return this.mode === 'story'
-      ? storyFrame(layout, time, this.seed, stampOf)
-      : captureFrame(layout, time, this.seed, this.from);
-  }
-
-  /** The prints of the story's roll fading out once the page passes to the report. */
-  private leavingPrints(now: number): PrintView[] {
-    if (!this.leaving) return [];
-    const fade = 1 - (now - this.leaving.since) / 450;
-    if (fade <= 0) {
-      this.leaving = null;
-      return [];
-    }
-    return this.leaving.prints.map((print) => ({ ...print, alpha: print.alpha * fade }));
+    const still = new ReportMarks(layout);
+    new StoryDirector(this.seed).play(still, layout, STORY_SEALED);
+    still.step(Infinity);
+    return still.view(STORY_SEALED);
   }
 
   private draw(now: number): void {
-    const { layout, obra, over, image } = this;
-    if (!layout || !obra || !over || !image) return;
+    const { layout, building, over, image } = this;
     const time = this.seconds(now);
-    const frame = this.frameAt(time);
-    const pull = this.moving() ? this.aimAt.pull : 0;
-    const center = {
-      x: lerp(frame.finder.center.x, this.aimAt.x, pull),
-      y: lerp(frame.finder.center.y, this.aimAt.y, pull),
-    };
-    this.current = { ...frame, finder: { ...frame.finder, center } };
-    this.shots = this.shots.filter((record) => time - record.since < 2);
-    const fired = shotsAt(layout, this.shots, time);
+    const view = this.viewAt(time);
+    if (!layout || !building || !over || !image || !view) return;
     over.cover.fill(0);
     over.solid.fill(0);
-    drawCraneLife(over, layout, time, !this.moving());
-    if (frame.crack) {
-      drawCrack(over, frame.crack.points, frame.crack.cover, frame.crack.mend);
-      if (frame.crack.sparks !== null) drawSparks(over, frame.crack.at, frame.crack.sparks);
-    }
-    drawPrints(over, obra, [...this.leavingPrints(now), ...frame.prints, ...fired.prints]);
-    const box = finderBox(center, layout.finder);
-    drawCorners(over, box, lerp(frame.finder.open, 3, pull));
-    drawCross(over, center, Math.max(frame.finder.cross, pull));
-    const lens: Lens = {
-      box,
-      blur: lerp(frame.finder.blur, 0.5, pull),
-      flash: Math.max(frame.flash, fired.flash),
-      seed: Math.floor(time * 12),
-    };
+    drawBuildingLife(over, layout, time, !this.moving());
+    drawMarks(over, building, { layout, view, time });
+    const look: Look = { zone: view.zone, focus: view.focus, flash: view.flash, hue: view.hue };
     const target = {
       pixels: image.data,
       width: image.width,
       height: image.height,
       ratio: this.ratio,
     };
-    paintScene(target, { obra, over }, lens, this.palette);
+    paintScene(target, { building, over, look }, this.palette);
     this.context.putImageData(image, 0, 0);
     // The first frame painted fades the scene in (globals.css).
     if (this.canvas.dataset.render === undefined) this.canvas.dataset.render = '';

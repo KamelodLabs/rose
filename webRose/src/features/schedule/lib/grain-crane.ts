@@ -9,14 +9,14 @@ import {
   lerp,
   type Ink,
   type Paint,
-} from './grain-ink';
+} from '@/shared/lib/grain-ink';
 
 /**
- * A tower crane of the grain pictures, the Programa's site and Evidencia's obra, drawn as a
- * builder would sketch one: a lattice mast of two chords on its concrete footing, the slewing unit
- * and the operator's cab at its top, a jib that tapers to its tip and a counter-jib with its blocks
- * of counterweight, both hung from the cat-head by their pendants, and the trolley running under
- * the jib with the hook block on its ropes. The steel is Polar grain, solid on its chords and
+ * A tower crane of the Programa's site (grain-site.ts), drawn as a builder would sketch one: a
+ * lattice mast of two chords on its concrete footing, the slewing unit and the operator's cab at
+ * its top, a jib that tapers to its tip and a counter-jib with its blocks of counterweight, both
+ * hung from the cat-head by their pendants, and the trolley running under the jib with the hook
+ * block on its ropes. The steel is Polar grain, solid on its chords and
  * lighter in its lattice; the cab's glass is Glacial.
  */
 

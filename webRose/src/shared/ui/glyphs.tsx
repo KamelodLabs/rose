@@ -79,6 +79,13 @@ const handcrafted = {
       <Dot x={16.6} y={9.05} r={0.85} m="twinkle" i={2} />
     </>
   ),
+  /** Dónde: a pin that hops onto its place, its grain popping in. */
+  pin: (
+    <g data-m="hop">
+      <path d="M12 20.75s-6-5.2-6-10.25a6 6 0 0 1 12 0c0 5.05-6 10.25-6 10.25z" />
+      <Dot x={12} y={10.5} r={1.9} m="pop" i={2} />
+    </g>
+  ),
   /** A folder whose front lip drops open. */
   folder: (
     <>

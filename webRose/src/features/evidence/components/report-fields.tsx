@@ -1,41 +1,55 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 import { Chip } from '@/shared/ui/chip';
-import { Icon } from '@/shared/ui/icon';
+import { Icon, type IconName } from '@/shared/ui/icon';
+import { SearchSelect } from '@/shared/ui/search-select';
 import { NOTE_MAX, TITLE_MAX, type ActivityChoice, type IssueActivity } from '../model/issue';
 
 /**
- * The report's fields (issue-report.tsx), each a box with its label inside like the Programa's,
- * or a row of chips under its name; what the obra already used is a click away.
+ * The report's fields (issue-report.tsx): its title set as the card's headline, the others each a
+ * box with its label inside like the Programa's, or a row of chips under its name; what the obra
+ * already used is a click away.
  */
 
-type TitleFieldProps = { value: string; onChange: (title: string) => void };
+type TitleFieldProps = {
+  value: string;
+  onChange: (title: string) => void;
+  /** Enter, which a title has no use for, goes on to the next field. */
+  onNext: () => void;
+};
 
-/** What happened, set like a title, with a count that shows while it is typed in. */
-export function TitleField({ value, onChange }: TitleFieldProps) {
+/**
+ * The incidencia's title, the headline of its card: what happened, in a line. It grows to a second
+ * line if it must; its count shows while it is typed in, and a run of grain lines its foot.
+ */
+export function TitleField({ value, onChange, onNext }: TitleFieldProps) {
   const id = useId();
   return (
-    <div className="field">
-      <label htmlFor={id} className="field__label">
-        Qué pasó
+    <div className="headline">
+      <label htmlFor={id} className="sr-only">
+        Título
       </label>
-      <div className="flex items-end gap-3">
-        <textarea
-          id={id}
-          name="title"
-          required
-          rows={2}
-          maxLength={TITLE_MAX}
-          value={value}
-          placeholder="Ej. Grieta en la columna C-4 del nivel 3"
-          onChange={(event) => onChange(event.target.value)}
-          className="field__input field__input--title resize-none"
-        />
-        <span aria-hidden="true" className="field__count numeric">
-          {value.length}/{TITLE_MAX}
-        </span>
-      </div>
+      <textarea
+        id={id}
+        name="title"
+        required
+        rows={1}
+        maxLength={TITLE_MAX}
+        value={value}
+        placeholder="Título de la incidencia"
+        onChange={(event) => onChange(event.target.value.replace(/\s*\n\s*/g, ' '))}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' || event.metaKey || event.ctrlKey) return;
+          if (event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          onNext();
+        }}
+        className="headline__input"
+      />
+      <span aria-hidden="true" className="headline__count numeric">
+        {value.length}/{TITLE_MAX}
+      </span>
     </div>
   );
 }
@@ -50,6 +64,11 @@ type TextFieldProps = {
   recent: readonly string[];
   onChange: (value: string) => void;
   required?: boolean;
+  /** A glyph before what is typed, such as the pin of where. */
+  icon?: IconName;
+  inputRef?: Ref<HTMLInputElement>;
+  /** Hears when the box takes and leaves the focus. */
+  onFocusChange?: (focused: boolean) => void;
 };
 
 /** A short text, such as where or who, with what the obra used before a click away. */
@@ -62,6 +81,9 @@ export function TextField({
   recent,
   onChange,
   required,
+  icon,
+  inputRef,
+  onFocusChange,
 }: TextFieldProps) {
   const id = useId();
   return (
@@ -70,18 +92,24 @@ export function TextField({
         <label htmlFor={id} className="field__label">
           {label}
         </label>
-        <input
-          id={id}
-          name={name}
-          type="text"
-          required={required}
-          maxLength={max}
-          value={value}
-          autoComplete="off"
-          placeholder={placeholder}
-          onChange={(event) => onChange(event.target.value)}
-          className="field__input"
-        />
+        <div className="field__row">
+          {icon ? <Icon name={icon} size={16} className="field__icon" /> : null}
+          <input
+            ref={inputRef}
+            id={id}
+            name={name}
+            type="text"
+            required={required}
+            maxLength={max}
+            value={value}
+            autoComplete="off"
+            placeholder={placeholder}
+            onChange={(event) => onChange(event.target.value)}
+            onFocus={() => onFocusChange?.(true)}
+            onBlur={() => onFocusChange?.(false)}
+            className="field__input"
+          />
+        </div>
       </div>
       {recent.length > 0 ? (
         <div role="group" aria-label={`${label}: usados antes`} className="flex flex-wrap gap-1.5">
@@ -145,11 +173,12 @@ export function ChoiceField<T extends string>({
   );
 }
 
-const SHOWN_ACTIVITIES = 4;
-
 function sameActivity(a: IssueActivity | null, b: IssueActivity): boolean {
   return a?.program === b.program && a.name === b.name;
 }
+
+/** The group of the activities under way today, listed first. */
+const UNDER_WAY = 'En curso hoy';
 
 type ActivityFieldProps = {
   activities: readonly ActivityChoice[];
@@ -158,63 +187,37 @@ type ActivityFieldProps = {
 };
 
 /**
- * The program activity the incidencia touches: those under way today a click away, critical ones
- * first and in Racing; any other of the programs in force from the list beside them.
+ * The program activity the incidencia touches, picked from Duspine's own select with its search:
+ * those under way today first, critical ones with a Racing dot, then each program's in its order.
  */
 export function ActivityField({ activities, value, onChange }: ActivityFieldProps) {
-  const id = useId();
-  const shown = activities.filter((activity) => activity.underWay).slice(0, SHOWN_ACTIVITIES);
-  const listed = value !== null && !shown.some((activity) => sameActivity(value, activity));
+  if (activities.length === 0) {
+    return (
+      <div className="field field--quiet">
+        <span className="field__label">Actividad del programa</span>
+        <p className="field__input text-muted">Sin programa vigente en esta obra</p>
+      </div>
+    );
+  }
+  const several = new Set(activities.map((activity) => activity.program)).size > 1;
+  const options = activities.map((activity, index) => ({
+    value: String(index),
+    label: activity.name,
+    group: activity.underWay ? UNDER_WAY : activity.program,
+    note: activity.underWay && several ? activity.program : undefined,
+    critical: activity.critical,
+  }));
   const index = activities.findIndex((activity) => sameActivity(value, activity));
-  const programs = [...new Set(activities.map((activity) => activity.program))];
   return (
-    <fieldset className="space-y-2">
-      <legend className="choice__label">Actividad del programa</legend>
-      {activities.length === 0 ? (
-        <p className="text-xs text-muted">
-          Sin programa vigente en esta obra: queda sin actividad.
-        </p>
-      ) : (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {shown.map((activity, order) => (
-            <Chip
-              key={`${activity.program}·${activity.name}·${order}`}
-              order={order}
-              title={`${activity.program} · ${activity.name}`}
-              pressed={sameActivity(value, activity)}
-              tone={activity.critical ? 'critical' : undefined}
-              onClick={() => onChange(sameActivity(value, activity) ? null : activity)}
-            >
-              <span className="max-w-[22ch] truncate">{activity.name}</span>
-            </Chip>
-          ))}
-          <span className="choice-select" data-picked={listed ? '' : undefined}>
-            <label htmlFor={id} className="sr-only">
-              Otra actividad
-            </label>
-            <select
-              id={id}
-              value={listed ? String(index) : ''}
-              onChange={(event) => onChange(activities[Number(event.target.value)] ?? null)}
-            >
-              <option value="">{shown.length > 0 ? 'Otra actividad' : 'Elegir actividad'}</option>
-              {programs.map((program) => (
-                <optgroup key={program} label={program}>
-                  {activities.map((activity, at) =>
-                    activity.program === program ? (
-                      <option key={at} value={at}>
-                        {activity.name}
-                      </option>
-                    ) : null,
-                  )}
-                </optgroup>
-              ))}
-            </select>
-            <Icon name="chevron-down" size={14} />
-          </span>
-        </div>
-      )}
-    </fieldset>
+    <SearchSelect
+      label="Actividad del programa"
+      placeholder="Elegir actividad"
+      searchLabel="Buscar actividad"
+      clearLabel="Quitar actividad"
+      options={options}
+      value={index < 0 ? null : String(index)}
+      onChange={(picked) => onChange(picked === null ? null : (activities[Number(picked)] ?? null))}
+    />
   );
 }
 

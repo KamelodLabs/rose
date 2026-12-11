@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EvidenceBoard } from '../components/evidence-board';
+import { SEAL_MS } from '../lib/grain-report';
 import type { ActivityChoice, Issue, IssueFormState, ReportAction } from '../model/issue';
 import { sampleEvent, sampleIssue, samplePhoto } from './issue-fixture';
 
@@ -41,6 +42,23 @@ function pick(files: File[]) {
 
 const grieta = () => new File([new Uint8Array([0xff, 0xd8])], 'grieta.jpg', { type: 'image/jpeg' });
 
+/** Photos dragged over the page, or no longer. */
+function drag(type: 'dragover' | 'dragleave') {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.assign(event, { dataTransfer: { types: ['Files'], files: [] }, relatedTarget: null });
+  act(() => {
+    window.dispatchEvent(event);
+  });
+}
+
+/** Fills what reporting needs: a photo, its title, where and its kind. */
+function fillReport() {
+  pick([grieta()]);
+  fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Fuga' } });
+  fireEvent.change(screen.getByLabelText('Dónde'), { target: { value: 'Sótano' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Calidad' }));
+}
+
 function missing(label: string): string[] {
   const list = screen.queryByRole('list', { name: label });
   if (!list) return [];
@@ -78,12 +96,20 @@ describe('Evidencia without incidencias', () => {
   it('opens the report from its button or with N', () => {
     board();
     fireEvent.keyDown(window, { key: 'n' });
-    expect(screen.getByRole('form', { name: 'Reportar incidencia' })).toBeTruthy();
-    expect(missing('Para reportar')).toEqual(['Foto', 'Qué pasó', 'Dónde', 'Tipo']);
+    expect(screen.getByRole('form', { name: 'Nueva incidencia INC-001' })).toBeTruthy();
+    expect(missing('Para reportar')).toEqual(['Foto', 'Título', 'Dónde', 'Tipo']);
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-    expect(screen.queryByRole('form', { name: 'Reportar incidencia' })).toBeNull();
+    expect(screen.queryByRole('form', { name: /Nueva incidencia/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Reportar incidencia/ }));
-    expect(screen.getByRole('form', { name: 'Reportar incidencia' })).toBeTruthy();
+    expect(screen.getByRole('form', { name: /Nueva incidencia/ })).toBeTruthy();
+  });
+
+  it('says photos dragged over the page can be dropped to report', () => {
+    board();
+    drag('dragover');
+    expect(screen.getByText('Suelta las fotos para reportar la primera con ellas.')).toBeTruthy();
+    drag('dragleave');
+    expect(screen.queryByText(/Suelta las fotos/)).toBeNull();
   });
 
   it('opens the report with the photos pasted on the page', () => {
@@ -98,7 +124,7 @@ describe('Evidencia without incidencias', () => {
 });
 
 describe('reporting an incidencia', () => {
-  it('arms once it has a photo, what happened, where and its kind, and sends them stamped', async () => {
+  it('arms once it has a photo, its title, where and its kind, and sends them stamped', async () => {
     const report = vi.fn<ReportAction>(async () => ({ status: 'saved', id: 'nueva', number: 1 }));
     board([], report);
     fireEvent.click(screen.getByRole('button', { name: /Reportar incidencia/ }));
@@ -108,13 +134,19 @@ describe('reporting an incidencia', () => {
     pick([grieta(), new File(['<svg/>'], 'plano.svg', { type: 'image/svg+xml' })]);
     expect(screen.getByRole('button', { name: 'Quitar grieta.jpg' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Quitar plano.svg' })).toBeNull();
-    fireEvent.change(screen.getByLabelText('Qué pasó'), {
+    expect(screen.getByRole('img', { name: 'grieta.jpg' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Título'), {
       target: { value: 'Grieta en la columna C-4' },
     });
     fireEvent.change(screen.getByLabelText('Dónde'), { target: { value: 'Nivel 3' } });
     fireEvent.click(screen.getByRole('button', { name: 'Seguridad' }));
     fireEvent.click(screen.getByRole('button', { name: 'Crítica' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Colado de losa N3' }));
+    fireEvent.click(screen.getByRole('button', { name: /Actividad del programa/ }));
+    const underWay = screen.getByRole('group', { name: 'En curso hoy' });
+    fireEvent.click(within(underWay).getByRole('option', { name: 'Colado de losa N3' }));
+    expect(
+      screen.getByRole('button', { name: 'Actividad del programa Colado de losa N3' }),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Mañana' }));
     expect(missing('Para reportar')).toEqual([]);
     expect(send.disabled).toBe(false);
@@ -138,8 +170,34 @@ describe('reporting an incidencia', () => {
     expect(data.get('id')).toMatch(/^[0-9a-f-]{36}$/);
     expect(data.get('capturedAt')).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect((data.get('photo') as File).name).toBe('grieta.jpg');
-    // Saved, the report closes and the page refreshes with it.
-    expect(screen.queryByRole('form', { name: 'Reportar incidencia' })).toBeNull();
+    // Saved, the report closes (at once under reduced motion) and the page refreshes with it.
+    expect(screen.queryByRole('form', { name: /Nueva incidencia/ })).toBeNull();
+  });
+
+  it('seals the saved report with its code before it closes', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    );
+    vi.useFakeTimers();
+    try {
+      const report = vi.fn<ReportAction>(async () => ({ status: 'saved', id: 'nueva', number: 4 }));
+      board([], report);
+      fireEvent.click(screen.getByRole('button', { name: /Reportar incidencia/ }));
+      fillReport();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /Reportar$/ }));
+      });
+      expect(screen.getByText('INC-004 reportada').closest('[role="status"]')).not.toBeNull();
+      expect(screen.getByRole('form', { name: 'Nueva incidencia INC-004' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /Reportar$/ })).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(SEAL_MS);
+      });
+      expect(screen.queryByRole('form', { name: /Nueva incidencia/ })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says why the report was not saved and keeps what was typed', async () => {
@@ -149,10 +207,7 @@ describe('reporting an incidencia', () => {
     }));
     board([], report);
     fireEvent.click(screen.getByRole('button', { name: /Reportar incidencia/ }));
-    pick([grieta()]);
-    fireEvent.change(screen.getByLabelText('Qué pasó'), { target: { value: 'Fuga' } });
-    fireEvent.change(screen.getByLabelText('Dónde'), { target: { value: 'Sótano' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Calidad' }));
+    fillReport();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Reportar$/ }));
     });
@@ -164,6 +219,27 @@ describe('reporting an incidencia', () => {
     board();
     fireEvent.click(screen.getByRole('button', { name: /Reportar incidencia/ }));
     expect(screen.getByText(/^Sin ubicación/)).toBeTruthy();
+  });
+
+  it('takes the next code of the obra and lights the photos while photos are dragged', () => {
+    board([sampleIssue(1), sampleIssue(7)]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Reportar incidencia/ })[0]!);
+    expect(screen.getByRole('form', { name: 'Nueva incidencia INC-008' })).toBeTruthy();
+    expect(screen.getByText('Agrega fotos de la incidencia')).toBeTruthy();
+    drag('dragover');
+    expect(screen.getByText('Suéltalas para agregarlas')).toBeTruthy();
+    drag('dragleave');
+    expect(screen.getByText('Agrega fotos de la incidencia')).toBeTruthy();
+  });
+
+  it('goes from the title to where with Enter', () => {
+    board();
+    fireEvent.click(screen.getByRole('button', { name: /Reportar incidencia/ }));
+    const title = screen.getByLabelText('Título');
+    fireEvent.change(title, { target: { value: 'Fisura\nen losa' } });
+    expect((title as HTMLTextAreaElement).value).toBe('Fisura en losa');
+    fireEvent.keyDown(title, { key: 'Enter' });
+    expect(document.activeElement).toBe(screen.getByLabelText('Dónde'));
   });
 });
 

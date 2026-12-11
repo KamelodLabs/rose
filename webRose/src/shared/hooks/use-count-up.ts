@@ -1,10 +1,5 @@
 import { useEffect, useState } from 'react';
-
-/** Whether motion must be left out: asked for, or with nothing to animate on (as in tests). */
-function stillMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
+import { stillMotion } from '@/shared/lib/motion';
 
 /**
  * A figure counting up from zero to `target` as it is shown, easing out over `duration` ms. Under

@@ -5,7 +5,7 @@ import { photoType } from '../model/issue';
 
 /**
  * Evidencia's shortcuts, for reporting fast (DEC-033): `N` starts a report, photos dragged over the
- * page bring the viewfinder to the pointer, and photos dropped or pasted (⌘V) anywhere on the page
+ * page light the report's place for photos, and photos dropped or pasted (⌘V) anywhere on the page
  * go into the report, which opens. A form that takes photos itself (a closing) keeps its own.
  */
 
@@ -13,8 +13,9 @@ type Shortcuts = {
   reporting: boolean;
   onOpen: () => void;
   onPhotos: (files: File[]) => void;
-  onAim: (clientX: number, clientY: number) => void;
-  onRelease: () => void;
+  /** Photos are being dragged over the page, and then no longer. */
+  onDragOver: () => void;
+  onDragEnd: () => void;
 };
 
 function typing(target: EventTarget | null): boolean {
@@ -56,15 +57,15 @@ export function usePageShortcuts(shortcuts: Shortcuts): void {
       // Taken here, a photo dropped anywhere goes into the report, never opens in the tab.
       event.preventDefault();
       if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
-      latest.current.onAim(event.clientX, event.clientY);
+      latest.current.onDragOver();
     };
     const onLeave = (event: DragEvent) => {
-      if (event.relatedTarget === null) latest.current.onRelease();
+      if (event.relatedTarget === null) latest.current.onDragEnd();
     };
     const onDrop = (event: DragEvent) => {
       if (!carriesFiles(event)) return;
       event.preventDefault();
-      latest.current.onRelease();
+      latest.current.onDragEnd();
       const images = imagesIn(event.dataTransfer);
       if (images.length > 0) latest.current.onPhotos(images);
     };

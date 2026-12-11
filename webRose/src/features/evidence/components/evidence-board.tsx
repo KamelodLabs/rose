@@ -1,14 +1,16 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { PageHeader } from '@/shared/ui/page-header';
 import { usePageShortcuts } from '../hooks/use-page-shortcuts';
 import { usePhotoPicks } from '../hooks/use-photo-picks';
 import type { Saved } from '../hooks/use-record-form';
+import { BLANK_DRAFT } from '../lib/grain-report';
 import {
   countIssues,
+  issueCode,
   PHOTOS_MAX,
   recentValues,
   type ActivityChoice,
@@ -16,7 +18,7 @@ import {
   type IssueCounts,
   type ReportAction,
 } from '../model/issue';
-import { EvidenceScene, type EvidenceSceneHandle, type SceneShot } from './evidence-scene';
+import { EvidenceScene, type SceneShot } from './evidence-scene';
 import { IssueList } from './issue-list';
 import { IssueReport } from './issue-report';
 
@@ -58,6 +60,37 @@ function ReportButton({ onClick, size }: { onClick: () => void; size: 'sm' | 'md
   );
 }
 
+type EmptyCardProps = { projectName: string; dragging: boolean; onOpen: () => void };
+
+/**
+ * The page with no incidencias yet: the scene plays a report from start to end over the finished
+ * obra, above the call to report the first; photos dragged over the page say they can be dropped.
+ */
+function EmptyCard({ projectName, dragging, onOpen }: EmptyCardProps) {
+  return (
+    <Card className="evidence-card evidence-card--empty" aria-label="Sin incidencias">
+      <EvidenceScene
+        mode="story"
+        draft={BLANK_DRAFT}
+        phase="writing"
+        shot={null}
+        className="evidence-card__scene"
+      />
+      <div className="evidence-card__empty">
+        <h2 className="text-base font-semibold text-ink">
+          Aún no hay incidencias en {projectName}
+        </h2>
+        <p key={dragging ? 'drop' : 'call'} className="odometer max-w-[62ch] text-sm text-muted">
+          {dragging
+            ? 'Suelta las fotos para reportar la primera con ellas.'
+            : 'Repórtala con una foto, qué pasó y dónde: queda con la hora, la ubicación y el dispositivo, y con su historia hasta que se cierra.'}
+        </p>
+        <ReportButton size="md" onClick={onOpen} />
+      </div>
+    </Card>
+  );
+}
+
 type EvidenceBoardProps = {
   projectName: string;
   issues: Issue[];
@@ -69,11 +102,17 @@ type EvidenceBoardProps = {
   change: ReportAction;
 };
 
+/** The code the next incidencia of the obra should take. */
+function nextCode(issues: readonly Issue[]): string {
+  return issueCode(issues.reduce((top, issue) => Math.max(top, issue.number), 0) + 1);
+}
+
 /**
- * Evidencia: the obra's incidencias (DEC-031). Empty, the viewfinder works over the half-built
- * obra above the call to report the first; reporting, it waits on its crack and shoots each photo
- * added, which flies down into the report's roll. Photos dragged over the page bring it after the
- * pointer; dropped or pasted, they go into the report, which opens; N opens it from anywhere.
+ * Evidencia: the obra's incidencias (DEC-031). Empty, the scene plays a report over the finished
+ * obra above the call to report the first. Reporting, the obra traces what the report says and
+ * shoots each photo added; saved, it seals it, and the report closes onto its row. Photos dragged
+ * over the page light the report's photos; dropped or pasted, they go into the report, which
+ * opens; N opens it from anywhere.
  */
 export function EvidenceBoard({
   projectName,
@@ -84,10 +123,10 @@ export function EvidenceBoard({
   change,
 }: EvidenceBoardProps) {
   const [reporting, setReporting] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [shot, setShot] = useState<SceneShot | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const photos = usePhotoPicks(PHOTOS_MAX);
-  const scene = useRef<EvidenceSceneHandle>(null);
   const empty = issues.length === 0;
 
   const open = () => setReporting(true);
@@ -110,8 +149,8 @@ export function EvidenceBoard({
     reporting,
     onOpen: open,
     onPhotos: addPhotos,
-    onAim: (x, y) => scene.current?.aim(x, y),
-    onRelease: () => scene.current?.release(),
+    onDragOver: () => setDragging(true),
+    onDragEnd: () => setDragging(false),
   });
 
   return (
@@ -121,44 +160,28 @@ export function EvidenceBoard({
         meta={empty ? null : <CountsLine counts={countIssues(issues, today)} />}
         actions={empty || reporting ? null : <ReportButton size="sm" onClick={open} />}
       />
-      {reporting || empty ? (
-        <Card
-          className="evidence-card"
-          aria-label={reporting ? 'Reportar incidencia' : 'Sin incidencias'}
-        >
-          <EvidenceScene
-            ref={scene}
-            mode={reporting ? 'capture' : 'story'}
+      {reporting ? (
+        <Card className="evidence-card" aria-label="Reportar incidencia">
+          <IssueReport
+            code={nextCode(issues)}
+            photos={photos}
+            onPhotos={addPhotos}
+            dragging={dragging}
             shot={shot}
-            className="evidence-card__scene"
+            activities={activities}
+            recent={{
+              places: recentValues(issues, (issue) => issue.place),
+              assignees: recentValues(issues, (issue) => issue.assignee),
+            }}
+            today={today}
+            report={report}
+            onSaved={saved}
+            onCancel={close}
           />
-          {reporting ? (
-            <IssueReport
-              photos={photos}
-              onPhotos={addPhotos}
-              activities={activities}
-              recent={{
-                places: recentValues(issues, (issue) => issue.place),
-                assignees: recentValues(issues, (issue) => issue.assignee),
-              }}
-              today={today}
-              report={report}
-              onSaved={saved}
-              onCancel={close}
-            />
-          ) : (
-            <div className="evidence-card__empty">
-              <h2 className="text-base font-semibold text-ink">
-                Aún no hay incidencias en {projectName}
-              </h2>
-              <p className="max-w-[62ch] text-sm text-muted">
-                Repórtala con una foto, qué pasó y dónde: queda con la hora, la ubicación y el
-                dispositivo, y con su historia hasta que se cierra.
-              </p>
-              <ReportButton size="md" onClick={open} />
-            </div>
-          )}
         </Card>
+      ) : null}
+      {empty && !reporting ? (
+        <EmptyCard projectName={projectName} dragging={dragging} onOpen={open} />
       ) : null}
       {empty ? null : <IssueList issues={issues} today={today} change={change} fresh={fresh} />}
     </div>

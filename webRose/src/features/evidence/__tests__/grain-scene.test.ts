@@ -1,134 +1,214 @@
 import { describe, expect, it } from 'vitest';
-import { inkAt, inkOf } from '@/shared/lib/grain-ink';
-import { drawPrint, finderBox, pictureOf, stampWidth } from '../lib/grain-finder';
-import { drawObra, obraLayout } from '../lib/grain-obra';
-import { BEATS, captureFrame, shotsAt, spotAt, stillStory, storyFrame } from '../lib/grain-story';
+import { inkAt } from '@/shared/lib/grain-ink';
+import { buildingLayout, drawBuilding, FLOORS, liftAt } from '../lib/grain-building';
+import { readPlace, wholeZone, zoneOf } from '../lib/grain-place';
+import {
+  BLANK_DRAFT,
+  flightBox,
+  framedIn,
+  ReportMarks,
+  STORY_SEALED,
+  StoryDirector,
+  storyCues,
+  type ReportDraft,
+} from '../lib/grain-report';
+import { axisLetter, textWidth } from '../lib/grain-type';
 
-const [WIDE, TALL, ROLL] = [900, 240, 135];
-const stampOf = (round: number) => `09:4${round}`;
+const [WIDE, TALL] = [620, 280];
+const layout = buildingLayout(WIDE, TALL);
 
-describe('obraLayout', () => {
-  it('stands the half-built obra on the ground with its crane, the roll at the right', () => {
-    const layout = obraLayout(WIDE, TALL, ROLL);
-    expect(layout.ground).toBe(TALL - 16);
-    expect(layout.levels).toHaveLength(7);
-    expect(layout.crane).not.toBeNull();
-    expect(layout.poured).toBeGreaterThan(layout.left);
-    expect(layout.poured).toBeLessThan(layout.right);
-    // The prints fit in the roll, clear of the obra.
-    expect(layout.slots.length).toBeGreaterThanOrEqual(2);
-    for (const slot of layout.slots) {
-      expect(slot.x).toBeGreaterThanOrEqual(WIDE - ROLL - 16);
-      expect(slot.x + slot.w).toBeLessThanOrEqual(WIDE - 16);
-    }
+function draft(change: Partial<ReportDraft>): ReportDraft {
+  return { ...BLANK_DRAFT, ...change };
+}
+
+/** Marks that already show all the report says. */
+function settled(change: Partial<ReportDraft>): ReportMarks {
+  const marks = new ReportMarks(layout);
+  marks.setDraft(draft(change));
+  marks.step(Infinity);
+  return marks;
+}
+
+describe('buildingLayout', () => {
+  it('stands the finished obra on the pavement, centred, with its floors and axes', () => {
+    expect(layout.ground).toBe(TALL - 14);
+    expect(layout.levels).toHaveLength(FLOORS + 1);
+    expect(layout.levels[0]).toBe(layout.ground);
+    // Each floor above the last, the shop floor the tallest.
+    const heights = layout.levels.slice(1).map((y, at) => (layout.levels[at] ?? 0) - y);
+    expect(Math.max(...heights)).toBe(heights[0]);
+    expect(heights.every((height) => height >= layout.floor)).toBe(true);
+    expect(layout.axes.length - 1).toBeGreaterThanOrEqual(4);
+    expect(layout.axes.length - 1).toBeLessThanOrEqual(10);
+    const whole = wholeZone(layout);
+    expect(whole.x).toBeGreaterThan(0);
+    expect(whole.x + whole.w).toBeLessThan(WIDE);
+    expect(whole.y).toBeGreaterThan(0);
   });
 
-  it('keeps the crane on a phone and leaves it out where it does not fit', () => {
-    expect(obraLayout(360, 208, 84).crane).not.toBeNull();
-    const narrow = obraLayout(280, 208, 84);
-    expect(narrow.crane).toBeNull();
-    expect(narrow.slots.length).toBeGreaterThanOrEqual(1);
+  it('adds the wing where it fits and keeps the tower on a phone', () => {
+    expect(layout.wing).not.toBeNull();
+    const phone = buildingLayout(340, 208);
+    expect(phone.wing).toBeNull();
+    expect(phone.axes.length - 1).toBeGreaterThanOrEqual(4);
+    expect(phone.left).toBeGreaterThanOrEqual(0);
   });
 
-  it('opens cracks only on the frame, floors 2 to 5', () => {
-    const layout = obraLayout(WIDE, TALL, ROLL);
-    const top = layout.levels[6] ?? 0;
-    expect(layout.spots.length).toBeGreaterThan(0);
-    for (const spot of layout.spots) {
-      expect(spot.x).toBeGreaterThanOrEqual(layout.left);
-      expect(spot.x).toBeLessThanOrEqual(layout.right);
-      expect(spot.y).toBeGreaterThan(top);
-      expect(spot.y).toBeLessThan(layout.ground);
-    }
-  });
-
-  it('draws the structure in grain', () => {
-    const layout = obraLayout(WIDE, TALL, ROLL);
-    const ink = drawObra(layout);
-    const [column] = layout.axes;
-    expect(inkAt(ink, column ?? 0, layout.ground - layout.floor * 3)?.cover ?? 0).toBeGreaterThan(
-      0.5,
-    );
+  it('draws the obra in grain and leaves the sky clear', () => {
+    const ink = drawBuilding(layout);
+    const column = (layout.axes[0] ?? 0) - 1;
+    expect(inkAt(ink, column, (layout.levels[3] ?? 0) - 5)?.cover ?? 0).toBeGreaterThan(0.5);
     expect(inkAt(ink, 2, 2)).toBeNull();
   });
-});
 
-describe('the story of a round', () => {
-  const layout = obraLayout(WIDE, TALL, ROLL);
-  const spot = spotAt(layout, 0, 7);
-
-  it('searches with the viewfinder open and blurred, then holds on the crack, sharp', () => {
-    const searching = storyFrame(layout, 1.2, 7, stampOf);
-    expect(searching.finder.open).toBeGreaterThan(0);
-    expect(searching.finder.blur).toBeGreaterThan(0);
-    const held = storyFrame(layout, BEATS.focus + 0.05, 7, stampOf);
-    expect(held.finder.center.x).toBeCloseTo(spot?.x ?? 0, 0);
-    expect(held.finder.center.y).toBeCloseTo(spot?.y ?? 0, 0);
-    expect(held.finder.blur).toBeCloseTo(0, 1);
-    expect(held.crack?.cover ?? 0).toBeGreaterThan(0.6);
-  });
-
-  it('shoots once sharp, and the print lands in the roll with its hour', () => {
-    expect(storyFrame(layout, BEATS.focus + 0.02, 7, stampOf).flash).toBeGreaterThan(0.5);
-    expect(storyFrame(layout, BEATS.flash + 0.02, 7, stampOf).flash).toBe(0);
-    const landed = storyFrame(layout, BEATS.land + 0.5, 7, stampOf);
-    const print = landed.prints.at(-1);
-    expect(print?.stamp?.text).toBe('09:40');
-    expect(print?.check).toBe(0);
-    expect(landed.crack?.sparks).toBeGreaterThan(0);
-  });
-
-  it('mends the crack, then checks the print: the incidencia closed', () => {
-    const closed = storyFrame(layout, BEATS.check + 0.1, 7, stampOf);
-    expect(closed.crack).toBeNull();
-    expect(closed.prints.at(-1)?.check).toBe(1);
-  });
-
-  it('holds a still frame for reduced motion: the viewfinder closed on a crack, prints taken', () => {
-    const still = stillStory(layout, 7, stampOf);
-    expect(still.finder.open).toBe(0);
-    expect(still.finder.blur).toBe(0);
-    expect(still.prints.length).toBeGreaterThan(0);
+  it('rides the lift between the ground and the roof', () => {
+    for (const time of [0, 1.7, 4.2, 9.9, 23.5]) {
+      const y = liftAt(layout, time);
+      expect(y).toBeLessThanOrEqual(layout.ground);
+      expect(y).toBeGreaterThanOrEqual(layout.levels[FLOORS] ?? 0);
+    }
   });
 });
 
-describe('the report’s capture', () => {
-  const layout = obraLayout(WIDE, TALL, ROLL);
-
-  it('finds the crack and waits on it, without prints of its own', () => {
-    const frame = captureFrame(layout, BEATS.focus + 2, 7, { x: 100, y: 100 });
-    const spot = spotAt(layout, 0, 7);
-    expect(frame.finder.center.x).toBeCloseTo(spot?.x ?? 0, 0);
-    expect(frame.prints).toEqual([]);
-  });
-
-  it('flashes at each shot and sends at most three prints down out of the scene', () => {
-    const framed = finderBox({ x: 300, y: 120 }, layout.finder);
-    const shots = [{ since: 1, shot: { framed, crack: null }, count: 5 }];
-    expect(shotsAt(layout, shots, 1.02).flash).toBeGreaterThan(0.8);
-    const flying = shotsAt(layout, shots, 1.6);
-    expect(flying.prints.length).toBeLessThanOrEqual(3);
-    expect(flying.prints.length).toBeGreaterThan(0);
-    const gone = shotsAt(layout, shots, 3);
-    expect(gone).toEqual({ flash: 0, prints: [] });
+describe('readPlace', () => {
+  it('reads the floor, the axis and the roof as the site says them', () => {
+    expect(readPlace('Nivel 3, eje C-4')).toEqual({ floor: 3, axis: 2, roof: false });
+    expect(readPlace('N5')).toEqual({ floor: 5, axis: null, roof: false });
+    expect(readPlace('piso 2, columna B')).toEqual({ floor: 2, axis: 1, roof: false });
+    expect(readPlace('Planta baja')).toEqual({ floor: 1, axis: null, roof: false });
+    expect(readPlace('Azotea')).toEqual({ floor: null, axis: null, roof: true });
+    expect(readPlace('Bodega de material')).toEqual({ floor: null, axis: null, roof: false });
+    expect(readPlace('  ')).toBeNull();
   });
 });
 
-describe('prints', () => {
-  it('copy what the viewfinder framed and hide what is behind them', () => {
-    const layout = obraLayout(WIDE, TALL, ROLL);
-    const obra = drawObra(layout);
-    const over = inkOf(WIDE, TALL);
-    const framed = finderBox({ x: layout.axes[1] ?? 0, y: layout.levels[3] ?? 0 }, layout.finder);
-    const outer = { x: 700, y: 150, w: 34, h: 31 };
-    drawPrint(over, obra, { outer, shot: { framed, crack: null }, alpha: 1 });
-    expect(over.solid[155 * WIDE + 710]).toBe(1);
-    const picture = pictureOf(outer);
-    expect(picture.w).toBeLessThan(outer.w);
-    expect(picture.y + picture.h).toBeLessThan(outer.y + outer.h);
+describe('zoneOf', () => {
+  it("points at a floor's band, an axis's column, a bay, the roof or the whole obra", () => {
+    const whole = wholeZone(layout);
+    const floor = zoneOf(layout, { floor: 3, axis: null, roof: false });
+    expect(floor.w).toBeGreaterThan(layout.right - layout.left);
+    expect(floor.h).toBeLessThanOrEqual(layout.floor + 2);
+    const column = zoneOf(layout, { floor: null, axis: 2, roof: false });
+    expect(column.w).toBe(layout.bay);
+    expect(column.x + column.w / 2).toBeCloseTo(layout.axes[2] ?? 0, 0);
+    const bay = zoneOf(layout, { floor: 3, axis: 2, roof: false });
+    expect(bay).toEqual({ x: column.x, y: floor.y, w: column.w, h: floor.h });
+    const roof = zoneOf(layout, { floor: null, axis: null, roof: true });
+    expect(roof.y + roof.h).toBeLessThanOrEqual((layout.levels[FLOORS] ?? 0) + 1);
+    // An axis the obra does not have, or nothing known, is the whole obra.
+    expect(zoneOf(layout, { floor: null, axis: 25, roof: false })).toEqual(whole);
+  });
+});
+
+describe('the marks of a report', () => {
+  it('looks round the obra while the report says nothing', () => {
+    const view = new ReportMarks(layout).view(1);
+    expect(view.zone).toBeNull();
+    expect(view.pin).toBeNull();
+    expect(view.comet?.alpha).toBe(1);
   });
 
-  it('measure their typed hour', () => {
-    expect(stampWidth('09:41')).toBeGreaterThan(stampWidth('9'));
+  it('traces where the report points and stands the pin over it', () => {
+    const marks = settled({ place: 'Nivel 3, eje C', kind: 'quality' });
+    const view = marks.view(2);
+    expect(view.zone?.x).toBeCloseTo(zoneOf(layout, { floor: 3, axis: 2, roof: false }).x, 0);
+    expect(view.focus).toBeGreaterThan(0.95);
+    expect(view.trace?.alpha).toBeGreaterThan(0.95);
+    expect(view.pin?.kind).toBe('quality');
+    expect(view.comet).toBeNull();
+  });
+
+  it('points at the whole obra once only its kind is said', () => {
+    const view = settled({ kind: 'safety' }).view(1);
+    expect(view.zone).toEqual(wholeZone(layout));
+    expect(view.focus).toBeLessThan(0.05);
+  });
+
+  it('shows the floors and axes while Dónde has the focus', () => {
+    expect(settled({ aiming: true }).view(1).labels.show).toBeGreaterThan(0.95);
+    expect(settled({ place: 'Nivel 4' }).view(1).labels).toMatchObject({ floor: 4, show: 0 });
+  });
+
+  it('turns Racing and pulses when critical, pulses Glacial when high', () => {
+    const critical = settled({ place: 'Nivel 2', priority: 'critical' }).view(1);
+    expect(critical.hue).toBe('racing');
+    expect(critical.rings[0]?.hue).toBe('racing');
+    const high = settled({ place: 'Nivel 2', priority: 'high' }).view(1);
+    expect(high.hue).toBe('glacial');
+    expect(high.rings[0]?.hue).toBe('glacial');
+    expect(settled({ place: 'Nivel 2' }).view(1).rings).toEqual([]);
+  });
+
+  it('flashes with each photo, closes its corners and sends its print down', () => {
+    const marks = settled({ place: 'Nivel 3' });
+    marks.shoot(1, 10);
+    const shot = marks.view(10.02);
+    expect(shot.flash).toBeGreaterThan(0.8);
+    expect(shot.corners).not.toBeNull();
+    const flying = marks.view(10.6);
+    expect(flying.flash).toBe(0);
+    expect(flying.prints).toHaveLength(1);
+    expect(marks.view(12).prints).toEqual([]);
+  });
+
+  it('rises from the pin while sent, and seals the report once saved', () => {
+    const marks = settled({ place: 'Nivel 3', kind: 'delay' });
+    marks.setPhase('sending', 4);
+    expect(marks.view(4.5).stream).toBeCloseTo(0.5);
+    marks.setPhase('sealed', 5);
+    const sealing = marks.view(5.3);
+    expect(sealing.stream).toBeNull();
+    expect(sealing.rings.some((ring) => ring.reach > 20)).toBe(true);
+    expect(marks.view(5.85).scan?.p).toBeCloseTo(0.5);
+    const sealed = marks.view(6.3);
+    expect(sealed.check).toBe(1);
+    expect(sealed.pin?.lift).toBe(0);
+  });
+});
+
+describe('the story on the empty page', () => {
+  it('writes a floor, then an axis and a kind, shoots, sends and seals, then starts over', () => {
+    const cues = storyCues(layout, 2, 7);
+    const times = cues.map((cue) => cue.at);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    const places = cues.flatMap((cue) => (cue.draft?.place ? [cue.draft.place] : []));
+    expect(places[0]).toMatch(/^Nivel [2-8]$/);
+    expect(places[1]).toMatch(/^Nivel [2-8], eje [B-K]$/);
+    expect(cues.map((cue) => cue.phase).filter(Boolean)).toEqual([
+      'writing',
+      'sending',
+      'sealed',
+      'writing',
+    ]);
+    expect(cues.some((cue) => cue.shoot === 1)).toBe(true);
+    expect(storyCues(layout, 2, 7)).toEqual(cues);
+  });
+
+  it("plays the script on a report's marks, sealed by its end", () => {
+    const marks = new ReportMarks(layout);
+    new StoryDirector(7).play(marks, layout, STORY_SEALED);
+    marks.step(Infinity);
+    const view = marks.view(STORY_SEALED);
+    expect(view.zone).not.toBeNull();
+    expect(view.check).toBe(1);
+  });
+});
+
+describe('prints and type', () => {
+  it('flies a print from where it was shot to where it lands, along an arc', () => {
+    const from = { x: 100, y: 60, w: 40, h: 30 };
+    const to = { x: 10, y: 300, w: 40, h: 30 };
+    expect(flightBox(from, to, 0)).toEqual(from);
+    expect(flightBox(from, to, 1)).toEqual(to);
+    expect(flightBox(from, to, 0.5, 20).y).toBeLessThan((from.y + to.y) / 2);
+    const framed = framedIn(layout, wholeZone(layout));
+    expect(framed.x).toBeGreaterThanOrEqual(0);
+    expect(framed.y + framed.h).toBeLessThanOrEqual(layout.ground);
+  });
+
+  it('letters the axes from A and measures text in its 3 by 5 type', () => {
+    expect([0, 1, 2, 10].map(axisLetter)).toEqual(['A', 'B', 'C', 'K']);
+    expect(textWidth('8')).toBe(3);
+    expect(textWidth('12')).toBe(7);
   });
 });
