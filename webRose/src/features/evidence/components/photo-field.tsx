@@ -56,12 +56,13 @@ type PhotoFieldProps = {
 /**
  * The photos of a record, its roll: each picked one lands in it with its preview, and the tile at
  * its end, a camera whose shutter blinks, picks more (on a phone, from the camera or the gallery).
+ * Empty, that tile spans the roll, the place to drop them.
  */
 export function PhotoField({ label, picks, max, onFiles, onRemove, hint }: PhotoFieldProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   return (
-    <div role="group" aria-labelledby={`${id}-label`} className="space-y-2">
+    <div role="group" aria-labelledby={`${id}-label`} className="photo-field space-y-2">
       <span id={`${id}-label`} className="choice__label block">
         {label}
       </span>
@@ -71,7 +72,7 @@ export function PhotoField({ label, picks, max, onFiles, onRemove, hint }: Photo
             <PhotoThumb key={pick.id} pick={pick} order={index} onRemove={onRemove} />
           ))}
           {picks.length < max ? (
-            <li>
+            <li className="photo-roll__slot" data-empty={picks.length === 0 ? '' : undefined}>
               <button
                 type="button"
                 data-empty={picks.length === 0 ? '' : undefined}

@@ -586,7 +586,11 @@ Glacial, and "Nuevo programa" at the foot; switching never lives in a header men
 or a revision is uploaded, the row holds that picker alone; the status, revision and actions of the
 program in view come back with it. On Evidencia the row counts the incidencias (por resolver, then
 críticas and vencidas, each after a Racing dot, then cerradas) and holds "Reportar incidencia" with
-its key, N; the page is one list, those to solve first, with the closed ones folded under it. On
+its key, N; the page is one list, those to solve first, with the closed ones folded under it. The
+report opens in the card under the scene: on a desk in two columns, the incidencia on the left (what
+happened, where, its kind and priority) and on the right, under the scene's roll, its photos, an
+empty roll spanning the column as the place to drop them, then the activity, who and by when; on one
+column the photos come first. On
 the dark ground, cards are graphite one step over the ground with the rail's rim of light (`.panel`),
 so they stand above the page. The row also holds the demo-mode badge (the
 shell's only demo notice) and the open alerts (a bell with a danger dot whose menu drops below; on

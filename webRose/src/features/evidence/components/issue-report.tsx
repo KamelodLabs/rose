@@ -89,10 +89,12 @@ type IssueReportProps = {
 };
 
 /**
- * Reporting an incidencia (DEC-031, DEC-033): its photos first, then what happened, where, its
- * kind and priority, and if it helps the program activity it touches, who attends it and by when.
- * The bar under it says what reporting still needs and stamps where the device is, which device
- * and the hour; the button arms once nothing is missing, and ⌘↵ sends it from any field.
+ * Reporting an incidencia (DEC-031, DEC-033), in two columns on a desk: the incidencia itself on
+ * the left (what happened, where, its kind and priority), and on the right, under the scene's roll,
+ * its photos and, if it helps, the program activity it touches, who attends it and by when. On one
+ * column the photos come first. The bar under it says what reporting still needs and stamps where
+ * the device is, which device and the hour; the button arms once nothing is missing, and ⌘↵ sends
+ * it from any field.
  */
 export function IssueReport({
   photos,
@@ -125,32 +127,19 @@ export function IssueReport({
       <h2 id="reporte-titulo" className="sr-only">
         Reportar incidencia
       </h2>
-      <PhotoField
-        label="Fotos"
-        picks={photos.picks}
-        max={PHOTOS_MAX}
-        onFiles={onPhotos}
-        onRemove={photos.remove}
-        hint={
-          <>
-            Hasta {PHOTOS_MAX} fotos.
-            <span className="keys-only"> También puedes arrastrarlas o pegarlas ({key} V).</span>
-          </>
-        }
-      />
-      <TitleField value={values.title} onChange={(title) => set({ title })} />
-      <div className="grid gap-5 lg:grid-cols-2">
-        <TextField
-          label="Dónde"
-          name="place"
-          required
-          value={values.place}
-          max={PLACE_MAX}
-          placeholder="Ej. Nivel 3, eje C-4"
-          recent={recent.places}
-          onChange={(place) => set({ place })}
-        />
-        <div className="space-y-4">
+      <div className="report-grid">
+        <div className="report-col">
+          <TitleField value={values.title} onChange={(title) => set({ title })} />
+          <TextField
+            label="Dónde"
+            name="place"
+            required
+            value={values.place}
+            max={PLACE_MAX}
+            placeholder="Ej. Nivel 3, eje C-4"
+            recent={recent.places}
+            onChange={(place) => set({ place })}
+          />
           <ChoiceField
             label="Tipo"
             options={KINDS}
@@ -165,35 +154,54 @@ export function IssueReport({
             onChange={(priority) => set({ priority: priority ?? 'normal' })}
           />
         </div>
-      </div>
-      <ActivityField
-        activities={activities}
-        value={values.activity}
-        onChange={(activity) => set({ activity })}
-      />
-      <div className="grid gap-5 lg:grid-cols-2">
-        <TextField
-          label="Responsable"
-          name="assignee"
-          value={values.assignee}
-          max={ASSIGNEE_MAX}
-          placeholder="Quién la atiende"
-          recent={recent.assignees}
-          onChange={(assignee) => set({ assignee })}
-        />
-        <ChoiceField
-          label="Fecha límite"
-          options={dueChoices(today).map((choice) => ({ value: choice.day, label: choice.label }))}
-          value={values.dueOn}
-          onChange={(dueOn) => set({ dueOn })}
-          after={
-            values.dueOn ? (
-              <span key={values.dueOn} className="odometer ml-1 text-xs text-muted">
-                {formatDay(values.dueOn)}
-              </span>
-            ) : null
-          }
-        />
+        <div className="report-col">
+          <PhotoField
+            label="Fotos"
+            picks={photos.picks}
+            max={PHOTOS_MAX}
+            onFiles={onPhotos}
+            onRemove={photos.remove}
+            hint={
+              <>
+                Hasta {PHOTOS_MAX} fotos.
+                <span className="keys-only">
+                  {' '}
+                  También puedes arrastrarlas o pegarlas ({key} V).
+                </span>
+              </>
+            }
+          />
+          <ActivityField
+            activities={activities}
+            value={values.activity}
+            onChange={(activity) => set({ activity })}
+          />
+          <TextField
+            label="Responsable"
+            name="assignee"
+            value={values.assignee}
+            max={ASSIGNEE_MAX}
+            placeholder="Quién la atiende"
+            recent={recent.assignees}
+            onChange={(assignee) => set({ assignee })}
+          />
+          <ChoiceField
+            label="Fecha límite"
+            options={dueChoices(today).map((choice) => ({
+              value: choice.day,
+              label: choice.label,
+            }))}
+            value={values.dueOn}
+            onChange={(dueOn) => set({ dueOn })}
+            after={
+              values.dueOn ? (
+                <span key={values.dueOn} className="odometer ml-1 text-xs text-muted">
+                  {formatDay(values.dueOn)}
+                </span>
+              ) : null
+            }
+          />
+        </div>
       </div>
       <HiddenValues values={values} />
       {form.state.status === 'error' ? <FormError>{form.state.message}</FormError> : null}

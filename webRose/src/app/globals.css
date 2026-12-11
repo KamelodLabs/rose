@@ -3036,19 +3036,59 @@
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
-    padding: 0.25rem 1rem 1rem;
+    padding: 0.875rem 1rem 1rem;
     animation: rise 700ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 
   @media (min-width: 40rem) {
     .evidence-report {
-      padding: 0.25rem 1.25rem 1.25rem;
+      padding: 1rem 1.25rem 1.25rem;
     }
   }
 
   @media (min-width: 64rem) {
     .evidence-card__scene {
       height: 15rem;
+    }
+  }
+
+  /* The report's fields: on a desk two columns, the incidencia on the left and, under the scene's
+     roll, its photos and who and when on the right; on one column the photos come first, and the
+     fields keep a reading width. */
+  .report-grid {
+    display: flex;
+    max-width: 42rem;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .report-col {
+    display: contents;
+  }
+
+  .report-col > .photo-field {
+    order: -1;
+  }
+
+  @media (min-width: 64rem) {
+    .report-grid {
+      display: grid;
+      max-width: none;
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      align-items: start;
+      column-gap: 2.5rem;
+    }
+
+    .report-col {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    /* Its name level with the name inside the box beside it. */
+    .report-col > .photo-field {
+      order: 0;
+      padding-top: calc(0.5rem + 1px);
     }
   }
 
@@ -3281,8 +3321,12 @@
       translate 180ms cubic-bezier(0.2, 0, 0, 1);
   }
 
+  .photo-roll__slot[data-empty] {
+    flex: 1 1 100%;
+  }
+
   .photo-roll__add[data-empty] {
-    width: auto;
+    width: 100%;
     flex-direction: row;
     gap: 0.5rem;
     padding: 0 1.25rem;
