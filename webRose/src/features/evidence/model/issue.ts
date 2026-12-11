@@ -55,6 +55,8 @@ export const TITLE_MAX = 160;
 export const PLACE_MAX = 60;
 export const ASSIGNEE_MAX = 60;
 export const NOTE_MAX = 400;
+/** The report's comments run longer than a change's note: what was seen, since when, who knows. */
+export const COMMENTS_MAX = 1000;
 export const PHOTOS_MAX = 6;
 export const CLOSING_PHOTOS_MAX = 4;
 export const PHOTO_BYTES_MAX = 10 * 1024 * 1024;
@@ -104,7 +106,7 @@ export type IssuePhoto = {
 export type IssueEvent = {
   id: string;
   kind: IssueEventKind;
-  /** Why or how: the reason to reopen, how it was solved. */
+  /** What it says besides: the report's comments, the reason to reopen, how it was solved. */
   note: string | null;
   /** The device it was made on, as people say it: `iPhone · Safari`. */
   device: string;

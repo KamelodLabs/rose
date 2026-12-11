@@ -148,6 +148,9 @@ describe('reporting an incidencia', () => {
       screen.getByRole('button', { name: 'Actividad del programa Colado de losa N3' }),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Mañana' }));
+    fireEvent.change(screen.getByLabelText('Comentarios'), {
+      target: { value: 'Se avisó al residente.' },
+    });
     expect(missing('Para reportar')).toEqual([]);
     expect(send.disabled).toBe(false);
 
@@ -166,6 +169,7 @@ describe('reporting an incidencia', () => {
       activityProgram: 'Programa general',
       activityName: 'Colado de losa N3',
       dueOn: '2026-12-11',
+      note: 'Se avisó al residente.',
     });
     expect(data.get('id')).toMatch(/^[0-9a-f-]{36}$/);
     expect(data.get('capturedAt')).toMatch(/^\d{4}-\d{2}-\d{2}T/);
@@ -323,6 +327,19 @@ describe('the list of incidencias', () => {
       'Volvió a aparecer',
     );
     expect(reopen.disabled).toBe(false);
+  });
+
+  it('heads the detail with the report’s comments, not repeated in the history', () => {
+    const [reported] = sampleIssue(1).events;
+    board([
+      sampleIssue(1, {
+        events: [{ ...reported!, note: 'Se avisó al residente.\nYa tenía fisuras.' }],
+      }),
+    ]);
+    const comments = screen.getByText(/Se avisó al residente\./);
+    expect(comments.closest('dd')?.previousElementSibling?.textContent).toBe('Comentarios');
+    const history = screen.getByRole('list', { name: 'Historial' });
+    expect(within(history).queryByText(/Se avisó al residente/)).toBeNull();
   });
 
   it('keeps the history and what each photo is', () => {

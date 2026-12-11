@@ -25,6 +25,7 @@ const SCENES = [
   [675, 288],
   [1286, 288],
   [WIDE, TALL],
+  [1329, 554],
 ] as const;
 
 function draft(change: Partial<ReportDraft>): ReportDraft {
@@ -95,6 +96,22 @@ describe('buildingLayout', () => {
     expect(report.columns - report.end).toBeGreaterThanOrEqual(150);
     expect(buildingLayout(1286, 288).axes.length - 1).toBe(10);
     expect(buildingLayout(343, 224).axes.length - 1).toBe(9);
+  });
+
+  it('grows with a large scene as far as its floors, crane and yard still fit', () => {
+    // As tall as a card's stage on a desk: the obra grows, eight bays between its yard's sides.
+    const large = buildingLayout(1329, 554);
+    expect(large.floor).toBeGreaterThan(40);
+    expect(large.axes.length - 1).toBe(8);
+    const { crane, mixer, scale } = yardOf(large);
+    expect(crane?.peak).toBeGreaterThan(20);
+    expect((mixer ?? large.columns) + 53 * scale).toBeLessThan(large.columns);
+    // From the crane's peak to the pavement it fills most of the scene.
+    expect(large.ground - (crane?.peak ?? large.ground)).toBeGreaterThan(large.rows * 0.75);
+    // The scenes it had before keep their floors.
+    expect(buildingLayout(675, 288).floor).toBe(22);
+    expect(buildingLayout(1286, 288).floor).toBe(22);
+    expect(buildingLayout(343, 224).floor).toBe(18);
   });
 
   it('rides the lift between the ground and the roof', () => {

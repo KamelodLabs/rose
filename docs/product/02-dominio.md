@@ -134,7 +134,8 @@ muestran aparte. Se corrige al conectar datos reales.
   reabrir pide el motivo.
 - Cada registro guarda: identificador generado en el dispositivo (enviarlo dos veces lo guarda una
   vez), hora del dispositivo, hora de recepción, nombre del dispositivo, ubicación del dispositivo si
-  el navegador la dio (latitud, longitud y precisión) y su nota. Cada foto guarda el archivo original,
+  el navegador la dio (latitud, longitud y precisión) y su nota: los comentarios del reporte, cómo se
+  resolvió o por qué se reabre. Cada foto guarda el archivo original,
   su SHA-256, una copia chica para las listas, la hora y el lugar de su EXIF si los trae, y su fecha
   de recepción.
 - Aún no hay autor: llega con el login (Etapa 01 §9.5). Mientras tanto, el dispositivo dice desde

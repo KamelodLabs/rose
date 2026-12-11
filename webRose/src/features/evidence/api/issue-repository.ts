@@ -186,8 +186,9 @@ function storedIssue(database: DatabaseSync, projectId: string, id: string): Sto
 }
 
 /**
- * Stores a report as the obra's next incidencia, with its first record and its photos, all of it
- * or none. A report whose id is already stored is not stored again: the one stored answers.
+ * Stores a report as the obra's next incidencia, with its first record (its comments as the
+ * record's note) and its photos, all of it or none. A report whose id is already stored is not
+ * stored again: the one stored answers.
  */
 export function insertReport(database: DatabaseSync, report: NewReport): Stored | Refusal {
   return inTransaction(ready(database), () => {
@@ -223,7 +224,7 @@ export function insertReport(database: DatabaseSync, report: NewReport): Stored 
       id: randomUUID(),
       issueId: report.id,
       kind: 'reported',
-      stamp: { ...report, note: null },
+      stamp: report,
     });
     return { id: report.id, number: next };
   });

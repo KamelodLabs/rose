@@ -346,8 +346,9 @@ grain (760ms) as the scene shoots it, and its thumbnail pops into the strip (420
 overshoot) and runs its grain while its small copy is made; photos dragged over the page light the
 photos' stage, its grain drifting. The activity's list drops open from its field (240ms), its
 options coming in one after another (18ms apart), a lens sliding under the one in hand (200ms) and a
-check drawing itself by the one picked. A closing's photos drop into its roll (520ms, a slight
-overshoot). The record's stamp looks for the place with a Glacial ring breathing round its grain (a
+check drawing itself by the one picked. A note's box (the report's comments, how it was solved, why
+it is reopened) grows line by line as it is written, up to eight, and the count of what is left
+fades in with its focus. A closing's photos drop into its roll (520ms, a slight overshoot). The record's stamp looks for the place with a Glacial ring breathing round its grain (a
 loop only while the browser looks) and, found, fills it and sends out a ring (900ms). The report's
 requirements fill their rings as they are met and Reportar arms with a run of grain; while it is
 sent the scene's camera tours the obra (1.5s, held that long even when the server answers sooner);
@@ -434,8 +435,11 @@ The Programa's stage (`features/schedule/components/grain-stage.tsx`, drawn by
 `lib/grain-gantt.ts` and `lib/grain-site.ts` on a 2D canvas, its machines from
 `shared/lib/grain-crane.ts` and `shared/lib/grain-vehicles.ts`) fills the drop area of the upload's
 first step: a site where tower cranes build a program in the making. The drop area is a box of its
-own in the card, the stage over the call to drop the file, and every card's grain stage stands
-`--stage-height` tall (224px, 288px from 640px), Evidencia's too. A wide stage has two cranes at
+own in the card, the stage over the call to drop the file, and every card's grain stage, Evidencia's
+too, follows one rule (`.grain-stage`): as tall as its width keeps the picture whole (12:5), at
+least 224px (288px from 640px) and at most what the screen leaves under the top bar, the card's
+own rows and the page's foot (`--stage-height`, up to 576px), so on a desk a card as wide as the page
+nearly fills the screen and the report's scene, half as wide, keeps its height. A wide stage has two cranes at
 its ends, their jibs at two heights reaching past the middle, as on a real site; under 640px one
 crane at the right reaches over all of it. Each bar is a beam: its crane slings it end on from the
 I-beams stacked by its mast, hoists it, runs it out along the jib as it turns square to the view and
@@ -467,7 +471,7 @@ Evidencia's obra (`features/evidence/components/evidence-scene.tsx`, drawn by
 `lib/grain-evidence.ts` with `lib/grain-building.ts`, `lib/grain-yard.ts`, `lib/grain-place.ts`,
 `lib/grain-report.ts`, `lib/grain-mark.ts`, `lib/grain-depth.ts`, `lib/grain-camera.ts` and
 `lib/grain-type.ts`, on the ink of `shared/lib/grain-ink.ts`) is framed as the Programa frames its
-site: in a box of its own, `--stage-height` tall. With no incidencias the card is headed by the
+site: in a box of its own, by the same rule (`.grain-stage`). With no incidencias the card is headed by the
 obra's name and the box holds the scene over the call to report the first; while one is written,
 the box stands beside the report's head. The obra is finished: an eight-floor tower whose glass
 sits in Glacial between its columns and slabs, a few rooms lit in Polar behind their blinds and
@@ -478,7 +482,9 @@ the scene keeps room at its sides (six bays still fit), the Programa's machines 
 tower crane at its left, its jib over the roof's first bays, its hook going out and down to the roof
 between the mast and the plant room and back down by the mast (an 18s round, its light blinking in
 Polar); a mixer truck parked at its right past the obra's depth, its drum turning; and street lamps,
-with no trees. On a phone the obra stands alone. Its floors count from the ground floor, 1, and its
+with no trees. On a phone the obra stands alone. Its floors stand up to 22px tall; on a larger scene
+the whole of it grows, as far as the floors and the crane over them, and the yard with eight bays
+between its sides, still fit, so a card that fills the screen is filled by its obra. Its floors count from the ground floor, 1, and its
 axes are lettered from A at its left, as the site says them.
 Writing a report, the obra follows what it says. `Dónde` traces the silhouette of what it names (a
 floor's band for "Nivel 3", an axis's column for "eje C", the bay where both meet, the roof for
@@ -636,7 +642,8 @@ its title, which is the card's headline (Space Grotesk, no box, a hairline under
 with the pin's glyph, and its kind. Under them, its photos large on the left (the one in view whole
 over a blur of itself on a 3:2 stage and the strip of all of them under it; empty, the whole stage
 is the place to drop, paste or choose them), and on the right its priority, the program activity,
-who and by when. On one column the scene, the head, the photos and the fields stack. The activity
+who, by when and its comments, last, whose box takes the room left down to the foot of the photos'
+strip. On one column the scene, the head, the photos and the fields stack. The activity
 is picked from Duspine's own select (`shared/ui/search-select.tsx`), a field box whose list brings
 its own search, those under way today first; native selects are not used. On
 the dark ground, cards are graphite one step over the ground with the rail's rim of light (`.panel`),

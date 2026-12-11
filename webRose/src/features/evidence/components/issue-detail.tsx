@@ -59,7 +59,7 @@ function madeOn(event: IssueEvent): string {
 /**
  * The incidencia's history, oldest first (docs/product/02-dominio.md: nothing is edited or
  * deleted, every change is a new record): each record's state, moment, note, device and place,
- * and the photos of a closing.
+ * and the photos of a closing. The report's own note, its comments, heads the detail instead.
  */
 function History({ events, today }: { events: readonly IssueEvent[]; today: string }) {
   return (
@@ -71,7 +71,7 @@ function History({ events, today }: { events: readonly IssueEvent[]; today: stri
             <span className="font-medium">{eventLabel[event.kind]}</span>
             <span className="text-muted"> · {formatMoment(event.capturedAt, today)}</span>
           </p>
-          {event.note ? <p className="mt-0.5 text-sm text-ink">{event.note}</p> : null}
+          {event.note && index > 0 ? <p className="mt-0.5 text-sm text-ink">{event.note}</p> : null}
           <p className="mt-0.5 text-[11px] text-muted">{madeOn(event)}</p>
           {index > 0 && event.photos.length > 0 ? (
             <PhotoStrip photos={event.photos} label={`Fotos de ${eventLabel[event.kind]}`} />
@@ -115,8 +115,8 @@ function PhotoData({ events, today }: { events: readonly IssueEvent[]; today: st
 type IssueDetailProps = { issue: Issue; today: string; change: ReportAction };
 
 /**
- * An incidencia opened: the report's photos, its facts, what can be done now, its history and
- * what each photo is.
+ * An incidencia opened: the report's photos and comments, its facts, what can be done now, its
+ * history and what each photo is.
  */
 export function IssueDetail({ issue, today, change }: IssueDetailProps) {
   const [reported] = issue.events;
@@ -126,6 +126,14 @@ export function IssueDetail({ issue, today, change }: IssueDetailProps) {
         <PhotoStrip photos={reported.photos} label="Fotos del reporte" />
       ) : null}
       <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+        {reported?.note ? (
+          <div className="min-w-0 sm:col-span-2 lg:col-span-4">
+            <dt className="text-[11px] text-muted">Comentarios</dt>
+            <dd className="mt-0.5 max-w-prose text-sm whitespace-pre-line text-ink">
+              {reported.note}
+            </dd>
+          </div>
+        ) : null}
         <Fact
           term="Actividad del programa"
           value={issue.activity ? `${issue.activity.name} · ${issue.activity.program}` : null}

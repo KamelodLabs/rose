@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { COMMENTS_MAX } from '../model/issue';
 import { fixOf, parseChange, parseReport, sentPhotos } from '../model/report-form';
 
 const ID = '7d4f9a8e-1c2b-4e5f-8a9b-0c1d2e3f4a5b';
@@ -38,6 +39,7 @@ describe('parseReport', () => {
         activityName: 'Colado de losa N3',
         assignee: 'Ing. Ramírez',
         dueOn: '2026-12-12',
+        note: '  Se avisó al residente.\nYa tenía fisuras.  ',
         latitude: '21.0213',
         longitude: '-89.62371',
         accuracy: '12.4',
@@ -56,6 +58,7 @@ describe('parseReport', () => {
       activity: { program: 'Programa general', name: 'Colado de losa N3' },
       assignee: 'Ing. Ramírez',
       dueOn: '2026-12-12',
+      note: 'Se avisó al residente.\nYa tenía fisuras.',
       capturedAt: '2026-12-10T15:40:00.000Z',
       fix: { latitude: 21.0213, longitude: -89.62371, accuracy: 12 },
       model: 'Pixel 8',
@@ -68,8 +71,14 @@ describe('parseReport', () => {
   it('defaults to a normal priority and takes the server clock without the device one', () => {
     const parsed = parseReport(form({ ...REPORT, capturedAt: 'ayer' }), NOW);
     expect(parsed.ok && parsed.value.priority).toBe('normal');
+    expect(parsed.ok && parsed.value.note).toBeNull();
     expect(parsed.ok && parsed.value.capturedAt).toBe(NOW.toISOString());
     expect(parsed.ok && parsed.value.fix).toBeNull();
+  });
+
+  it('keeps comments up to their limit', () => {
+    const parsed = parseReport(form({ ...REPORT, note: 'a'.repeat(COMMENTS_MAX + 50) }), NOW);
+    expect(parsed.ok && parsed.value.note).toHaveLength(COMMENTS_MAX);
   });
 
   it('says what is missing, one thing at a time', () => {

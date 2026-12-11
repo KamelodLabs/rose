@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type ReactNode, type Ref } from 'react';
+import { useId, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { Chip } from '@/shared/ui/chip';
 import { Icon, type IconName } from '@/shared/ui/icon';
 import { SearchSelect } from '@/shared/ui/search-select';
@@ -229,9 +229,16 @@ type NoteFieldProps = {
   /** What is commonly said, a click to start from. */
   suggestions?: readonly string[];
   required?: boolean;
+  /** How long it may be: a change's note by default, longer for a report's comments. */
+  max?: number;
+  /** The lines it shows empty; it grows with what is written, then scrolls. */
+  rows?: number;
 };
 
-/** A few lines on how or why, such as the reason to reopen, sent as the record's note. */
+/**
+ * A few lines on how or why, such as the reason to reopen or the report's comments, sent as the
+ * record's note. It grows as it is written, and says how much room is left while it has the focus.
+ */
 export function NoteField({
   label,
   value,
@@ -239,24 +246,32 @@ export function NoteField({
   placeholder,
   suggestions = [],
   required,
+  max = NOTE_MAX,
+  rows = 2,
 }: NoteFieldProps) {
   const id = useId();
   return (
     <div className="space-y-2">
-      <div className="field">
-        <label htmlFor={id} className="field__label">
-          {label}
-        </label>
+      <div className="field note-field">
+        <div className="flex items-baseline justify-between gap-3">
+          <label htmlFor={id} className="field__label">
+            {label}
+          </label>
+          <span aria-hidden="true" className="field__count numeric">
+            {value.length}/{max}
+          </span>
+        </div>
         <textarea
           id={id}
           name="note"
-          rows={2}
+          rows={rows}
           required={required}
-          maxLength={NOTE_MAX}
+          maxLength={max}
           value={value}
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
-          className="field__input resize-none"
+          style={{ '--rows': rows } as CSSProperties}
+          className="field__input note-field__input"
         />
       </div>
       {suggestions.length > 0 ? (

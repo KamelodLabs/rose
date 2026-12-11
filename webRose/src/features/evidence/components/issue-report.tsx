@@ -18,6 +18,7 @@ import { SEAL_MS, SENDING_MS, type ReportDraft, type ScenePhase } from '../lib/g
 import { dueChoices, formatDay } from '../model/format';
 import {
   ASSIGNEE_MAX,
+  COMMENTS_MAX,
   ISSUE_KINDS,
   ISSUE_PRIORITIES,
   issueCode,
@@ -35,7 +36,7 @@ import { EvidenceScene, type SceneShot } from './evidence-scene';
 import { FormError } from './form-error';
 import { PhotoStage } from './photo-stage';
 import { RecordBar } from './record-bar';
-import { ActivityField, ChoiceField, TextField, TitleField } from './report-fields';
+import { ActivityField, ChoiceField, NoteField, TextField, TitleField } from './report-fields';
 
 type ReportValues = {
   title: string;
@@ -45,6 +46,8 @@ type ReportValues = {
   activity: IssueActivity | null;
   assignee: string;
   dueOn: string | null;
+  /** Its comments: what else was seen, since when, who was told. */
+  note: string;
 };
 
 type SetValues = (change: Partial<ReportValues>) => void;
@@ -57,6 +60,7 @@ const EMPTY: ReportValues = {
   activity: null,
   assignee: '',
   dueOn: null,
+  note: '',
 };
 
 const KINDS = ISSUE_KINDS.map((kind) => ({ value: kind, label: kindLabel[kind] }));
@@ -158,7 +162,10 @@ type ReportDetailsProps = {
   today: string;
 };
 
-/** What says more of it, if it helps: its priority, the program activity it touches, who and by when. */
+/**
+ * What says more of it, if it helps: its priority, the program activity it touches, who and by
+ * when, and its comments, which take what room the column has left beside the photos.
+ */
 function ReportDetails({ values, set, activities, recentAssignees, today }: ReportDetailsProps) {
   return (
     <div className="report-fields">
@@ -195,6 +202,14 @@ function ReportDetails({ values, set, activities, recentAssignees, today }: Repo
             </span>
           ) : null
         }
+      />
+      <NoteField
+        label="Comentarios"
+        value={values.note}
+        onChange={(note) => set({ note })}
+        placeholder="Qué más se vio, desde cuándo, a quién se avisó"
+        max={COMMENTS_MAX}
+        rows={3}
       />
     </div>
   );
@@ -260,7 +275,8 @@ type IssueReportProps = {
  * Reporting an incidencia (DEC-031, DEC-033). Its head sits beside the scene: the code it will
  * take, its title as the card's headline, where (which the obra traces as it is written) and its
  * kind. Under them, its photos large on the left, and on the right its priority and, if it helps,
- * the program activity it touches, who attends it and by when; on one column they stack. The bar
+ * the program activity it touches, who attends it, by when and its comments; on one column they
+ * stack. The bar
  * under it says what reporting still needs and stamps where the device is, which device and the
  * hour; the button arms once nothing is missing, ⌘↵ sends it from any field. Each photo takes the
  * scene near what it frames, the first giving the obra its depth; while it is sent the scene goes
@@ -312,7 +328,7 @@ export function IssueReport({
         draft={draft}
         phase={phaseOf(sending, sealed)}
         shot={shot}
-        className="evidence-report__scene"
+        className="grain-stage evidence-report__scene"
       />
       <ReportHead
         headingId={headingId}

@@ -1,6 +1,7 @@
 import {
   ASSIGNEE_MAX,
   CLOSING_PHOTOS_MAX,
+  COMMENTS_MAX,
   ISSUE_KINDS,
   ISSUE_PRIORITIES,
   MINI_BYTES_MAX,
@@ -43,6 +44,8 @@ export type ReportInput = Stamp & {
   activity: IssueActivity | null;
   assignee: string | null;
   dueOn: string | null;
+  /** Its comments, kept as the note of its first record. */
+  note: string | null;
   photos: SentPhoto[];
 };
 
@@ -177,6 +180,7 @@ function detailsOf(data: FormData) {
       activity: activityOf(data),
       assignee: optional(data, 'assignee', ASSIGNEE_MAX),
       dueOn: dueOf(data),
+      note: optional(data, 'note', COMMENTS_MAX),
     },
   };
 }

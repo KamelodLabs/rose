@@ -63,6 +63,19 @@ const PAVEMENT = 14;
 const SKY = 56;
 /** The room kept at each side of the obra for its yard (grain-yard.ts), in floors. */
 const YARD = 6.8;
+/** A bay's width, in floors; the core's and the wing's, in bays. */
+const BAY = 1.45;
+const CORE = 0.6;
+const WING = 3;
+/** The tallest a floor stands in a scene too small for the obra to grow. */
+const USUAL_FLOOR = 22;
+/**
+ * The sky a grown obra keeps over its roof, in floors and pixels: the crane's top, two floors up
+ * (the depth and its jib's clearance), its peak over it and some air.
+ */
+const GROWN_SKY = { floors: 2, pixels: 46 };
+/** The bays a grown obra keeps between the two sides of its yard. */
+const GROWN_BAYS = 8;
 
 function levelsOf(ground: number, floor: number): number[] {
   const shop = Math.round(floor * 1.35);
@@ -99,15 +112,29 @@ function sideOf(columns: number, floor: number, bay: number, width: number): num
 }
 
 /**
+ * A typical floor's height on a scene `columns` x `rows`: as the scene's height lets eight floors
+ * stand under the sky, between 12 and 22 pixels; and on a larger scene, as large as it lets the
+ * floors and the crane over them stand, and the yard, the core, the wing and eight bays lie
+ * across it, so a large card's obra fills it as a small one's does.
+ */
+function floorOf(columns: number, rows: number): number {
+  const ground = rows - PAVEMENT;
+  const usual = Math.round(clamp((ground - SKY) / (FLOORS + 0.35), 12, USUAL_FLOOR));
+  const tall = (ground - GROWN_SKY.pixels) / (FLOORS + 0.35 + GROWN_SKY.floors);
+  const wide = columns / (2 * YARD + BAY * (CORE + WING + GROWN_BAYS));
+  return Math.max(usual, Math.floor(Math.min(tall, wide)));
+}
+
+/**
  * The obra laid out on `columns` x `rows` CSS pixels, centred, as wide as the scene lets it be
  * once its yard has room: up to ten bays, and the wing where it fits.
  */
 export function buildingLayout(columns: number, rows: number): BuildingLayout {
   const ground = rows - PAVEMENT;
-  const floor = Math.round(clamp((ground - SKY) / (FLOORS + 0.35), 12, 22));
-  const bay = Math.round(floor * 1.45);
-  const coreWidth = Math.round(bay * 0.6);
-  const wingWidth = columns >= 420 ? bay * 3 : 0;
+  const floor = floorOf(columns, rows);
+  const bay = Math.round(floor * BAY);
+  const coreWidth = Math.round(bay * CORE);
+  const wingWidth = columns >= 420 ? bay * WING : 0;
   const side = sideOf(columns, floor, bay, coreWidth + wingWidth);
   const room = columns - side * 2 - coreWidth - wingWidth;
   const bays = clamp(Math.floor(room / bay), 4, 10);

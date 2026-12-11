@@ -44,6 +44,7 @@ function report(extra: Partial<NewReport> = {}): NewReport {
     activity: { program: 'Programa general', name: 'Colado de losa N3' },
     assignee: 'Ing. Ramírez',
     dueOn: '2026-12-12',
+    note: null,
     photos: [photo()],
     ...extra,
   };
@@ -117,6 +118,12 @@ describe('issue repository', () => {
       takenWhere: { latitude: 21.0213, longitude: -89.62371 },
       hasMini: true,
     });
+  });
+
+  it('keeps the report’s comments as the note of its first record', () => {
+    stored(insertReport(database, report({ note: 'Se avisó al residente.\nYa tenía fisuras.' })));
+    const [issue] = listIssues(database, OBRA);
+    expect(issue?.events[0]?.note).toBe('Se avisó al residente.\nYa tenía fisuras.');
   });
 
   it('numbers incidencias per obra', () => {

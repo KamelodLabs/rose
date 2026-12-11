@@ -85,14 +85,22 @@
   }
 }
 
-/* The height of a card's grain stage, the Programa's site and Evidencia's obra: one for all. */
+/*
+ * The height of a card's grain stage, the Programa's site and Evidencia's obra: one rule for all
+ * (.grain-stage). A stage is as tall as its width keeps the picture whole, 12:5, at least
+ * --stage-min and at most --stage-height, what the screen leaves under the top bar, the card's own
+ * rows and the page's foot: on a desk a card as wide as the page nearly fills the screen, and the
+ * report's scene, half as wide, keeps its height.
+ */
 :root {
+  --stage-min: 14rem;
   --stage-height: 14rem;
 }
 
 @media (min-width: 40rem) {
   :root {
-    --stage-height: 18rem;
+    --stage-min: 18rem;
+    --stage-height: clamp(18rem, 100svh - 16rem, 36rem);
   }
 }
 
@@ -273,6 +281,22 @@
   .grain-gantt[data-render],
   .grain-evidence[data-render] {
     opacity: 1;
+  }
+
+  /* A card's grain stage, at the height every stage keeps (--stage-height, above); what it holds
+     is laid over it, so the canvas never sizes the box. */
+  .grain-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 12 / 5;
+    min-height: var(--stage-min);
+    max-height: var(--stage-height);
+    overflow: hidden;
+  }
+
+  .grain-stage > * {
+    position: absolute;
+    inset: 0;
   }
 
   .rail {
@@ -3302,8 +3326,8 @@
 
 /*
  * Evidencia, see features/evidence. Its cards frame the grain scene, the finished obra
- * (evidence-scene.tsx), in a box of its own as the Programa frames its site, at the same height
- * (--stage-height): empty, with the call to report the first incidencia under it in the box;
+ * (evidence-scene.tsx), in a box of its own as the Programa frames its site, by the same rule
+ * (.grain-stage): empty, with the call to report the first incidencia under it in the box;
  * reporting, beside the report's head (its code, its title as the headline and where), which rises
  * in. Under them, the photos large, each developing out of Glacial grain as it comes, with the
  * strip of all of them, and the fields beside. Photos dragged over the page light the place that
@@ -3317,23 +3341,10 @@
  * keycaps where there is a keyboard. Under reduced motion all of it is simply in place.
  */
 @layer components {
-  /* The card lets the select's list out over the page; its scene keeps to its own box, its
-     canvas laid over it so the canvas never sizes the box. */
+  /* The card lets the select's list out over the page; its scene keeps to its own box
+     (.grain-stage). */
   .evidence-card {
     position: relative;
-  }
-
-  .evidence-card__scene,
-  .evidence-report__scene {
-    position: relative;
-    height: var(--stage-height);
-    overflow: hidden;
-  }
-
-  .evidence-card__scene > canvas,
-  .evidence-report__scene > canvas {
-    position: absolute;
-    inset: 0;
   }
 
   /* The report: on one column the scene, its head, the photos, the fields and the bar; on a desk
@@ -3347,7 +3358,9 @@
     animation: rise 700ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 
+  /* The scene keeps its height whatever the head beside it holds. */
   .evidence-report__scene {
+    align-self: start;
     border: 1px solid var(--line);
     border-radius: var(--radius-container);
     background-color: color-mix(in oklab, var(--raised) 40%, transparent);
@@ -3422,8 +3435,23 @@
       align-items: start;
     }
 
+    /* Beside the photos the fields reach the foot of their strip: the comments, last, take the
+       room left and grow past it with what is written. */
     .report-fields {
       max-width: none;
+      align-self: stretch;
+    }
+
+    .report-fields > :last-child,
+    .report-fields .note-field {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+    }
+
+    .report-fields .note-field__input {
+      flex: 1;
+      max-height: none;
     }
   }
 
@@ -3506,6 +3534,17 @@
     .headline__input {
       font-size: 1.625rem;
     }
+  }
+
+  /* A note's box: it shows its lines empty, grows as it is written up to eight, then scrolls; its
+     count of what is left fades in with the focus (.field__count). */
+  .note-field__input {
+    min-height: calc(var(--rows, 2) * 1.45em);
+    max-height: calc(8 * 1.45em);
+    field-sizing: content;
+    resize: none;
+    overflow-y: auto;
+    scrollbar-width: thin;
   }
 
   /* A field box with a glyph before what is typed, which takes the text colour and plays as the

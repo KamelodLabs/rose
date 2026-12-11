@@ -86,7 +86,7 @@ function EmptyCard({ projectName, dragging, onOpen }: EmptyCardProps) {
           draft={BLANK_DRAFT}
           phase="writing"
           shot={null}
-          className="evidence-card__scene"
+          className="grain-stage"
         />
         <div className="flex flex-col gap-3 border-t border-line/60 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div aria-live="polite" className="min-w-0">
