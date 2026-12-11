@@ -1,6 +1,7 @@
 import { io } from 'next/cache';
 import { getDatabase } from '@/shared/lib/database';
-import type { ProgramView } from '../model/program';
+import { dayOf } from '../model/program-format';
+import { activityEndDay, isCritical, type ProgramView } from '../model/program';
 import { listPrograms, listRevisions, selectRevision } from './program-repository';
 
 /** What the address asks for: `?programa=<id>&revision=<n>`. */
@@ -37,4 +38,46 @@ export async function getProgramView(
       (number === null ? null : selectRevision(database, projectId, current.id, number)) ??
       selectRevision(database, projectId, current.id),
   };
+}
+
+/** An activity of a program in force, for another module to point at, such as an incidencia. */
+export type ActivityOption = {
+  program: string;
+  name: string;
+  critical: boolean;
+  underWay: boolean;
+};
+
+/** Under way and critical first, then under way, then the rest in the programs' order. */
+function rankOf(option: ActivityOption): number {
+  if (!option.underWay) return 2;
+  return option.critical ? 0 : 1;
+}
+
+/**
+ * The activities of the obra's programs in force, each from its revision in force, as an
+ * incidencia can point at them (DEC-033): those under way `today` first, critical first among
+ * them, then the rest in the programs' order. None while no program is in force.
+ */
+export async function getActivityOptions(
+  projectId: string,
+  today: string,
+): Promise<ActivityOption[]> {
+  await io();
+  const database = getDatabase();
+  return listPrograms(database, projectId)
+    .filter((program) => program.state === 'vigente')
+    .flatMap((program) => {
+      const revision = selectRevision(database, projectId, program.id, 'vigente');
+      if (!revision) return [];
+      const { startsOn } = revision.program.calendar;
+      const day = startsOn ? dayOf(startsOn, today) : null;
+      return revision.program.activities.map((activity) => ({
+        program: program.name,
+        name: activity.name,
+        critical: isCritical(activity),
+        underWay: day !== null && activity.startDay <= day && day <= activityEndDay(activity),
+      }));
+    })
+    .sort((a, b) => rankOf(a) - rankOf(b));
 }

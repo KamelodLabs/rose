@@ -1,0 +1,256 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EvidenceBoard } from '../components/evidence-board';
+import type { ActivityChoice, Issue, IssueFormState, ReportAction } from '../model/issue';
+import { sampleEvent, sampleIssue, samplePhoto } from './issue-fixture';
+
+const TODAY = '2026-12-10';
+
+const activities: ActivityChoice[] = [
+  { program: 'Programa general', name: 'Colado de losa N3', critical: true, underWay: true },
+  { program: 'Programa general', name: 'Muros N2', critical: false, underWay: true },
+  { program: 'Programa general', name: 'Acabados', critical: false, underWay: false },
+];
+
+function board(
+  issues: Issue[] = [],
+  report: ReportAction = vi.fn(),
+  change: ReportAction = vi.fn(),
+) {
+  return render(
+    <EvidenceBoard
+      projectName="Torre Alba"
+      issues={issues}
+      activities={activities}
+      today={TODAY}
+      report={report}
+      change={change}
+    />,
+  );
+}
+
+function photoInput(): HTMLInputElement {
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!input) throw new Error('no photo input');
+  return input;
+}
+
+function pick(files: File[]) {
+  fireEvent.change(photoInput(), { target: { files } });
+}
+
+const grieta = () => new File([new Uint8Array([0xff, 0xd8])], 'grieta.jpg', { type: 'image/jpeg' });
+
+function missing(label: string): string[] {
+  const list = screen.queryByRole('list', { name: label });
+  if (!list) return [];
+  return within(list)
+    .getAllByRole('listitem')
+    .filter((item) => item.textContent?.endsWith(': falta'))
+    .map((item) => item.textContent?.replace(': falta', '') ?? '');
+}
+
+beforeEach(() => {
+  let made = 0;
+  vi.stubGlobal(
+    'URL',
+    Object.assign(URL, {
+      createObjectURL: vi.fn(() => `blob:foto-${(made += 1)}`),
+      revokeObjectURL: vi.fn(),
+    }),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('Evidencia without incidencias', () => {
+  it('calls to report the first one under the scene', () => {
+    board();
+    expect(
+      screen.getByRole('heading', { name: 'Aún no hay incidencias en Torre Alba' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Reportar incidencia/ })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Por resolver' })).toBeNull();
+  });
+
+  it('opens the report from its button or with N', () => {
+    board();
+    fireEvent.keyDown(window, { key: 'n' });
+    expect(screen.getByRole('form', { name: 'Reportar incidencia' })).toBeTruthy();
+    expect(missing('Para reportar')).toEqual(['Foto', 'Qué pasó', 'Dónde', 'Tipo']);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('form', { name: 'Reportar incidencia' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Reportar incidencia/ }));
+    expect(screen.getByRole('form', { name: 'Reportar incidencia' })).toBeTruthy();
+  });
+
+  it('opens the report with the photos pasted on the page', () => {
+    board();
+    const paste = new Event('paste', { bubbles: true });
+    Object.assign(paste, { clipboardData: { files: [grieta()] } });
+    act(() => {
+      window.dispatchEvent(paste);
+    });
+    expect(screen.getByRole('button', { name: 'Quitar grieta.jpg' })).toBeTruthy();
+  });
+});
+
+describe('reporting an incidencia', () => {
+  it('arms once it has a photo, what happened, where and its kind, and sends them stamped', async () => {
+    const report = vi.fn<ReportAction>(async () => ({ status: 'saved', id: 'nueva', number: 1 }));
+    board([], report);
+    fireEvent.click(screen.getByRole('button', { name: /Reportar incidencia/ }));
+    const send = screen.getByRole('button', { name: /Reportar$/ }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+
+    pick([grieta(), new File(['<svg/>'], 'plano.svg', { type: 'image/svg+xml' })]);
+    expect(screen.getByRole('button', { name: 'Quitar grieta.jpg' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Quitar plano.svg' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Qué pasó'), {
+      target: { value: 'Grieta en la columna C-4' },
+    });
+    fireEvent.change(screen.getByLabelText('Dónde'), { target: { value: 'Nivel 3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Seguridad' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Crítica' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Colado de losa N3' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mañana' }));
+    expect(missing('Para reportar')).toEqual([]);
+    expect(send.disabled).toBe(false);
+
+    await act(async () => {
+      fireEvent.click(send);
+    });
+    expect(report).toHaveBeenCalledTimes(1);
+    const data = report.mock.calls[0]?.[1] as FormData;
+    expect(
+      Object.fromEntries([...data.entries()].filter(([, value]) => typeof value === 'string')),
+    ).toMatchObject({
+      title: 'Grieta en la columna C-4',
+      place: 'Nivel 3',
+      kind: 'safety',
+      priority: 'critical',
+      activityProgram: 'Programa general',
+      activityName: 'Colado de losa N3',
+      dueOn: '2026-12-11',
+    });
+    expect(data.get('id')).toMatch(/^[0-9a-f-]{36}$/);
+    expect(data.get('capturedAt')).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect((data.get('photo') as File).name).toBe('grieta.jpg');
+    // Saved, the report closes and the page refreshes with it.
+    expect(screen.queryByRole('form', { name: 'Reportar incidencia' })).toBeNull();
+  });
+
+  it('says why the report was not saved and keeps what was typed', async () => {
+    const report = vi.fn<ReportAction>(async (): Promise<IssueFormState> => ({
+      status: 'error',
+      message: 'Escribe qué pasó.',
+    }));
+    board([], report);
+    fireEvent.click(screen.getByRole('button', { name: /Reportar incidencia/ }));
+    pick([grieta()]);
+    fireEvent.change(screen.getByLabelText('Qué pasó'), { target: { value: 'Fuga' } });
+    fireEvent.change(screen.getByLabelText('Dónde'), { target: { value: 'Sótano' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Calidad' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Reportar$/ }));
+    });
+    expect(screen.getByRole('alert').textContent).toBe('Escribe qué pasó.');
+    expect((screen.getByLabelText('Dónde') as HTMLInputElement).value).toBe('Sótano');
+  });
+
+  it('stamps where the device is, or says why it cannot', () => {
+    board();
+    fireEvent.click(screen.getByRole('button', { name: /Reportar incidencia/ }));
+    expect(screen.getByText(/^Sin ubicación/)).toBeTruthy();
+  });
+});
+
+describe('the list of incidencias', () => {
+  const critical = sampleIssue(1, { priority: 'critical', dueOn: '2026-12-09', place: 'Losa N3' });
+  const attended = sampleIssue(2, {
+    status: 'attending',
+    assignee: 'Ing. Ramírez',
+    events: [sampleIssue(2).events[0]!, sampleEvent('attending', '2026-12-10T16:00:00.000Z')],
+  });
+  const closed = sampleIssue(3, {
+    status: 'closed',
+    events: [
+      sampleIssue(3).events[0]!,
+      sampleEvent('closed', '2026-12-10T17:00:00.000Z', {
+        note: 'Se resanó',
+        photos: [samplePhoto('00000000-0000-4000-8000-0000000000c1', 'quedo.jpg')],
+      }),
+    ],
+  });
+
+  it('counts what is still to solve, critical, late and closed', () => {
+    board([critical, attended, closed]);
+    const header = screen.getByText(/por resolver/).closest('p');
+    expect(header?.textContent).toBe('2 por resolver·1 crítica·1 vencida·1 cerrada');
+  });
+
+  it('lists what is still to solve, critical first, and folds the closed ones', () => {
+    board([attended, closed, critical]);
+    const [open] = screen
+      .getAllByRole('list')
+      .filter((list) => list.classList.contains('issue-list'));
+    const codes = within(open!)
+      .getAllByText(/^INC-/)
+      .map((code) => code.textContent);
+    expect(codes).toEqual(['INC-001', 'INC-002']);
+    expect(screen.getByText('Cerradas · 1')).toBeTruthy();
+    expect(within(open!).getByText('Venció ayer')).toBeTruthy();
+  });
+
+  it('offers what each state allows', () => {
+    board([critical, attended, closed]);
+    const rows = screen.getAllByRole('listitem').filter((row) => row.classList.contains('issue'));
+    const actions = rows.map((row) =>
+      within(row)
+        .queryAllByRole('button')
+        .map((button) => button.textContent),
+    );
+    expect(actions).toEqual([['Atender', 'Cerrar'], ['Cerrar'], ['Reabrir']]);
+  });
+
+  it('closes only with a photo of how it was left', () => {
+    board([attended]);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    const form = screen.getByRole('form', { name: 'Cerrar INC-002' });
+    const close = within(form).getByRole('button', {
+      name: /Cerrar incidencia/,
+    }) as HTMLButtonElement;
+    expect(close.disabled).toBe(true);
+    pick([grieta()]);
+    expect(close.disabled).toBe(false);
+  });
+
+  it('reopens saying why, a reason a click away', () => {
+    board([closed]);
+    fireEvent.click(screen.getByRole('button', { name: 'Reabrir' }));
+    const form = screen.getByRole('form', { name: 'Reabrir INC-003' });
+    const reopen = within(form).getByRole('button', { name: /^Reabrir/ }) as HTMLButtonElement;
+    expect(reopen.disabled).toBe(true);
+    fireEvent.click(within(form).getByRole('button', { name: 'Volvió a aparecer' }));
+    expect((within(form).getByLabelText('Por qué se reabre') as HTMLTextAreaElement).value).toBe(
+      'Volvió a aparecer',
+    );
+    expect(reopen.disabled).toBe(false);
+  });
+
+  it('keeps the history and what each photo is', () => {
+    board([closed]);
+    const history = screen.getByRole('list', { name: 'Historial' });
+    expect(within(history).getByText('Reportada')).toBeTruthy();
+    expect(within(history).getByText('Cerrada')).toBeTruthy();
+    expect(within(history).getByText('Se resanó')).toBeTruthy();
+    // The report's photo and the closing's, each with its fingerprint.
+    expect(screen.getAllByText(/SHA-256 a{64}/)).toHaveLength(2);
+    const original = screen.getAllByRole('link', { name: /quedo\.jpg/ })[0];
+    expect(original?.getAttribute('href')).toBe(
+      '/evidencia/foto/00000000-0000-4000-8000-0000000000c1',
+    );
+  });
+});

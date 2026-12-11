@@ -230,13 +230,15 @@
    * canvas it draws in Carbon. Racing, only on the horizon too, is the anchor itself on both
    * canvases (KDL racing-500): AMOLED's primary is a lighter coral that reads pink in specks. The
    * rail's second colour is a steel grey from KDL's neutrals (neutral-500, neutral-400 on the light
-   * rail). The horizon fades in once its first frame is painted; so does the Programa's grain
-   * Gantt (features/schedule/components/grain-stage.tsx), which paints with the horizon's
-   * anchors. The composer's grain (see features/assistant/components/composer-grain.tsx) sets its
+   * rail). The horizon fades in once its first frame is painted; so do the Programa's grain
+   * Gantt (features/schedule/components/grain-stage.tsx) and Evidencia's viewfinder over its obra
+   * (features/evidence/components/evidence-scene.tsx), which paint with the horizon's anchors.
+   * The composer's grain (see features/assistant/components/composer-grain.tsx) sets its
    * hint in the placeholder's grey and starts a sent question in the text colour.
    */
   .grain-horizon,
   .grain-gantt,
+  .grain-evidence,
   .rail,
   .composer-grain {
     --grain-glacial: var(--chart-financial);
@@ -248,7 +250,8 @@
   }
 
   .grain-horizon,
-  .grain-gantt {
+  .grain-gantt,
+  .grain-evidence {
     --grain-polar: var(--ink);
     --grain-racing: #e4002b;
     opacity: 0;
@@ -256,7 +259,8 @@
   }
 
   .grain-horizon[data-render],
-  .grain-gantt[data-render] {
+  .grain-gantt[data-render],
+  .grain-evidence[data-render] {
     opacity: 1;
   }
 
@@ -1359,6 +1363,14 @@
     --motion: glyph-grow;
     transform-origin: 50% 100%;
   }
+  .glyph [data-m='snap'] {
+    --motion: glyph-snap;
+    --motion-ease: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .glyph [data-m='shutter'] {
+    --motion: glyph-shutter;
+    --motion-time: 520ms;
+  }
   .glyph [data-m='blink'] {
     --motion: glyph-blink;
     --motion-time: 1200ms;
@@ -1501,6 +1513,20 @@
 @keyframes glyph-grow {
   from {
     transform: scaleY(0.15);
+  }
+}
+
+/* A viewfinder's corners closing on what they frame. */
+@keyframes glyph-snap {
+  from {
+    transform: scale(1.24);
+  }
+}
+
+/* A camera's shutter closing and opening again. */
+@keyframes glyph-shutter {
+  40% {
+    transform: scale(0.4);
   }
 }
 
@@ -2970,5 +2996,620 @@
   40% {
     opacity: 1;
     transform: translateY(-2px);
+  }
+}
+
+/*
+ * Evidencia, see features/evidence. Its card opens with the grain scene, the viewfinder over the
+ * half-built obra (evidence-scene.tsx), and under it the call to report the first incidencia or
+ * the report itself, which rises in. A photo picked drops into the report's roll with a bounce,
+ * under the print the scene shot, and a run of grain crosses it while its small copy is made; the
+ * camera tile lifts under the pointer and its shutter blinks. Each record's stamp breathes while
+ * the browser looks for the place and turns Glacial once it has it. The list opens an incidencia
+ * in place, its chevron turning and its photos popping in; the one just reported lands with a run
+ * of Glacial grain, and a state that changes slides in (`.odometer`). Critical things carry a
+ * Racing dot, never Racing text. Keyboard shortcuts show as keycaps where there is a keyboard.
+ * Under reduced motion all of it is simply in place.
+ */
+@layer components {
+  .evidence-card {
+    overflow: hidden;
+  }
+
+  .evidence-card__scene {
+    height: 13rem;
+  }
+
+  .evidence-card__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.25rem 1.25rem 1.25rem;
+  }
+
+  .evidence-card__empty > :last-child {
+    margin-top: 0.5rem;
+  }
+
+  .evidence-report {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding: 0.25rem 1rem 1rem;
+    animation: rise 700ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  @media (min-width: 40rem) {
+    .evidence-report {
+      padding: 0.25rem 1.25rem 1.25rem;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .evidence-card__scene {
+      height: 15rem;
+    }
+  }
+
+  .record-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+    border-top: 1px solid color-mix(in oklab, var(--line) 60%, transparent);
+    padding-top: 1rem;
+  }
+
+  .choice__label {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+
+  .choice-select {
+    position: relative;
+    display: inline-flex;
+    height: 1.75rem;
+    align-items: center;
+    animation: chip-in 420ms cubic-bezier(0.34, 1.4, 0.64, 1) 360ms backwards;
+  }
+
+  .choice-select select {
+    height: 100%;
+    max-width: 16rem;
+    appearance: none;
+    border: 1px dashed var(--line);
+    border-radius: 999px;
+    padding: 0 1.75rem 0 0.75rem;
+    background-color: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .choice-select select:hover {
+    border-color: var(--control-line);
+    color: var(--ink);
+  }
+
+  .choice-select[data-picked] select {
+    border-style: solid;
+    border-color: color-mix(in oklab, var(--chart-financial) 55%, transparent);
+    background-color: var(--context);
+    color: var(--on-context);
+  }
+
+  .choice-select .glyph {
+    position: absolute;
+    right: 0.5rem;
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  .chip[data-tone='critical']::before,
+  .crit-dot {
+    content: '';
+    width: 6px;
+    height: 6px;
+    flex: none;
+    margin-right: 0.375rem;
+    border-radius: 999px;
+    background-color: var(--color-chart-critical);
+  }
+
+  .crit-dot {
+    display: inline-block;
+  }
+
+  .keycap {
+    display: inline-flex;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    align-items: center;
+    justify-content: center;
+    margin-left: 0.375rem;
+    border: 1px solid color-mix(in oklab, currentColor 30%, transparent);
+    border-radius: 6px;
+    padding: 0 0.3rem;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1;
+    opacity: 0.8;
+  }
+
+  @media (hover: none) {
+    .keycap,
+    .keys-only {
+      display: none;
+    }
+  }
+
+  .stamp {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.375rem;
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .stamp__where {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stamp__dot {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1.5px var(--control-line);
+  }
+
+  .stamp[data-fix='asking'] .stamp__dot {
+    animation: stamp-seek 1400ms cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  .stamp[data-fix='fixed'] .stamp__dot {
+    background-color: var(--chart-financial);
+    box-shadow: none;
+    animation: stamp-fix 900ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .photo-roll {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  .photo-roll__item {
+    position: relative;
+    width: 4.5rem;
+    height: 4.5rem;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background-color: var(--raised);
+    animation: photo-land 520ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
+  }
+
+  .photo-roll__item::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        circle,
+        color-mix(in oklab, var(--chart-financial) 85%, transparent) 0.7px,
+        transparent 1px
+      )
+      0 0 / 4px 4px;
+    -webkit-mask: linear-gradient(90deg, transparent, black 35%, black 65%, transparent);
+    mask: linear-gradient(90deg, transparent, black 35%, black 65%, transparent);
+    translate: -100% 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .photo-roll__item:not([data-ready])::after {
+    opacity: 1;
+    animation: arm-sweep 900ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  .photo-roll__none {
+    display: flex;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+  }
+
+  .photo-roll__remove {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    z-index: 1;
+    display: flex;
+    width: 1.375rem;
+    height: 1.375rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background-color: color-mix(in oklab, var(--surface) 85%, transparent);
+    color: var(--ink);
+    opacity: 0;
+    scale: 0.8;
+    transition:
+      opacity 180ms cubic-bezier(0.2, 0, 0, 1),
+      scale 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .photo-roll__item:hover .photo-roll__remove,
+  .photo-roll__remove:focus-visible {
+    opacity: 1;
+    scale: 1;
+  }
+
+  @media (hover: none) {
+    .photo-roll__remove {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+
+  .photo-roll__add {
+    display: flex;
+    width: 4.5rem;
+    height: 4.5rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    border: 1px dashed var(--control-line);
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: 11px;
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      translate 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .photo-roll__add[data-empty] {
+    width: auto;
+    flex-direction: row;
+    gap: 0.5rem;
+    padding: 0 1.25rem;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .photo-roll__add:hover {
+    border-color: var(--chart-financial);
+    background-color: color-mix(in oklab, var(--chart-financial) 8%, transparent);
+    color: var(--ink);
+    translate: 0 -1px;
+  }
+
+  .photo-roll__add:active {
+    translate: 0 0;
+  }
+
+  .photo-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .photo-strip li {
+    animation: chip-in 420ms cubic-bezier(0.34, 1.4, 0.64, 1) calc(var(--i, 0) * 50ms) backwards;
+  }
+
+  .photo-strip__link {
+    position: relative;
+    display: block;
+    width: 6rem;
+    height: 4.5rem;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background-color: var(--raised);
+    transition:
+      border-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      translate 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .photo-strip__link:hover {
+    border-color: var(--control-line);
+    translate: 0 -2px;
+  }
+
+  .history .photo-strip__link {
+    width: 4.5rem;
+    height: 3.375rem;
+  }
+
+  .list-heading {
+    padding: 0 0.25rem;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .issue-list {
+    overflow: hidden;
+  }
+
+  .issue {
+    position: relative;
+  }
+
+  .issue + .issue {
+    border-top: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
+  }
+
+  /* On a phone the state goes under what happened; from 40rem it stands beside it. */
+  .issue__row {
+    display: grid;
+    grid-template-areas:
+      'thumb main chevron'
+      'thumb state chevron';
+    grid-template-columns: 3rem minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.5rem 0.75rem;
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    list-style: none;
+    transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  @media (min-width: 40rem) {
+    .issue__row {
+      grid-template-areas: 'thumb main state chevron';
+      grid-template-columns: 3rem minmax(0, 1fr) auto auto;
+      align-items: center;
+    }
+  }
+
+  .issue__main {
+    grid-area: main;
+    min-width: 0;
+  }
+
+  .issue__title {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 500;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .issue__state {
+    grid-area: state;
+    justify-self: start;
+  }
+
+  .issue__row::-webkit-details-marker {
+    display: none;
+  }
+
+  .issue__row:hover {
+    background-color: color-mix(in oklab, var(--ink) 4%, transparent);
+  }
+
+  .issue__thumb {
+    position: relative;
+    grid-area: thumb;
+    display: flex;
+    width: 3rem;
+    height: 3rem;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 8px;
+    background-color: var(--raised);
+    color: var(--muted);
+  }
+
+  .issue__chevron {
+    grid-area: chevron;
+    align-self: center;
+    color: var(--muted);
+    transition: rotate 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .issue__fold[open] .issue__chevron,
+  .closed-fold[open] .closed-fold__chevron {
+    rotate: 180deg;
+  }
+
+  .issue__detail {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding: 0.25rem 1rem 1.25rem;
+    animation: rise 520ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  @media (min-width: 40rem) {
+    .issue__detail {
+      padding-left: 4.75rem;
+    }
+  }
+
+  .issue[data-fresh] {
+    animation: issue-fresh 900ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .issue[data-fresh]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        circle,
+        color-mix(in oklab, var(--chart-financial) 70%, transparent) 0.7px,
+        transparent 1px
+      )
+      0 0 / 4px 4px;
+    -webkit-mask: linear-gradient(90deg, transparent, black 35%, black 65%, transparent);
+    mask: linear-gradient(90deg, transparent, black 35%, black 65%, transparent);
+    translate: -100% 0;
+    animation: arm-sweep 820ms cubic-bezier(0.4, 0, 0.2, 1) 60ms backwards;
+    pointer-events: none;
+  }
+
+  .closed-fold__summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .closed-fold__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .closed-fold__chevron {
+    transition: rotate 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .history {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+  }
+
+  .history__item {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+
+  .history__item:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: 1.1rem;
+    bottom: -0.875rem;
+    left: 4px;
+    width: 1px;
+    background-color: var(--line);
+  }
+
+  .history__mark {
+    position: absolute;
+    top: 0.3rem;
+    left: 0;
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1.5px var(--control-line);
+  }
+
+  .history__item[data-kind='attending'] .history__mark {
+    box-shadow: inset 0 0 0 1.5px var(--info);
+  }
+
+  .history__item[data-kind='closed'] .history__mark {
+    background-color: var(--success);
+    box-shadow: none;
+  }
+
+  .history__item[data-kind='reopened'] .history__mark {
+    box-shadow: inset 0 0 0 1.5px var(--warning);
+  }
+
+  .history__item:last-child .history__mark {
+    animation: cal-pick 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 200ms backwards;
+  }
+
+  .photo-data__summary {
+    width: fit-content;
+    color: var(--muted);
+    font-size: 11px;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
+    text-underline-offset: 2px;
+  }
+
+  .photo-data__summary:hover {
+    color: var(--ink);
+  }
+
+  .change-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 1rem;
+    background-color: color-mix(in oklab, var(--raised) 40%, transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .evidence-report,
+    .choice-select,
+    .stamp__dot,
+    .photo-roll__item,
+    .photo-roll__item::after,
+    .photo-strip li,
+    .issue__detail,
+    .issue[data-fresh],
+    .issue[data-fresh]::after,
+    .history__mark {
+      animation: none !important;
+    }
+
+    .issue__chevron,
+    .closed-fold__chevron,
+    .photo-roll__remove,
+    .photo-roll__add,
+    .photo-strip__link {
+      transition: none;
+    }
+  }
+}
+
+/* A photo dropping into the report's roll from the print the scene shot over it. */
+@keyframes photo-land {
+  from {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.86) rotate(-4deg);
+  }
+}
+
+/* The device's stamp looking for the place: a ring of Glacial breathing round the grain. */
+@keyframes stamp-seek {
+  50% {
+    box-shadow:
+      inset 0 0 0 1.5px var(--control-line),
+      0 0 0 4px color-mix(in oklab, var(--chart-financial) 22%, transparent);
+  }
+}
+
+/* The place found: the grain fills and sends out a ring. */
+@keyframes stamp-fix {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--chart-financial) 50%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+/* The incidencia just reported, lit in Glacial as it lands in the list. */
+@keyframes issue-fresh {
+  from {
+    background-color: color-mix(in oklab, var(--chart-financial) 16%, transparent);
   }
 }

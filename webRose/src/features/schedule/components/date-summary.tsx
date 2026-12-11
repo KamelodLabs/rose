@@ -5,7 +5,7 @@ import { Icon } from '@/shared/ui/icon';
 import { longDate, monthTicks, partsOf, type DateParts } from '../lib/calendar';
 import type { DetailValues } from '../model/import-state';
 import { formatDays } from '../model/program-format';
-import { Chip } from './chip';
+import { Chip } from '@/shared/ui/chip';
 
 const ORIGINS: Record<NonNullable<DetailValues['dateFrom']>, string> = {
   archivo: 'Tomada del archivo.',

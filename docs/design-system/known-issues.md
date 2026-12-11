@@ -48,6 +48,18 @@ detects a coding agent, and writes it again if it is deleted. The repo allows ex
 If its pointer to `node_modules/next/dist/docs/` is useful, add one line about it to the root
 `AGENTS.md` instead.
 
+## 4. Evidencia gets no location on a phone over the local network
+
+**What fails.** Opened from a phone at `http://<computer IP>:<port>/evidencia`, the record's stamp
+reads "Sin ubicación: el navegador solo la da en conexiones seguras." and incidencias are saved
+without a location.
+
+**Why.** Browsers give the location only to secure contexts: HTTPS, or `localhost` on the computer
+itself. A plain `http://` address on the network is neither.
+
+**Fix.** Nothing to change in the code: a deployment served over HTTPS gets it. To try it on a phone
+during development, open the app through an HTTPS address that points at the dev server.
+
 ## 3. Development only
 
 - An edit to `webRose/src/app/globals.css` was not served by the running `next dev` until another

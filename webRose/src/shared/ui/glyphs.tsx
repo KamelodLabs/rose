@@ -59,7 +59,27 @@ const handcrafted = {
       <path d="M9 21.25h6" data-m="squash" />
     </>
   ),
-  /** Evidencia: a folder whose front lip drops open. */
+  /** Evidencia: a viewfinder whose corners close on what it frames, its focus point popping. */
+  viewfinder: (
+    <>
+      <g data-m="snap">
+        <path d="M4.25 8.75v-2.5a2 2 0 0 1 2-2h2.5" />
+        <path d="M15.25 4.25h2.5a2 2 0 0 1 2 2v2.5" />
+        <path d="M19.75 15.25v2.5a2 2 0 0 1-2 2h-2.5" />
+        <path d="M8.75 19.75h-2.5a2 2 0 0 1-2-2v-2.5" />
+      </g>
+      <Dot x={12} y={12} r={1.6} m="pop" i={3} />
+    </>
+  ),
+  /** A photo to take: a camera whose shutter blinks, its flash a grain that twinkles. */
+  camera: (
+    <>
+      <path d="M4.75 8.25a2 2 0 0 1 2-2h1.6l1.4-2h4.5l1.4 2h1.6a2 2 0 0 1 2 2v9.5a2 2 0 0 1-2 2H6.75a2 2 0 0 1-2-2z" />
+      <circle cx="12" cy="12.75" r="3.25" data-m="shutter" />
+      <Dot x={16.6} y={9.05} r={0.85} m="twinkle" i={2} />
+    </>
+  ),
+  /** A folder whose front lip drops open. */
   folder: (
     <>
       <path d="M3.75 17.25V6.75a2 2 0 0 1 2-2h3.6a1.5 1.5 0 0 1 1.2.6l1.35 1.8h6.35a2 2 0 0 1 2 2v8.1a2 2 0 0 1-2 2H5.75a2 2 0 0 1-2-2z" />

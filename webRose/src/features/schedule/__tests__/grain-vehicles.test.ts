@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inkAt, inkOf, type Ink } from '../lib/grain-ink';
+import { inkAt, inkOf, type Ink } from '@/shared/lib/grain-ink';
 import { siteLayout } from '../lib/grain-site';
 import {
   armAt,

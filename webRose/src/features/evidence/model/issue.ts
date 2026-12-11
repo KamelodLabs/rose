@@ -1,0 +1,275 @@
+/**
+ * An incidencia of the obra (DEC-031): an event that needs follow-up, correction or a decision,
+ * reported with its evidence (photos, what happened and where) and followed through its life
+ * cycle (DEC-032), Abierta → En atención → Cerrada, where every change is a new record of its
+ * history and nothing is edited or deleted (docs/product/02-dominio.md). Stored in the local SQLite
+ * database (DEC-018) until apiRose has it.
+ */
+
+export type IssueStatus = 'open' | 'attending' | 'closed';
+export type IssueKind = 'quality' | 'safety' | 'delay' | 'material' | 'design';
+export type IssuePriority = 'normal' | 'high' | 'critical';
+/** What a record of the history did: the report itself, then each change of state. */
+export type IssueEventKind = 'reported' | 'attending' | 'closed' | 'reopened';
+/** A change of state someone asks for, by the button they press. */
+export type IssueChange = 'attend' | 'close' | 'reopen';
+
+export const ISSUE_KINDS: readonly IssueKind[] = [
+  'quality',
+  'safety',
+  'delay',
+  'material',
+  'design',
+];
+export const ISSUE_PRIORITIES: readonly IssuePriority[] = ['normal', 'high', 'critical'];
+
+export const statusLabel: Record<IssueStatus, string> = {
+  open: 'Abierta',
+  attending: 'En atención',
+  closed: 'Cerrada',
+};
+
+export const kindLabel: Record<IssueKind, string> = {
+  quality: 'Calidad',
+  safety: 'Seguridad',
+  delay: 'Retraso',
+  material: 'Material',
+  design: 'Diseño',
+};
+
+export const priorityLabel: Record<IssuePriority, string> = {
+  normal: 'Normal',
+  high: 'Alta',
+  critical: 'Crítica',
+};
+
+export const eventLabel: Record<IssueEventKind, string> = {
+  reported: 'Reportada',
+  attending: 'En atención',
+  closed: 'Cerrada',
+  reopened: 'Reabierta',
+};
+
+/** Limits of what a report carries; the form and the server action both hold to them. */
+export const TITLE_MAX = 160;
+export const PLACE_MAX = 60;
+export const ASSIGNEE_MAX = 60;
+export const NOTE_MAX = 400;
+export const PHOTOS_MAX = 6;
+export const CLOSING_PHOTOS_MAX = 4;
+export const PHOTO_BYTES_MAX = 10 * 1024 * 1024;
+export const MINI_BYTES_MAX = 400 * 1024;
+
+/** The formats a photo may come in: raster images only, never SVG, which can carry scripts. */
+export const PHOTO_TYPES: readonly string[] = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+  'image/avif',
+  'image/gif',
+];
+
+/** Formats a browser may leave untyped, such as HEIC on a desktop, by the file's extension. */
+const TYPE_BY_EXTENSION: Record<string, string> = { heic: 'image/heic', heif: 'image/heif' };
+
+/** A photo's format, from its type or, where the browser gives none, its name; `null` if none. */
+export function photoType(name: string, type: string): string | null {
+  const extension = name.split('.').pop()?.toLowerCase() ?? '';
+  const known = type || TYPE_BY_EXTENSION[extension] || '';
+  return PHOTO_TYPES.includes(known) ? known : null;
+}
+
+/** Where the device was when a record was made, as the browser gave it: degrees and metres. */
+export type DeviceFix = { latitude: number; longitude: number; accuracy: number };
+
+/** A photo of the evidence, without its bytes, which the photo route serves. */
+export type IssuePhoto = {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  /** SHA-256 of the file as it was received, in hex. */
+  sha256: string;
+  /** When the camera took it (EXIF), else when the file was last changed; `null` if unknown. */
+  takenAt: string | null;
+  /** Where the camera says it was taken (EXIF GPS), when it says. */
+  takenWhere: { latitude: number; longitude: number } | null;
+  /** Whether a small copy was made on the device, for lists. */
+  hasMini: boolean;
+};
+
+/** A record of the incidencia's history: its report or a change of state. */
+export type IssueEvent = {
+  id: string;
+  kind: IssueEventKind;
+  /** Why or how: the reason to reopen, how it was solved. */
+  note: string | null;
+  /** The device it was made on, as people say it: `iPhone · Safari`. */
+  device: string;
+  fix: DeviceFix | null;
+  /** The device's clock when it was made, and the server's when it was stored. */
+  capturedAt: string;
+  receivedAt: string;
+  photos: IssuePhoto[];
+};
+
+/** The program activity an incidencia affects, by name, as it was when it was reported. */
+export type IssueActivity = { program: string; name: string };
+
+export type Issue = {
+  id: string;
+  /** Its number in the obra, from 1: INC-001. */
+  number: number;
+  /** What happened. */
+  title: string;
+  /** Where: frente, nivel or zona, as the people on site say it. */
+  place: string;
+  kind: IssueKind;
+  priority: IssuePriority;
+  activity: IssueActivity | null;
+  assignee: string | null;
+  /** The day it must be solved by, `YYYY-MM-DD`. */
+  dueOn: string | null;
+  /** Where it stands: the state its latest record left it in. */
+  status: IssueStatus;
+  /** Its history, oldest first; the first record is the report. */
+  events: IssueEvent[];
+};
+
+/** An activity of the obra's programs in force that an incidencia can point at. */
+export type ActivityChoice = IssueActivity & { critical: boolean; underWay: boolean };
+
+const STATUS_AFTER: Record<IssueEventKind, IssueStatus> = {
+  reported: 'open',
+  attending: 'attending',
+  closed: 'closed',
+  reopened: 'open',
+};
+
+/** The state a record leaves the incidencia in. */
+export function statusAfter(kind: IssueEventKind): IssueStatus {
+  return STATUS_AFTER[kind];
+}
+
+/** Where a history leaves the incidencia: the state of its latest record. */
+export function statusOf(events: readonly Pick<IssueEvent, 'kind'>[]): IssueStatus {
+  const last = events.at(-1);
+  return last ? statusAfter(last.kind) : 'open';
+}
+
+const CHANGES: Record<IssueStatus, readonly IssueChange[]> = {
+  open: ['attend', 'close'],
+  attending: ['close'],
+  closed: ['reopen'],
+};
+
+/** What can be done to an incidencia in this state: attended or closed while open, and so on. */
+export function changesFrom(status: IssueStatus): readonly IssueChange[] {
+  return CHANGES[status];
+}
+
+const RECORD_OF: Record<IssueChange, IssueEventKind> = {
+  attend: 'attending',
+  close: 'closed',
+  reopen: 'reopened',
+};
+
+/** The record a change adds to the history. */
+export function recordOf(change: IssueChange): IssueEventKind {
+  return RECORD_OF[change];
+}
+
+export function issueCode(number: number): string {
+  return `INC-${String(number).padStart(3, '0')}`;
+}
+
+/** Every photo of the incidencia, the report's first. */
+export function photosOf(issue: Pick<Issue, 'events'>): IssuePhoto[] {
+  return issue.events.flatMap((event) => event.photos);
+}
+
+/** When it was reported, by the device's clock. */
+export function reportedAt(issue: Pick<Issue, 'events'>): string {
+  return issue.events[0]?.capturedAt ?? '';
+}
+
+const PRIORITY_RANK: Record<IssuePriority, number> = { critical: 0, high: 1, normal: 2 };
+
+/**
+ * The obra's incidencias as the list reads them: those still to solve first, critical before
+ * high before normal and newest first within each; then the closed ones, latest closed first.
+ */
+export function sortIssues(issues: readonly Issue[]): { active: Issue[]; closed: Issue[] } {
+  const newest = (a: Issue, b: Issue) =>
+    (b.events.at(-1)?.capturedAt ?? '').localeCompare(a.events.at(-1)?.capturedAt ?? '');
+  const active = issues
+    .filter((issue) => issue.status !== 'closed')
+    .sort(
+      (a, b) =>
+        PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
+        reportedAt(b).localeCompare(reportedAt(a)),
+    );
+  const closed = issues.filter((issue) => issue.status === 'closed').sort(newest);
+  return { active, closed };
+}
+
+/** Days from `from` to `to`, both `YYYY-MM-DD`. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/** What a due day means today, for an incidencia not closed yet; `late` once it has passed. */
+export function dueText(dueOn: string, today: string): { text: string; late: boolean } {
+  const days = daysBetween(today, dueOn);
+  if (days < 0) {
+    const ago = -days === 1 ? 'ayer' : `hace ${-days} días`;
+    return { text: `Venció ${ago}`, late: true };
+  }
+  if (days === 0) return { text: 'Vence hoy', late: false };
+  if (days === 1) return { text: 'Vence mañana', late: false };
+  return { text: `Vence en ${days} días`, late: false };
+}
+
+export type IssueCounts = { active: number; critical: number; late: number; closed: number };
+
+/** What the page's row says: how many are still to solve, how many critical or late, closed. */
+export function countIssues(issues: readonly Issue[], today: string): IssueCounts {
+  const active = issues.filter((issue) => issue.status !== 'closed');
+  return {
+    active: active.length,
+    critical: active.filter((issue) => issue.priority === 'critical').length,
+    late: active.filter((issue) => issue.dueOn !== null && dueText(issue.dueOn, today).late).length,
+    closed: issues.length - active.length,
+  };
+}
+
+/** Places and names the obra already used, most recent first, for a click instead of typing. */
+export function recentValues(
+  issues: readonly Issue[],
+  pick: (issue: Issue) => string | null,
+  max = 4,
+): string[] {
+  const byNewest = [...issues].sort((a, b) => reportedAt(b).localeCompare(reportedAt(a)));
+  const values: string[] = [];
+  for (const issue of byNewest) {
+    const value = pick(issue)?.trim();
+    const known = values.some((other) => other.toLowerCase() === value?.toLowerCase());
+    if (!value || known) continue;
+    values.push(value);
+    if (values.length >= max) break;
+  }
+  return values;
+}
+
+/** What saving a report or a change did, for the form that asked. */
+export type IssueFormState =
+  | { status: 'idle' }
+  | { status: 'error'; message: string }
+  | { status: 'saved'; id: string; number: number };
+
+export const idleIssueForm: IssueFormState = { status: 'idle' };
+
+/** Reports an incidencia from the form's data: its fields, photos and the device's stamp. */
+export type ReportAction = (state: IssueFormState, data: FormData) => Promise<IssueFormState>;

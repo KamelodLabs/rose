@@ -1,7 +1,7 @@
 import { orderedThreshold } from '@/shared/lib/dither';
 import { readPalette, type GrainPalette, type Rgb } from '@/shared/lib/grain-palette';
 import { activityEndDay, isCritical, type WorkProgram } from '../model/program';
-import { hash, hueAt, lerp, type Ink } from './grain-ink';
+import { hash, hueAt, lerp, type Ink } from '@/shared/lib/grain-ink';
 import {
   craneCount,
   craneFor,

@@ -1,4 +1,4 @@
-import { craneAt, drawCraneFrame, drawTackle, PICKUP, type Crane } from './grain-crane';
+import { craneAt, drawCraneFrame, drawTackle, PICKUP, type Crane } from '@/shared/lib/grain-crane';
 import {
   blink,
   clamp,
@@ -14,7 +14,7 @@ import {
   type Hue,
   type Ink,
   type Paint,
-} from './grain-ink';
+} from '@/shared/lib/grain-ink';
 import { drawVehicles, laneHeight, yardOf } from './grain-vehicles';
 
 /**
@@ -36,7 +36,7 @@ import { drawVehicles, laneHeight, yardOf } from './grain-vehicles';
  * grid behind them.
  */
 
-export type { Crane } from './grain-crane';
+export type { Crane } from '@/shared/lib/grain-crane';
 
 /** The ground the cranes stand on, the area the bars take, and the cranes round it. */
 export type SiteLayout = {

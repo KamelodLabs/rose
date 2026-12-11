@@ -1,9 +1,9 @@
 import type { GrainPalette } from '@/shared/lib/grain-palette';
 
 /**
- * The layer the Programa's site is drawn in (grain-site.ts, grain-crane.ts, grain-vehicles.ts):
- * per CSS pixel, how much grain covers it, in which anchor, and whether it hides what is behind it.
- * The stage (grain-gantt.ts) dithers it with the orb's 8 x 8 Bayer screen.
+ * The layer the grain pictures are drawn in, the Programa's site (features/schedule) and
+ * Evidencia's obra (features/evidence): per CSS pixel, how much grain covers it, in which anchor,
+ * and whether it hides what is behind it. Each stage dithers it with the orb's 8 x 8 Bayer screen.
  */
 
 export type Hue = keyof GrainPalette;

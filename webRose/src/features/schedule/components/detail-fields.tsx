@@ -2,7 +2,7 @@
 
 import { useId } from 'react';
 import { PROGRAM_NAME_MAX, REASON_MAX } from '../model/import-state';
-import { Chip } from './chip';
+import { Chip } from '@/shared/ui/chip';
 
 type NameFieldProps = {
   value: string;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inkAt, type Ink } from '../lib/grain-ink';
+import { inkAt, type Ink } from '@/shared/lib/grain-ink';
 import {
   craneCount,
   craneFor,

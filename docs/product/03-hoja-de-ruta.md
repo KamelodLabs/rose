@@ -49,12 +49,13 @@ fase; hasta entonces sigue como está.
 | Resumen, desde Dosp | `/resumen`   | Fase 1 para el avance; fase 3 para el dinero                                                                                                                       |
 | Campo               | `/campo`     | Fase 1                                                                                                                                                             |
 | Alertas             | `/alertas`   | Fase 1, como anuncios                                                                                                                                              |
-| Evidencia           | `/evidencia` | Fase 1 para evidencias; fase 2 para planos                                                                                                                         |
+| Evidencia           | `/evidencia` | Ya: incidencias en SQLite local, con fotos, ubicación, dispositivo e historia (DEC-031 a DEC-033); fase 1 con la API; fase 2 para planos y actas                   |
 | Programa            | `/programa`  | Ya: Excel → Gantt en SQLite local, varios por obra, alta en 3 pasos, ciclo de vida y fin movible (DEC-017, DEC-018, DEC-020, DEC-027 a DEC-029); fase 2 con la API |
 
 Hoy el modelo de alertas del front (`webRose/src/features/alerts/model/alert.ts`) trata cada alerta
 como incidencia con estado. Al conectarlo se separa en dos: anuncio (de gerencia a campo, con
-"enterado") y alerta de riesgo (la genera el sistema o Dosp).
+"enterado") y alerta de riesgo (la genera el sistema o Dosp). Las incidencias viven en Evidencia
+(DEC-031).
 
 ## Ejemplo: por qué los materiales van en el programa
 

@@ -15,7 +15,7 @@ import {
   type Ink,
   type Paint,
   type Segment,
-} from './grain-ink';
+} from '@/shared/lib/grain-ink';
 
 /**
  * The machines on the ground of the Programa's site (grain-site.ts), under the bars: an excavator

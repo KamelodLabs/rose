@@ -5,17 +5,23 @@ type ChipProps = {
   /** Its place in its row: the chips pop in one after another. */
   order: number;
   title?: string;
+  /** `critical` for what is critical, such as a critical priority: it carries a Racing dot. */
+  tone?: 'critical';
   onClick: () => void;
   children: ReactNode;
 };
 
-/** A suggestion a click away; picked, it fills with Glacial and draws its check (globals.css). */
-export function Chip({ pressed, order, title, onClick, children }: ChipProps) {
+/**
+ * A suggestion a click away; picked, it fills with Glacial and draws its check (globals.css). A
+ * critical one carries a Racing dot before its label.
+ */
+export function Chip({ pressed, order, title, tone, onClick, children }: ChipProps) {
   return (
     <button
       type="button"
       aria-pressed={pressed}
       title={title}
+      data-tone={tone}
       onClick={onClick}
       className="chip"
       style={{ '--i': order } as CSSProperties}

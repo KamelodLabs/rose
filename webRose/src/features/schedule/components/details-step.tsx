@@ -3,6 +3,7 @@
 import type { CSSProperties } from 'react';
 import { Button } from '@/shared/ui/button';
 import { Icon } from '@/shared/ui/icon';
+import { ArmButton, Requirements, type Requirement } from '@/shared/ui/requirements';
 import type {
   DetailValues,
   ImportIntent,
@@ -103,8 +104,6 @@ function DetailsHeading({ revising }: { revising: Revising }) {
   );
 }
 
-type Requirement = { label: string; done: boolean };
-
 /** What activating needs: the name (a new program), the start date and, over one in force, why. */
 function requirementsOf(values: DetailValues, named: boolean, replacing: boolean): Requirement[] {
   return [
@@ -112,61 +111,6 @@ function requirementsOf(values: DetailValues, named: boolean, replacing: boolean
     { label: 'Fecha de inicio', done: values.startsOn !== '' },
     ...(replacing ? [{ label: 'Motivo del cambio', done: values.reason.trim() !== '' }] : []),
   ];
-}
-
-/**
- * Each need of the activation, while any is missing: its ring fills and its check draws itself
- * once it is met. With nothing missing it goes, and the activate button, armed, says so.
- */
-function Requirements({ items }: { items: Requirement[] }) {
-  if (items.every((item) => item.done)) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-      <span aria-hidden="true" className="text-muted">
-        Para activar
-      </span>
-      <ul aria-label="Para activar" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {items.map((item) => (
-          <li key={item.label} data-done={item.done ? '' : undefined} className="req">
-            <svg viewBox="0 0 14 14" aria-hidden="true" className="req__mark">
-              <circle cx="7" cy="7" r="5.75" />
-              <path d="m4.4 7.2 1.8 1.8 3.5-3.7" pathLength={1} />
-            </svg>
-            {item.label}
-            <span className="sr-only">{item.done ? ': listo' : ': falta'}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-type ActivateProps = { label: string; ready: boolean; pending: boolean; onClick: () => void };
-
-/**
- * The step's main action: grey while something is missing, it arms itself once nothing is, a run
- * of grain crossing it as it turns primary and its check drawing; while saving, its dots flow.
- */
-function ActivateButton({ label, ready, pending, onClick }: ActivateProps) {
-  return (
-    <button
-      type="button"
-      disabled={pending || !ready}
-      data-ready={ready ? '' : undefined}
-      onClick={onClick}
-      className="arm"
-    >
-      <Icon name="circle-check" size={16} play={ready} />
-      <span>{pending ? 'Guardando' : label}</span>
-      {pending ? (
-        <span aria-hidden="true" className="pending-dots">
-          <i />
-          <i />
-          <i />
-        </span>
-      ) : null}
-    </button>
-  );
 }
 
 type SaveProps = {
@@ -189,7 +133,7 @@ function SaveBar({ activateLabel, requirements, named, pending, onSave, onBack }
         Atrás
       </Button>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-x-5 gap-y-3">
-        <Requirements items={requirements} />
+        <Requirements label="Para activar" items={requirements} />
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
@@ -199,7 +143,7 @@ function SaveBar({ activateLabel, requirements, named, pending, onSave, onBack }
           >
             Guardar como borrador
           </Button>
-          <ActivateButton
+          <ArmButton
             label={activateLabel}
             ready={requirements.every((item) => item.done)}
             pending={pending}
