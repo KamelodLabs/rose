@@ -86,6 +86,37 @@ const handcrafted = {
       <Dot x={12} y={10.5} r={1.9} m="pop" i={2} />
     </g>
   ),
+  /**
+   * Señalar: a brush that dips to the photo and leaves its stroke, which draws itself, ending in
+   * the grain of a mark's pin.
+   */
+  brush: (
+    <>
+      <g data-m="dip">
+        <path d="M20.25 3.75 14.5 9.5" />
+        <path d="M13.45 8.45 15.55 10.55 13.55 12.55 11.45 10.45z" />
+        <path d="M11.45 10.45C10.03 11.15 8.61 13.97 8 16c2.03-.61 4.85-2.03 5.55-3.45" />
+      </g>
+      <path d="M3.75 19.75c2-1.6 4-1.6 6 0s4 1.6 6 0" pathLength={1} data-m="draw" style={at(1)} />
+      <Dot x={19} y={19.75} r={1.1} m="pop" i={5} />
+    </>
+  ),
+  /** Undo the last stroke: its line runs back to the arrow, which leans back the way it points. */
+  undo: (
+    <>
+      <path d="M10.75 19.5h3.5a5 5 0 0 0 0-10H5.5" pathLength={1} data-m="draw" />
+      <path d="M9.5 5.25 5.25 9.5l4.25 4.25" data-m="back" style={at(3)} />
+    </>
+  ),
+  /** A detail beside the list: a frame whose side column opens, its grain popping in. */
+  panel: (
+    <>
+      <rect x="3.75" y="4.75" width="16.5" height="14.5" rx="2.5" />
+      <path d="M13.75 4.75v14.5" data-m="back" />
+      <Dot x={17} y={9.25} r={0.95} m="pop" i={2} />
+      <Dot x={17} y={12.25} r={0.95} m="pop" i={3} />
+    </>
+  ),
   /** A folder whose front lip drops open. */
   folder: (
     <>

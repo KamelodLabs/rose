@@ -1,78 +1,19 @@
 'use client';
 
-import Image from 'next/image';
-import type { CSSProperties } from 'react';
-import { Icon, type IconName } from '@/shared/ui/icon';
-import { photoUrl } from '../lib/photo-url';
-import { formatDay, formatMadeOn, formatMoment } from '../model/format';
+import { stillMotion } from '@/shared/lib/motion';
+import { formatMadeOn, formatMoment } from '../model/format';
 import {
   changesOf,
   eventLabel,
+  photosOf,
   type Issue,
-  type IssuePhoto,
+  type MarkedNote,
   type ReportAction,
 } from '../model/issue';
 import { IssueChanges } from './issue-changes';
-import { IssueNotes } from './issue-notes';
-import { useInspect } from './photo-inspector';
-
-type TilesProps = {
-  issue: Issue;
-  photos: readonly IssuePhoto[];
-  label: string;
-  /** Large for the report's, small for a closing's in the history. */
-  size: 'large' | 'small';
-};
-
-/**
- * Photos of a record, each a tile that opens the inspector on it; under the pointer a viewfinder
- * snaps round the photo as it comes a little nearer.
- */
-function PhotoTiles({ issue, photos, label, size }: TilesProps) {
-  const inspect = useInspect();
-  return (
-    <ul aria-label={label} className="photo-tiles" data-size={size}>
-      {photos.map((photo, index) => (
-        <li key={photo.id} style={{ '--i': index } as CSSProperties}>
-          <button
-            type="button"
-            data-photo={photo.id}
-            aria-label={`Ver ${photo.name}`}
-            onClick={(event) => inspect(issue, photo.id, event.currentTarget)}
-            className="photo-tile"
-          >
-            <Image
-              src={photoUrl(photo, true)}
-              alt=""
-              fill
-              unoptimized
-              sizes={size === 'large' ? '(min-width: 40rem) 240px, 45vw' : '96px'}
-              className="photo-tile__img"
-            />
-            <span aria-hidden="true" className="photo-tile__frame" />
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-type PropertyProps = { icon: IconName; term: string; value: string | null; none: string };
-
-/** A property of the incidencia, as a page's in Notion: its glyph and name, then its value. */
-function Property({ icon, term, value, none }: PropertyProps) {
-  return (
-    <div className="prop">
-      <dt className="prop__term">
-        <Icon name={icon} size={14} />
-        {term}
-      </dt>
-      <dd className="prop__value" data-none={value ? undefined : ''}>
-        {value ?? none}
-      </dd>
-    </div>
-  );
-}
+import { noteAnchor, IssueNotes } from './issue-notes';
+import { IssueProps, Lead, PhotoTiles } from './issue-parts';
+import { MarkedPhotos } from './marked-photos';
 
 /**
  * The incidencia's history, oldest first (docs/product/02-dominio.md: nothing is edited or
@@ -113,52 +54,40 @@ function History({ issue, today }: { issue: Issue; today: string }) {
   );
 }
 
+/** A note brought into view from its mark's pin, ringed in Glacial for a moment so the eye finds it. */
+function showNote(marked: MarkedNote) {
+  const note = document.getElementById(noteAnchor(marked.note.id));
+  if (!note) return;
+  const still = stillMotion();
+  note.scrollIntoView?.({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+  const card = note.querySelector<HTMLElement>('.note__card');
+  if (still || typeof card?.animate !== 'function') return;
+  card.animate(
+    [
+      { boxShadow: '0 0 0 2px rgb(156 198 224 / 0.75)' },
+      { boxShadow: '0 0 0 6px rgb(156 198 224 / 0)' },
+    ],
+    { duration: 1200, delay: 320, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' },
+  );
+}
+
 type IssueDetailProps = { issue: Issue; today: string; change: ReportAction };
 
 /**
- * An incidencia opened, laid out like a page: the report's photos, large, each opening the
- * inspector (which holds what each photo is); its comments; its properties; what can be done now;
- * then its notes beside its history.
+ * An incidencia whole, as the detail beside the list shows it (issue-panel.tsx): its photos large
+ * with the marks left on them, its comments, its properties, what can be done now, its notes and
+ * its history.
  */
 export function IssueDetail({ issue, today, change }: IssueDetailProps) {
   const [reported] = issue.events;
   return (
-    <div className="issue__detail">
-      {reported && reported.photos.length > 0 ? (
-        <PhotoTiles issue={issue} photos={reported.photos} label="Fotos del reporte" size="large" />
-      ) : null}
-      {reported?.note ? (
-        <p className="issue__lead">
-          <span className="sr-only">Comentarios: </span>
-          {reported.note}
-        </p>
-      ) : null}
-      <dl className="props">
-        <Property
-          icon="gantt"
-          term="Actividad"
-          value={issue.activity ? `${issue.activity.name} · ${issue.activity.program}` : null}
-          none="Sin actividad"
-        />
-        <Property icon="user" term="Responsable" value={issue.assignee} none="Sin responsable" />
-        <Property
-          icon="calendar"
-          term="Fecha límite"
-          value={issue.dueOn ? formatDay(issue.dueOn) : null}
-          none="Sin fecha"
-        />
-        <Property
-          icon="clock"
-          term="Reportada"
-          value={reported ? formatMoment(reported.capturedAt, today) : null}
-          none="Sin fecha"
-        />
-      </dl>
+    <div className="issue-detail">
+      {photosOf(issue).length > 0 ? <MarkedPhotos issue={issue} onPin={showNote} /> : null}
+      <Lead note={reported?.note} />
+      <IssueProps issue={issue} today={today} />
       <IssueChanges issue={issue} change={change} />
-      <div className="issue__columns">
-        <IssueNotes issue={issue} change={change} today={today} />
-        <History issue={issue} today={today} />
-      </div>
+      <IssueNotes issue={issue} change={change} today={today} />
+      <History issue={issue} today={today} />
     </div>
   );
 }

@@ -29,6 +29,7 @@ export function sampleEvent(
     capturedAt,
     receivedAt: capturedAt,
     photos: [],
+    mark: null,
     ...extra,
   };
 }

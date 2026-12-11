@@ -21,6 +21,7 @@ const PROJECT_ID = /^[a-z0-9-]{1,64}$/;
 const REFUSALS: Record<Refusal, string> = {
   'not-found': 'Esa incidencia no es de esta obra.',
   'not-allowed': 'La incidencia ya cambió de estado: recarga la página para verla como está.',
+  'not-its-photo': 'Esa foto no es de esta incidencia.',
 };
 
 const NO_OBRA: IssueFormState = { status: 'error', message: 'Elige una obra primero.' };

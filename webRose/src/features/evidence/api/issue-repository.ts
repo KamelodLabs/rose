@@ -10,13 +10,15 @@ import {
   type IssueEventKind,
   type IssuePhoto,
 } from '../model/issue';
+import { readStrokes, writeStrokes, type MarkInk, type PhotoMark } from '../model/photo-mark';
 import type { ChangeInput, ReportInput } from '../model/report-form';
 
 /**
  * The obra's incidencias in the local SQLite database (DEC-018, until apiRose has them): each one,
  * its history and the photos of every record, the original file with its SHA-256 and a small copy
- * for lists. Records are only added (docs/product/02-dominio.md): triggers refuse to change or
- * delete any row, and a record whose id was already stored is stored once.
+ * for lists, and the marks notes left on those photos (DEC-035). Records are only added
+ * (docs/product/02-dominio.md): triggers refuse to change or delete any row, and a record whose id
+ * was already stored is stored once.
  */
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS evidence_issues (
@@ -62,10 +64,18 @@ CREATE TABLE IF NOT EXISTS evidence_photos (
   data BLOB NOT NULL,
   mini BLOB
 );
+CREATE TABLE IF NOT EXISTS evidence_marks (
+  event_id TEXT PRIMARY KEY REFERENCES evidence_events (id),
+  photo_id TEXT NOT NULL REFERENCES evidence_photos (id),
+  ink TEXT NOT NULL,
+  aspect REAL NOT NULL,
+  strokes TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS evidence_issues_project ON evidence_issues (project_id);
 CREATE INDEX IF NOT EXISTS evidence_events_issue ON evidence_events (issue_id);
 CREATE INDEX IF NOT EXISTS evidence_photos_event ON evidence_photos (event_id);
-${['evidence_issues', 'evidence_events', 'evidence_photos']
+CREATE INDEX IF NOT EXISTS evidence_marks_photo ON evidence_marks (photo_id);
+${['evidence_issues', 'evidence_events', 'evidence_photos', 'evidence_marks']
   .map(
     (table) => `
 CREATE TRIGGER IF NOT EXISTS ${table}_no_update BEFORE UPDATE ON ${table}
@@ -107,8 +117,11 @@ export type NewChange = Omit<ChangeInput, 'photos' | 'model'> & Received & InObr
 /** An incidencia stored or changed: which, and its number in the obra. */
 export type Stored = { id: string; number: number };
 
-/** Why a change was not made: no such incidencia in the obra, or not from the state it is in. */
-export type Refusal = 'not-found' | 'not-allowed';
+/**
+ * Why a change was not made: no such incidencia in the obra, not from the state it is in, or a mark
+ * on a photo that is not the incidencia's.
+ */
+export type Refusal = 'not-found' | 'not-allowed' | 'not-its-photo';
 
 type Row = Record<string, unknown>;
 
@@ -122,7 +135,7 @@ type EventRecord = {
   id: string;
   issueId: string;
   kind: IssueEventKind;
-  stamp: Omit<NewChange, 'projectId' | 'issueId' | 'change' | 'id'>;
+  stamp: Omit<NewChange, 'projectId' | 'issueId' | 'change' | 'id' | 'mark'>;
 };
 
 function insertPhotos(database: DatabaseSync, eventId: string, received: Received): void {
@@ -176,6 +189,25 @@ function insertEvent(database: DatabaseSync, record: EventRecord): void {
       stamp.receivedAt,
     );
   insertPhotos(database, record.id, stamp);
+}
+
+/** Whether the photo came with a record of the incidencia: the only photos its marks may be on. */
+function photoOfIssue(database: DatabaseSync, photoId: string, issueId: string): boolean {
+  const row = database
+    .prepare(
+      `SELECT 1 FROM evidence_photos p JOIN evidence_events e ON e.id = p.event_id
+       WHERE p.id = ? AND e.issue_id = ?`,
+    )
+    .get(photoId, issueId);
+  return row !== undefined;
+}
+
+function insertMark(database: DatabaseSync, eventId: string, mark: PhotoMark): void {
+  database
+    .prepare(
+      'INSERT INTO evidence_marks (event_id, photo_id, ink, aspect, strokes) VALUES (?, ?, ?, ?, ?)',
+    )
+    .run(eventId, mark.photoId, mark.ink, mark.aspect, writeStrokes(mark.strokes));
 }
 
 function storedIssue(database: DatabaseSync, projectId: string, id: string): Stored | null {
@@ -232,8 +264,9 @@ export function insertReport(database: DatabaseSync, report: NewReport): Stored 
 
 /**
  * Adds a change of state to an incidencia's history, if its state allows it: attended or closed
- * while open, closed while attended, reopened once closed; or a note, in any state. A record whose
- * id is already stored is not stored again.
+ * while open, closed while attended, reopened once closed; or a note, in any state, with its mark
+ * if it was left on one of the incidencia's photos. A record whose id is already stored is not
+ * stored again.
  */
 export function appendChange(database: DatabaseSync, change: NewChange): Stored | Refusal {
   return inTransaction(ready(database), () => {
@@ -247,12 +280,15 @@ export function appendChange(database: DatabaseSync, change: NewChange): Stored 
       .prepare('SELECT kind FROM evidence_events WHERE issue_id = ? ORDER BY position')
       .all(change.issueId) as { kind: IssueEventKind }[];
     if (!allows(statusOf(kinds), change.change)) return 'not-allowed';
+    const { mark } = change;
+    if (mark && !photoOfIssue(database, mark.photoId, change.issueId)) return 'not-its-photo';
     insertEvent(database, {
       id: change.id,
       issueId: change.issueId,
       kind: recordOf(change.change),
       stamp: change,
     });
+    if (mark) insertMark(database, change.id, mark);
     return issue;
   });
 }
@@ -272,7 +308,19 @@ function photoOf(row: Row): IssuePhoto {
   };
 }
 
-function eventOf(row: Row, photos: IssuePhoto[]): IssueEvent {
+/** A mark as stored, if its strokes still read as strokes. */
+function markOf(row: Row): PhotoMark | null {
+  const strokes = readStrokes(text(row, 'strokes'));
+  if (!strokes) return null;
+  return {
+    photoId: text(row, 'photo_id'),
+    ink: text(row, 'ink') as MarkInk,
+    aspect: Number(row.aspect ?? 1),
+    strokes,
+  };
+}
+
+function eventOf(row: Row, photos: IssuePhoto[], mark: PhotoMark | null): IssueEvent {
   const latitude = optionalNumber(row, 'latitude');
   const longitude = optionalNumber(row, 'longitude');
   const accuracy = optionalNumber(row, 'accuracy');
@@ -286,6 +334,7 @@ function eventOf(row: Row, photos: IssuePhoto[]): IssueEvent {
     capturedAt: text(row, 'captured_at'),
     receivedAt: text(row, 'received_at'),
     photos,
+    mark,
   };
 }
 
@@ -317,7 +366,10 @@ function groupBy(rows: Row[], key: string): Map<string, Row[]> {
   return groups;
 }
 
-/** The obra's incidencias with their history and their photos' data, without the photos' bytes. */
+/**
+ * The obra's incidencias with their history, their photos' data (without the photos' bytes) and
+ * their notes' marks.
+ */
 export function listIssues(database: DatabaseSync, projectId: string): Issue[] {
   const issues = ready(database)
     .prepare('SELECT * FROM evidence_issues WHERE project_id = ? ORDER BY number')
@@ -337,15 +389,22 @@ export function listIssues(database: DatabaseSync, projectId: string): Issue[] {
        WHERE i.project_id = ? ORDER BY p.event_id, p.position`,
     )
     .all(projectId) as Row[];
+  const marks = database
+    .prepare(
+      `SELECT m.event_id, m.photo_id, m.ink, m.aspect, m.strokes FROM evidence_marks m
+       JOIN evidence_events e ON e.id = m.event_id JOIN evidence_issues i ON i.id = e.issue_id
+       WHERE i.project_id = ?`,
+    )
+    .all(projectId) as Row[];
   const photosByEvent = groupBy(photos, 'event_id');
   const eventsByIssue = groupBy(events, 'issue_id');
+  const markByEvent = new Map(marks.map((mark) => [text(mark, 'event_id'), markOf(mark)]));
+  const recordOfRow = (event: Row) => {
+    const id = text(event, 'id');
+    return eventOf(event, (photosByEvent.get(id) ?? []).map(photoOf), markByEvent.get(id) ?? null);
+  };
   return issues.map((issue) =>
-    issueOf(
-      issue,
-      (eventsByIssue.get(text(issue, 'id')) ?? []).map((event) =>
-        eventOf(event, (photosByEvent.get(text(event, 'id')) ?? []).map(photoOf)),
-      ),
-    ),
+    issueOf(issue, (eventsByIssue.get(text(issue, 'id')) ?? []).map(recordOfRow)),
   );
 }
 

@@ -3,9 +3,12 @@
  * reported with its evidence (photos, what happened and where) and followed through its life
  * cycle (DEC-032), Abierta → En atención → Cerrada, where every change is a new record of its
  * history and nothing is edited or deleted (docs/product/02-dominio.md). Notes left on it are
- * records too, which change nothing of its state (DEC-034). Stored in the local SQLite database
- * (DEC-018) until apiRose has it.
+ * records too, which change nothing of its state (DEC-034), and a note may point at what it says
+ * with a mark drawn on one of its photos (DEC-035). Stored in the local SQLite database (DEC-018)
+ * until apiRose has it.
  */
+
+import type { PhotoMark } from './photo-mark';
 
 export type IssueStatus = 'open' | 'attending' | 'closed';
 export type IssueKind = 'quality' | 'safety' | 'delay' | 'material' | 'design';
@@ -123,6 +126,8 @@ export type IssueEvent = {
   capturedAt: string;
   receivedAt: string;
   photos: IssuePhoto[];
+  /** What a note points at with the brush on one of the incidencia's photos (DEC-035). */
+  mark: PhotoMark | null;
 };
 
 /** The program activity an incidencia affects, by name, as it was when it was reported. */
@@ -172,6 +177,16 @@ export function changesOf<T extends Pick<IssueEvent, 'kind'>>(events: readonly T
 /** The notes left on the incidencia, oldest first. */
 export function notesOf<T extends Pick<IssueEvent, 'kind'>>(events: readonly T[]): T[] {
   return events.filter((event) => event.kind === 'note');
+}
+
+/** A note left with a mark on a photo, and the mark's number in its incidencia, from 1. */
+export type MarkedNote = { note: IssueEvent; mark: PhotoMark; number: number };
+
+/** The marks left on the incidencia's photos, numbered in the order their notes were left. */
+export function marksOf(issue: Pick<Issue, 'events'>): MarkedNote[] {
+  return notesOf(issue.events)
+    .filter((note) => note.mark !== null)
+    .map((note, index) => ({ note, mark: note.mark!, number: index + 1 }));
 }
 
 const CHANGES: Record<IssueStatus, readonly IssueChange[]> = {

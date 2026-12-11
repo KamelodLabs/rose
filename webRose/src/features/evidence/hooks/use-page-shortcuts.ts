@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { photoType } from '../model/issue';
 
 /**
@@ -18,9 +18,19 @@ type Shortcuts = {
   onDragEnd: () => void;
 };
 
-function typing(target: EventTarget | null): boolean {
+/** Whether a key goes to a field being written in, where a shortcut must not take it. */
+export function typing(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+}
+
+/** A form's ⌘/Ctrl + Enter: it sends the form, if it is ready to be sent. */
+export function submitOnShortcut(ready: boolean) {
+  return (event: ReactKeyboardEvent<HTMLFormElement>) => {
+    if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
+    event.preventDefault();
+    if (ready) event.currentTarget.requestSubmit();
+  };
 }
 
 /** The key that goes with a letter for a shortcut: `⌘` on Apple's devices, `Ctrl` elsewhere. */

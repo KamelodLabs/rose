@@ -195,6 +195,44 @@ describe('parseChange', () => {
     });
   });
 
+  it('carries a note’s mark: its photo, ink, the photo’s shape and strokes kept on the photo', () => {
+    const PHOTO = '00000000-0000-4000-8000-0000000000a1';
+    const marked = (fields: Record<string, string>) =>
+      change({
+        change: 'note',
+        note: 'Grieta de 2 mm',
+        markPhoto: PHOTO,
+        markInk: 'racing',
+        markAspect: '1.333333',
+        markStrokes: '[[[0.1,0.2],[0.3,1.4]],[[-1,0.5]]]',
+        ...fields,
+      });
+    const parsed = marked({});
+    expect(parsed.ok && parsed.value.mark).toEqual({
+      photoId: PHOTO,
+      ink: 'racing',
+      aspect: 1.3333,
+      strokes: [
+        [
+          [0.1, 0.2],
+          [0.3, 1],
+        ],
+        [[0, 0.5]],
+      ],
+    });
+    expect(marked({ note: '' })).toEqual({ ok: false, message: 'Escribe qué señalas.' });
+    const unread = { ok: false, message: 'No se pudo leer lo que señalaste: vuelve a marcarlo.' };
+    expect(marked({ markInk: 'verde' })).toEqual(unread);
+    expect(marked({ markAspect: '0' })).toEqual(unread);
+    expect(marked({ markStrokes: '[]' })).toEqual(unread);
+    expect(marked({ markStrokes: '[[[0.1,"x"]]]' })).toEqual(unread);
+    expect(marked({ markPhoto: 'foto' })).toEqual(unread);
+    const plain = change({ change: 'note', note: 'Sin marca' });
+    expect(plain.ok && plain.value.mark).toBeNull();
+    const reopened = change({ change: 'reopen', note: 'Volvió', markPhoto: PHOTO });
+    expect(reopened.ok && reopened.value.mark).toBeNull();
+  });
+
   it('refuses an unknown incidencia or change', () => {
     expect(change({ change: 'delete' })).toEqual({
       ok: false,

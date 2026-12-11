@@ -18,6 +18,7 @@ import {
   type IssuePriority,
   type IssueRecord,
 } from './issue';
+import { ASPECT_MAX, ASPECT_MIN, MARK_INKS, readStrokes, type PhotoMark } from './photo-mark';
 
 /**
  * What a report or a change sends, read from its form and checked, before anything is stored. The
@@ -55,6 +56,8 @@ export type ChangeInput = Stamp & {
   issueId: string;
   change: IssueRecord;
   note: string | null;
+  /** What a note points at with the brush on one of the incidencia's photos (DEC-035). */
+  mark: PhotoMark | null;
   photos: SentPhoto[];
 };
 
@@ -205,18 +208,63 @@ const CHANGES: readonly IssueRecord[] = ['attend', 'close', 'reopen', 'note'];
 
 /**
  * What each record needs beyond the stamp: closing, a photo of how it was left; reopening, why; a
- * note, something written.
+ * note, something written, which for a mark says what it points at.
  */
-function changeProblem(change: IssueRecord, note: string | null, photos: number): string | null {
+function changeProblem(
+  change: IssueRecord,
+  note: string | null,
+  photos: number,
+  mark: PhotoMark | null,
+): string | null {
   if (change === 'close' && photos === 0) return 'Para cerrarla, agrega una foto de cómo quedó.';
   if (change === 'reopen' && !note) return 'Escribe por qué se reabre.';
-  if (change === 'note' && !note) return 'Escribe la nota.';
+  if (change === 'note' && !note) return mark ? 'Escribe qué señalas.' : 'Escribe la nota.';
   return null;
+}
+
+const UNREAD_MARK = 'No se pudo leer lo que señalaste: vuelve a marcarlo.';
+
+/**
+ * A note's mark, if it was left with the brush (DEC-035): which photo, its ink, the photo's shape
+ * and the strokes, each point kept inside the photo.
+ */
+function markOf(data: FormData): Parsed<PhotoMark | null> {
+  const photoId = field(data, 'markPhoto').toLowerCase();
+  if (photoId === '') return { ok: true, value: null };
+  const ink = choice(field(data, 'markInk'), MARK_INKS);
+  const aspect = numberOf(data, 'markAspect') ?? 0;
+  const strokes = readStrokes(field(data, 'markStrokes'));
+  const shaped = aspect >= ASPECT_MIN && aspect <= ASPECT_MAX;
+  if (!UUID.test(photoId) || !ink || !shaped || !strokes) {
+    return { ok: false, message: UNREAD_MARK };
+  }
+  return {
+    ok: true,
+    value: { photoId, ink, aspect: Math.round(aspect * 10_000) / 10_000, strokes },
+  };
+}
+
+const NO_MARK: Parsed<null> = { ok: true, value: null };
+
+/** What a record carries besides its stamp: its photos, its note and a note's mark, as it needs. */
+function contentOf(
+  data: FormData,
+  change: IssueRecord,
+): Parsed<Pick<ChangeInput, 'note' | 'mark' | 'photos'>> {
+  const photos = sentPhotos(data, change === 'close' ? CLOSING_PHOTOS_MAX : 0);
+  if (!photos.ok) return photos;
+  const mark = change === 'note' ? markOf(data) : NO_MARK;
+  if (!mark.ok) return mark;
+  const note = optional(data, 'note', change === 'note' ? ISSUE_NOTE_MAX : NOTE_MAX);
+  const problem = changeProblem(change, note, photos.value.length, mark.value);
+  if (problem) return { ok: false, message: problem };
+  return { ok: true, value: { note, mark: mark.value, photos: photos.value } };
 }
 
 /**
  * A change of state, or a note, from its form: which incidencia, what is added, and what that
- * needs. A note keeps its blocks, one a line (note-blocks.ts), and runs longer than a reason.
+ * needs. A note keeps its blocks, one a line (note-blocks.ts), runs longer than a reason and may
+ * carry a mark on one of the photos.
  */
 export function parseChange(data: FormData, now = new Date()): Parsed<ChangeInput> {
   const issueId = field(data, 'issueId').toLowerCase();
@@ -224,15 +272,9 @@ export function parseChange(data: FormData, now = new Date()): Parsed<ChangeInpu
   if (!UUID.test(issueId) || !change) {
     return { ok: false, message: 'Esa incidencia no es de esta obra.' };
   }
-  const photos = sentPhotos(data, change === 'close' ? CLOSING_PHOTOS_MAX : 0);
-  if (!photos.ok) return photos;
-  const note = optional(data, 'note', change === 'note' ? ISSUE_NOTE_MAX : NOTE_MAX);
-  const problem = changeProblem(change, note, photos.value.length);
-  if (problem) return { ok: false, message: problem };
+  const content = contentOf(data, change);
+  if (!content.ok) return content;
   const stamp = stampOf(data, 'eventId', now);
   if (!stamp.ok) return stamp;
-  return {
-    ok: true,
-    value: { ...stamp.value, issueId, change, note, photos: photos.value },
-  };
+  return { ok: true, value: { ...stamp.value, issueId, change, ...content.value } };
 }

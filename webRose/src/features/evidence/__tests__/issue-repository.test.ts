@@ -65,6 +65,7 @@ function change(kind: NewChange['change'], extra: Partial<NewChange> = {}): NewC
     fix: null,
     device: 'Android · Pixel 8 · Chrome',
     photos: [],
+    mark: null,
     ...extra,
   };
 }
@@ -207,6 +208,41 @@ describe('issue repository', () => {
     });
   });
 
+  it('keeps a note’s mark on one of the incidencia’s photos, numbered among its marks', () => {
+    stored(insertReport(database, report()));
+    const [reported] = listIssues(database, OBRA)[0]?.events ?? [];
+    const photoId = reported?.photos[0]?.id ?? '';
+    const strokes = [
+      [
+        [0.25, 0.4],
+        [0.31, 0.42],
+      ],
+      [[0.5, 0.5]],
+    ] as const;
+    const mark = { photoId, ink: 'racing' as const, aspect: 1.5, strokes };
+    stored(appendChange(database, change('note', { note: 'Grieta de 2 mm', mark })));
+    stored(appendChange(database, change('note', { note: 'Sin marca' })));
+    const [issue] = listIssues(database, OBRA);
+    expect(issue?.events[1]?.mark).toEqual(mark);
+    expect(issue?.events[2]?.mark).toBeNull();
+    expect(issue?.status).toBe('open');
+  });
+
+  it('refuses a mark on a photo that is not the incidencia’s', () => {
+    stored(insertReport(database, report()));
+    stored(
+      insertReport(
+        database,
+        report({ id: '2d4f9a8e-1c2b-4e5f-8a9b-0c1d2e3f4a5b', photos: [photo('otra.jpg')] }),
+      ),
+    );
+    const other = listIssues(database, OBRA)[1]?.events[0]?.photos[0]?.id ?? '';
+    const strokes = [[[0.5, 0.5]]] as const;
+    const mark = { photoId: other, ink: 'glacial' as const, aspect: 1, strokes };
+    expect(appendChange(database, change('note', { note: 'Aquí', mark }))).toBe('not-its-photo');
+    expect(listIssues(database, OBRA)[0]?.events).toHaveLength(1);
+  });
+
   it('stores a change sent twice once', () => {
     stored(insertReport(database, report()));
     const attend = change('attend');
@@ -217,9 +253,14 @@ describe('issue repository', () => {
 
   it('never edits or deletes a record', () => {
     stored(insertReport(database, report()));
+    const photoId = listIssues(database, OBRA)[0]?.events[0]?.photos[0]?.id ?? '';
+    const mark = { photoId, ink: 'racing' as const, aspect: 1, strokes: [[[0.5, 0.5]]] as const };
+    stored(appendChange(database, change('note', { note: 'Aquí', mark })));
     expect(() => database.exec("UPDATE evidence_issues SET title = 'Otra'")).toThrow(/only added/);
     expect(() => database.exec('DELETE FROM evidence_events')).toThrow(/only added/);
     expect(() => database.exec('DELETE FROM evidence_photos')).toThrow(/only added/);
+    expect(() => database.exec('DELETE FROM evidence_marks')).toThrow(/only added/);
+    expect(() => database.exec("UPDATE evidence_marks SET ink = 'polar'")).toThrow(/only added/);
   });
 
   it('serves a photo whole or its small copy, falling back to the whole one', () => {

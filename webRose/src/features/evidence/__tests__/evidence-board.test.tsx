@@ -256,14 +256,34 @@ describe('reporting an incidencia', () => {
   });
 });
 
-/** Opens an incidencia of the list, by its code, as a press on its card does. */
+/** Opens an incidencia's detail beside the list, by its code, as a press on its card does. */
 function openIssue(code: string): HTMLElement {
-  const toggle = screen.getByRole('button', { name: new RegExp(`^${code}`) });
-  fireEvent.click(toggle);
-  const card = toggle.closest('li');
-  if (!card) throw new Error(`no card for ${code}`);
-  return card;
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${code}`) }));
+  return screen.getByRole('dialog', { name: new RegExp(`^${code}:`) });
 }
+
+/** An incidencia with two notes: the first left with the brush on its photo, the other not. */
+const markedIssue = sampleIssue(2, {
+  events: [
+    sampleIssue(2).events[0]!,
+    sampleEvent('note', '2026-12-10T16:30:00.000Z', {
+      id: 'nota-marcada',
+      note: 'La grieta llega hasta aquí\n- Medir el ancho',
+      mark: {
+        photoId: '00000000-0000-4000-8000-000000000002',
+        ink: 'racing',
+        aspect: 4 / 3,
+        strokes: [
+          [
+            [0.2, 0.3],
+            [0.5, 0.6],
+          ],
+        ],
+      },
+    }),
+    sampleEvent('note', '2026-12-10T17:00:00.000Z', { note: 'Se avisó al residente' }),
+  ],
+});
 
 const saved: IssueFormState = {
   status: 'saved',
@@ -326,27 +346,76 @@ describe('the list of incidencias', () => {
       }),
     ]);
     const toggle = screen.getByRole('button', { name: /^INC-004/ });
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.hasAttribute('aria-current')).toBe(false);
+    expect(
+      screen.getByRole('button', { name: 'Vistazo a INC-004' }).getAttribute('aria-expanded'),
+    ).toBe('false');
     expect(within(toggle).getByText('Material')).toBeTruthy();
     expect(within(toggle).getByText('No llegó el acero.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ver 2 fotos de INC-004' })).toBeTruthy();
   });
 
-  it('opens a card in place to its detail, its cover stepping away for the photos', () => {
+  it('glances at a card in place from its chevron, its cover stepping away for the photos', () => {
     board([attended]);
-    expect(screen.queryByRole('group', { name: 'Acciones' })).toBeNull();
     const cover = screen.getByRole('button', { name: 'Ver 1 foto de INC-002' });
+    const peek = screen.getByRole('button', { name: 'Vistazo a INC-002' });
     expect(cover.hasAttribute('inert')).toBe(false);
-    const card = openIssue('INC-002');
-    expect(
-      within(card)
-        .getByRole('button', { name: /^INC-002/ })
-        .getAttribute('aria-expanded'),
-    ).toBe('true');
-    expect(within(card).getByRole('group', { name: 'Acciones' })).toBeTruthy();
+    fireEvent.click(peek);
+    expect(peek.getAttribute('aria-expanded')).toBe('true');
+    const card = peek.closest('li')!;
     expect(within(card).getByText('Ing. Ramírez', { selector: 'dd' })).toBeTruthy();
-    expect(cover.hasAttribute('inert')).toBe(true);
     expect(within(card).getByRole('button', { name: 'Ver grieta.jpg' })).toBeTruthy();
+    expect(within(card).queryByRole('group', { name: 'Acciones' })).toBeNull();
+    expect(cover.hasAttribute('inert')).toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: 'Abrir detalle' }));
+    expect(screen.getByRole('dialog', { name: 'INC-002: Grieta 2' })).toBeTruthy();
+  });
+
+  it('glances at the last note left, with its mark', () => {
+    board([markedIssue]);
+    fireEvent.click(screen.getByRole('button', { name: 'Vistazo a INC-002' }));
+    const last = screen.getByRole('list', { name: 'Última nota' });
+    expect(last.textContent).toContain('Última nota');
+    expect(last.textContent).toContain('Se avisó al residente');
+    expect(screen.getByRole('button', { name: 'Ver grieta.jpg, 1 marca' })).toBeTruthy();
+  });
+
+  it('opens the detail beside the list on a press of the card, swaps it, and closes it', () => {
+    board([critical, attended]);
+    const first = screen.getByRole('button', { name: /^INC-001/ });
+    const panel = openIssue('INC-001');
+    const title = within(panel).getByRole('heading', { level: 2 });
+    expect(title.textContent).toBe('INC-001: Grieta 1');
+    expect(document.activeElement).toBe(title);
+    expect(first.getAttribute('aria-current')).toBe('true');
+    expect(first.closest('li')?.hasAttribute('data-selected')).toBe(true);
+    const swapped = openIssue('INC-002');
+    expect(within(swapped).getByText('Ing. Ramírez', { selector: 'dd' })).toBeTruthy();
+    expect(first.hasAttribute('aria-current')).toBe(false);
+    const second = screen.getByRole('button', { name: /^INC-002/ });
+    fireEvent.click(second);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(second);
+  });
+
+  it('closes the detail with its button or Esc, back on its card', () => {
+    board([attended]);
+    openIssue('INC-002');
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar detalle' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    openIssue('INC-002');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^INC-002/ }));
+  });
+
+  it('gives the detail’s place to the report', () => {
+    board([attended]);
+    openIssue('INC-002');
+    fireEvent.click(screen.getByRole('button', { name: /Reportar incidencia/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('form', { name: 'Nueva incidencia INC-003' })).toBeTruthy();
   });
 
   it('offers what each state allows', () => {
@@ -586,5 +655,143 @@ describe('the notes of an incidencia', () => {
     const history = within(card).getByRole('list', { name: 'Historial' });
     expect(within(history).queryByText('Nota')).toBeNull();
     expect(within(history).getAllByRole('listitem')).toHaveLength(1);
+  });
+});
+
+describe('marks on the photos', () => {
+  const photoId = '00000000-0000-4000-8000-000000000002';
+
+  function threadOf(panel: HTMLElement): HTMLElement[] {
+    const notes = within(panel).getByRole('region', { name: 'Notas' });
+    return within(notes)
+      .getAllByRole('listitem')
+      .filter((item) => item.classList.contains('note'));
+  }
+
+  it('leads a marked note with its mark, numbered in its ink, and opens the inspector on it', () => {
+    board([markedIssue]);
+    const panel = openIssue('INC-002');
+    const [marked, plain] = threadOf(panel);
+    expect(marked!.getAttribute('data-ink')).toBe('racing');
+    expect(marked!.querySelector('.note__dot')?.textContent).toBe('1');
+    expect(plain!.hasAttribute('data-ink')).toBe(false);
+    expect(plain!.querySelector('.note__dot')?.textContent).toBe('');
+    const crop = within(marked!).getByRole('button', { name: 'Ver la marca 1 en grieta.jpg' });
+    expect(crop.getAttribute('data-crop')).toMatch(/^[\d.]+ [\d.]+ [\d.]+ [\d.]+$/);
+    fireEvent.click(crop);
+    const inspector = screen.getByRole('dialog', { name: 'Fotos de INC-002' });
+    const pin = within(inspector).getByRole('button', {
+      name: 'Marca 1: La grieta llega hasta aquí',
+    });
+    expect(pin.getAttribute('data-look')).toBe('focus');
+    expect(pin.getAttribute('aria-expanded')).toBe('true');
+    const note = within(inspector).getByRole('note', { name: 'Nota de la marca 1' });
+    expect(note.textContent).toContain('Medir el ancho');
+    fireEvent.click(pin);
+    expect(within(inspector).queryByRole('note')).toBeNull();
+    fireEvent.keyDown(inspector, { key: 'm' });
+    expect(within(inspector).queryByRole('button', { name: /^Marca 1/ })).toBeNull();
+  });
+
+  it('brings a note into view from its pin on the detail’s photo', () => {
+    board([markedIssue]);
+    const panel = openIssue('INC-002');
+    const [marked] = threadOf(panel);
+    const scroll = vi.fn();
+    marked!.scrollIntoView = scroll;
+    fireEvent.click(within(panel).getByRole('button', { name: /^Marca 1:/ }));
+    expect(scroll).toHaveBeenCalledWith({ block: 'center', behavior: 'auto' });
+  });
+
+  it('draws a mark on the photo with the brush and leaves its note with it', async () => {
+    const change = vi.fn<ReportAction>(async () => saved);
+    board([markedIssue], vi.fn(), change);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver 1 foto de INC-002' }));
+    const inspector = screen.getByRole('dialog', { name: 'Fotos de INC-002' });
+    const brush = within(inspector).getByRole('button', { name: 'Señalar' });
+    fireEvent.click(brush);
+    expect(brush.getAttribute('aria-pressed')).toBe('true');
+    const form = within(inspector).getByRole('form', { name: 'Señalar en grieta.jpg' });
+    const save = within(form).getByRole('button', { name: /Guardar nota/ }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    expect(missing('Para guardar')).toEqual(['Un trazo en la foto', 'Qué señalas']);
+
+    const surface = inspector.querySelector<HTMLElement>('.mark-surface')!;
+    vi.spyOn(surface, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ x: 100, y: 50, width: 400, height: 300 }),
+    );
+    const stroke = () => {
+      fireEvent.pointerDown(surface, { clientX: 140, clientY: 80, pointerId: 1, button: 0 });
+      fireEvent.pointerMove(surface, { clientX: 300, clientY: 200, pointerId: 1 });
+      fireEvent.pointerUp(surface, { clientX: 300, clientY: 200, pointerId: 1 });
+    };
+    stroke();
+    expect(missing('Para guardar')).toEqual(['Qué señalas']);
+    fireEvent.click(within(form).getByRole('button', { name: 'Deshacer' }));
+    expect(missing('Para guardar')).toEqual(['Un trazo en la foto', 'Qué señalas']);
+    stroke();
+    stroke();
+    fireEvent.keyDown(inspector, { key: 'z', metaKey: true });
+    fireEvent.change(within(form).getByLabelText('Qué señalas'), {
+      target: { value: 'Aquí se desprende el aplanado' },
+    });
+    fireEvent.click(within(form).getByRole('radio', { name: 'Azul' }));
+    expect(save.disabled).toBe(false);
+
+    await act(async () => {
+      fireEvent.click(save);
+    });
+    expect(change).toHaveBeenCalledOnce();
+    const data = change.mock.calls[0]![1];
+    expect(data.get('change')).toBe('note');
+    expect(data.get('issueId')).toBe(markedIssue.id);
+    expect(data.get('note')).toBe('Aquí se desprende el aplanado');
+    expect(data.get('markPhoto')).toBe(photoId);
+    expect(data.get('markInk')).toBe('glacial');
+    expect(Number(data.get('markAspect'))).toBeCloseTo(4 / 3, 3);
+    expect(JSON.parse(String(data.get('markStrokes')))).toEqual([
+      [
+        [0.1, 0.1],
+        [0.5, 0.5],
+      ],
+    ]);
+    expect(brush.getAttribute('aria-pressed')).toBe('false');
+    expect(document.activeElement).toBe(brush);
+  });
+
+  it('leaves Esc to the inspector over the detail', () => {
+    board([markedIssue]);
+    const panel = openIssue('INC-002');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Ver grieta.jpg en grande' }));
+    expect(screen.getByRole('dialog', { name: 'Fotos de INC-002' })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: /^INC-002:/ })).toBeTruthy();
+  });
+
+  it('puts the brush down on Esc, and holds the photo while it has strokes', () => {
+    board([
+      sampleIssue(3, {
+        events: [
+          sampleIssue(3).events[0]!,
+          sampleEvent('closed', '2026-12-10T17:00:00.000Z', {
+            photos: [samplePhoto('00000000-0000-4000-8000-0000000000c1', 'quedo.jpg')],
+          }),
+        ],
+        status: 'closed',
+      }),
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver 2 fotos de INC-003' }));
+    const inspector = screen.getByRole('dialog', { name: 'Fotos de INC-003' });
+    fireEvent.keyDown(inspector, { key: 'b' });
+    const brush = within(inspector).getByRole('button', { name: 'Señalar' });
+    expect(brush.getAttribute('aria-pressed')).toBe('true');
+    expect(within(inspector).getByRole('button', { name: 'Datos de la foto' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent(inspector, new Event('cancel', { cancelable: true }));
+    expect(brush.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('dialog', { name: 'Fotos de INC-003' })).toBeTruthy();
+    expect(inspector.textContent).toContain('1 de 2');
   });
 });

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { cn } from '@/shared/lib/cn';
+import { stillMotion } from '@/shared/lib/motion';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { PageHeader } from '@/shared/ui/page-header';
@@ -21,7 +22,9 @@ import {
 } from '../model/issue';
 import { EvidenceScene, type SceneShot } from './evidence-scene';
 import { IssueList } from './issue-list';
+import { IssuePanel } from './issue-panel';
 import { IssueReport } from './issue-report';
+import { PhotoInspectorProvider } from './photo-inspector';
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -123,12 +126,65 @@ function nextCode(issues: readonly Issue[]): string {
   return issueCode(issues.reduce((top, issue) => Math.max(top, issue.number), 0) + 1);
 }
 
+/** The detail open beside the list: which incidencia, and whether it is on its way out. */
+type Panel = { id: string; leaving: boolean };
+
+/** Which detail is open beside the list: pressing a card opens it, or closes it if it is that one. */
+function usePanel() {
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const close = () => {
+    if (!panel || panel.leaving) return;
+    document
+      .querySelector<HTMLElement>(`[data-issue="${panel.id}"]`)
+      ?.focus({ preventScroll: true });
+    setPanel(stillMotion() ? null : { ...panel, leaving: true });
+  };
+  const select = (id: string) => {
+    if (panel?.id === id && !panel.leaving) close();
+    else setPanel({ id, leaving: false });
+  };
+  return {
+    panel,
+    /** The incidencia whose detail is open and staying. */
+    selected: panel && !panel.leaving ? panel.id : null,
+    select,
+    close,
+    /** Takes the detail away at once: it has gone, or the report takes its place. */
+    shut: () => setPanel(null),
+  };
+}
+
+type DetailPanelProps = {
+  detail: ReturnType<typeof usePanel>;
+  issues: readonly Issue[];
+  today: string;
+  change: ReportAction;
+};
+
+/** The detail open beside the list, while its incidencia is on the page. */
+function DetailPanel({ detail, issues, today, change }: DetailPanelProps) {
+  const { panel } = detail;
+  const issue = panel ? issues.find((each) => each.id === panel.id) : undefined;
+  if (!panel || !issue) return null;
+  return (
+    <IssuePanel
+      issue={issue}
+      today={today}
+      change={change}
+      leaving={panel.leaving}
+      onClose={detail.close}
+      onGone={detail.shut}
+    />
+  );
+}
+
 /**
  * Evidencia: the obra's incidencias (DEC-031). Empty, the scene plays a report over the finished
  * obra above the call to report the first. Reporting, the obra traces what the report says and
  * shoots each photo added; saved, it seals it, and the report closes onto its row. Photos dragged
  * over the page light the report's photos; dropped or pasted, they go into the report, which
- * opens; N opens it from anywhere.
+ * opens; N opens it from anywhere. A card pressed opens its detail beside the list; its chevron,
+ * a glance in place. The photos open in the inspector, from the list or the detail alike.
  */
 export function EvidenceBoard({
   projectName,
@@ -143,16 +199,20 @@ export function EvidenceBoard({
   const [shot, setShot] = useState<SceneShot | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const photos = usePhotoPicks(PHOTOS_MAX);
+  const detail = usePanel();
   const empty = issues.length === 0;
 
-  const open = () => setReporting(true);
+  const open = () => {
+    detail.shut();
+    setReporting(true);
+  };
   const close = () => {
     photos.clear();
     setShot(null);
     setReporting(false);
   };
   const addPhotos = (files: File[]) => {
-    setReporting(true);
+    open();
     const count = photos.add(files);
     if (count > 0) setShot((last) => ({ serial: (last?.serial ?? 0) + 1, count }));
   };
@@ -170,36 +230,47 @@ export function EvidenceBoard({
   });
 
   return (
-    <div className="flex flex-col gap-6 lg:gap-8">
-      <PageHeader
-        title="Evidencia"
-        meta={empty ? null : <CountsLine counts={countIssues(issues, today)} />}
-        actions={empty || reporting ? null : <ReportButton onClick={open} />}
-      />
-      {reporting ? (
-        <Card className="evidence-card" aria-label="Reportar incidencia">
-          <IssueReport
-            code={nextCode(issues)}
-            photos={photos}
-            onPhotos={addPhotos}
-            dragging={dragging}
-            shot={shot}
-            activities={activities}
-            recent={{
-              places: recentValues(issues, (issue) => issue.place),
-              assignees: recentValues(issues, (issue) => issue.assignee),
-            }}
+    <PhotoInspectorProvider issues={issues} today={today} change={change}>
+      <div className="flex flex-col gap-6 lg:gap-8">
+        <PageHeader
+          title="Evidencia"
+          meta={empty ? null : <CountsLine counts={countIssues(issues, today)} />}
+          actions={empty || reporting ? null : <ReportButton onClick={open} />}
+        />
+        {reporting ? (
+          <Card className="evidence-card" aria-label="Reportar incidencia">
+            <IssueReport
+              code={nextCode(issues)}
+              photos={photos}
+              onPhotos={addPhotos}
+              dragging={dragging}
+              shot={shot}
+              activities={activities}
+              recent={{
+                places: recentValues(issues, (issue) => issue.place),
+                assignees: recentValues(issues, (issue) => issue.assignee),
+              }}
+              today={today}
+              report={report}
+              onSaved={saved}
+              onCancel={close}
+            />
+          </Card>
+        ) : null}
+        {empty && !reporting ? (
+          <EmptyCard projectName={projectName} dragging={dragging} onOpen={open} />
+        ) : null}
+        {empty ? null : (
+          <IssueList
+            issues={issues}
             today={today}
-            report={report}
-            onSaved={saved}
-            onCancel={close}
+            fresh={fresh}
+            selected={detail.selected}
+            onSelect={detail.select}
           />
-        </Card>
-      ) : null}
-      {empty && !reporting ? (
-        <EmptyCard projectName={projectName} dragging={dragging} onOpen={open} />
-      ) : null}
-      {empty ? null : <IssueList issues={issues} today={today} change={change} fresh={fresh} />}
-    </div>
+        )}
+      </div>
+      <DetailPanel detail={detail} issues={issues} today={today} change={change} />
+    </PhotoInspectorProvider>
   );
 }

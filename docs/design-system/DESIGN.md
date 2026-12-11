@@ -85,9 +85,13 @@ The grain details (4.7) paint with KDL's three anchors: Polar as the text colour
 light canvas), Glacial as `chart-financial`, and Racing as the anchor itself, `#E4002B`
 (racing-500), on both canvases, because AMOLED's primary reads pink in specks. Racing stays a few
 points of light there (a crane's warning lights, a welder's sparks), never near a danger state.
-Evidencia's scene is the one place where it marks a problem: a critical report turns the silhouette
-of what it points at and its pin Racing, as a critical activity is in the Gantt; every other mark
-there is Glacial or Polar. On Evidencia's page, a critical or late incidencia carries a 6px Racing dot before its word, as the
+Evidencia is the one place where it marks a problem: in its scene a critical report turns the
+silhouette of what it points at and its pin Racing, as a critical activity is in the Gantt, and
+every other mark there is Glacial or Polar; on an incidencia's photos the brush (DEC-035) draws in
+Racing by default, since what it points at is the problem, or in Glacial or Polar to tell marks
+apart. Each stroke goes over a dark halo so it reads on any photo, and keeps its width in CSS pixels
+at any size; its numbered pin is a disc of the ink, white on Racing, `#001E2C` on Glacial and Carbon
+on Polar, and a marked note carries the same disc in the notes' thread. On Evidencia's page, a critical or late incidencia carries a 6px Racing dot before its word, as the
 critical chip does; the word keeps the text colour. The
 web rail leaves Racing out: its grain pairs Glacial with a steel grey from KDL's neutrals
 (neutral-500 `#747879`, neutral-400 `#9EA2A3` on the light rail).
@@ -296,8 +300,10 @@ through its labels (`background-position`), glyph strokes and checks that draw
 themselves (`stroke-dashoffset`), the Programa's S-curve tracing itself (`clip-path`), the lens of
 its upload's steps, which resizes as it slides (`width`), the grain that runs along a focused
 field's foot and between the start date's pages (`clip-path`), the blur a reply's words and a
-changed value clear as they come in, an incidencia's card growing to its detail
-(`grid-template-rows`) as its cover steps aside (`width`), a note's block making room for its mark
+changed value clear as they come in, an incidencia's card growing to its glance
+(`grid-template-rows`) as its cover steps aside (`width`), a mark drawing itself stroke after stroke
+(`stroke-dashoffset`) and the pin of one being drawn following its corner (`left`, `top`), a note's
+block making room for its mark
 and the inspector's data opening beside the photo (`grid-template-columns`), the photo flying out of
 its thumbnail into the inspector (`clip-path`), the run of grain over what just landed
 (`mask-position`),
@@ -362,10 +368,14 @@ of grain (900ms) and scrolls into view. A
 state that changes slides into place like any value (`.odometer`) and the history's newest mark
 pops in. In the list each incidencia is a card led by its first photo: under the pointer the photo
 comes nearer (520ms) and a sheet for each other photo fans out from behind it (360ms, a slight
-overshoot). A card opens in place, growing to its detail (360ms) as its chevron turns and the detail
-rises in; its cover steps aside, the text sliding into its place, since the photos show large
-below, and comes back as it closes. A photo tile lifts under the pointer, its photo comes nearer
-and a viewfinder snaps round it (380ms, a slight overshoot). A photo pressed grows out of its
+overshoot). Its chevron, apart from the card, gives a glance in place: the card grows to it (360ms)
+as the chevron turns and the glance rises in; its cover steps aside, the text sliding into its
+place, since the photos show large below, and comes back as it closes. Pressing the card instead
+opens its detail in a panel beside the list, which slides in from the right (420ms) and out to it
+(240ms); on a phone it takes the screen, rising from below. The card whose detail is open stays
+lit, a Glacial ring settling round it (360ms, a slight overshoot), and pressing another card swaps
+what the panel shows, its head and then its body rising in. A photo tile lifts under the pointer,
+its photo comes nearer and a viewfinder snaps round it (380ms, a slight overshoot). A photo pressed grows out of its
 thumbnail into the inspector (480ms) over a ground that darkens and blurs; closing flies it back
 into its thumbnail if one is in view (380ms) and fades out if not (220ms). In the inspector the next
 photo slides in from the side it comes from, out of a blur (480ms), as the one it replaces leaves to
@@ -375,9 +385,20 @@ overshoot), a click on the photo goes near the place clicked (420ms) and the pho
 column beside it (360ms). A note is written in blocks: a new block rises in (220ms), a block turned
 into a list pops in its bullet or its number, a quote draws its rule down and a heading grows into
 its size (280ms); the `/` menu drops open from its line like the activity's list, or rises over it
-near the foot of the screen. The note's foot, its hint, count and actions, rises in once something
-is written, and a saved note lands lit in Glacial with a run of grain, like a new incidencia's
-card.
+near the foot of the screen. While the note is empty its foot offers the brush; its hint, count and
+actions rise in once something is written, and a saved note lands lit in Glacial with a run of
+grain, like a new incidencia's card. The notes run down a thread, each rising in after the one
+before (50ms apart), a marked note's number popping in its ink (420ms, a slight overshoot); a marked
+note leads with the part of the photo round its mark, which comes nearer under the pointer and grows
+from there into the inspector. Marks draw themselves over their photo stroke after stroke (620ms
+each, 90ms apart; a dot pops in), once the photo has landed, and their numbered pins then pop onto
+their corner (420ms, a slight overshoot). In the inspector a pin opens its note beside it (240ms), on
+the side that leaves the mark in view, and the mark the inspector was opened on stands out while the
+others step back; in the detail a pin brings its note into view and rings it in Glacial (1.2s). With
+the brush in hand the marks left step back, a line comes down over the photo saying it takes
+strokes until the first one, the strokes follow the pointer with no delay, the new mark's pin
+follows its corner (120ms), the column beside the photo rises in part by part and a ring slides to
+the ink in hand (360ms, a slight overshoot); a mark saved draws itself again as it lands (900ms).
 Each step of a turn has its own transition (see 4.4): the thinking stage pops in, its sign's
 letters drop into place one after another (`cubic-bezier(0.34, 1.4, 0.64, 1)`, a slight overshoot,
 so they land with weight), each step swaps the last sign for its own as its work pops out of the
@@ -419,7 +440,10 @@ are dragged over the page; on a card, beside how many photos it has). An inciden
 are led by `gantt` (activity), `user` (responsible), `calendar` (due date) and `clock` (reported), as
 in Notion; a card without photos shows `image`. The inspector uses `info` for the photo's data,
 `download` for the original, `x` to close and `chevron-left` and `chevron-right` to step through
-the photos. Duspine's select uses `chevron-down`, which turns as its list opens,
+the photos. The brush uses `brush` (it dips as the stroke under it draws itself and its grain pops),
+`undo` to take a stroke back (its path draws and its arrow leans back the way it points) and
+`layers` to show or hide the marks; a card's glance opens its detail with `panel` (its divider
+slides back and its grains pop). Duspine's select uses `chevron-down`, which turns as its list opens,
 and `search` in its search. Utility glyphs keep Lucide geometry
 (ISC) until they are redrawn. No icon package is added.
 

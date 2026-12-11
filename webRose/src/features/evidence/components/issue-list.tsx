@@ -1,86 +1,26 @@
 'use client';
 
 import Image from 'next/image';
-import { Fragment, useEffect, useId, useRef, useState } from 'react';
-import { Badge, type BadgeTone } from '@/shared/ui/badge';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Badge } from '@/shared/ui/badge';
 import { Icon } from '@/shared/ui/icon';
 import { photoUrl } from '../lib/photo-url';
-import { formatMoment } from '../model/format';
 import {
-  dueText,
   issueCode,
   kindLabel,
-  notesOf,
   photosOf,
-  priorityLabel,
-  reportedAt,
   sortIssues,
   statusLabel,
   type Issue,
-  type IssueStatus,
-  type ReportAction,
 } from '../model/issue';
-import { IssueDetail } from './issue-detail';
-import { PhotoInspectorProvider, useInspect } from './photo-inspector';
-
-const statusTone: Record<IssueStatus, BadgeTone> = {
-  open: 'warning',
-  attending: 'info',
-  closed: 'success',
-};
-
-type Fact = { key: string; text: string; critical?: boolean };
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
-/** The row's line of facts: where, how urgent, when, who, by when and the notes left. */
-function factsOf(issue: Issue, today: string): Fact[] {
-  const due = issue.dueOn && issue.status !== 'closed' ? dueText(issue.dueOn, today) : null;
-  const notes = notesOf(issue.events).length;
-  const facts: Array<Fact | null> = [
-    { key: 'place', text: issue.place },
-    issue.priority === 'normal'
-      ? null
-      : {
-          key: 'priority',
-          text: priorityLabel[issue.priority],
-          critical: issue.priority === 'critical',
-        },
-    { key: 'when', text: formatMoment(reportedAt(issue), today) },
-    issue.assignee ? { key: 'assignee', text: issue.assignee } : null,
-    due ? { key: 'due', text: due.text, critical: due.late } : null,
-    notes > 0 ? { key: 'notes', text: plural(notes, 'nota', 'notas') } : null,
-  ];
-  return facts.filter((fact) => fact !== null);
-}
-
-/**
- * The facts as running text: each separator stays with the fact before it, so a line that wraps
- * never starts with one.
- */
-function Facts({ facts }: { facts: Fact[] }) {
-  return (
-    <span className="issue__facts">
-      {facts.map((fact, index) => (
-        <Fragment key={fact.key}>
-          {index > 0 ? ' ' : null}
-          <span>
-            {fact.critical ? <span aria-hidden="true" className="crit-dot" /> : null}
-            {fact.text}
-            {index < facts.length - 1 ? ' ·' : null}
-          </span>
-        </Fragment>
-      ))}
-    </span>
-  );
-}
+import { Facts, factsOf, plural, statusTone } from './issue-parts';
+import { IssuePeek } from './issue-peek';
+import { useInspect } from './photo-inspector';
 
 /**
  * The incidencia's first photo, large, over a sheet for each other one; a press opens the
  * inspector on it. Under the pointer the photo comes nearer and the sheets fan out. While the card
- * is open its photos show large in the detail, so the cover steps `away`.
+ * shows its glance its photos show large in it, so the cover steps `away`.
  */
 function Cover({ issue, away }: { issue: Issue; away: boolean }) {
   const inspect = useInspect();
@@ -118,20 +58,30 @@ function Cover({ issue, away }: { issue: Issue; away: boolean }) {
   );
 }
 
-type RowProps = { issue: Issue; today: string; change: ReportAction; fresh: boolean };
+type RowProps = {
+  issue: Issue;
+  today: string;
+  fresh: boolean;
+  /** Whether its detail is open beside the list. */
+  selected: boolean;
+  onSelect: (id: string) => void;
+};
 
 /**
- * An incidencia in the list, a card that opens in place: its first photo, large; its code and
- * kind, what happened, then where, how urgent, when, who, by when and its notes, and the first
- * line of its comments; its state beside them. It opens growing to its detail, which rises in; the
- * one just reported lands with a run of Glacial grain and comes into view.
+ * An incidencia in the list, a card: its first photo, large; its code and kind, what happened,
+ * then where, how urgent, when, who, by when and its notes, and the first line of its comments;
+ * its state beside them. Pressing it opens its detail beside the list, and the card stays lit while
+ * it is open; its chevron gives a glance in place instead, growing the card to it while it rises
+ * in, to go through the list without leaving it. The one just reported lands with a run of Glacial
+ * grain and comes into view.
  */
-function IssueRow({ issue, today, change, fresh }: RowProps) {
+function IssueRow({ issue, today, fresh, selected, onSelect }: RowProps) {
   const row = useRef<HTMLLIElement>(null);
   const foldId = useId();
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState(false);
   const comments = issue.events[0]?.note?.split('\n')[0];
+  const code = issueCode(issue.number);
   useEffect(() => {
     if (fresh) row.current?.scrollIntoView({ block: 'nearest' });
   }, [fresh]);
@@ -144,20 +94,21 @@ function IssueRow({ issue, today, change, fresh }: RowProps) {
       ref={row}
       className="issue panel rounded-container border"
       data-open={open ? '' : undefined}
+      data-selected={selected ? '' : undefined}
       data-fresh={fresh ? '' : undefined}
     >
       <div className="issue__row">
         <Cover issue={issue} away={open} />
         <button
           type="button"
-          aria-expanded={open}
-          aria-controls={foldId}
-          onClick={toggle}
+          data-issue={issue.id}
+          aria-current={selected ? 'true' : undefined}
+          onClick={() => onSelect(issue.id)}
           className="issue__toggle"
         >
           <span className="issue__main">
             <span className="issue__eyebrow">
-              <span className="numeric font-mono">{issueCode(issue.number)}</span>
+              <span className="numeric font-mono">{code}</span>
               <span aria-hidden="true">·</span>
               <span>{kindLabel[issue.kind]}</span>
             </span>
@@ -172,12 +123,23 @@ function IssueRow({ issue, today, change, fresh }: RowProps) {
           >
             {statusLabel[issue.status]}
           </Badge>
+        </button>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={foldId}
+          aria-label={`Vistazo a ${code}`}
+          onClick={toggle}
+          className="issue__peek"
+        >
           <Icon name="chevron-down" size={18} className="issue__chevron" />
         </button>
       </div>
       <div id={foldId} className="issue__fold" data-open={open ? '' : undefined} inert={!open}>
         <div className="issue__fold-inner">
-          {seen ? <IssueDetail issue={issue} today={today} change={change} /> : null}
+          {seen ? (
+            <IssuePeek issue={issue} today={today} onOpen={() => onSelect(issue.id)} />
+          ) : null}
         </div>
       </div>
     </li>
@@ -187,16 +149,18 @@ function IssueRow({ issue, today, change, fresh }: RowProps) {
 type IssueListProps = {
   issues: readonly Issue[];
   today: string;
-  change: ReportAction;
   /** The incidencia just reported, if any. */
   fresh: string | null;
+  /** The incidencia whose detail is open beside the list, if any. */
+  selected: string | null;
+  onSelect: (id: string) => void;
 };
 
 /**
  * The obra's incidencias: those still to solve, critical first and newest first; then, folded,
- * the closed ones. Their photos open in the inspector.
+ * the closed ones.
  */
-export function IssueList({ issues, today, change, fresh }: IssueListProps) {
+export function IssueList({ issues, today, fresh, selected, onSelect }: IssueListProps) {
   const { active, closed } = sortIssues(issues);
   const rows = (list: Issue[]) =>
     list.map((issue) => (
@@ -204,35 +168,34 @@ export function IssueList({ issues, today, change, fresh }: IssueListProps) {
         key={issue.id}
         issue={issue}
         today={today}
-        change={change}
         fresh={issue.id === fresh}
+        selected={issue.id === selected}
+        onSelect={onSelect}
       />
     ));
   return (
-    <PhotoInspectorProvider today={today}>
-      <div className="flex flex-col gap-6">
-        <section aria-labelledby="por-resolver" className="space-y-2">
-          <h2 id="por-resolver" className="list-heading">
-            Por resolver
-          </h2>
-          {active.length === 0 ? (
-            <p className="panel rounded-container border px-4 py-3 text-sm text-muted">
-              Nada por resolver: todas las incidencias de esta obra están cerradas.
-            </p>
-          ) : (
-            <ul className="issue-list">{rows(active)}</ul>
-          )}
-        </section>
-        {closed.length > 0 ? (
-          <details className="closed-fold space-y-2">
-            <summary className="list-heading closed-fold__summary">
-              Cerradas · {closed.length}
-              <Icon name="chevron-down" size={14} className="closed-fold__chevron" />
-            </summary>
-            <ul className="issue-list">{rows(closed)}</ul>
-          </details>
-        ) : null}
-      </div>
-    </PhotoInspectorProvider>
+    <div className="flex flex-col gap-6">
+      <section aria-labelledby="por-resolver" className="space-y-2">
+        <h2 id="por-resolver" className="list-heading">
+          Por resolver
+        </h2>
+        {active.length === 0 ? (
+          <p className="panel rounded-container border px-4 py-3 text-sm text-muted">
+            Nada por resolver: todas las incidencias de esta obra están cerradas.
+          </p>
+        ) : (
+          <ul className="issue-list">{rows(active)}</ul>
+        )}
+      </section>
+      {closed.length > 0 ? (
+        <details className="closed-fold space-y-2">
+          <summary className="list-heading closed-fold__summary">
+            Cerradas · {closed.length}
+            <Icon name="chevron-down" size={14} className="closed-fold__chevron" />
+          </summary>
+          <ul className="issue-list">{rows(closed)}</ul>
+        </details>
+      ) : null}
+    </div>
   );
 }
