@@ -1,5 +1,5 @@
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
@@ -752,7 +752,8 @@ describe('ProgramCard', () => {
 
     expect(await screen.findByText('Borrador descartado.')).toBeDefined();
     expect(router.replace).toHaveBeenCalledWith('/programa?programa=1', { scroll: false });
-    expect(within(revisionLine(2)).getByText('Vigente')).toBeDefined();
+    // The refresh is a transition inside the action: it may land just after the note.
+    await waitFor(() => expect(within(revisionLine(2)).getByText('Vigente')).toBeDefined());
   });
 
   it('points at a pending draft from the revision in force, and back', () => {
