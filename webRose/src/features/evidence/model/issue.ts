@@ -2,17 +2,22 @@
  * An incidencia of the obra (DEC-031): an event that needs follow-up, correction or a decision,
  * reported with its evidence (photos, what happened and where) and followed through its life
  * cycle (DEC-032), Abierta → En atención → Cerrada, where every change is a new record of its
- * history and nothing is edited or deleted (docs/product/02-dominio.md). Stored in the local SQLite
- * database (DEC-018) until apiRose has it.
+ * history and nothing is edited or deleted (docs/product/02-dominio.md). Notes left on it are
+ * records too, which change nothing of its state (DEC-034). Stored in the local SQLite database
+ * (DEC-018) until apiRose has it.
  */
 
 export type IssueStatus = 'open' | 'attending' | 'closed';
 export type IssueKind = 'quality' | 'safety' | 'delay' | 'material' | 'design';
 export type IssuePriority = 'normal' | 'high' | 'critical';
-/** What a record of the history did: the report itself, then each change of state. */
-export type IssueEventKind = 'reported' | 'attending' | 'closed' | 'reopened';
+/** What a record of the history did: the report itself, each change of state, or a note left. */
+export type IssueEventKind = 'reported' | 'attending' | 'closed' | 'reopened' | 'note';
+/** A record that moves the incidencia through its life cycle: all of them but a note. */
+type StateKind = Exclude<IssueEventKind, 'note'>;
 /** A change of state someone asks for, by the button they press. */
 export type IssueChange = 'attend' | 'close' | 'reopen';
+/** What a form adds to the history: a change of state, or a note, which any state takes. */
+export type IssueRecord = IssueChange | 'note';
 
 export const ISSUE_KINDS: readonly IssueKind[] = [
   'quality',
@@ -48,6 +53,7 @@ export const eventLabel: Record<IssueEventKind, string> = {
   attending: 'En atención',
   closed: 'Cerrada',
   reopened: 'Reabierta',
+  note: 'Nota',
 };
 
 /** Limits of what a report carries; the form and the server action both hold to them. */
@@ -57,6 +63,8 @@ export const ASSIGNEE_MAX = 60;
 export const NOTE_MAX = 400;
 /** The report's comments run longer than a change's note: what was seen, since when, who knows. */
 export const COMMENTS_MAX = 1000;
+/** A note left on an incidencia, with its blocks (note-blocks.ts), runs longer still. */
+export const ISSUE_NOTE_MAX = 2000;
 export const PHOTOS_MAX = 6;
 export const CLOSING_PHOTOS_MAX = 4;
 export const PHOTO_BYTES_MAX = 10 * 1024 * 1024;
@@ -143,22 +151,27 @@ export type Issue = {
 /** An activity of the obra's programs in force that an incidencia can point at. */
 export type ActivityChoice = IssueActivity & { critical: boolean; underWay: boolean };
 
-const STATUS_AFTER: Record<IssueEventKind, IssueStatus> = {
+const STATUS_AFTER: Record<StateKind, IssueStatus> = {
   reported: 'open',
   attending: 'attending',
   closed: 'closed',
   reopened: 'open',
 };
 
-/** The state a record leaves the incidencia in. */
-export function statusAfter(kind: IssueEventKind): IssueStatus {
-  return STATUS_AFTER[kind];
+/** Where a history leaves the incidencia: the state its latest change left, notes aside. */
+export function statusOf(events: readonly Pick<IssueEvent, 'kind'>[]): IssueStatus {
+  const last = events.findLast((event) => event.kind !== 'note');
+  return last ? STATUS_AFTER[last.kind as StateKind] : 'open';
 }
 
-/** Where a history leaves the incidencia: the state of its latest record. */
-export function statusOf(events: readonly Pick<IssueEvent, 'kind'>[]): IssueStatus {
-  const last = events.at(-1);
-  return last ? statusAfter(last.kind) : 'open';
+/** The records that moved the incidencia, oldest first: its report and each change of state. */
+export function changesOf<T extends Pick<IssueEvent, 'kind'>>(events: readonly T[]): T[] {
+  return events.filter((event) => event.kind !== 'note');
+}
+
+/** The notes left on the incidencia, oldest first. */
+export function notesOf<T extends Pick<IssueEvent, 'kind'>>(events: readonly T[]): T[] {
+  return events.filter((event) => event.kind === 'note');
 }
 
 const CHANGES: Record<IssueStatus, readonly IssueChange[]> = {
@@ -172,14 +185,20 @@ export function changesFrom(status: IssueStatus): readonly IssueChange[] {
   return CHANGES[status];
 }
 
-const RECORD_OF: Record<IssueChange, IssueEventKind> = {
+/** Whether an incidencia in this state takes the record: a note always, a change if it allows it. */
+export function allows(status: IssueStatus, record: IssueRecord): boolean {
+  return record === 'note' || changesFrom(status).includes(record);
+}
+
+const RECORD_OF: Record<IssueRecord, IssueEventKind> = {
   attend: 'attending',
   close: 'closed',
   reopen: 'reopened',
+  note: 'note',
 };
 
-/** The record a change adds to the history. */
-export function recordOf(change: IssueChange): IssueEventKind {
+/** The record a change, or a note, adds to the history. */
+export function recordOf(change: IssueRecord): IssueEventKind {
   return RECORD_OF[change];
 }
 
@@ -204,8 +223,8 @@ const PRIORITY_RANK: Record<IssuePriority, number> = { critical: 0, high: 1, nor
  * high before normal and newest first within each; then the closed ones, latest closed first.
  */
 export function sortIssues(issues: readonly Issue[]): { active: Issue[]; closed: Issue[] } {
-  const newest = (a: Issue, b: Issue) =>
-    (b.events.at(-1)?.capturedAt ?? '').localeCompare(a.events.at(-1)?.capturedAt ?? '');
+  const lastChange = (issue: Issue) => changesOf(issue.events).at(-1)?.capturedAt ?? '';
+  const newest = (a: Issue, b: Issue) => lastChange(b).localeCompare(lastChange(a));
   const active = issues
     .filter((issue) => issue.status !== 'closed')
     .sort(

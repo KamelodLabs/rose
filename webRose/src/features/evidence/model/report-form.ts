@@ -3,6 +3,7 @@ import {
   CLOSING_PHOTOS_MAX,
   COMMENTS_MAX,
   ISSUE_KINDS,
+  ISSUE_NOTE_MAX,
   ISSUE_PRIORITIES,
   MINI_BYTES_MAX,
   NOTE_MAX,
@@ -13,9 +14,9 @@ import {
   TITLE_MAX,
   type DeviceFix,
   type IssueActivity,
-  type IssueChange,
   type IssueKind,
   type IssuePriority,
+  type IssueRecord,
 } from './issue';
 
 /**
@@ -49,9 +50,10 @@ export type ReportInput = Stamp & {
   photos: SentPhoto[];
 };
 
+/** A change of state, or a note left, on an incidencia already reported. */
 export type ChangeInput = Stamp & {
   issueId: string;
-  change: IssueChange;
+  change: IssueRecord;
   note: string | null;
   photos: SentPhoto[];
 };
@@ -199,16 +201,23 @@ export function parseReport(data: FormData, now = new Date()): Parsed<ReportInpu
   return { ok: true, value: { ...stamp.value, ...details.value, photos: photos.value } };
 }
 
-const CHANGES: readonly IssueChange[] = ['attend', 'close', 'reopen'];
+const CHANGES: readonly IssueRecord[] = ['attend', 'close', 'reopen', 'note'];
 
-/** What each change needs beyond the stamp: closing, a photo of how it was left; reopening, why. */
-function changeProblem(change: IssueChange, note: string | null, photos: number): string | null {
+/**
+ * What each record needs beyond the stamp: closing, a photo of how it was left; reopening, why; a
+ * note, something written.
+ */
+function changeProblem(change: IssueRecord, note: string | null, photos: number): string | null {
   if (change === 'close' && photos === 0) return 'Para cerrarla, agrega una foto de cómo quedó.';
   if (change === 'reopen' && !note) return 'Escribe por qué se reabre.';
+  if (change === 'note' && !note) return 'Escribe la nota.';
   return null;
 }
 
-/** A change of state from its form: which incidencia, what changes, and what that change needs. */
+/**
+ * A change of state, or a note, from its form: which incidencia, what is added, and what that
+ * needs. A note keeps its blocks, one a line (note-blocks.ts), and runs longer than a reason.
+ */
 export function parseChange(data: FormData, now = new Date()): Parsed<ChangeInput> {
   const issueId = field(data, 'issueId').toLowerCase();
   const change = choice(field(data, 'change'), CHANGES);
@@ -217,7 +226,7 @@ export function parseChange(data: FormData, now = new Date()): Parsed<ChangeInpu
   }
   const photos = sentPhotos(data, change === 'close' ? CLOSING_PHOTOS_MAX : 0);
   if (!photos.ok) return photos;
-  const note = optional(data, 'note', NOTE_MAX);
+  const note = optional(data, 'note', change === 'note' ? ISSUE_NOTE_MAX : NOTE_MAX);
   const problem = changeProblem(change, note, photos.value.length);
   if (problem) return { ok: false, message: problem };
   const stamp = stampOf(data, 'eventId', now);

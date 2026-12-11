@@ -1,4 +1,4 @@
-import { daysBetween, type DeviceFix } from './issue';
+import { daysBetween, type DeviceFix, type IssueEvent } from './issue';
 
 /**
  * How Evidencia writes moments, places and sizes, in Mexico City's time like the rest of the
@@ -65,6 +65,13 @@ export function formatPlace(where: { latitude: number; longitude: number }): str
 /** `21.02130, -89.62371 · ±12 m`. */
 export function formatFix(fix: DeviceFix): string {
   return `${formatPlace(fix)} · ±${Math.round(fix.accuracy)} m`;
+}
+
+/** Where and on what a record was made: `iPhone · Safari · 21.02130, -89.62371 · ±12 m`. */
+export function formatMadeOn(record: Pick<IssueEvent, 'device' | 'fix'>): string {
+  return record.fix
+    ? `${record.device} · ${formatFix(record.fix)}`
+    : `${record.device} · sin ubicación`;
 }
 
 /** `3.2 MB`, `640 KB`. */

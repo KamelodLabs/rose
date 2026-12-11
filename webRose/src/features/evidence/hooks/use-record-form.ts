@@ -6,7 +6,8 @@ import { idleIssueForm, type IssueFormState, type ReportAction } from '../model/
 import { addStamp, recentFix, useDevice, useDeviceFix } from './use-device-stamp';
 import { appendPhotos, type PhotoPick } from './use-photo-picks';
 
-export type Saved = Extract<IssueFormState, { status: 'saved' }>;
+/** What was saved: the incidencia, and the record this form added to it. */
+export type Saved = Extract<IssueFormState, { status: 'saved' }> & { record: string };
 
 type RecordFormOptions = {
   action: ReportAction;
@@ -40,7 +41,7 @@ export function useRecordForm({
       const where = fix.kind === 'fixed' ? fix.fix : recentFix();
       addStamp(data, { idName, id, fix: where, model: device.model });
       const result = await action(previous, data);
-      if (result.status === 'saved') onSaved(result);
+      if (result.status === 'saved') onSaved({ ...result, record: id });
       return result;
     },
     idleIssueForm,

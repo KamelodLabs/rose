@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { inTransaction } from '@/shared/lib/database';
 import {
-  changesFrom,
+  allows,
   recordOf,
   statusOf,
   type Issue,
@@ -232,8 +232,8 @@ export function insertReport(database: DatabaseSync, report: NewReport): Stored 
 
 /**
  * Adds a change of state to an incidencia's history, if its state allows it: attended or closed
- * while open, closed while attended, reopened once closed. A change whose id is already stored is
- * not stored again.
+ * while open, closed while attended, reopened once closed; or a note, in any state. A record whose
+ * id is already stored is not stored again.
  */
 export function appendChange(database: DatabaseSync, change: NewChange): Stored | Refusal {
   return inTransaction(ready(database), () => {
@@ -246,7 +246,7 @@ export function appendChange(database: DatabaseSync, change: NewChange): Stored 
     const kinds = database
       .prepare('SELECT kind FROM evidence_events WHERE issue_id = ? ORDER BY position')
       .all(change.issueId) as { kind: IssueEventKind }[];
-    if (!changesFrom(statusOf(kinds)).includes(change.change)) return 'not-allowed';
+    if (!allows(statusOf(kinds), change.change)) return 'not-allowed';
     insertEvent(database, {
       id: change.id,
       issueId: change.issueId,

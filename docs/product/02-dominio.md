@@ -124,24 +124,27 @@ muestran aparte. Se corrige al conectar datos reales.
   día se necesita valor legal fuerte, la vía ligera en México es la constancia de conservación
   NOM-151 (Etapa 01 §9.1).
 
-## Incidencias (DEC-031 a DEC-033)
+## Incidencias (DEC-031 a DEC-034)
 
 - Una incidencia es algo de la obra que hay que resolver: una grieta, un material que no llegó, un
   riesgo. Se numera por obra (INC-001) y tiene tipo (calidad, seguridad, retraso, material o diseño) y
   prioridad (normal, alta o crítica).
 - Su estado sale de su historia, que sigue la regla de la bitácora: solo se agregan registros. Cada
-  registro es reportada, en atención, cerrada o reabierta. Cerrar pide una foto de cómo quedó;
-  reabrir pide el motivo.
+  registro es reportada, en atención, cerrada, reabierta o una nota. Cerrar pide una foto de cómo
+  quedó; reabrir pide el motivo. Una nota se deja en cualquier estado y no lo cambia.
 - Cada registro guarda: identificador generado en el dispositivo (enviarlo dos veces lo guarda una
   vez), hora del dispositivo, hora de recepción, nombre del dispositivo, ubicación del dispositivo si
   el navegador la dio (latitud, longitud y precisión) y su nota: los comentarios del reporte, cómo se
-  resolvió o por qué se reabre. Cada foto guarda el archivo original,
+  resolvió, por qué se reabre o la nota misma. Una nota se guarda como texto, un bloque por línea:
+  `# ` título, `- ` lista, `1. ` lista numerada, `> ` cita; una línea que empieza con una de esas
+  marcas sin serlo lleva `\` antes. Cada foto guarda el archivo original,
   su SHA-256, una copia chica para las listas, la hora y el lugar de su EXIF si los trae, y su fecha
   de recepción.
 - Aún no hay autor: llega con el login (Etapa 01 §9.5). Mientras tanto, el dispositivo dice desde
   dónde se registró.
 - Por resolver son las que no están cerradas; vencidas, las que no están cerradas y ya pasaron su
-  fecha límite. La lista ordena primero por prioridad y luego por la más reciente.
+  fecha límite. La lista ordena primero por prioridad y luego por la más reciente; las cerradas, por
+  su último cambio de estado, el más reciente primero (una nota no las mueve).
 
 ## Trabajo sin señal (DEC-004)
 

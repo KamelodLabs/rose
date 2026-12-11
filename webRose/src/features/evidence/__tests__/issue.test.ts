@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  allows,
   changesFrom,
+  changesOf,
   countIssues,
   dueText,
   issueCode,
   photoType,
+  notesOf,
   recentValues,
   recordOf,
   sortIssues,
@@ -21,6 +24,32 @@ describe('the life cycle of an incidencia (DEC-032)', () => {
     expect(statusOf([{ kind: 'reported' }, { kind: 'closed' }, { kind: 'reopened' }])).toBe('open');
   });
 
+  it('leaves the state where it was when a note is left (DEC-034)', () => {
+    expect(statusOf([{ kind: 'reported' }, { kind: 'attending' }, { kind: 'note' }])).toBe(
+      'attending',
+    );
+    expect(statusOf([{ kind: 'reported' }, { kind: 'closed' }, { kind: 'note' }])).toBe('closed');
+    expect(statusOf([{ kind: 'reported' }, { kind: 'note' }])).toBe('open');
+  });
+
+  it('takes a note in any state, and a change only where its state allows it', () => {
+    expect(allows('open', 'note')).toBe(true);
+    expect(allows('closed', 'note')).toBe(true);
+    expect(allows('closed', 'reopen')).toBe(true);
+    expect(allows('closed', 'attend')).toBe(false);
+    expect(allows('attending', 'attend')).toBe(false);
+  });
+
+  it('tells the changes of state from the notes', () => {
+    const events = [
+      { kind: 'reported' as const },
+      { kind: 'note' as const },
+      { kind: 'closed' as const },
+    ];
+    expect(changesOf(events).map((event) => event.kind)).toEqual(['reported', 'closed']);
+    expect(notesOf(events).map((event) => event.kind)).toEqual(['note']);
+  });
+
   it('allows attending or closing an open one, closing an attended one, reopening a closed one', () => {
     expect(changesFrom('open')).toEqual(['attend', 'close']);
     expect(changesFrom('attending')).toEqual(['close']);
@@ -31,6 +60,7 @@ describe('the life cycle of an incidencia (DEC-032)', () => {
     expect(recordOf('attend')).toBe('attending');
     expect(recordOf('close')).toBe('closed');
     expect(recordOf('reopen')).toBe('reopened');
+    expect(recordOf('note')).toBe('note');
   });
 });
 
@@ -55,6 +85,26 @@ describe('the list of incidencias', () => {
     const { active, closed: done } = sortIssues([normalOld, closed, critical, normalNew, high]);
     expect(active.map((issue) => issue.number)).toEqual([2, 4, 3, 1]);
     expect(done.map((issue) => issue.number)).toEqual([5]);
+  });
+
+  it('orders the closed ones by when they closed, whatever notes came after', () => {
+    const closedFirst = sampleIssue(6, {
+      status: 'closed',
+      events: [
+        sampleEvent('reported', '2026-12-09T15:00:00.000Z'),
+        sampleEvent('closed', '2026-12-10T09:00:00.000Z'),
+        sampleEvent('note', '2026-12-10T20:00:00.000Z', { note: 'Revisado' }),
+      ],
+    });
+    const closedLater = sampleIssue(7, {
+      status: 'closed',
+      events: [
+        sampleEvent('reported', '2026-12-09T15:00:00.000Z'),
+        sampleEvent('closed', '2026-12-10T12:00:00.000Z'),
+      ],
+    });
+    const { closed } = sortIssues([closedFirst, closedLater]);
+    expect(closed.map((issue) => issue.number)).toEqual([7, 6]);
   });
 
   it('says what a due day means today', () => {

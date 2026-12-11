@@ -256,6 +256,21 @@ describe('reporting an incidencia', () => {
   });
 });
 
+/** Opens an incidencia of the list, by its code, as a press on its card does. */
+function openIssue(code: string): HTMLElement {
+  const toggle = screen.getByRole('button', { name: new RegExp(`^${code}`) });
+  fireEvent.click(toggle);
+  const card = toggle.closest('li');
+  if (!card) throw new Error(`no card for ${code}`);
+  return card;
+}
+
+const saved: IssueFormState = {
+  status: 'saved',
+  id: '00000000-0000-4000-8000-000000000002',
+  number: 2,
+};
+
 describe('the list of incidencias', () => {
   const critical = sampleIssue(1, { priority: 'critical', dueOn: '2026-12-09', place: 'Losa N3' });
   const attended = sampleIssue(2, {
@@ -293,12 +308,52 @@ describe('the list of incidencias', () => {
     expect(within(open!).getByText('Venció ayer')).toBeTruthy();
   });
 
+  it('shows each card with its first photo, kind, title and the first line of its comments', () => {
+    const [reported] = sampleIssue(4).events;
+    board([
+      sampleIssue(4, {
+        kind: 'material',
+        events: [
+          {
+            ...reported!,
+            note: 'No llegó el acero.\nSe pidió ayer.',
+            photos: [
+              samplePhoto('00000000-0000-4000-8000-0000000000a1', 'patio.jpg'),
+              samplePhoto('00000000-0000-4000-8000-0000000000a2', 'camion.jpg'),
+            ],
+          },
+        ],
+      }),
+    ]);
+    const toggle = screen.getByRole('button', { name: /^INC-004/ });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(within(toggle).getByText('Material')).toBeTruthy();
+    expect(within(toggle).getByText('No llegó el acero.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ver 2 fotos de INC-004' })).toBeTruthy();
+  });
+
+  it('opens a card in place to its detail, its cover stepping away for the photos', () => {
+    board([attended]);
+    expect(screen.queryByRole('group', { name: 'Acciones' })).toBeNull();
+    const cover = screen.getByRole('button', { name: 'Ver 1 foto de INC-002' });
+    expect(cover.hasAttribute('inert')).toBe(false);
+    const card = openIssue('INC-002');
+    expect(
+      within(card)
+        .getByRole('button', { name: /^INC-002/ })
+        .getAttribute('aria-expanded'),
+    ).toBe('true');
+    expect(within(card).getByRole('group', { name: 'Acciones' })).toBeTruthy();
+    expect(within(card).getByText('Ing. Ramírez', { selector: 'dd' })).toBeTruthy();
+    expect(cover.hasAttribute('inert')).toBe(true);
+    expect(within(card).getByRole('button', { name: 'Ver grieta.jpg' })).toBeTruthy();
+  });
+
   it('offers what each state allows', () => {
     board([critical, attended, closed]);
-    const rows = screen.getAllByRole('listitem').filter((row) => row.classList.contains('issue'));
-    const actions = rows.map((row) =>
-      within(row)
-        .queryAllByRole('button')
+    const actions = ['INC-001', 'INC-002', 'INC-003'].map((code) =>
+      within(within(openIssue(code)).getByRole('group', { name: 'Acciones' }))
+        .getAllByRole('button')
         .map((button) => button.textContent),
     );
     expect(actions).toEqual([['Atender', 'Cerrar'], ['Cerrar'], ['Reabrir']]);
@@ -306,6 +361,7 @@ describe('the list of incidencias', () => {
 
   it('closes only with a photo of how it was left', () => {
     board([attended]);
+    openIssue('INC-002');
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
     const form = screen.getByRole('form', { name: 'Cerrar INC-002' });
     const close = within(form).getByRole('button', {
@@ -318,6 +374,7 @@ describe('the list of incidencias', () => {
 
   it('reopens saying why, a reason a click away', () => {
     board([closed]);
+    openIssue('INC-003');
     fireEvent.click(screen.getByRole('button', { name: 'Reabrir' }));
     const form = screen.getByRole('form', { name: 'Reabrir INC-003' });
     const reopen = within(form).getByRole('button', { name: /^Reabrir/ }) as HTMLButtonElement;
@@ -336,23 +393,198 @@ describe('the list of incidencias', () => {
         events: [{ ...reported!, note: 'Se avisó al residente.\nYa tenía fisuras.' }],
       }),
     ]);
-    const comments = screen.getByText(/Se avisó al residente\./);
-    expect(comments.closest('dd')?.previousElementSibling?.textContent).toBe('Comentarios');
-    const history = screen.getByRole('list', { name: 'Historial' });
+    const card = openIssue('INC-001');
+    const lead = card.querySelector('.issue__lead');
+    expect(lead?.textContent).toBe('Comentarios: Se avisó al residente.\nYa tenía fisuras.');
+    const history = within(card).getByRole('list', { name: 'Historial' });
     expect(within(history).queryByText(/Se avisó al residente/)).toBeNull();
   });
 
-  it('keeps the history and what each photo is', () => {
+  it('keeps the history, with the photos of a closing', () => {
     board([closed]);
-    const history = screen.getByRole('list', { name: 'Historial' });
+    const card = openIssue('INC-003');
+    const history = within(card).getByRole('list', { name: 'Historial' });
     expect(within(history).getByText('Reportada')).toBeTruthy();
     expect(within(history).getByText('Cerrada')).toBeTruthy();
     expect(within(history).getByText('Se resanó')).toBeTruthy();
-    // The report's photo and the closing's, each with its fingerprint.
-    expect(screen.getAllByText(/SHA-256 a{64}/)).toHaveLength(2);
-    const original = screen.getAllByRole('link', { name: /quedo\.jpg/ })[0];
-    expect(original?.getAttribute('href')).toBe(
-      '/evidencia/foto/00000000-0000-4000-8000-0000000000c1',
+    expect(within(history).getByRole('button', { name: 'Ver quedo.jpg' })).toBeTruthy();
+  });
+});
+
+describe('the photos’ inspector', () => {
+  const closed = sampleIssue(3, {
+    status: 'closed',
+    events: [
+      sampleIssue(3).events[0]!,
+      sampleEvent('closed', '2026-12-10T17:00:00.000Z', {
+        photos: [samplePhoto('00000000-0000-4000-8000-0000000000c1', 'quedo.jpg')],
+      }),
+    ],
+  });
+
+  it('opens on the photo pressed and goes through every photo of the incidencia', () => {
+    board([closed]);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver 2 fotos de INC-003' }));
+    const inspector = screen.getByRole('dialog', { name: 'Fotos de INC-003' });
+    expect(inspector.textContent).toContain('1 de 2');
+    expect(within(inspector).getByText(/^Reportada · Hoy/, { selector: 'p' })).toBeTruthy();
+    fireEvent.keyDown(inspector, { key: 'ArrowRight' });
+    expect(inspector.textContent).toContain('2 de 2');
+    expect(within(inspector).getByText(/^Cerrada · Hoy/, { selector: 'p' })).toBeTruthy();
+    expect(
+      within(inspector)
+        .getByRole('button', { name: 'Foto 2 de 2: quedo.jpg' })
+        .getAttribute('aria-current'),
+    ).toBe('true');
+    fireEvent.click(within(inspector).getByRole('button', { name: 'Foto anterior' }));
+    expect(inspector.textContent).toContain('1 de 2');
+  });
+
+  it('says what each photo is and offers it whole', () => {
+    board([closed]);
+    const card = openIssue('INC-003');
+    fireEvent.click(within(card).getByRole('button', { name: 'Ver quedo.jpg' }));
+    const inspector = screen.getByRole('dialog', { name: 'Fotos de INC-003' });
+    const data = within(inspector).getByRole('complementary', { name: 'Datos de la foto' });
+    const toggle = within(inspector).getByRole('button', { name: 'Datos de la foto' });
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(data.hasAttribute('data-open')).toBe(false);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(data.hasAttribute('data-open')).toBe(true);
+    expect(within(data).getByText('a'.repeat(64))).toBeTruthy();
+    expect(within(data).getByText(/^quedo\.jpg · 2\.3 MB$/)).toBeTruthy();
+    expect(
+      within(inspector).getByRole('link', { name: 'Descargar quedo.jpg' }).getAttribute('href'),
+    ).toBe('/evidencia/foto/00000000-0000-4000-8000-0000000000c1');
+  });
+
+  it('closes with its button or Esc', async () => {
+    vi.useFakeTimers();
+    try {
+      board([closed]);
+      fireEvent.click(screen.getByRole('button', { name: 'Ver 2 fotos de INC-003' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar fotos' }));
+      await act(async () => {
+        await vi.runAllTimersAsync();
+      });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Ver 2 fotos de INC-003' }));
+      fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+      await act(async () => {
+        await vi.runAllTimersAsync();
+      });
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('the notes of an incidencia', () => {
+  const open = sampleIssue(2);
+
+  function noteInput(line = 1): HTMLTextAreaElement {
+    return screen.getByLabelText(line === 1 ? 'Nota' : `Nota, línea ${line}`);
+  }
+
+  function written(): string {
+    const input = document.querySelector<HTMLInputElement>('input[name="note"]');
+    return input?.value ?? '';
+  }
+
+  it('writes a note in blocks: Enter makes the next one, a Markdown mark its kind', () => {
+    board([open]);
+    openIssue('INC-002');
+    fireEvent.change(noteInput(), { target: { value: 'Pendientes' } });
+    fireEvent.keyDown(noteInput(), { key: 'Enter' });
+    fireEvent.change(noteInput(2), { target: { value: '- ' } });
+    expect(noteInput(2).closest('.note-block')?.getAttribute('data-kind')).toBe('bullet');
+    fireEvent.change(noteInput(2), { target: { value: 'Cotizar acero' } });
+    fireEvent.keyDown(noteInput(2), { key: 'Enter' });
+    fireEvent.change(noteInput(3), { target: { value: 'Avisar al residente' } });
+    expect(written()).toBe('Pendientes\n- Cotizar acero\n- Avisar al residente');
+  });
+
+  it('turns a block into the kind picked after a /', () => {
+    board([open]);
+    openIssue('INC-002');
+    fireEvent.change(noteInput(), { target: { value: '/' } });
+    const menu = screen.getByRole('listbox', { name: 'Tipo de bloque' });
+    expect(within(menu).getAllByRole('option')).toHaveLength(5);
+    fireEvent.change(noteInput(), { target: { value: '/tit' } });
+    expect(
+      within(screen.getByRole('listbox', { name: 'Tipo de bloque' }))
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['TTítulo#']);
+    fireEvent.keyDown(noteInput(), { key: 'Enter' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(noteInput().value).toBe('');
+    expect(noteInput().closest('.note-block')?.getAttribute('data-kind')).toBe('heading');
+  });
+
+  it('opens the / menu over the line when there is no room under it', () => {
+    board([open]);
+    openIssue('INC-002');
+    fireEvent.change(noteInput(), { target: { value: '/' } });
+    expect(screen.getByRole('listbox', { name: 'Tipo de bloque' }).hasAttribute('data-up')).toBe(
+      false,
     );
+    fireEvent.change(noteInput(), { target: { value: '' } });
+    const low = window.innerHeight - 40;
+    vi.spyOn(noteInput(), 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: low - 24, width: 600, height: 24 }),
+    );
+    fireEvent.change(noteInput(), { target: { value: '/' } });
+    expect(screen.getByRole('listbox', { name: 'Tipo de bloque' }).hasAttribute('data-up')).toBe(
+      true,
+    );
+  });
+
+  it('saves the note as a record of the incidencia', async () => {
+    const change = vi.fn<ReportAction>(async () => saved);
+    board([open], vi.fn(), change);
+    openIssue('INC-002');
+    const save = () => screen.queryByRole('button', { name: /Guardar nota/ });
+    expect(save()).toBeNull();
+    fireEvent.change(noteInput(), { target: { value: 'Se llamó al proveedor' } });
+    await act(async () => {
+      fireEvent.click(save()!);
+    });
+    expect(change).toHaveBeenCalledOnce();
+    const data = change.mock.calls[0]![1];
+    expect(data.get('change')).toBe('note');
+    expect(data.get('issueId')).toBe(open.id);
+    expect(data.get('note')).toBe('Se llamó al proveedor');
+    expect(String(data.get('eventId'))).toMatch(/^[0-9a-f-]{36}$/);
+    expect(noteInput().value).toBe('');
+  });
+
+  it('shows the notes left in their blocks, apart from the history', () => {
+    board([
+      sampleIssue(2, {
+        events: [
+          sampleIssue(2).events[0]!,
+          sampleEvent('note', '2026-12-10T16:30:00.000Z', {
+            note: '# Pendientes\n- Cotizar\n- Avisar\n> Llega el lunes',
+          }),
+        ],
+      }),
+    ]);
+    expect(screen.getByRole('button', { name: /^INC-002/ }).textContent).toContain('1 nota');
+    const card = openIssue('INC-002');
+    const notes = within(card).getByRole('region', { name: 'Notas' });
+    expect(within(notes).getByText('Pendientes', { selector: 'p' })).toBeTruthy();
+    expect(
+      within(notes)
+        .getAllByRole('listitem')
+        .filter((item) => item.tagName === 'LI' && !item.classList.contains('note'))
+        .map((item) => item.textContent),
+    ).toEqual(['Cotizar', 'Avisar']);
+    expect(within(notes).getByText('Llega el lunes').tagName).toBe('BLOCKQUOTE');
+    const history = within(card).getByRole('list', { name: 'Historial' });
+    expect(within(history).queryByText('Nota')).toBeNull();
+    expect(within(history).getAllByRole('listitem')).toHaveLength(1);
   });
 });

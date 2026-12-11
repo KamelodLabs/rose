@@ -164,7 +164,7 @@ export function IssueChanges({ issue, change }: ChangeProps) {
   if (open === 'reopen') return <ReopenForm issue={issue} change={change} onDone={done} />;
   const changes = changesFrom(issue.status);
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div role="group" aria-label="Acciones" className="flex flex-wrap items-center gap-2">
       {changes.includes('attend') ? <AttendForm issue={issue} change={change} /> : null}
       {changes.includes('close') ? (
         <Button size="sm" variant="secondary" icon="circle-check" onClick={() => setOpen('close')}>

@@ -121,6 +121,19 @@ describe('changeIssue', () => {
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves a note on it, stamped with the device, without changing its state', async () => {
+    const note = '# Pendientes\n- Cotizar acero';
+    expect(await changeIssue(OBRA, idleIssueForm, changeForm('note', { note }))).toEqual({
+      status: 'saved',
+      id: REPORT_ID,
+      number: 1,
+    });
+    const [issue] = listIssues(database(), OBRA);
+    expect(issue?.status).toBe('open');
+    expect(issue?.events.at(-1)).toMatchObject({ kind: 'note', note, device: 'Android · Chrome' });
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+  });
+
   it('says why a change was refused', async () => {
     expect(
       await changeIssue(OBRA, idleIssueForm, changeForm('reopen', { note: 'Volvió' })),

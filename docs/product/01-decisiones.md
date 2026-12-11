@@ -40,6 +40,7 @@ se agrega una nueva que la reemplaza y la anterior se marca como reemplazada; ni
 | DEC-031 | Evidencia             | Evidencia es el módulo de incidencias de la obra: cada registro es una incidencia con sus fotos, qué pasó y dónde. Planos y actas quedan para la fase 2; Alertas se queda con los anuncios y las alertas de riesgo. Mientras `apiRose` no las tenga, las incidencias viven en el SQLite local (DEC-018)                                                                                                                                                                                                                  | Equipo de front, 2026-12-10                    |
 | DEC-032 | Evidencia             | Ciclo de una incidencia: abierta, en atención y cerrada. Para cerrarla hace falta una foto de cómo quedó; una cerrada se puede reabrir con su motivo. Cada cambio queda en su historia con la hora, el dispositivo y el motivo; nada se edita ni se borra                                                                                                                                                                                                                                                                | Equipo de front, 2026-12-10                    |
 | DEC-033 | Evidencia             | Una incidencia lleva fotos (hasta seis), qué pasó, dónde, tipo y prioridad; si se quiere, la actividad del programa vigente, el responsable, la fecha límite y comentarios. Cada registro guarda la ubicación del dispositivo en ese momento (si el navegador la da), el dispositivo y la hora; cada foto, su SHA-256 y los datos EXIF que traiga. Atajos: N reporta, arrastrar o pegar fotos las agrega y ⌘/Ctrl + Enter envía. Las notas de voz del PRD (4.2) quedan pendientes                                        | Equipo de front, 2026-12-10                    |
+| DEC-034 | Evidencia             | Una incidencia lleva notas en cualquier estado, sin cambiarlo: qué se hizo, qué falta, a quién se avisó. Cada nota es un registro más de su historia, con hora, dispositivo y ubicación; nada se edita ni se borra (DEC-032). Se escribe en bloques, como en Notion (texto, título, lista, lista numerada o cita, con `/` o con su marca de Markdown), y se guarda como texto, un bloque por línea, hasta 2000 caracteres. Las fotos se ven en un visor con sus datos                                                    | Equipo de front, 2026-12-10                    |
 
 ## Cómo se leen juntas
 
@@ -59,6 +60,8 @@ se agrega una nueva que la reemplaza y la anterior se marca como reemplazada; ni
   lleva sus propias fotos y se liga a una actividad del programa vigente, no a un reporte de campo.
 - **DEC-018 y DEC-019.** El SQLite local vive dentro de webRose y no es backend: guarda lo que el front
   necesita para mostrarse mientras la API no existe.
+- **DEC-032 y DEC-034.** Las notas siguen la regla de la bitácora: una nota no se corrige ni se
+  borra; si algo cambió, se deja otra.
 
 ## Correcciones al PRD original
 

@@ -182,6 +182,19 @@ describe('parseChange', () => {
     });
   });
 
+  it('leaves a note only with something written, longer than a reason and without photos', () => {
+    expect(change({ change: 'note' })).toEqual({ ok: false, message: 'Escribe la nota.' });
+    const blocks = '# Pendientes\n- Cotizar acero\n- Avisar al residente';
+    const parsed = change({ change: 'note', note: blocks });
+    expect(parsed.ok && parsed.value).toMatchObject({ change: 'note', note: blocks });
+    const long = change({ change: 'note', note: 'a'.repeat(2500) });
+    expect(long.ok && long.value.note).toHaveLength(2000);
+    expect(change({ change: 'note', note: 'Foto' }, [photo()])).toEqual({
+      ok: false,
+      message: 'Este cambio no lleva fotos.',
+    });
+  });
+
   it('refuses an unknown incidencia or change', () => {
     expect(change({ change: 'delete' })).toEqual({
       ok: false,

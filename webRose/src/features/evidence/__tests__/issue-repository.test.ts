@@ -182,6 +182,31 @@ describe('issue repository', () => {
     ).toBe('not-found');
   });
 
+  it('takes notes in any state without changing it, a note sent twice once', () => {
+    stored(insertReport(database, report()));
+    stored(appendChange(database, change('attend')));
+    const note = change('note', { note: '# Pendientes\n- Cotizar acero' });
+    stored(appendChange(database, note));
+    stored(appendChange(database, note));
+    expect(listIssues(database, OBRA)[0]?.status).toBe('attending');
+    stored(appendChange(database, change('close', { photos: [photo('quedo.jpg', null)] })));
+    stored(appendChange(database, change('note', { note: 'Revisado' })));
+    const [issue] = listIssues(database, OBRA);
+    expect(issue?.status).toBe('closed');
+    expect(issue?.events.map((event) => event.kind)).toEqual([
+      'reported',
+      'attending',
+      'note',
+      'closed',
+      'note',
+    ]);
+    expect(issue?.events[2]?.note).toBe('# Pendientes\n- Cotizar acero');
+    expect(appendChange(database, change('reopen', { note: 'Volvió' }))).toEqual({
+      id: REPORT_ID,
+      number: 1,
+    });
+  });
+
   it('stores a change sent twice once', () => {
     stored(insertReport(database, report()));
     const attend = change('attend');

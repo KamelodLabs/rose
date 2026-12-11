@@ -83,7 +83,7 @@ export async function reportIssue(
 
 /**
  * Attends, closes (with a photo of how it was left) or reopens (saying why) an incidencia of the
- * obra, adding the change to its history.
+ * obra, or leaves a note on it, adding the record to its history.
  */
 export async function changeIssue(
   projectId: string,

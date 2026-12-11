@@ -296,7 +296,11 @@ through its labels (`background-position`), glyph strokes and checks that draw
 themselves (`stroke-dashoffset`), the Programa's S-curve tracing itself (`clip-path`), the lens of
 its upload's steps, which resizes as it slides (`width`), the grain that runs along a focused
 field's foot and between the start date's pages (`clip-path`), the blur a reply's words and a
-changed value clear as they come in,
+changed value clear as they come in, an incidencia's card growing to its detail
+(`grid-template-rows`) as its cover steps aside (`width`), a note's block making room for its mark
+and the inspector's data opening beside the photo (`grid-template-columns`), the photo flying out of
+its thumbnail into the inspector (`clip-path`), the run of grain over what just landed
+(`mask-position`),
 and Dosp's notch
 (4.8), whose shape (`clip-path`) unfolds and folds on two springs sampled as `linear()` curves. The home opens with a
 staggered rise (the `rise` utility, `--rise` orders it) and each question rises in; the composer's
@@ -355,8 +359,25 @@ sent the scene's camera tours the obra (1.5s, held that long even when the serve
 saved, the bar says which incidencia was reported as its check draws itself, the scene seals it
 (1.4s), and the report closes onto the new incidencia's row, which lands lit in Glacial with a run
 of grain (900ms) and scrolls into view. A
-state that changes slides into place like any value (`.odometer`), the history's newest mark pops
-in, and an incidencia opens its detail with a rise as its chevron turns.
+state that changes slides into place like any value (`.odometer`) and the history's newest mark
+pops in. In the list each incidencia is a card led by its first photo: under the pointer the photo
+comes nearer (520ms) and a sheet for each other photo fans out from behind it (360ms, a slight
+overshoot). A card opens in place, growing to its detail (360ms) as its chevron turns and the detail
+rises in; its cover steps aside, the text sliding into its place, since the photos show large
+below, and comes back as it closes. A photo tile lifts under the pointer, its photo comes nearer
+and a viewfinder snaps round it (380ms, a slight overshoot). A photo pressed grows out of its
+thumbnail into the inspector (480ms) over a ground that darkens and blurs; closing flies it back
+into its thumbnail if one is in view (380ms) and fades out if not (220ms). In the inspector the next
+photo slides in from the side it comes from, out of a blur (480ms), as the one it replaces leaves to
+the other side (300ms), and its whole copy develops out of Glacial grain (760ms); the count and the
+caption slide like any value, a lens slides along the strip to the photo in view (420ms, a slight
+overshoot), a click on the photo goes near the place clicked (420ms) and the photo's data opens as a
+column beside it (360ms). A note is written in blocks: a new block rises in (220ms), a block turned
+into a list pops in its bullet or its number, a quote draws its rule down and a heading grows into
+its size (280ms); the `/` menu drops open from its line like the activity's list, or rises over it
+near the foot of the screen. The note's foot, its hint, count and actions, rises in once something
+is written, and a saved note lands lit in Glacial with a run of grain, like a new incidencia's
+card.
 Each step of a turn has its own transition (see 4.4): the thinking stage pops in, its sign's
 letters drop into place one after another (`cubic-bezier(0.34, 1.4, 0.64, 1)`, a slight overshoot,
 so they land with weight), each step swaps the last sign for its own as its work pops out of the
@@ -394,7 +415,11 @@ its month `chevron-left` and
 overshoot, and its grain pops in the middle), `pin` before where (its head hops and its grain pops;
 a glyph inside a field box plays as the field is entered) and `camera` where photos are added (its
 lens closes like a shutter, 520ms, and its flash twinkles; on the empty stage it plays while photos
-are dragged over the page). Duspine's select uses `chevron-down`, which turns as its list opens,
+are dragged over the page; on a card, beside how many photos it has). An incidencia's properties
+are led by `gantt` (activity), `user` (responsible), `calendar` (due date) and `clock` (reported), as
+in Notion; a card without photos shows `image`. The inspector uses `info` for the photo's data,
+`download` for the original, `x` to close and `chevron-left` and `chevron-right` to step through
+the photos. Duspine's select uses `chevron-down`, which turns as its list opens,
 and `search` in its search. Utility glyphs keep Lucide geometry
 (ISC) until they are redrawn. No icon package is added.
 
