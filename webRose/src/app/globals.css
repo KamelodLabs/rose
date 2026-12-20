@@ -7306,3 +7306,202 @@ main li[id]:target {
     animation: reading-in 0.2s ease-out;
   }
 }
+
+/* Duspine / Section: dark survey index, bright drafting surface. */
+:root {
+  --site-ink: #102b35;
+  --site-rule: #30505b;
+  --site-accent: #76e7cb;
+  --site-label: #9ebac0;
+  --site-white: #f3fbfc;
+  --site-width: 218px;
+}
+.site-index {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--site-width);
+  display: flex;
+  flex-direction: column;
+  z-index: 32;
+  background: var(--site-ink);
+  color: var(--site-white);
+}
+.site-logo,
+.site-profile,
+.site-index nav a,
+.site-bar,
+.site-tabs a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.site-logo {
+  min-height: 76px;
+  padding-inline: 24px;
+  font: 650 24px/1 var(--font-display);
+  letter-spacing: -0.04em;
+}
+.site-logo svg,
+.site-index nav a[aria-current] svg {
+  color: var(--site-accent);
+}
+.site-index nav {
+  overflow: auto;
+  flex: 1;
+  padding: 0 14px;
+}
+.site-index nav p {
+  margin: 30px 12px 10px;
+  text-transform: uppercase;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--site-label);
+}
+.site-index nav a {
+  font-weight: 500;
+  font-size: 14px;
+  min-height: 45px;
+  padding-inline: 13px;
+  border-radius: 8px;
+  margin-block: 3px;
+}
+.site-index nav a svg {
+  color: var(--site-label);
+}
+.site-index nav a:hover,
+.site-profile:hover {
+  background: var(--site-rule);
+}
+.site-index nav a[aria-current] {
+  background: color-mix(in srgb, var(--site-accent) 13%, var(--site-ink));
+  box-shadow: inset 3px 0 var(--site-accent);
+}
+.site-count {
+  margin-left: auto;
+}
+.site-profile {
+  border-top: 1px solid var(--site-rule);
+  padding: 19px 23px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.site-profile span {
+  flex: 1;
+}
+.site-profile small {
+  display: block;
+  color: var(--site-label);
+  font-size: 12px;
+  font-weight: 400;
+}
+.site-body {
+  margin-left: var(--site-width);
+  min-height: 100dvh;
+  background: var(--canvas);
+}
+.site-bar {
+  min-height: 66px;
+  padding-inline: clamp(1rem, 3vw, 3rem);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  position: relative;
+  z-index: 28;
+}
+.site-main {
+  max-width: 1520px;
+  margin-inline: auto;
+  padding: clamp(1.2rem, 3vw, 3rem) clamp(1rem, 3vw, 3rem) 6rem;
+}
+.site-tabs {
+  display: none;
+}
+.dosp-notch .dosp-notch__flare {
+  display: none;
+}
+.dosp-notch .dosp-notch__body {
+  background: var(--site-ink);
+}
+.dosp-notch:not([data-open]) .dosp-notch__body {
+  clip-path: none;
+  background: transparent;
+  transition: none;
+}
+.dosp-notch:not([data-open]) .dosp-notch__window {
+  visibility: hidden;
+}
+.dosp-notch:not([data-open]) .dosp-notch__tab {
+  width: 94px;
+  height: 44px;
+  right: 14px;
+  top: calc(var(--rest-mid) - 22px);
+  border-radius: 24px;
+  background: var(--site-ink);
+  color: var(--site-white);
+  box-shadow: 0 3px 15px #081b2428;
+}
+.dosp-notch__tab::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 9px;
+  background: var(--site-accent);
+  border-radius: 50%;
+}
+.dosp-notch__tab::after {
+  content: 'Dosp';
+  font-weight: 600;
+}
+@media (max-width: 63.99rem) {
+  .site-index {
+    display: none;
+  }
+  .site-body {
+    margin-left: 0;
+  }
+  .site-bar {
+    gap: 5px;
+  }
+  .site-tabs {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    inset-inline: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    z-index: 40;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .site-tabs a {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    height: 64px;
+    font-size: clamp(0.61rem, 2.55vw, 0.78rem);
+    color: var(--muted);
+  }
+  .site-tabs a[aria-current] {
+    box-shadow: inset 0 3px;
+    color: var(--primary);
+    background: var(--context);
+  }
+  .site-tabs .site-count {
+    position: absolute;
+    top: 2px;
+    right: 3px;
+  }
+}
+@media print {
+  .site-tabs,
+  .site-bar,
+  .site-index {
+    display: none;
+  }
+  .site-body {
+    margin: 0;
+  }
+}

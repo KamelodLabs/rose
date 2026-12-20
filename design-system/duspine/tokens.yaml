@@ -23,6 +23,13 @@ identity:
       - startup gradients
       - invented precision
 primitive:
+  section:
+    index: '#102b35'
+    divider: '#30505b'
+    signal: '#76e7cb'
+    secondary: '#9ebac0'
+    paper: '#f3fbfc'
+
   typography:
     family:
       display: Space Grotesk, Instrument Sans, ui-sans-serif, system-ui, sans-serif

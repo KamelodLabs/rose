@@ -116,55 +116,18 @@ describe('Duspine shell', () => {
     expect(screen.queryByRole('searchbox')).toBeNull();
   });
 
-  it('shows the brand as its name alone and spells Dosp with the orb for its o', () => {
-    renderShell('/');
-
-    const rail = screen.getByRole('navigation', { name: 'Navegación principal' }).closest('aside')!;
-    // The logo is the word, with no mark beside it.
-    const brand = rail.firstElementChild!;
-    expect(brand.textContent).toBe('Duspine');
-    expect(brand.querySelector('svg, .agent-orb')).toBeNull();
-    // Dosp's link has no glyph: the orb, in black and white, is its mark and the o of its name.
-    const dosp = within(rail).getByRole('link', { name: 'Dosp' });
-    const orbs = [...dosp.querySelectorAll('.agent-orb')];
-    expect(dosp.querySelector('svg')).toBeNull();
-    expect(orbs).toHaveLength(2);
-    expect(orbs.every((orb) => orb.classList.contains('text-ink'))).toBe(true);
-  });
-
-  it('boxes the current route’s icon, not its row, and runs grain through the rail labels', () => {
+  it('anchors the brand and separates operations from personal settings', () => {
     renderShell('/programa');
-
-    const rail = screen.getByRole('navigation', { name: 'Navegación principal' }).closest('aside')!;
-    const tabs = screen.getByRole('navigation', { name: 'Navegación móvil' });
-    // Every mark sits in a box, which globals.css shows on the current route (`aria-current`); the
-    // row itself takes no fill and no hue, only the text colour.
-    for (const nav of [rail, tabs]) {
-      const links = within(nav).getAllByRole('link');
-      expect(links.every((link) => link.firstElementChild?.classList.contains('nav-box'))).toBe(
-        true,
-      );
-      const current = within(nav).getByRole('link', { name: 'Programa' });
-      expect(current.querySelector('.nav-box > svg')).not.toBeNull();
-      expect(current.className).not.toMatch(/\bbg-/);
-      expect(current.classList.contains('text-ink')).toBe(true);
-      expect(within(nav).getByRole('link', { name: 'Campo' }).classList).toContain('text-muted');
-    }
-    const current = within(rail).getByRole('link', { name: 'Programa' });
-    // Every rail label takes a ramp of grain in its letters; no halo is drawn round the marks.
-    const labels = [...rail.querySelectorAll('a [data-ramp]')];
-    expect(labels).toHaveLength(6);
-    expect(labels.every((label) => label.classList.contains('nav-label'))).toBe(true);
-    expect(within(current).getByText('Programa').hasAttribute('data-ramp')).toBe(true);
-    const canvases = [...rail.querySelectorAll('canvas')];
-    expect(canvases.filter((canvas) => !canvas.closest('.agent-orb'))).toHaveLength(0);
-    // The wordmark's parts carry the text their grain copies draw.
-    const parts = [...rail.querySelectorAll('.brand-grain')].map((part) =>
-      part.getAttribute('data-text'),
+    const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
+    expect(within(nav).getByText('Operación')).toBeDefined();
+    expect(within(nav).getByRole('link', { name: 'Programa' }).getAttribute('aria-current')).toBe(
+      'page',
     );
-    expect(parts).toEqual(['D', 'uspine']);
+    expect(screen.getByRole('link', { name: 'Duspine' }).querySelector('svg')).not.toBeNull();
+    expect(screen.getByRole('link', { name: /Mi espacio/ }).getAttribute('href')).toBe(
+      '/resumen?vista=equipo',
+    );
   });
-
   it('shows counts on navigation links', () => {
     renderShell('/');
 
@@ -172,14 +135,14 @@ describe('Duspine shell', () => {
     expect(screen.getAllByRole('link', { name: 'Alertas, 3 abiertas' })).toHaveLength(2);
   });
 
-  it('keeps the top bar controls everywhere and floats them without a bar', () => {
+  it('keeps the top bar controls everywhere and shows the workspace context', () => {
     for (const pathname of ['/', '/programa']) {
       renderShell(pathname);
       const banner = screen.getByRole('banner');
-      expect(banner.hasAttribute('data-floating')).toBe(true);
+      expect(banner.classList.contains('site-bar')).toBe(true);
       expect(within(banner).getByText('Selector de prueba')).toBeDefined();
       expect(within(banner).getByText('Avisos de prueba')).toBeDefined();
-      expect(within(banner).getByText('Espacio local')).toBeDefined();
+      expect(within(banner).getByText('Obra')).toBeDefined();
       cleanup();
     }
   });
