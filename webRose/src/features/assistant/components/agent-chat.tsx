@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type Ref } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { AgentOrb, type OrbHandle, type OrbState } from '@/shared/ui/agent-orb';
 import { useAgentConversation } from '../hooks/use-agent-conversation';
@@ -72,7 +72,7 @@ function Greeting({ orb, orbRef, greeting, intro, introLink }: GreetingProps) {
 }
 
 type AgentChatProps = {
-  embedded?: boolean;
+  opening?: ReactNode;
   greeting: string;
   /** One-line opening reading; `**…**` marks what to read first. */
   intro: string;
@@ -87,7 +87,7 @@ type AgentChatProps = {
  * nods when a question is sent. Dosp thinks on a stage in the conversation itself, where the answer
  * will appear, because the top scrolls away as the conversation grows.
  */
-export function AgentChat({ embedded, greeting, intro, introLink, replies }: AgentChatProps) {
+export function AgentChat({ opening, greeting, intro, introLink, replies }: AgentChatProps) {
   const { messages, phase, steps, busy, send } = useAgentConversation(replies);
   const [draft, setDraft] = useState('');
   const [dictating, setDictating] = useState(false);
@@ -134,12 +134,18 @@ export function AgentChat({ embedded, greeting, intro, introLink, replies }: Age
   return (
     <div
       className="relative mx-auto flex w-full max-w-[46rem] flex-col"
-      data-conversation={embedded}
+      data-conversation={started ? 'thread' : 'opening'}
     >
-      {embedded ? null : messages.at(1)?.result ? (
-        <header className="flex items-center gap-4 pt-5">
-          <AgentOrb ref={orbRef} size={44} halo={1.4} label="Dosp" state={orb} />
-          <h1 className="min-w-0 truncate font-display text-xl font-semibold">{greeting}</h1>
+      {opening ? (
+        <header className="daily-intro">
+          <AgentOrb
+            ref={orbRef}
+            state={orb}
+            size={started ? 54 : 144}
+            halo={1.55}
+            label={`Asistente de obra, ${stateLabel[orb]}`}
+          />
+          <div>{opening}</div>
         </header>
       ) : (
         <Greeting
@@ -168,7 +174,7 @@ export function AgentChat({ embedded, greeting, intro, introLink, replies }: Age
       </section>
 
       <Composer
-        plain={embedded}
+        bounded={!!opening}
         draft={draft}
         onDraftChange={changeDraft}
         onSend={ask}

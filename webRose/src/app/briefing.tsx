@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { AgentOrb } from '@/shared/ui/agent-orb';
 import { Icon } from '@/shared/ui/icon';
 import { countLabel, issueCode, fieldMeasure } from '@/shared/lib/record-labels';
 import { useTeam } from './operations/team';
@@ -166,7 +167,7 @@ function Recent({ entries, canEdit }: { entries: RecordEntry[]; canEdit: boolean
     </section>
   );
 }
-function Context({ work }: { work: Workspace }) {
+export function Context({ work }: { work: Workspace }) {
   const open = work.issues.filter((i) => i.status !== 'closed');
   const today = work.activities.filter((a) => a.underWay);
   return (
@@ -232,23 +233,16 @@ export function Briefing({
   return (
     <div className="daily">
       <div className="daily-main">
-        <div className="daily-intro">
-          <div className="daily-kicker">
-            <span aria-hidden="true" />
-            Dosp · {work ? 'Lectura de obra' : 'Inicio'}
+        {!work && (
+          <div className="daily-intro">
+            <AgentOrb size={132} halo={1.55} label="Dosp" />
+            <h1>Tu primera obra</h1>
+            <p className="daily-deck">
+              Empieza con el nombre de la obra. Después, trae tu programa o registra una visita
+              desde campo.
+            </p>
           </div>
-          {work ? (
-            <Context work={work} />
-          ) : (
-            <>
-              <h1>Tu primera obra</h1>
-              <p className="daily-deck">
-                Empieza con el nombre de la obra. Después, trae tu programa o registra una visita
-                desde campo.
-              </p>
-            </>
-          )}
-        </div>
+        )}
         {children}
         {work ? <NextWork work={work} entries={entries} /> : null}
       </div>

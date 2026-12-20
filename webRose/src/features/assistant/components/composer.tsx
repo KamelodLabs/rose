@@ -152,7 +152,7 @@ function ComposerTools({ waveRef, onFiles, dictation, canSend }: ToolsProps) {
 }
 
 type ComposerProps = {
-  plain?: boolean;
+  bounded?: boolean;
   draft: string;
   onDraftChange: (value: string) => void;
   onSend: (prompt: string, files: ChatFile[]) => void;
@@ -180,7 +180,7 @@ export function Composer({
   busy,
   fade,
   horizonRef,
-  plain,
+  bounded,
   onListenChange,
   children,
 }: ComposerProps) {
@@ -249,32 +249,19 @@ export function Composer({
           className="pointer-events-none absolute inset-x-0 -top-10 -bottom-6 -z-10 bg-gradient-to-t from-canvas from-60% to-transparent"
         />
       ) : null}
-      {/*
-       * The horizon lies along the foot of the screen, under everything on the opening screen. In
-       * the composer's layer it shows over the fade but under the field once the composer docks,
-       * so its site stands behind the field; then it dims to half, to stay behind the reading.
-       */}
-      {plain ? null : (
-        <GrainHorizon
-          ref={horizonRef}
-          className={cn(HORIZON_PLACE, 'transition-opacity duration-700', fade && 'opacity-50')}
-        />
-      )}
       <form
         onSubmit={submit}
         onMouseDown={pressBox}
         className="composer rise relative flex flex-col rounded-overlay [--rise:3]"
       >
-        {plain ? null : (
-          <ComposerGrain
-            ref={grainRef}
-            field={fieldRef}
-            wave={waveRef}
-            empty={draft.length === 0}
-            hint={hint}
-            voice={dictation.listening ? dictation.level : null}
-          />
-        )}
+        <ComposerGrain
+          ref={grainRef}
+          field={fieldRef}
+          wave={waveRef}
+          empty={!bounded && draft.length === 0}
+          hint={hint}
+          voice={dictation.listening ? dictation.level : null}
+        />
         {files.length > 0 ? <AttachedFiles files={files} onRemove={detach} /> : null}
         <label htmlFor={fieldId} className="sr-only">
           Pregunta al asistente
@@ -301,6 +288,24 @@ export function Composer({
         />
       </form>
       {children}
+      <Horizon bounded={bounded} fade={fade} horizonRef={horizonRef} />
     </div>
+  );
+}
+function Horizon({
+  bounded,
+  fade,
+  horizonRef,
+}: Pick<ComposerProps, 'bounded' | 'fade' | 'horizonRef'>) {
+  if (bounded && fade) return null;
+  return (
+    <GrainHorizon
+      ref={horizonRef}
+      className={
+        bounded
+          ? 'dosp-skyline'
+          : cn(HORIZON_PLACE, 'transition-opacity duration-700', fade && 'opacity-50')
+      }
+    />
   );
 }

@@ -31,12 +31,16 @@ describe('Duspine home', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Tu primera obra' })).toBeDefined();
     expect(screen.getByRole('img', { name: /Estructura/ })).toBeDefined();
+    expect(screen.getByRole('img', { name: 'Dosp' })).toBeDefined();
     expect(screen.getByText('Crear obra')).toBeDefined();
     expect(screen.queryByText('Primera obra')).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Pregunta al asistente' })).toBeNull();
   });
   it('exposes only usable composer actions inside an active workspace', () => {
     render(<Desk work={{ id: 'current', name: 'Norte', activities: [], issues: [] }} />);
+    expect(screen.getByRole('img', { name: /Asistente de obra/ })).toBeDefined();
+    expect(document.querySelector('.grain-horizon')).toBeTruthy();
+    expect(document.querySelector('.composer-grain')).toBeTruthy();
     const composer = screen.getByRole('textbox', { name: 'Pregunta al asistente' }).closest('form');
     expect(
       within(composer!)

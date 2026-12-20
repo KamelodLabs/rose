@@ -2,7 +2,7 @@
 import { usePending } from './operations/control';
 import { useLocalPlan } from './operations/local-plan';
 import { Studio } from './studio';
-import { Briefing } from './briefing';
+import { Briefing, Context } from './briefing';
 import { decode, listen, rawThread, empty } from './thread';
 import { runDue } from './actions';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -97,7 +97,15 @@ export function Desk({
     </>
   ) : (
     <Briefing work={work} entries={entries}>
-      {welcome ?? <AgentChat key={id} embedded greeting="Dosp" intro="" replies={replies} />}
+      {welcome ?? (
+        <AgentChat
+          key={id}
+          opening={work ? <Context work={work} /> : undefined}
+          greeting="Dosp"
+          intro=""
+          replies={replies}
+        />
+      )}
     </Briefing>
   );
   return work ? (

@@ -6886,12 +6886,6 @@ main li[id]:target {
   padding-inline: 1rem;
   border-radius: 10px;
 }
-.dosp-notch:not([data-open]) .dosp-notch__body {
-  background: #404046;
-}
-.dosp-notch:not([data-open]) .dosp-notch__flare {
-  display: none;
-}
 @media (prefers-reduced-motion: no-preference) {
   .work-report a,
   main li[id] {
@@ -7420,43 +7414,10 @@ main li[id]:target {
 .site-tabs {
   display: none;
 }
-.dosp-notch .dosp-notch__flare {
-  display: none;
-}
-.dosp-notch .dosp-notch__body {
-  background: var(--site-ink);
-}
-.dosp-notch:not([data-open]) .dosp-notch__body {
-  clip-path: none;
-  background: transparent;
-  transition: none;
-}
-.dosp-notch:not([data-open]) .dosp-notch__window {
-  visibility: hidden;
-}
-.dosp-notch:not([data-open]) .dosp-notch__tab {
-  width: 94px;
-  height: 44px;
-  right: 14px;
-  top: calc(var(--rest-mid) - 22px);
-  border-radius: 24px;
-  background: var(--site-ink);
-  border-right: 1px solid var(--line);
-  color: var(--site-white);
-  box-shadow: 0 3px 15px #081b2428;
-}
-.dosp-notch__tab::before {
-  content: '';
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 9px;
-  background: var(--site-accent);
-  border-radius: 50%;
-}
-.dosp-notch__tab::after {
-  content: 'Dosp';
-  font-weight: 600;
+@media (min-width: 64rem) {
+  .site-main:not(:has(.daily)) {
+    padding-right: max(50px, 3vw);
+  }
 }
 @media (max-width: 63.99rem) {
   .site-index {
