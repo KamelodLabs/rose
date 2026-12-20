@@ -1,14 +1,21 @@
 import { Quantity } from './quantity';
 import { Mast, Choices } from '@/shared/ui/section';
 import { useState } from 'react';
-import { Keyboard, View } from 'react-native';
+import { Keyboard, View, Image } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button } from '@/shared/ui/button';
 import { Screen } from '@/shared/ui/screen';
 import { Input } from '@/shared/ui/input';
 import { AppText } from '@/shared/ui/text';
 import { PageHeader } from '@/shared/ui/page-header';
-import { attach, canSubmit, changeTask, finish, type Task } from '@/shared/workspace/model';
+import {
+  attach,
+  canSubmit,
+  changeTask,
+  finish,
+  resolveBlock,
+  type Task,
+} from '@/shared/workspace/model';
 import { useWorkspace } from '@/shared/workspace/provider';
 import { pick } from '@/shared/workspace/storage';
 
@@ -34,7 +41,7 @@ const copy = {
   },
   Incidencia: {
     title: 'Guardar incidencia',
-    hint: 'Guardar la incidencia bloqueará la tarea.',
+    hint: 'Indica si el equipo puede seguir trabajando.',
     example: '¿Qué impide continuar?',
   },
   Evidencia: {
@@ -43,6 +50,26 @@ const copy = {
     example: 'Contexto opcional',
   },
 };
+function Blocker() {
+  const { commit } = useWorkspace();
+  const [note, set] = useState('');
+  return (
+    <View>
+      <Input
+        label="Cómo se resolvió"
+        value={note}
+        onChangeText={set}
+        placeholder="Describe la solución"
+      />
+      <Button
+        label="Resolver bloqueo"
+        disabled={!note.trim()}
+        variant="secondary"
+        onPress={() => commit((s) => resolveBlock(s, note))}
+      />
+    </View>
+  );
+}
 function ReportEditor() {
   const { state, project, task, commit } = useWorkspace();
   const labels = copy[task.mode ?? 'Avance'];
@@ -87,11 +114,12 @@ function ReportEditor() {
         value={task.mode ?? 'Avance'}
         select={(mode) => edit({ mode: mode as Task['mode'] })}
       />
-      {task.blocked && (
-        <Button
-          label="Resolver bloqueo"
-          variant="danger"
-          onPress={() => edit({ blocked: false, mode: 'Avance' })}
+      {task.blocked && <Blocker />}
+      {task.mode === 'Incidencia' && (
+        <Choices
+          options={['Bloquea', 'Sin bloqueo']}
+          value={task.stopsWork === false ? 'Sin bloqueo' : 'Bloquea'}
+          select={(choice) => edit({ stopsWork: choice === 'Bloquea' })}
         />
       )}
       {(!task.mode || task.mode === 'Avance') && <Quantity edit={edit} />}
@@ -108,6 +136,13 @@ function ReportEditor() {
       </AppText>
       {task.files.map((f) => (
         <View key={f.uri}>
+          {f.image && (
+            <Image
+              accessibilityLabel={f.name}
+              source={{ uri: f.uri }}
+              style={{ width: 96, height: 80, borderRadius: 8 }}
+            />
+          )}
           <AppText>{f.name}</AppText>
           <Button
             label={'Quitar ' + f.name}

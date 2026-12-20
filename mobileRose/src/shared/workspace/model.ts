@@ -1,9 +1,23 @@
 import type { Decision } from './operations';
 import type { Entry } from './agent';
-export type Attachment = { folder?: string; name: string; uri: string; image: boolean };
+export type Attachment = {
+  folder?: string;
+  name: string;
+  uri: string;
+  image: boolean;
+  taskId?: string;
+  version?: number;
+  added?: string;
+};
 type Mode = 'Avance' | 'Incidencia' | 'Evidencia';
 type Draft = { note: string; quantity: string; unit: string; files: Attachment[] };
 export type Task = Draft & {
+  duration?: number;
+  milestone?: boolean;
+  after?: string[];
+  baseline?: string;
+  done?: boolean;
+  stopsWork?: boolean;
   activityId?: string;
   mode?: Mode;
   drafts?: Partial<Record<Mode, Draft>>;
@@ -111,7 +125,7 @@ export function finish(state: Workspace, date = new Date().toISOString()) {
 
   const issue = current.mode === 'Incidencia';
   const evidence = current.mode === 'Evidencia';
-  const blocked = issue || current.blocked;
+  const blocked = (issue && current.stopsWork !== false) || current.blocked;
   const count = issue || evidence;
   const { drafts, ...submitted } = current;
   const report = {
@@ -123,9 +137,27 @@ export function finish(state: Workspace, date = new Date().toISOString()) {
     quantity: count ? '1' : current.quantity,
     unit: issue ? 'incidencia' : evidence ? 'evidencia' : current.unit,
   };
-  return update(changeTask(state, { ...blank, drafts, blocked }), {
+  return update(changeTask(state, { ...blank, drafts, blocked, stopsWork: undefined }), {
     reports: [report, ...p.reports],
   });
+}
+export function resolveBlock(state: Workspace, note: string) {
+  const p = state.projects[state.active]!;
+  const task = p.tasks[p.selected]!;
+  if (!task.blocked || !note.trim()) return state;
+  const report: Report = {
+    ...blank,
+    title: task.title,
+    due: task.due,
+    activityId: task.activityId,
+    blocked: false,
+    note: note.trim(),
+    quantity: '1',
+    unit: 'resolución',
+    date: new Date().toISOString(),
+    author: state.actor,
+  };
+  return update(changeTask(state, { blocked: false }), { reports: [report, ...p.reports] });
 }
 
 function blockingNote(project: Project, task: Task) {

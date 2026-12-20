@@ -39,3 +39,7 @@ the initial field context. Dosp shares questions and date proposals, not private
 and can cite a report across activities via **Resumen de toda la obra**. A confirmed date change
 requires the original activity deadline to still match. Identity and source links are part of each
 saved turn, not inferred later from the latest report.
+
+On Android use Agenda to group activities by date and status. Mark a task complete from its
+detail sheet or reopen it. Field incidents can be informational or block work. Resolving a
+blocker requires a note and appends a separate dated record without replacing the original.

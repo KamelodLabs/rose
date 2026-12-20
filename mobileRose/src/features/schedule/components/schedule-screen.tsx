@@ -9,7 +9,7 @@ import { AppText } from '@/shared/ui/text';
 import { Screen } from '@/shared/ui/screen';
 import { today } from '@/shared/workspace/agent';
 import { useWorkspace } from '@/shared/workspace/provider';
-import { addTask, changeTask, update } from '@/shared/workspace/model';
+import { addTask, changeTask, update, type Task } from '@/shared/workspace/model';
 import { Owner, Team } from './team';
 import { ImportSchedule } from './import';
 
@@ -47,9 +47,7 @@ function Detail({ close }: { close: () => void }) {
   const last = project.reports.find((r) => r.title === task.title);
   return (
     <Sheet title={task.title} close={close}>
-      <AppText tone={task.blocked ? 'danger' : 'primary'}>
-        {task.blocked ? 'Bloqueada' : 'En seguimiento'}
-      </AppText>
+      <AppText tone={task.blocked ? 'danger' : 'primary'}>{status(task)}</AppText>
       {last && (
         <AppText>
           {dateLabel(last.date)} · {last.quantity} {last.unit} · {last.note}
@@ -65,6 +63,15 @@ function Detail({ close }: { close: () => void }) {
           />
           <Owner />
           <Button
+            label={task.done ? 'Reabrir actividad' : 'Marcar como terminada'}
+            disabled={task.blocked}
+            variant="secondary"
+            onPress={() => {
+              commit((s) => changeTask(s, { done: !task.done }));
+              close();
+            }}
+          />
+          <Button
             label="Abrir en campo"
             onPress={() => {
               close();
@@ -77,44 +84,58 @@ function Detail({ close }: { close: () => void }) {
   );
 }
 
+function status(t: Task) {
+  if (t.done) return 'Terminada';
+  if (t.blocked) return 'Bloqueada';
+  if (!t.due) return 'Sin fecha';
+  if (t.due === today()) return 'Hoy';
+  return t.due < today() ? 'Vencida' : 'Próxima';
+}
+function group(t: Task) {
+  return ['Bloqueada', 'Vencida', 'Hoy', 'Próxima', 'Sin fecha', 'Terminada'].indexOf(status(t));
+}
 function Activities({
   open,
   agenda,
-  blocked,
+  filter,
 }: {
   open: () => void;
   agenda: boolean;
-  blocked: boolean;
+  filter: string;
 }) {
   const { project, commit } = useWorkspace();
-  const rows = project.tasks.map((t, i) => ({ t, i })).filter(({ t }) => !blocked || t.blocked);
-  if (agenda) rows.sort((a, b) => (a.t.due || 'z').localeCompare(b.t.due || 'z'));
+  const rows = project.tasks
+    .map((t, i) => ({ t, i }))
+    .filter(({ t }) => filter === 'Todas' || status(t) === filter);
+  if (agenda) rows.sort((a, b) => group(a.t) - group(b.t) || a.t.due.localeCompare(b.t.due));
   return (
     <View>
-      {!rows.length && <AppText tone="muted">No hay bloqueos activos.</AppText>}
-      {rows.map(({ t, i }) => {
-        const late = t.due && t.due < today();
-        const detail = [
-          t.blocked ? 'Bloqueada' : '',
-          late ? 'Vencida' : '',
-          dateLabel(t.due),
-          t.owner,
-        ]
+      {!rows.length && <AppText tone="muted">No hay actividades con este filtro.</AppText>}
+      {rows.map(({ t, i }, index) => {
+        const late = status(t) === 'Vencida';
+        const detail = [t.milestone ? 'Hito' : '', status(t), dateLabel(t.due), t.owner]
           .filter(Boolean)
           .join(' · ');
         return (
-          <Row
-            key={i}
-            icon={t.blocked ? 'alert-triangle' : agenda ? 'clock' : 'layers'}
-            alert={!!late || t.blocked}
-            selected={i === project.selected}
-            label={t.title}
-            detail={detail}
-            onPress={() => {
-              commit((s) => update(s, { selected: i }));
-              open();
-            }}
-          />
+          <View key={t.activityId ?? i}>
+            {agenda && (!index || status(rows[index - 1]!.t) !== status(t)) && (
+              <AppText variant="label" tone="muted" style={{ marginTop: 16 }}>
+                {status(t)}
+              </AppText>
+            )}
+            <Row
+              key={i}
+              icon={t.blocked ? 'alert-triangle' : agenda ? 'clock' : 'layers'}
+              alert={!!late || t.blocked}
+              selected={i === project.selected}
+              label={t.title}
+              detail={detail}
+              onPress={() => {
+                commit((s) => update(s, { selected: i }));
+                open();
+              }}
+            />
+          </View>
         );
       })}
     </View>
@@ -124,7 +145,7 @@ export function ScheduleScreen() {
   const { project, state } = useWorkspace();
   const [view, set] = useState('Frentes');
   const [panel, show] = useState('');
-  const [blocked, filter] = useState(false);
+  const [filter, select] = useState('Todas');
   function close() {
     show('');
   }
@@ -148,12 +169,30 @@ export function ScheduleScreen() {
           {project.tasks.length === 1 ? '1 actividad' : project.tasks.length + ' actividades'}
         </AppText>
         <Button
-          variant={blocked ? 'secondary' : 'quiet'}
-          label={blocked ? 'Mostrar todas' : 'Solo bloqueadas'}
-          onPress={() => filter(!blocked)}
+          variant="quiet"
+          label={filter === 'Todas' ? 'Filtrar' : filter}
+          onPress={() => show('filters')}
         />
       </View>
-      <Activities agenda={view === 'Agenda'} blocked={blocked} open={() => show('detail')} />
+      <Activities agenda={view === 'Agenda'} filter={filter} open={() => show('detail')} />
+      {panel === 'filters' && (
+        <Sheet title="Filtrar actividades" close={close}>
+          {['Todas', 'Bloqueada', 'Vencida', 'Hoy', 'Próxima', 'Sin fecha', 'Terminada'].map(
+            (label) => (
+              <Row
+                key={label}
+                label={label}
+                selected={filter === label}
+                icon="layers"
+                onPress={() => {
+                  select(label);
+                  close();
+                }}
+              />
+            ),
+          )}
+        </Sheet>
+      )}
       {state.actor === undefined && (
         <Button variant="quiet" icon="plus" label="Crear tarea" onPress={() => show('new')} />
       )}

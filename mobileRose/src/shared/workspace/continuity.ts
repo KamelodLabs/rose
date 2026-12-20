@@ -40,7 +40,10 @@ function turns(p: Project) {
     }));
 }
 export function publishable(p: Project, read: (uri: string) => string) {
-  const file = ({ name, uri, image, folder }: Attachment) => ({
+  const file = ({ name, uri, image, folder, taskId, version, added }: Attachment) => ({
+    taskId,
+    version,
+    added,
     name,
     image,
     folder,
@@ -50,14 +53,22 @@ export function publishable(p: Project, read: (uri: string) => string) {
     id: p.link!.id,
     name: p.name,
     turns: turns(p),
-    tasks: p.tasks.map(({ activityId, title, due, blocked, owner }) => ({
-      id: activityId!,
-      title,
-      due,
-      blocked,
-      owner,
-    })),
+    tasks: p.tasks.map(
+      ({ activityId, title, due, blocked, owner, duration, milestone, after, baseline, done }) => ({
+        duration,
+        milestone,
+        after,
+        baseline,
+        done,
+        id: activityId!,
+        title,
+        due,
+        blocked,
+        owner,
+      }),
+    ),
     reports: p.reports.map((r) => ({
+      mode: r.mode,
       id: r.reportId!,
       taskId: r.activityId!,
       title: r.title,
@@ -101,6 +112,11 @@ function activity(data: Payload['tasks'][number], old?: Task): Task {
     unit: '',
     ...old,
     ...task,
+    baseline: task.baseline,
+    after: task.after,
+    done: task.done,
+    duration: task.duration,
+    milestone: task.milestone,
     owner: task.owner,
     activityId: id,
   };

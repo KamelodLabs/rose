@@ -5,9 +5,31 @@ import {
   changeTask,
   finish,
   decode,
+  resolveBlock,
 } from '@/shared/workspace/model';
 import { identify, publishable, receive, reconcile } from '@/shared/workspace/continuity';
 import { propose } from '@/shared/workspace/agent';
+
+it('retains plan metadata and separates incidents from blockers with a resolution record', () => {
+  const site = identify(createProject(initial, 'Torre Norte', 'Colado'));
+  const note = finish(
+    changeTask(site, {
+      mode: 'Incidencia',
+      note: 'Detalle menor',
+      stopsWork: false,
+      duration: 4,
+      baseline: '2026-12-20',
+    }),
+  );
+  expect(note.projects[0]!.tasks[0]!.blocked).toBe(false);
+  const held = finish(
+    changeTask(note, { mode: 'Incidencia', note: 'Acceso cerrado', stopsWork: true }),
+  );
+  const next = identify(resolveBlock(held, 'Acceso liberado'));
+  const shared = publishable(next.projects[0]!, () => '');
+  expect(shared.tasks[0]).toMatchObject({ duration: 4, baseline: '2026-12-20', blocked: false });
+  expect(shared.reports[0]!.unit).toBe('resolución');
+});
 
 it('keeps existing work and drafts across identity migration and roundtrip', () => {
   const start = createProject(initial, 'Torre Norte', 'Colado');
