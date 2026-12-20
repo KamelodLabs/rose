@@ -43,6 +43,22 @@ describe('Duspine home', () => {
 });
 
 describe('Duspine overview', () => {
+  it('uses the same incident folio and singular counts across Dosp and summary', () => {
+    const work = {
+      name: 'Sur',
+      id: 'sur',
+      issues: [{ number: 1, title: 'Acceso', place: 'Sur', status: 'open' }],
+      activities: [{ name: 'Losa', program: 'Obra', critical: false, underWay: true }],
+    };
+    render(<Desk work={work} />);
+    expect(screen.getByText('1 incidencia pendiente')).toBeDefined();
+    expect(screen.getByText(/1 actividad vigente/)).toBeDefined();
+    cleanup();
+    render(<Overview work={work} />);
+    expect(screen.getByRole('link', { name: /INC-001/ }).getAttribute('href')).toBe(
+      '/evidencia?incidencia=1',
+    );
+  });
   it('uses selected project records instead of a fixture dashboard', () => {
     render(
       <Overview

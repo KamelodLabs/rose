@@ -1,3 +1,4 @@
+import { countLabel } from '@/shared/lib/record-labels';
 import type { Workspace, RecordEntry } from './journal';
 
 function normalized(value: string) {
@@ -51,7 +52,7 @@ export function answer(prompt: string, work: Workspace, records: RecordEntry[]) 
   if (match) return match;
   if (/informe|reporte|exportar|resumen/.test(q))
     return reply(
-      `${work.name}: el reporte reúne ${work.activities.length} actividades, ${work.issues.length} incidencias y ${records.length} registros locales. Revísalo antes de descargarlo.`,
+      `${work.name}: el reporte reúne ${countLabel(work.activities.length, 'actividad', 'actividades')}, ${countLabel(work.issues.length, 'incidencia', 'incidencias')} y ${countLabel(records.length, 'registro local', 'registros locales')}. Revísalo antes de descargarlo.`,
       '/resumen',
       'Revisar y descargar',
     );
@@ -67,7 +68,7 @@ export function answer(prompt: string, work: Workspace, records: RecordEntry[]) 
       (a) => !records.some((r) => r.activity === JSON.stringify([a.program, a.name])),
     );
     return reply(
-      `${missing.length} actividades sin registro en este navegador. ${missing
+      `${countLabel(missing.length, 'actividad', 'actividades')} sin registro en este navegador. ${missing
         .slice(0, 5)
         .map((a) => a.name)
         .join(' · ')}`,

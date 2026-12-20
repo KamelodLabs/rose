@@ -1,3 +1,4 @@
+import { countLabel } from '@/shared/lib/record-labels';
 export type Workspace = {
   id: string;
   name: string;
@@ -77,7 +78,7 @@ export function brief(work: Workspace | null, entries: RecordEntry[]) {
       prompt: '¿Qué actividades están en curso?',
       keywords: ['programa', 'hoy', 'actividad', 'tarea', 'plan'],
       text: activities.length
-        ? `${name} · ${ongoing.length} de ${activities.length} actividades programadas para hoy. ${list(ongoing.map((a) => a.name))}`
+        ? `${name} · Programadas para hoy: ${ongoing.length} de ${activities.length}. ${list(ongoing.map((a) => a.name))}`
         : 'No hay actividades vigentes. Importa un programa para consultar fechas.',
       link: { href: '/programa', label: 'Ver programa' },
     },
@@ -85,7 +86,7 @@ export function brief(work: Workspace | null, entries: RecordEntry[]) {
       label: 'Incidencias',
       prompt: '¿Qué incidencias siguen abiertas?',
       keywords: ['inciden', 'foto', 'evidencia', 'problema'],
-      text: `${name} · ${open.length} incidencias sin cerrar. ${list(open.map((i) => i.title + ' · ' + i.place))}`,
+      text: `${name} · ${countLabel(open.length, 'incidencia', 'incidencias')} sin cerrar. ${list(open.map((i) => i.title + ' · ' + i.place))}`,
       link: { href: '/evidencia', label: 'Revisar evidencia' },
     },
     {
@@ -101,7 +102,7 @@ export function brief(work: Workspace | null, entries: RecordEntry[]) {
       label: 'Alertas',
       prompt: '¿Qué alertas requieren atención?',
       keywords: ['alerta', 'riesgo', 'atencion'],
-      text: `${name} · ${alerts.length} alertas pendientes. ${list(alerts.map((a) => a.title))}`,
+      text: `${name} · ${countLabel(alerts.length, 'alerta pendiente', 'alertas pendientes')}. ${list(alerts.map((a) => a.title))}`,
       link: { href: '/alertas', label: 'Gestionar alertas' },
     },
   ];

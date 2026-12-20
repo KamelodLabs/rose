@@ -1,4 +1,6 @@
 'use client';
+import { incidentStatus } from '@/features/overview';
+import { issueCode } from '@/shared/lib/record-labels';
 import Link from 'next/link';
 import { useEntries } from '../desk';
 import type { Workspace, RecordEntry } from '../journal';
@@ -13,7 +15,8 @@ function download(work: Workspace, records: RecordEntry[]) {
     ),
     'Incidencias',
     ...work.issues.map(
-      (i) => 'INC-' + i.number + ' · ' + i.title + ' · ' + i.place + ' · ' + status(i.status),
+      (i) =>
+        issueCode(i.number) + ' · ' + i.title + ' · ' + i.place + ' · ' + incidentStatus(i.status),
     ),
     'Bitácora local',
     ...records.map(
@@ -36,10 +39,6 @@ function download(work: Workspace, records: RecordEntry[]) {
   anchor.download = 'Reporte - ' + work.name + '.txt';
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
-}
-function status(value: string) {
-  if (value === 'closed') return 'Cerrada';
-  return value === 'attending' ? 'En atención' : 'Abierta';
 }
 
 const surface = 'rounded-container border border-line bg-surface p-5';
@@ -144,7 +143,7 @@ export function Overview({ work }: { work: Workspace }) {
                 href={'/evidencia?incidencia=' + i.number}
               >
                 <span className="block text-xs text-muted">
-                  INC-{i.number} · {status(i.status)}
+                  {issueCode(i.number)} · {incidentStatus(i.status)}
                 </span>
                 {i.title}
               </Link>
