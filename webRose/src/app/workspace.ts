@@ -15,6 +15,13 @@ export async function workspace(): Promise<Workspace | null> {
     id,
     name,
     activities,
-    issues: issues.map(({ number, title, status, place }) => ({ number, title, status, place })),
+    issues: issues.map(({ number, title, status, place, assignee, events }) => ({
+      number,
+      title,
+      status,
+      place,
+      assignee,
+      photos: events.flatMap((e) => e.photos.map((p) => p.id)),
+    })),
   };
 }

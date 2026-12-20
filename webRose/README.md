@@ -66,3 +66,5 @@ Campo records cumulative progress (0–100) for an activity, or a named entry wi
 Ask Dosp by incident number (INC-001), activity name, or request a report. Actions link directly to the selected incident or a field form; updates require explicit confirmation in that destination.
 
 Use the print action in Resumen for a paper or PDF summary, or download the full text ledger. Select an activity to open Campo or a folio to open its evidence.
+
+Dosp stores local project conversations separately from field entries. Reports cover the last seven calendar days and list current unresolved issues. Reminders use the browser's local clock.

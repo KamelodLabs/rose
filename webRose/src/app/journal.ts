@@ -3,7 +3,14 @@ export type Workspace = {
   id: string;
   name: string;
   activities: { name: string; program: string; critical: boolean; underWay: boolean }[];
-  issues: { number: number; title: string; place: string; status: string }[];
+  issues: {
+    assignee?: string | null;
+    photos?: string[];
+    number: number;
+    title: string;
+    place: string;
+    status: string;
+  }[];
 };
 export type Entry = {
   type: 'campo' | 'alerta';
