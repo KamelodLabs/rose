@@ -1,42 +1,15 @@
 'use client';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
-import type { FileRef, FieldReport, SharedProject } from '@/shared/continuity/project';
+import { Capture } from './capture';
+import { Preview, Library } from './files';
+import type { FieldReport, SharedProject } from '@/shared/continuity/project';
 import { Button } from '@/shared/ui/button';
 
 import { Program, type ProgramProps as Props } from './program';
 const input = 'rounded-control border border-line bg-canvas px-3 py-2 text-sm focus:border-primary';
 const row = 'flex flex-wrap items-center gap-3 border-b border-line py-4';
 const muted = 'text-sm text-muted';
-function FileLink({ file }: { file: FileRef }) {
-  const ext = file.name.split('.').pop()?.toLowerCase();
-  const types: Record<string, string> = {
-    jpeg: 'image/jpeg',
-    jpg: 'image/jpeg',
-    png: 'image/png',
-    webp: 'image/webp',
-    heic: 'image/heic',
-    pdf: 'application/pdf',
-  };
-  const type = types[ext ?? ''] ?? 'application/octet-stream';
-  const url = 'data:' + type + ';base64,' + file.data;
-  return (
-    <a href={url} download={file.name} className="block max-w-52 break-all text-sm underline">
-      {file.image && (
-        <Image
-          unoptimized
-          width={208}
-          height={144}
-          src={url}
-          alt={file.name}
-          className="mb-2 h-36 w-full rounded-control object-cover"
-        />
-      )}
-      {file.name}
-    </a>
-  );
-}
 function Review({ report, change }: { report: FieldReport; change: (r: FieldReport) => void }) {
   const [note, setNote] = useState('');
   function decide(status: 'Observado' | 'Aprobado') {
@@ -74,7 +47,18 @@ function Review({ report, change }: { report: FieldReport; change: (r: FieldRepo
     </>
   );
 }
-function Records({ project, update }: Props) {
+function Records({ project, update, section }: Props & { section: string }) {
+  const [query, search] = useState('');
+  const [status, select] = useState('Todos');
+  const records = project.reports
+    .filter((r) =>
+      [r.title, r.note, r.unit, ...r.files.map((f) => f.name)]
+        .join(' ')
+        .toLowerCase()
+        .includes(query.toLowerCase()),
+    )
+    .filter((r) => status === 'Todos' || (r.reviews?.[0]?.status ?? 'Pendiente') === status)
+    .sort((a, b) => b.date.localeCompare(a.date));
   if (!project.reports.length)
     return (
       <p>
@@ -84,121 +68,68 @@ function Records({ project, update }: Props) {
         </Link>
       </p>
     );
-  return project.reports.map((r) => (
-    <article id={r.id} key={r.id} className="space-y-3 border-b border-line py-5">
-      <div className="flex flex-wrap justify-between gap-2">
-        <h2 className="font-semibold">
-          {r.title} · {r.quantity} {r.unit}
-        </h2>
-        <time className={muted}>{new Date(r.date).toLocaleString('es-MX')}</time>
-      </div>
-      <p>{r.note}</p>
-      <div className="flex flex-wrap gap-3">
-        {r.files.map((f, i) => (
-          <FileLink key={i} file={f} />
-        ))}
-      </div>
-      <Review
-        report={r}
-        change={(next) =>
-          update({ ...project, reports: project.reports.map((item) => (item === r ? next : item)) })
-        }
-      />
-    </article>
-  ));
-}
-function Capture({ project, update, taskId }: Props & { taskId?: string }) {
-  const [file, setFile] = useState<FileRef>();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
-  function attach(value?: File) {
-    setFile(undefined);
-    setError('');
-    if (!value) return;
-    if (value.size > 10 * 1024 * 1024 || !value.size) {
-      setError('Elige un archivo no vacío de hasta 10 MB.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () =>
-      setFile({
-        image: value.type.startsWith('image/'),
-        name: value.name,
-        data: String(reader.result).split(',')[1]!,
-      });
-    reader.onerror = () => setError('No se pudo abrir el archivo.');
-    reader.onloadend = () => setPending(false);
-    setPending(true);
-    reader.readAsDataURL(value);
-  }
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const task = project.tasks.find((t) => t.id === data.get('task'))!;
-    const note = String(data.get('note')).trim();
-    const unit = String(data.get('unit')).trim();
-    if (!note || !unit) return;
-    const report = {
-      id: crypto.randomUUID(),
-      date: new Date().toISOString(),
-      taskId: task.id,
-      title: task.title,
-      blocked: task.blocked,
-      quantity: String(data.get('quantity')),
-      unit,
-      note,
-      files: file ? [file] : [],
-    };
-    update({ ...project, reports: [report, ...project.reports] });
-    setFile(undefined);
-    e.currentTarget.reset();
-  }
   return (
-    <form className={row} onSubmit={submit}>
-      <select className={input} name="task" defaultValue={taskId} aria-label="Actividad">
-        {project.tasks.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.title}
-          </option>
-        ))}
-      </select>
-      <input
-        className={input + ' w-32'}
-        required
-        name="quantity"
-        placeholder="Cantidad"
-        aria-label="Cantidad"
-        type="number"
-        min="0.001"
-        step="0.001"
-      />
-      <input
-        className={input + ' w-24'}
-        name="unit"
-        required
-        aria-label="Unidad"
-        placeholder="Unidad"
-      />
-      <input
-        className={input + ' grow'}
-        name="note"
-        required
-        placeholder="¿Qué cambió en obra?"
-        aria-label="Nota"
-      />
-      <input
-        type="file"
-        accept="image/jpeg,image/png,image/webp,application/pdf"
-        aria-label="Adjuntar evidencia"
-        disabled={pending}
-        onChange={(e) => attach(e.target.files?.[0])}
-        className="max-w-full text-sm"
-      />
-      {error && <p role="alert">{error}</p>}
-      <Button type="submit" disabled={pending || !!error}>
-        Registrar avance
-      </Button>
-    </form>
+    <>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="grow font-semibold">
+          {section === 'control' ? 'Cola de revisión' : 'Bitácora'} · {records.length}
+        </h2>
+        <input
+          className={input}
+          type="search"
+          aria-label="Buscar reportes"
+          placeholder="Actividad, archivo o nota"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+        <select
+          className={input}
+          aria-label="Estado de revisión"
+          value={status}
+          onChange={(e) => select(e.target.value)}
+        >
+          {['Todos', 'Pendiente', 'Observado', 'Aprobado'].map((value) => (
+            <option key={value}>{value}</option>
+          ))}
+        </select>
+      </div>
+      {!records.length && <p>No hay reportes que coincidan.</p>}
+      {records.map((r) => (
+        <article id={r.id} key={r.id} className="space-y-3 border-b border-line py-5">
+          <div className="flex flex-wrap justify-between gap-2">
+            <h2 className="font-semibold">
+              {r.title} · {r.quantity} {r.unit}
+            </h2>
+            <time className={muted}>{new Date(r.date).toLocaleString('es-MX')}</time>
+          </div>
+          <p>{r.note}</p>
+          <p className={muted}>
+            {r.reviews?.[0]?.status ?? 'Pendiente de revisión'} ·{' '}
+            {r.blocked ? 'Bloqueo registrado' : 'Sin bloqueo al registrar'}
+          </p>
+          <div className="flex flex-wrap gap-3">
+            {r.files.map((f, i) => (
+              <Preview key={i} file={f} />
+            ))}
+          </div>
+          {section === 'campo' || section === 'resumen' ? (
+            <Link className="text-sm underline" href={'/control#' + r.id}>
+              Revisar en Control
+            </Link>
+          ) : (
+            <Review
+              report={r}
+              change={(next) =>
+                update({
+                  ...project,
+                  reports: project.reports.map((item) => (item === r ? next : item)),
+                })
+              }
+            />
+          )}
+        </article>
+      ))}
+    </>
   );
 }
 function toggleReminder(r: NonNullable<SharedProject['reminders']>[number]) {
@@ -270,15 +201,9 @@ export function Workday({
       {activities && <Program {...props} />}
       {section === 'campo' && <Capture {...props} taskId={taskId} />}
       {section === 'alertas' && <Alerts {...props} />}
-      {section === 'archivos' && (
-        <div className={row}>
-          {[...project.documents, ...project.reports.flatMap((r) => r.files)].map((f, i) => (
-            <FileLink key={i} file={f} />
-          ))}
-        </div>
-      )}
+      {section === 'archivos' && <Library {...props} />}
       {section === 'costos' && <p>No hay partidas de costos vinculadas a esta obra.</p>}
-      {records && <Records {...props} />}
+      {records && <Records key={section} {...props} section={section} />}
     </section>
   );
 }

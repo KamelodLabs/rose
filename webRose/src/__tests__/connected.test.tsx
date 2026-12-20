@@ -25,6 +25,26 @@ const project: SharedProject = {
     },
   ],
 };
+it('records a nonblocking incident against the current activity', () => {
+  const update = vi.fn();
+  render(<Workday project={project} update={update} section="campo" taskId="task-002" />);
+  fireEvent.click(screen.getByText('Incidencia'));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Nota de campo' }), {
+    target: { value: 'Revisar armado' },
+  });
+  fireEvent.click(screen.getByText('Guardar incidencia'));
+  expect(update.mock.calls[0]![0].reports[0]).toMatchObject({
+    mode: 'Incidencia',
+    unit: 'incidencia',
+    taskId: 'task-002',
+    blocked: false,
+  });
+});
+it('filters control by review state, not by file type', () => {
+  render(<Workday project={project} update={vi.fn()} section="control" />);
+  fireEvent.change(screen.getByLabelText('Estado de revisión'), { target: { value: 'Aprobado' } });
+  expect(screen.queryByText('Turno tarde')).toBeNull();
+});
 it('reviews a field record in its source activity with the actual attachment', () => {
   const update = vi.fn();
   render(<Workday project={project} update={update} section="evidencia" />);

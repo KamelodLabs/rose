@@ -50,3 +50,8 @@ without lag. The critical chain follows binding predecessors from the latest sch
 Save a baseline before rescheduling. Undo applies to the most recent edit while the plan is unchanged.
 Import accepts a two-column Tarea,Fecha CSV with ISO dates or a supported painted-bar Excel sheet.
 Review the rows before appending them. Imports are not a replacement for existing activities.
+
+Campo separates progress, incidents and evidence. Attachments can be inspected before saving.
+Use Control to filter submissions by review state; decisions stay on the source report. Archivos
+combines those attachments with standalone project files. Uploading the same document name to
+the same activity and folder adds a new version rather than replacing the earlier file.
