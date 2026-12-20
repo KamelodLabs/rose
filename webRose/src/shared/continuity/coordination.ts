@@ -1,0 +1,121 @@
+import type { SharedProject } from './project';
+export type Member = { name: string; role: 'reader' | 'reviewer' };
+export type Rate = { taskId: string; quantity: number; unit: string; price: number };
+type Message = { author: string; note: string };
+export type Claim = Rate & {
+  id: string;
+  date: string;
+  status: 'En revisión' | 'Devuelta' | 'Aprobada';
+  decision?: Message & { date: string };
+};
+export type Thread = {
+  id: string;
+  taskId: string;
+  owner: string;
+  kind: 'Consulta' | 'Inspección' | 'Cambio';
+  events: (Message & { date: string; action: 'Abrir' | 'Comentar' | 'Resolver' | 'Reabrir' })[];
+};
+export type Coordination = {
+  members?: Member[];
+  rates?: Rate[];
+  claims?: Claim[];
+  threads?: Thread[];
+};
+export function closed(thread: Thread) {
+  return thread.events.filter((e) => e.action !== 'Comentar').at(-1)?.action === 'Resolver';
+}
+export function reply<T extends Coordination>(
+  p: T,
+  id: string,
+  action: 'Comentar' | 'Resolver' | 'Reabrir',
+  message: Message,
+): T {
+  const thread = p.threads?.find((t) => t.id === id);
+  if (!thread || !message.note.trim() || closed(thread) !== (action === 'Reabrir')) return p;
+  const event = { ...message, action, date: new Date().toISOString() };
+  return {
+    ...p,
+    threads: p.threads!.map((t) => (t === thread ? { ...t, events: [...t.events, event] } : t)),
+  };
+}
+export function decide<T extends Coordination>(
+  p: T,
+  id: string,
+  status: 'Devuelta' | 'Aprobada',
+  message: Message,
+): T {
+  const claim = p.claims?.find((c) => c.id === id);
+  if (claim?.status !== 'En revisión' || (status === 'Devuelta' && !message.note.trim())) return p;
+  const decision = { ...message, date: new Date().toISOString() };
+  return { ...p, claims: p.claims!.map((c) => (c === claim ? { ...c, status, decision } : c)) };
+}
+
+const normalize = (u: string) => u.trim().toLowerCase().replace('²', '2').replace('³', '3');
+export function available(p: SharedProject, rate: Rate) {
+  const approved = p.reports.filter(
+    (r) =>
+      r.taskId === rate.taskId &&
+      (!r.mode || r.mode === 'Avance') &&
+      normalize(r.unit) === normalize(rate.unit) &&
+      r.reviews?.[0]?.status === 'Aprobado',
+  );
+  const earned = approved.reduce(
+    (sum, r) => sum + Math.max(0, Number(r.quantity.replace(',', '.')) || 0),
+    0,
+  );
+  const reserved = (p.claims ?? [])
+    .filter((c) => c.taskId === rate.taskId && c.status !== 'Devuelta')
+    .reduce((sum, c) => sum + c.quantity, 0);
+  return Math.max(0, Number((Math.min(rate.quantity, earned) - reserved).toFixed(6)));
+}
+function validRate(r: Rate, tasks: Set<string>) {
+  return (
+    tasks.has(r?.taskId) &&
+    typeof r.unit === 'string' &&
+    !!r.unit.trim() &&
+    [r.price, r.quantity].every((v) => Number.isFinite(v) && v > 0) &&
+    Number.isFinite(r.price * r.quantity)
+  );
+}
+function validMessage(e: Message & { date: string }) {
+  return (
+    typeof e?.author === 'string' &&
+    typeof e.note === 'string' &&
+    Number.isFinite(Date.parse(e.date))
+  );
+}
+function validThread(t: Thread, tasks: Set<string>) {
+  return (
+    tasks.has(t?.taskId) &&
+    typeof t.id === 'string' &&
+    typeof t.owner === 'string' &&
+    ['Consulta', 'Inspección', 'Cambio'].includes(t.kind) &&
+    Array.isArray(t.events) &&
+    t.events.length > 0 &&
+    t.events.every(
+      (e) => validMessage(e) && ['Abrir', 'Comentar', 'Resolver', 'Reabrir'].includes(e.action),
+    )
+  );
+}
+function optional<T>(items: T[] | undefined, test: (v: T) => boolean) {
+  return items === undefined || (Array.isArray(items) && items.every(test));
+}
+export function validCoordination(p: Coordination, tasks: Set<string>) {
+  return (
+    optional(
+      p.members,
+      (m) => typeof m?.name === 'string' && ['reader', 'reviewer'].includes(m.role),
+    ) &&
+    optional(p.rates, (r) => validRate(r, tasks)) &&
+    optional(p.threads, (t) => validThread(t, tasks)) &&
+    optional(
+      p.claims,
+      (c) =>
+        validRate(c, tasks) &&
+        typeof c.id === 'string' &&
+        Number.isFinite(Date.parse(c.date)) &&
+        ['En revisión', 'Aprobada', 'Devuelta'].includes(c.status) &&
+        (c.decision === undefined || validMessage(c.decision)),
+    )
+  );
+}

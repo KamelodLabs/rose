@@ -44,7 +44,9 @@ export type Turn = {
   kind: 'consulta' | 'fecha';
   status: 'done' | 'review' | 'paused' | 'confirmed' | 'undone' | 'canceled';
 };
-export type SharedProject = {
+import { validCoordination, type Coordination } from './coordination';
+export { available, reply, decide } from './coordination';
+export type SharedProject = Coordination & {
   turns?: Turn[];
   reminders?: {
     taskId: string;
@@ -114,7 +116,7 @@ function validTasks(tasks: Activity[]) {
 function validProjectsRows(p: SharedProject) {
   if (!validTasks(p.tasks)) return false;
   const tasks = new Set(p.tasks.map((t) => t.id));
-  if (!validTurns(p.turns, tasks)) return false;
+  if (!validCoordination(p, tasks) || !validTurns(p.turns, tasks)) return false;
   if (
     p.reminders !== undefined &&
     (!Array.isArray(p.reminders) ||

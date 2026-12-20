@@ -16,9 +16,20 @@ export function Team({ close, settings = false }: { close: () => void; settings?
   const members = entries(project)
     .map((e, i) => ({ e, i }))
     .filter(({ e }) => e.kind === 'equipo' && e.status === 'done');
+  function profile(name: string) {
+    const member = project.members?.find((m) => m.name === name);
+    if (!member) return role;
+    return member.role === 'reader' ? 'Lectura' : 'Revisión';
+  }
   function choose(i: number) {
     if (settings)
-      commit((s) => ({ ...s, actor: i, role: role === 'Lectura' ? 'reader' : 'reviewer' }));
+      commit((s) => ({
+        ...s,
+        actor: i,
+        role:
+          project.members?.find((m) => m.name === entries(project)[i]?.body)?.role ??
+          (role === 'Lectura' ? 'reader' : 'reviewer'),
+      }));
     else commit((s) => assign(s, i));
     close();
   }
@@ -51,7 +62,9 @@ export function Team({ close, settings = false }: { close: () => void; settings?
           <AppText tone="muted">
             Simula un perfil local para comprobar permisos. No concede acceso remoto.
           </AppText>
-          <Choices options={['Lectura', 'Revisión']} value={role} select={set} />
+          {members.some(({ e }) => !project.members?.some((m) => m.name === e.body)) && (
+            <Choices options={['Lectura', 'Revisión']} value={role} select={set} />
+          )}
         </>
       ) : (
         <Row
@@ -67,6 +80,7 @@ export function Team({ close, settings = false }: { close: () => void; settings?
         <Row
           key={i}
           label={e.body}
+          detail={settings ? profile(e.body) : undefined}
           selected={!settings && task.owner === e.body}
           onPress={() => choose(i)}
         />

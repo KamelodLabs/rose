@@ -12,12 +12,13 @@ import { useWorkspace } from '@/shared/workspace/provider';
 import { today } from '@/shared/workspace/agent';
 import { update } from '@/shared/workspace/model';
 
+import { Coordination } from './coordination';
 function Brief() {
   const { colors } = useTheme();
   const { project, task, projects, focus } = useWorkspace();
   const router = useRouter();
   const blocked = project.tasks.find((t) => t.blocked);
-  const overdue = project.tasks.filter((t) => t.due && t.due < today()).length;
+  const overdue = project.tasks.filter((t) => !t.done && t.due && t.due < today()).length;
   const brief = blocked
     ? 'Revisa el bloqueo de ' + blocked.title
     : overdue
@@ -118,6 +119,7 @@ export function HomeScreen() {
           />
         ))}
       </View>
+      <Coordination />
       <Agenda />
       <Stack>
         <SectionTitle title="Bitácora" />

@@ -1,6 +1,7 @@
 import type { Attachment, Project, Report, Task, Workspace } from './model';
 import type { Entry } from './agent';
 
+import { team, includeTeam } from './coordination';
 export const identity = () =>
   Date.now().toString(36) +
   '-' +
@@ -51,6 +52,10 @@ export function publishable(p: Project, read: (uri: string) => string) {
   });
   return {
     id: p.link!.id,
+    members: team(p),
+    rates: p.rates,
+    claims: p.claims,
+    threads: p.threads,
     name: p.name,
     turns: turns(p),
     tasks: p.tasks.map(
@@ -219,7 +224,11 @@ export function receive(
         old?.reports.find((o) => o.reportId === r.id),
       ),
     ),
-    history: reminders(old, project, tasks),
+    members: project.members,
+    rates: project.rates,
+    threads: project.threads,
+    claims: project.claims,
+    history: includeTeam(reminders(old, project, tasks), project.members),
     link: { id: project.id, version, signature: '' },
   };
   next.link!.signature = signature(next);

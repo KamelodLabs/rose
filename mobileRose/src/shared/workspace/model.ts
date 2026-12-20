@@ -1,3 +1,4 @@
+import type { Coordination } from './coordination';
 import type { Decision } from './operations';
 import type { Entry } from './agent';
 export type Attachment = {
@@ -32,7 +33,8 @@ export type Report = Task & {
   reviews?: Decision[];
   date: string;
 };
-export type Project = {
+
+export type Project = Coordination & {
   privateCopy?: boolean;
   link?: { id: string; version: number; signature: string };
   history?: Entry[];

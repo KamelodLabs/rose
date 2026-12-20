@@ -10,6 +10,41 @@ import {
 import { identify, publishable, receive, reconcile } from '@/shared/workspace/continuity';
 import { propose, transition } from '@/shared/workspace/agent';
 
+import { respondToItem } from '@/shared/workspace/coordination';
+it('synchronizes reviewer decisions and protects reader access', () => {
+  const s = identify(createProject(initial, 'Torre', 'Acero'));
+  const raw = publishable(s.projects[0]!, String);
+  const p = receive(
+    undefined,
+    {
+      version: 1,
+      project: {
+        ...raw,
+        members: [{ name: 'Ana', role: 'reviewer' }],
+        claims: [
+          {
+            id: 'claim-001',
+            taskId: raw.tasks[0]!.id,
+            quantity: 3,
+            price: 60,
+            unit: 'm²',
+            status: 'En revisión',
+            date: '2026-12-21',
+          },
+        ],
+      },
+    },
+    String,
+    String,
+  );
+  const reader = { ...s, projects: [p], actor: 0, role: 'reader' as const };
+  expect(respondToItem(reader, 'claim-001', 'Devuelta', 'Revisar')).toBe(reader);
+  const result = respondToItem({ ...reader, role: 'reviewer' }, 'claim-001', 'Devuelta', 'Revisar');
+  expect(
+    publishable(decode(JSON.stringify(result)).projects[0]!, String).claims?.[0]?.decision?.author,
+  ).toBe('Ana');
+});
+
 it('rejects infeasible dates in both the activity and Dosp', () => {
   const p = identify(addTask(createProject(initial, 'Torre', 'Acero'), 'Colado', '2026-12-23'));
   const [a, b] = p.projects[0]!.tasks;
