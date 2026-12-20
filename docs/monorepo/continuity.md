@@ -22,3 +22,10 @@ selected activity, original URIs and conversation history on the phone. Identifi
 acknowledged versions live in the local backup-protected snapshot. Changed tasks, reports, decisions,
 confirmed reminders and attachments are published automatically after the origin handshake. Failed
 writes retry from local state. A concurrent project revision suspends replacement of that project.
+
+In paired development the web shell opens the connected workspace. Programa edits responsibility,
+date and blocking status; Campo posts quantities and evidence. Evidence reviews and reminder status
+return to the mobile workspace. The browser queues writes in IndexedDB for this exact origin. Keep
+one editing tab; simultaneous changes are not silently merged. Preserve a conflicting web edit as
+a separate copy before recovering the shared version. Use the project selector to access previous
+local web work without matching by name. Those previous records remain separate and unmodified.

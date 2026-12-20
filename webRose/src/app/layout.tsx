@@ -15,6 +15,7 @@ import {
 } from '@/features/projects';
 import { AppShell } from '@/shared/ui/app-shell';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { Connected } from './connected';
 
 export const metadata: Metadata = {
   title: {
@@ -65,35 +66,44 @@ async function ShellAlertCount() {
 }
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
+  const local = (
+    <AppShell
+      projectSwitcher={
+        <Suspense fallback={<Skeleton className="h-8 w-36" />}>
+          <ShellProjectSwitcher />
+        </Suspense>
+      }
+      notifications={
+        <Suspense fallback={<Skeleton className="h-8 w-24" />}>
+          <ShellNotifications />
+        </Suspense>
+      }
+      agent={
+        <Suspense fallback={null}>
+          <ShellDosp />
+        </Suspense>
+      }
+      navBadges={{
+        '/alertas': (
+          <Suspense fallback={null}>
+            <ShellAlertCount />
+          </Suspense>
+        ),
+      }}
+    >
+      {children}
+    </AppShell>
+  );
   return (
     <html lang="es-MX" className="h-full antialiased">
       <body className="min-h-full">
-        <AppShell
-          projectSwitcher={
-            <Suspense fallback={<Skeleton className="h-8 w-36" />}>
-              <ShellProjectSwitcher />
-            </Suspense>
-          }
-          notifications={
-            <Suspense fallback={<Skeleton className="h-8 w-24" />}>
-              <ShellNotifications />
-            </Suspense>
-          }
-          agent={
-            <Suspense fallback={null}>
-              <ShellDosp />
-            </Suspense>
-          }
-          navBadges={{
-            '/alertas': (
-              <Suspense fallback={null}>
-                <ShellAlertCount />
-              </Suspense>
-            ),
-          }}
-        >
-          {children}
-        </AppShell>
+        {process.env.NODE_ENV === 'development' && process.env.DUSPINE_LOCAL_ORIGIN ? (
+          <Suspense fallback={<Skeleton className="h-16 w-full" />}>
+            <Connected>{local}</Connected>
+          </Suspense>
+        ) : (
+          local
+        )}
       </body>
     </html>
   );

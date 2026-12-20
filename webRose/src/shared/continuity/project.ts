@@ -20,6 +20,15 @@ export type FieldReport = {
   reviews?: Review[];
 };
 export type SharedProject = {
+  reminders?: {
+    taskId: string;
+    body: string;
+    date: string;
+    time?: string;
+    created: string;
+    interval: number;
+    done: boolean;
+  }[];
   id: string;
   name: string;
   tasks: Activity[];
@@ -73,15 +82,33 @@ function validReport(report: FieldReport) {
 function unique(rows: { id: string }[]) {
   return new Set(rows.map((row) => row.id)).size === rows.length;
 }
+function validTasks(tasks: Activity[]) {
+  return Array.isArray(tasks) && tasks.length > 0 && tasks.every(validActivity) && unique(tasks);
+}
 function validProjectsRows(p: SharedProject) {
-  if (!Array.isArray(p.tasks) || !p.tasks.every(validActivity) || !unique(p.tasks)) return false;
+  if (!validTasks(p.tasks)) return false;
   const tasks = new Set(p.tasks.map((t) => t.id));
+  if (
+    p.reminders !== undefined &&
+    (!Array.isArray(p.reminders) ||
+      !p.reminders.every((r) => tasks.has(r?.taskId) && validReminder(r)))
+  )
+    return false;
   return (
     Array.isArray(p.reports) &&
     p.reports.every((r) => validReport(r) && tasks.has(r.taskId)) &&
     unique(p.reports) &&
     Array.isArray(p.documents) &&
     p.documents.every(attachment)
+  );
+}
+function validReminder(r: NonNullable<SharedProject['reminders']>[number]) {
+  return (
+    typeof r.body === 'string' &&
+    typeof r.date === 'string' &&
+    typeof r.done === 'boolean' &&
+    Number.isFinite(Date.parse(r.created)) &&
+    [0, 1, 7].includes(r.interval)
   );
 }
 export function validChange(change: Change) {

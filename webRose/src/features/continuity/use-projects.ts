@@ -1,0 +1,122 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Change, SharedProject, Snapshot } from '@/shared/continuity/project';
+
+type Replica = { projects: Snapshot[]; pending: Change[] };
+const headers = { 'x-duspine': 'continuity-v1', 'Content-Type': 'application/json' };
+function cache(write?: Replica) {
+  return new Promise<Replica>((resolve, reject) => {
+    const db = indexedDB.open('duspine-workspace', 1);
+    db.onerror = () => reject(db.error);
+    db.onupgradeneeded = () => db.result.createObjectStore('replica');
+    db.onsuccess = () => {
+      const tx = db.result.transaction('replica', write ? 'readwrite' : 'readonly');
+      const store = tx.objectStore('replica');
+      const op = write ? store.put(write, 'current') : store.get('current');
+      tx.oncomplete = () => {
+        db.result.close();
+        resolve(write ?? op.result ?? { projects: [], pending: [] });
+      };
+      tx.onabort = () => {
+        db.result.close();
+        reject(tx.error);
+      };
+    };
+  });
+}
+async function exchange(state: Replica) {
+  const response = await fetch('/dev-sync', { headers, signal: AbortSignal.timeout(10000) });
+  if (!response.ok || response.headers.get('x-duspine') !== 'continuity-v1') throw Error();
+  const { projects }: { projects: Snapshot[] } = await response.json();
+  const change = state.pending[0];
+  if (!change) return { projects, pending: state.pending };
+  const result = await fetch('/dev-sync', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(change),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (result.status === 409) return null;
+  if (!result.ok) throw Error();
+  const { version } = await result.json();
+  return {
+    projects: state.projects.map((s) =>
+      s.project.id === change.project.id ? { ...s, version } : s,
+    ),
+    pending: state.pending.slice(1),
+  };
+}
+export function useProjects() {
+  const [replica, setReplica] = useState<Replica>({ projects: [], pending: [] });
+  const [status, setStatus] = useState('Conectando');
+  const current = useRef(replica);
+  const [conflict, setConflict] = useState(false);
+  const replace = useCallback((next: Replica) => {
+    current.current = next;
+    setReplica(next);
+    void cache(next).catch(() => setStatus('No se pudo guardar en este navegador'));
+  }, []);
+  useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function tick() {
+      const before = current.current;
+      try {
+        const next = await exchange(before);
+        if (stopped || before !== current.current) return;
+        if (!next) {
+          setConflict(true);
+          setStatus('Hay cambios simultáneos');
+          return;
+        }
+        setConflict(false);
+        if (JSON.stringify(before) !== JSON.stringify(next)) replace(next);
+        setStatus(next.pending.length ? 'Guardando' : 'Al día');
+      } catch {
+        if (!stopped) setStatus('Sin conexión · Cambios locales');
+      } finally {
+        if (!stopped) timer = setTimeout(tick, current.current.pending.length ? 1200 : 3000);
+      }
+    }
+    void cache()
+      .then((saved) => {
+        if (stopped) return;
+        current.current = saved;
+        setReplica(saved);
+      })
+      .catch(() => setStatus('Sin caché local'))
+      .finally(() => {
+        if (!stopped) void tick();
+      });
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [replace]);
+  function update(project: SharedProject) {
+    const { projects, pending } = current.current;
+    const previous = projects.find((s) => s.project.id === project.id);
+    const version = previous?.version ?? 0;
+    const base = version + pending.filter((p) => p.project.id === project.id).length;
+    const change = { operation: crypto.randomUUID(), base, project };
+    replace({
+      projects: previous
+        ? projects.map((s) => (s === previous ? { version, project } : s))
+        : [...projects, { version, project }],
+      pending: [...pending, change],
+    });
+    setStatus('Guardando');
+  }
+  function preserveCopy() {
+    const { projects, pending } = current.current;
+    const first = pending[0]!.project.id;
+    const latest = projects.find((s) => s.project.id === first)!.project;
+    replace({
+      projects: projects.filter((s) => s.project.id !== first),
+      pending: pending.filter((c) => c.project.id !== first),
+    });
+    update({ ...latest, id: crypto.randomUUID(), name: latest.name + ' · Copia local' });
+    setConflict(false);
+  }
+  return { projects: replica.projects, update, status, conflict, preserveCopy };
+}
