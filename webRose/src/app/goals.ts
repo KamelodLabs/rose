@@ -37,7 +37,7 @@ export type Goal = {
   confirmedAt?: string;
   closed?: boolean;
   link?: { href: string; label: string };
-  files?: { name: string; kind: 'image' | 'file' }[];
+  files?: { doc?: string; name: string; kind: 'image' | 'file' }[];
 };
 
 const pad = (n: number) => String(n).padStart(2, '0');

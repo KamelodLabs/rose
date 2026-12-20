@@ -1,5 +1,6 @@
 import { Control } from '../operations/control';
 import { Finance } from '../operations/finance';
+import { Documents } from '../operations/documents';
 import Link from 'next/link';
 import { Team } from '../operations/team';
 import { FirstProject, chooseProject, getProjects, saveProject } from '@/features/projects';
@@ -9,11 +10,12 @@ export const metadata = { title: 'Resumen' };
 export default async function ResumenPage({ searchParams }: PageProps<'/resumen'>) {
   const work = await workspace();
   if (!work) return <FirstProject save={saveProject} />;
-  const { vista } = await searchParams;
+  const { vista, archivo } = await searchParams;
   const tabs = [
     ['general', 'Resumen'],
     ['control', 'Control'],
     ['costos', 'Costos'],
+    ['archivos', 'Archivos'],
     ['equipo', 'Equipo'],
   ] as const;
   return (
@@ -32,6 +34,9 @@ export default async function ResumenPage({ searchParams }: PageProps<'/resumen'
       <div className="operations" key={work.id}>
         {vista === 'control' ? <Control work={work} /> : null}
         {vista === 'costos' ? <Finance work={work} /> : null}
+        {vista === 'archivos' ? (
+          <Documents work={work} target={typeof archivo === 'string' ? archivo : undefined} />
+        ) : null}
         {vista === 'equipo' ? (
           <Team id={work.id} projects={await getProjects()} choose={chooseProject} />
         ) : null}

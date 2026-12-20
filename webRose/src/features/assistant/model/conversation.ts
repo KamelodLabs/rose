@@ -27,11 +27,8 @@ export type AgentReply = {
   steps?: AgentStep[];
 };
 
-/** A file attached to a question. The demo keeps its name and kind only; nothing is uploaded. */
-export type ChatFile = {
-  name: string;
-  kind: 'image' | 'file';
-};
+/** A file attached to a question. The composer hands the original to the local vault. */
+export type ChatFile = { source?: File; doc?: string; name: string; kind: 'image' | 'file' };
 
 export type ChatMessage = {
   result?: import('react').ReactNode;

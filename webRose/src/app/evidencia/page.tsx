@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { Metadata } from 'next';
 import { changeIssue, EvidenceBoard, getIssues, reportIssue } from '@/features/evidence';
 import { FirstProject, getActiveProject, saveProject } from '@/features/projects';
@@ -30,15 +31,23 @@ export default async function EvidenciaPage({ searchParams }: PageProps<'/eviden
   const selected = issues.find((i) => i.number === Number(incidencia))?.id;
   // Keyed by obra: a report open in one obra never carries over to another.
   return (
-    <EvidenceBoard
-      key={project.id + (selected ?? '')}
-      initialId={selected}
-      projectName={project.name}
-      issues={issues}
-      activities={activities}
-      today={today}
-      report={reportIssue.bind(null, project.id)}
-      change={changeIssue.bind(null, project.id)}
-    />
+    <>
+      <Link
+        className="mb-4 inline-block py-2 font-semibold text-primary underline"
+        href="/resumen?vista=archivos"
+      >
+        Archivos y planos
+      </Link>
+      <EvidenceBoard
+        key={project.id + (selected ?? '')}
+        initialId={selected}
+        projectName={project.name}
+        issues={issues}
+        activities={activities}
+        today={today}
+        report={reportIssue.bind(null, project.id)}
+        change={changeIssue.bind(null, project.id)}
+      />
+    </>
   );
 }

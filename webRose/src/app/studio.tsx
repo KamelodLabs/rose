@@ -2,6 +2,7 @@
 import { Command } from './command';
 import { Sources } from './sources';
 import { useFinance } from './operations/ledger';
+import { storeFiles } from './operations/vault';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { Session, type ChatFile, type ChatMessage } from '@/features/assistant';
@@ -192,8 +193,20 @@ function Result(props: Props) {
       <Sources goal={goal} work={ctx.work} />
       {goal.files?.length ? (
         <p className="text-xs text-muted">
-          Se conservaron los nombres de los adjuntos, no su contenido. Para asociar originales, abre{' '}
-          <Link href="/evidencia">Evidencia</Link>.
+          {goal.files.map((f, i) =>
+            f.doc ? (
+              <Link
+                key={i}
+                className="block"
+                href={'/resumen?vista=archivos&archivo=' + encodeURIComponent(f.doc)}
+              >
+                Abrir original · {f.name}
+              </Link>
+            ) : (
+              <span key={i}>Solo referencia: {f.name}</span>
+            ),
+          )}
+          Los originales no se interpretan automáticamente.
         </p>
       ) : null}
       {goal.link ? <Link href={goal.link.href}>{goal.link.label}</Link> : null}
@@ -263,7 +276,26 @@ export function Studio({
       notify('No se pudo guardar. Revisa el espacio disponible y vuelve a intentarlo.');
     }
   }
-  function send(text: string, files?: ChatFile[]) {
+  async function send(text: string, files?: ChatFile[]) {
+    if (files?.length) {
+      try {
+        const items = await storeFiles(
+          ctx.work.id,
+          files.flatMap((f) => (f.source ? [f.source] : [])),
+          'Dosp',
+        );
+        files = items.map(({ file, id }) => ({
+          doc: id,
+          name: file.name,
+          kind: file.type.startsWith('image/') ? 'image' : 'file',
+        }));
+      } catch {
+        notify(
+          'No se guardaron los adjuntos. Revisa el espacio disponible y vuelve a seleccionarlos.',
+        );
+        return;
+      }
+    }
     if (text.trim())
       execute(() =>
         update(ctx.work.id, (thread) => ({

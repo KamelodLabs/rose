@@ -74,3 +74,7 @@ Approved reminders run locally while the selected workspace is open. Missed week
 Dosp's side panel and home share the active project's timeline. Approvals are explicit. Cancelling preserves the draft, and undo does not retract a file already downloaded.
 
 Dosp tools open in the conversation. A field draft needs a note and cumulative progress before entering Campo. The history menu links to unfinished reviews. Current evidence and schedule comparisons reflect the latest loaded workspace, while report text remains an editable snapshot. Connector previews export a local JSON payload only. No transmission, background worker or model is involved.
+
+Use Resumen for project operations. Equipo switches local member simulations; permissions affect team settings, inspection decisions, and estimate reviews, not server security. Control publishes pending items to Alertas. Costos distinguishes approved quantities and costs from pending estimates. The cost catalogue is maintained separately from imported allowance amounts.
+
+Archivos keeps original Files in IndexedDB per project, including Dosp attachments. Reusing a name within a folder appends a version. Browser-supported image, video, audio and PDF files can be previewed. Text including CSV, XER, XML, BC3, IFC and DXF shows a bounded plain-text excerpt only. Other binaries (including DWG, RVT, MPP, XLS, DOCX and archives) support storage, annotations and download only. Upload XLSX through Programa for structured review; vault storage alone does not execute content or interpret a schedule.

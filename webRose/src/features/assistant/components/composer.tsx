@@ -200,7 +200,10 @@ export function Composer({
     dictation.abort();
     // The words turn to grain where they stand, before the field lets them go.
     grainRef.current?.release();
-    onSend(draft, files.map(toChatFile));
+    onSend(
+      draft,
+      files.map((file) => ({ ...toChatFile(file), source: file })),
+    );
     onDraftChange('');
     clear();
   }
