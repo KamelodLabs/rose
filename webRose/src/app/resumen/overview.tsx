@@ -1,6 +1,7 @@
 'use client';
 import { incidentStatus } from '@/features/overview';
 import { issueCode } from '@/shared/lib/record-labels';
+import { useLocalPlan } from '../operations/local-plan';
 import Link from 'next/link';
 import { useEntries } from '../desk';
 import type { Workspace, RecordEntry } from '../journal';
@@ -42,7 +43,8 @@ function download(work: Workspace, records: RecordEntry[]) {
 }
 
 const surface = 'rounded-container border border-line bg-surface p-5';
-export function Overview({ work }: { work: Workspace }) {
+export function Overview({ work: source }: { work: Workspace }) {
+  const work = useLocalPlan(source);
   const records = useEntries(work.id);
   const today = work.activities.filter((a) => a.underWay);
   const issues = work.issues.filter((i) => i.status !== 'closed');

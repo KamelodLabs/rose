@@ -116,6 +116,10 @@ const intents: [RegExp, Kind][] = [
   [/preferencia|ten en cuenta|recuerda que/, 'memory'],
   [/conector|integra|drive|mcp|enviar.*correo/, 'connector'],
   [/(registr|anot|crear?|convier|guarda|organiza).*(bitacora|avance|campo)|^bitacora:/, 'field'],
+  [
+    /^retras(a|ar) |adelanta|mueve|mover |cambia.*fecha|reprograma|crea.*actividad|agrega.*actividad|modifica.*programa/,
+    'schedule',
+  ],
   [/compara|cambio.*version|revision anterior/, 'comparison'],
   [
     /informe|reporte semanal|resumen ejecutivo|genera.*reporte|prepara.*reporte|bitacora organizada/,

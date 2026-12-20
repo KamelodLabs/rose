@@ -1,4 +1,5 @@
 'use client';
+import { useLocalPlan } from './operations/local-plan';
 import Link from 'next/link';
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useEntries } from './desk';
@@ -226,7 +227,8 @@ function Row({ record, id }: { record: RecordEntry; id: string }) {
     </li>
   );
 }
-export function Journal({ work, type, target }: Props) {
+export function Journal({ work: source, type, target }: Props) {
+  const work = useLocalPlan(source);
   const [filter, setFilter] = useState('');
   const [pending, onlyPending] = useState(false);
   const records = useEntries(work.id).filter((r) => r.type === type);

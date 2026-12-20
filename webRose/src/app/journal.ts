@@ -3,9 +3,12 @@ import { loadThread, saveThread, type Thread } from './thread';
 import type { RevisionChanges } from '@/features/schedule';
 export type Workspace = {
   plan?: {
+    scope?: string;
+    start?: string | null;
+    name?: string;
     title: string;
     days: number;
-    rows: { name: string; startDay: number; durationDays: number }[];
+    rows: { id?: string; after?: string[]; name: string; startDay: number; durationDays: number }[];
     changes?: RevisionChanges;
   };
   id: string;

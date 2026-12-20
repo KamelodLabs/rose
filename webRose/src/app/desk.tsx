@@ -1,5 +1,6 @@
 'use client';
 import { usePending } from './operations/control';
+import { useLocalPlan } from './operations/local-plan';
 import { Studio } from './studio';
 import { countLabel } from '@/shared/lib/record-labels';
 import { decode, listen, rawThread, empty } from './thread';
@@ -78,7 +79,8 @@ function projectReplies(work: Workspace | null, entries: ReturnType<typeof useEn
 function issueCount(work: Workspace) {
   return work.issues.filter((issue) => issue.status !== 'closed').length;
 }
-export function Desk({ work, panel }: { work: Workspace | null; panel?: boolean }) {
+export function Desk({ work: source, panel }: { work: Workspace | null; panel?: boolean }) {
+  const work = useLocalPlan(source);
   const id = work?.id ?? '';
   const entries = useEntries(id);
   const replies = projectReplies(work, entries);

@@ -12,7 +12,7 @@ export async function workspace(): Promise<Workspace | null> {
   const project = await getActiveProject();
   if (!project) return null;
   const { id, name } = project;
-  const [activities, issues, { revision, previous }] = await Promise.all([
+  const [activities, issues, { revision, previous, currentId, programs }] = await Promise.all([
     getActivityOptions(id, todayIso()),
     getIssues(id),
     getProgramView(id),
@@ -23,13 +23,22 @@ export async function workspace(): Promise<Workspace | null> {
     activities,
     plan: revision
       ? {
+          scope: currentId + ':' + revision.revision,
+          start: revision.program.calendar.startsOn,
+          name: programs.find((p) => p.id === currentId)?.name,
           title: revision.fileName + ' · R' + revision.revision + ' · ' + revision.status,
           days: revision.program.calendar.totalDays,
-          rows: revision.program.activities.map(({ name, startDay, durationDays }) => ({
-            name,
-            startDay,
-            durationDays,
-          })),
+          rows: revision.program.activities.map(
+            ({ id, name, startDay, durationDays, predecessors }) => ({
+              id,
+              after: predecessors
+                .filter((p) => p.type === 'FS' && p.lagDays === 0)
+                .map((p) => p.activityId),
+              name,
+              startDay,
+              durationDays,
+            }),
+          ),
           changes: previous ? compareRevisions(previous, revision.program) : undefined,
         }
       : undefined,
