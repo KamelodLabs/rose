@@ -17,6 +17,7 @@ import { PageHeader } from '@/shared/ui/page-header';
 import { useTheme } from '@/shared/theme/theme-provider';
 import { initial, createProject, type Project, type Task, type Workspace } from './model';
 import { load, save, preserve } from './storage';
+import { useBridge } from './bridge';
 
 type Session = {
   record: string;
@@ -88,6 +89,14 @@ function Recovery({ restoreState }: { restoreState: (state: ReturnType<typeof lo
     </Screen>
   );
 }
+function BridgeNotice({ status }: { status: string }) {
+  if (!status || status === 'Al día') return null;
+  return (
+    <View style={{ paddingTop: 32, paddingHorizontal: 16 }}>
+      <AppText tone="muted">{status}</AppText>
+    </View>
+  );
+}
 function LocalWorkspace({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState(restore);
   const current = useRef(snapshot?.state);
@@ -95,6 +104,7 @@ function LocalWorkspace({ children }: { children: ReactNode }) {
   const [record, openRecord] = useState('');
   const [switching, setSwitching] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const status = useBridge(snapshot, commit, dirty);
   const { colors } = useTheme();
   if (!snapshot)
     return (
@@ -143,6 +153,7 @@ function LocalWorkspace({ children }: { children: ReactNode }) {
   };
   return (
     <Context.Provider key={state.active} value={value}>
+      <BridgeNotice status={status} />
       {(dirty || recovered) && (
         <View style={{ paddingTop: 36, paddingHorizontal: 16, backgroundColor: colors.warningBg }}>
           <AppText accessibilityRole="alert" tone="warning">

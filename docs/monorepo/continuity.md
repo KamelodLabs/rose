@@ -16,3 +16,9 @@ project snapshots; a matching `since` returns 204. POST requires the current pro
 unique operation ID. An exact replay returns its original version, not another write. HTTP 409 means
 retain the local edit and reconcile with the latest snapshot. Files travel inline for small local
 workloads. Never identify projects by display name or silently reset an existing ledger.
+
+The native bridge only runs with the launcher-provided development origin. It preserves drafts,
+selected activity, original URIs and conversation history on the phone. Identifiers and last
+acknowledged versions live in the local backup-protected snapshot. Changed tasks, reports, decisions,
+confirmed reminders and attachments are published automatically after the origin handshake. Failed
+writes retry from local state. A concurrent project revision suspends replacement of that project.

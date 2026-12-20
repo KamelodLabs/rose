@@ -1,0 +1,162 @@
+import type { Attachment, Project, Report, Task, Workspace } from './model';
+
+export const identity = () =>
+  Date.now().toString(36) +
+  '-' +
+  Math.random().toString(36).slice(2) +
+  Math.random().toString(36).slice(2);
+
+function migrate(p: Project) {
+  if (p.link && p.tasks.every((t) => t.activityId) && p.reports.every((r) => r.reportId)) return p;
+  const tasks = p.tasks.map((t) => (t.activityId ? t : { ...t, activityId: identity() }));
+  const reports = p.reports.map((r) => ({
+    ...r,
+    reportId: r.reportId ?? identity(),
+    activityId: r.activityId ?? tasks.find((t) => t.title === r.title)?.activityId,
+  }));
+  return { ...p, tasks, reports, link: p.link ?? { id: identity(), version: 0, signature: '' } };
+}
+export function identify(state: Workspace) {
+  const projects = state.projects.map(migrate);
+  return projects.every((p, i) => p === state.projects[i]) ? state : { ...state, projects };
+}
+
+export function publishable(p: Project, read: (uri: string) => string) {
+  const file = ({ name, uri, image, folder }: Attachment) => ({
+    name,
+    image,
+    folder,
+    data: read(uri),
+  });
+  return {
+    id: p.link!.id,
+    name: p.name,
+    tasks: p.tasks.map(({ activityId, title, due, blocked, owner }) => ({
+      id: activityId!,
+      title,
+      due,
+      blocked,
+      owner,
+    })),
+    reports: p.reports.map((r) => ({
+      id: r.reportId!,
+      taskId: r.activityId!,
+      title: r.title,
+      date: r.date,
+      quantity: r.quantity,
+      unit: r.unit,
+      note: r.note,
+      blocked: r.blocked,
+      files: r.files.map(file),
+      reviews: r.reviews,
+    })),
+    documents: p.documents.map(file),
+    reminders: (p.history ?? [])
+      .filter((e) => e.kind === 'aviso' && ['confirmed', 'done'].includes(e.status))
+      .map((e) => ({
+        taskId: p.tasks[e.task]!.activityId!,
+        body: e.body,
+        date: e.date,
+        time: e.time,
+        interval: e.interval,
+        created: e.created,
+        done: e.status === 'done',
+      })),
+  };
+}
+type Payload = ReturnType<typeof publishable>;
+export type Remote = { project: Payload; version: number };
+export const signature = (p: Project) => JSON.stringify(publishable(p, (uri) => uri));
+export function reconcile(p: Project, version: number) {
+  const link = p.link!;
+  if (link.signature !== signature(p)) return link.version === version ? 'push' : 'conflict';
+  if (version < link.version) return 'conflict';
+  return link.version === version ? 'idle' : 'pull';
+}
+function activity(data: Payload['tasks'][number], old?: Task): Task {
+  const { id, ...task } = data;
+  return {
+    note: '',
+    files: [],
+    quantity: '',
+    unit: '',
+    ...old,
+    ...task,
+    owner: task.owner,
+    activityId: id,
+  };
+}
+type SaveFile = (data: string, name: string) => string;
+function importFiles(files: Payload['documents'], save: SaveFile, previous: Attachment[] = []) {
+  return files.map(({ data, ...f }, i) => {
+    const prev = previous[i];
+    const uri = prev?.name === f.name ? prev.uri : save(data, f.name);
+    return { ...f, uri };
+  });
+}
+function report(r: Payload['reports'][number], save: SaveFile, old?: Report): Report {
+  const { id, taskId, files, ...data } = r;
+  return {
+    due: '',
+    ...old,
+    ...data,
+    activityId: taskId,
+    reportId: id,
+    files: importFiles(files, save, old?.files),
+  };
+}
+
+function reminders(old: Project | undefined, project: Payload, tasks: Task[]) {
+  const history = [...(old?.history ?? [])];
+  for (const r of project.reminders ?? []) {
+    const task = tasks.findIndex((t) => t.activityId === r.taskId);
+    if (task < 0) continue;
+    const index = history.findIndex((e) => e.kind === 'aviso' && e.created === r.created);
+    history[index < 0 ? history.length : index] = {
+      kind: 'aviso',
+      status: r.done ? 'done' : 'confirmed',
+      task,
+      prompt: r.body,
+      body: r.body,
+      created: r.created,
+      original: '',
+      date: r.date,
+      time: r.time,
+      interval: r.interval,
+      reference: '',
+    };
+  }
+  return history;
+}
+export function receive(
+  old: Project | undefined,
+  { project, version }: Remote,
+  save: SaveFile,
+): Project {
+  const tasks = project.tasks.map((t) =>
+    activity(
+      t,
+      old?.tasks.find((a) => a.activityId === t.id),
+    ),
+  );
+  if (!tasks.length || old?.tasks.some((t, i) => tasks[i]?.activityId !== t.activityId))
+    throw Error('Incompatible activity order');
+  const next: Project = {
+    ...old,
+    name: project.name,
+    tasks,
+    selected: old?.selected ?? 0,
+    documents: importFiles(project.documents, save, old?.documents),
+    reports: project.reports.map((r) =>
+      report(
+        r,
+        save,
+        old?.reports.find((o) => o.reportId === r.id),
+      ),
+    ),
+    history: reminders(old, project, tasks),
+    link: { id: project.id, version, signature: '' },
+  };
+  next.link!.signature = signature(next);
+  return next;
+}

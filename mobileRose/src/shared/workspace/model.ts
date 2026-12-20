@@ -4,6 +4,7 @@ export type Attachment = { folder?: string; name: string; uri: string; image: bo
 type Mode = 'Avance' | 'Incidencia' | 'Evidencia';
 type Draft = { note: string; quantity: string; unit: string; files: Attachment[] };
 export type Task = Draft & {
+  activityId?: string;
   mode?: Mode;
   drafts?: Partial<Record<Mode, Draft>>;
   owner?: string;
@@ -11,8 +12,14 @@ export type Task = Draft & {
   due: string;
   blocked: boolean;
 };
-export type Report = Task & { author?: number; reviews?: Decision[]; date: string };
+export type Report = Task & {
+  reportId?: string;
+  author?: number;
+  reviews?: Decision[];
+  date: string;
+};
 export type Project = {
+  link?: { id: string; version: number; signature: string };
   history?: Entry[];
   name: string;
   selected: number;
