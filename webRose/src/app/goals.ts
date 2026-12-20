@@ -26,6 +26,8 @@ export type Goal = {
   due: string;
   weekly: boolean;
   delivered?: string;
+  confirmedAt?: string;
+  closed?: boolean;
   link?: { href: string; label: string };
   files?: { name: string; kind: 'image' | 'file' }[];
 };
@@ -109,9 +111,10 @@ const intents: [RegExp, Kind][] = [
     /informe|reporte semanal|resumen ejecutivo|genera.*reporte|prepara.*reporte|bitacora organizada/,
     'report',
   ],
+  [/crea.*alerta|registr.*alerta|avisa al/, 'alert'],
   [/retras|riesgo|bloque|contratista|critica|demora/, 'risk'],
   [/prepara.*tarea|asigna|pendientes de la semana/, 'tasks'],
-  [/crea.*alerta|registr.*alerta|avisa al/, 'alert'],
+
   [/conector|integra|drive|mcp|enviar.*correo/, 'connector'],
   [/gantt|cronograma|curva s|calendario|actividades de|programa de obra/, 'schedule'],
 ];
@@ -152,7 +155,7 @@ export function createGoal(prompt: string, ctx: Context, now = new Date()): Goal
   const q = simplify(prompt);
   const kind = classify(q, ctx.thread.goals.at(-1));
   const body = content(kind, prompt, ctx, now);
-  const short = ctx.thread.brief || q.includes('breve');
+  const short = ctx.thread.brief || /breve|conciso/i.test(ctx.thread.memory) || q.includes('breve');
   return {
     id: crypto.randomUUID(),
     at: now.toISOString(),

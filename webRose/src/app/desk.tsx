@@ -1,9 +1,11 @@
 'use client';
 import { countLabel } from '@/shared/lib/record-labels';
-import { useSyncExternalStore } from 'react';
+import { decode, listen, rawThread, empty } from './thread';
+import { runDue } from './actions';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { answer } from './answer';
 import { AgentChat, DospNotch } from '@/features/assistant';
-import { brief, snapshot, parseEntries, type Workspace } from './journal';
+import { withActions, brief, snapshot, parseEntries, type Workspace } from './journal';
 
 function subscribe(refresh: () => void) {
   window.addEventListener('storage', refresh);
@@ -13,14 +15,52 @@ function subscribe(refresh: () => void) {
     window.removeEventListener('journal', refresh);
   };
 }
+export function useThread(id: string) {
+  const raw = useSyncExternalStore(
+    listen,
+    () => rawThread(id),
+    () => null,
+  );
+  try {
+    return decode(raw);
+  } catch {
+    return empty;
+  }
+}
+function Clock({ work }: { work: Workspace }) {
+  const [failed, fail] = useState(false);
+  useEffect(() => {
+    const run = () => {
+      try {
+        runDue(work);
+        fail(false);
+      } catch {
+        fail(true);
+      }
+    };
+    run();
+    const timer = setInterval(run, 30000);
+    window.addEventListener('focus', run);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', run);
+    };
+  }, [work]);
+  return failed ? (
+    <p role="alert">
+      No se pudo actualizar la agenda local. Revisa el almacenamiento del navegador.
+    </p>
+  ) : null;
+}
 export function useEntries(id: string) {
+  const thread = useThread(id);
   const raw = useSyncExternalStore(
     subscribe,
     () => snapshot(id),
     () => null,
   );
   try {
-    return parseEntries(raw);
+    return withActions(parseEntries(raw), thread);
   } catch {
     return [];
   }
@@ -35,7 +75,13 @@ export function Desk({ work, panel = false }: { work: Workspace | null; panel?: 
     ...reply,
     resolve: (text: string) => (work ? answer(text, work, entries) : undefined),
   }));
-  if (panel) return <DospNotch key={id} replies={replies} />;
+  if (panel)
+    return (
+      <>
+        {work ? <Clock work={work} /> : null}
+        <DospNotch key={id} replies={replies} />
+      </>
+    );
   return (
     <AgentChat
       key={id}

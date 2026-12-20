@@ -1,4 +1,5 @@
 import { countLabel } from '@/shared/lib/record-labels';
+import { loadThread, saveThread, type Thread } from './thread';
 export type Workspace = {
   id: string;
   name: string;
@@ -39,8 +40,31 @@ export function parseEntries(raw: string | null): RecordEntry[] {
     throw new Error('Registro no válido');
   return data;
 }
+function title(kind: string) {
+  if (kind === 'reminder') return 'Recordatorio';
+  return kind === 'alert' ? 'Aviso de Dosp' : 'Plan de trabajo';
+}
+export function withActions(records: RecordEntry[], thread: Thread) {
+  const result = [...records];
+  for (const g of thread.goals) {
+    if (g.stage === 'cancelled' || g.stage === 'review') continue;
+    const due = g.kind === 'reminder' && g.delivered;
+    const planned = ['tasks', 'alert'].includes(g.kind);
+    if (!due && !planned) continue;
+    result.push({
+      id: g.id,
+      title: title(g.kind),
+      type: 'alerta',
+      body: g.body,
+      level: 'Normal',
+      at: due || g.confirmedAt || g.at,
+      closed: g.closed,
+    });
+  }
+  return result.sort((a, b) => b.at.localeCompare(a.at));
+}
 export function readEntries(id: string) {
-  return parseEntries(snapshot(id));
+  return withActions(parseEntries(snapshot(id)), loadThread(id));
 }
 function persist(id: string, entries: RecordEntry[]) {
   localStorage.setItem(key(id), JSON.stringify(entries));
@@ -49,13 +73,21 @@ function persist(id: string, entries: RecordEntry[]) {
 export function appendEntry(id: string, value: Entry) {
   persist(id, [
     { ...value, id: crypto.randomUUID(), at: new Date().toISOString() },
-    ...readEntries(id),
+    ...parseEntries(snapshot(id)),
   ]);
 }
 export function toggleAlert(id: string, record: string) {
+  const thread = loadThread(id);
+  if (thread.goals.some((g) => g.id === record)) {
+    saveThread(id, {
+      ...thread,
+      goals: thread.goals.map((g) => (g.id === record ? { ...g, closed: !g.closed } : g)),
+    });
+    return;
+  }
   persist(
     id,
-    readEntries(id).map((row) =>
+    parseEntries(snapshot(id)).map((row) =>
       row.id === record && row.type === 'alerta' ? { ...row, closed: !row.closed } : row,
     ),
   );
