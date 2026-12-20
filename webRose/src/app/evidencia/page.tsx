@@ -1,3 +1,4 @@
+import { WriteScope } from '../operations/team';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { changeIssue, EvidenceBoard, getIssues, reportIssue } from '@/features/evidence';
@@ -38,16 +39,18 @@ export default async function EvidenciaPage({ searchParams }: PageProps<'/eviden
       >
         Archivos y planos
       </Link>
-      <EvidenceBoard
-        key={project.id + (selected ?? '')}
-        initialId={selected}
-        projectName={project.name}
-        issues={issues}
-        activities={activities}
-        today={today}
-        report={reportIssue.bind(null, project.id)}
-        change={changeIssue.bind(null, project.id)}
-      />
+      <WriteScope id={project.id}>
+        <EvidenceBoard
+          key={project.id + (selected ?? '')}
+          initialId={selected}
+          projectName={project.name}
+          issues={issues}
+          activities={activities}
+          today={today}
+          report={reportIssue.bind(null, project.id)}
+          change={changeIssue.bind(null, project.id)}
+        />
+      </WriteScope>
     </>
   );
 }

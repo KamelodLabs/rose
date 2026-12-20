@@ -21,6 +21,15 @@ export function useTeam(id: string) {
     canApprove: !current || current.role === 'Supervisión',
   };
 }
+export function WriteScope({ id, children }: { id: string; children: React.ReactNode }) {
+  const { canEdit } = useTeam(id);
+  return (
+    <fieldset disabled={!canEdit} className="grid min-w-0 gap-3">
+      {!canEdit && <p className="text-sm text-muted">Modo de consulta · edición desactivada</p>}
+      {children}
+    </fieldset>
+  );
+}
 type Portfolio = {
   id: string;
   projects: { name: string; id: string; location: string | null }[];
@@ -114,7 +123,11 @@ export function Team({ id, projects, choose }: Portfolio) {
       <article>
         <h2>Equipo · {data.members.filter((m) => m.active).length}</h2>
         <p>Sesión local · {current ? current.email + ' / ' + current.role : 'Administración'}</p>
-        <p>Simulación de permisos en equipo, costos y control. No se envían correos.</p>
+        <p>
+          Consulta permite leer el trabajo sin publicar cambios. Campo puede registrar y comentar;
+          Supervisión también aprueba y gestiona costos. El perfil personal y el selector de obras
+          quedan disponibles. Simulación local, sin autenticación ni envío de correos.
+        </p>
         {current ? (
           <button onClick={() => write({ ...data, as: '' })}>Volver a administración</button>
         ) : (

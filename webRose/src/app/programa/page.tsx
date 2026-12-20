@@ -1,3 +1,4 @@
+import { WriteScope } from '../operations/team';
 import { Planner } from '../operations/planner';
 import { workspace } from '../workspace';
 import type { Metadata } from 'next';
@@ -51,13 +52,16 @@ async function ProgramSection({ searchParams }: ProgramSectionProps) {
           <Planner work={work} />
         </details>
       ) : null}
-      <ProgramCard
-        key={project.id}
-        view={view}
-        upload={submitProgramFile.bind(null, project.id)}
-        change={changeProgram.bind(null, project.id)}
-        today={todayIso()}
-      />
+      <WriteScope id={project.id}>
+        <ProgramCard
+          projectId={project.id}
+          key={project.id}
+          view={view}
+          upload={submitProgramFile.bind(null, project.id)}
+          change={changeProgram.bind(null, project.id)}
+          today={todayIso()}
+        />
+      </WriteScope>
     </>
   );
 }

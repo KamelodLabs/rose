@@ -1,4 +1,5 @@
 'use client';
+import { useLocalPlan } from './local-plan';
 import { useState } from 'react';
 import type { Workspace } from '../journal';
 import { useShelf, stamp, date, text, uuid } from './shelf';
@@ -231,7 +232,8 @@ function Item({
     </article>
   );
 }
-export function Finance({ work }: { work: Workspace }) {
+export function Finance({ work: source }: { work: Workspace }) {
+  const work = useLocalPlan(source);
   const book = useFinance(work.id);
   const team = useTeam(work.id);
   const records = useEntries(work.id);

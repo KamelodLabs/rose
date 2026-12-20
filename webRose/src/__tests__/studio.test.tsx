@@ -74,3 +74,12 @@ it('discovers tools without entering a prompt and reopens pending work', () => {
   fireEvent.click(result);
   expect(document.activeElement?.classList.contains('studio-result')).toBe(true);
 });
+it('offers a direct way to inspect assigned controls instead of a generic answer', () => {
+  render(<Desk work={{ ...work, id: 'assignments' }} />);
+  const field = screen.getByRole('textbox', { name: 'Pregunta al asistente' });
+  fireEvent.change(field, { target: { value: '¿Hay inspecciones pendientes?' } });
+  fireEvent.submit(field.closest('form')!);
+  expect(screen.getByRole('link', { name: 'Ver seguimientos' }).getAttribute('href')).toBe(
+    '/resumen?vista=control',
+  );
+});

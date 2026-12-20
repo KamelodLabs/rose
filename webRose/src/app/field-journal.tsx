@@ -1,5 +1,6 @@
 'use client';
 import { useLocalPlan } from './operations/local-plan';
+import { WriteScope, useTeam } from './operations/team';
 import Link from 'next/link';
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useEntries } from './desk';
@@ -191,6 +192,7 @@ function Editor({ work, type, target }: Props) {
 
 function Row({ record, id }: { record: RecordEntry; id: string }) {
   const [error, notify] = useState('');
+  const { canEdit } = useTeam(id);
   const alert = record.type === 'alerta';
   return (
     <li id={record.id} className="space-y-2 border-b border-line py-5 last:border-0">
@@ -210,6 +212,7 @@ function Row({ record, id }: { record: RecordEntry; id: string }) {
         </Link>
       ) : alert ? (
         <button
+          disabled={!canEdit}
           className="py-2 text-sm font-semibold text-primary underline"
           onClick={() => {
             try {
@@ -250,7 +253,9 @@ export function Journal({ work: source, type, target }: Props) {
       </div>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="xl:order-last">
-          <Editor target={target} work={work} type={type} />
+          <WriteScope id={work.id}>
+            <Editor target={target} work={work} type={type} />
+          </WriteScope>
         </div>
         <section className={panel}>
           <h2 className="font-display text-xl font-semibold">Historial · {shown.length}</h2>

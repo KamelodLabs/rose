@@ -1,5 +1,7 @@
 'use client';
+import { useLocalPlan } from './local-plan';
 import { useEffect, useState } from 'react';
+import { WriteScope, useTeam } from './team';
 import Link from 'next/link';
 import { date, text } from './shelf';
 import type { Workspace } from '../journal';
@@ -86,41 +88,45 @@ function Viewer({ doc, work, reload }: Viewer) {
           fechas.
         </p>
       )}
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const f = new FormData(e.currentTarget);
-          try {
-            await annotate(doc, text(f, 'note'), text(f, 'activity'));
-            tell('Referencias guardadas.');
-            reload();
-          } catch {
-            tell(failure);
-          }
-        }}
-      >
-        <label>
-          Actividad
-          <select name="activity" defaultValue={doc.activity}>
-            <option value="">General</option>
-            {work.activities.map((a, i) => (
-              <option key={i}>
-                {a.name} · {a.program}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Anotaciones
-          <textarea name="note" defaultValue={doc.note} maxLength={4000} rows={4} />
-        </label>
-        <button>Guardar referencias</button>
-        <p role="status">{error}</p>
-      </form>
+      <WriteScope id={work.id}>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            try {
+              await annotate(doc, text(f, 'note'), text(f, 'activity'));
+              tell('Referencias guardadas.');
+              reload();
+            } catch {
+              tell(failure);
+            }
+          }}
+        >
+          <label>
+            Actividad
+            <select name="activity" defaultValue={doc.activity}>
+              <option value="">General</option>
+              {work.activities.map((a, i) => (
+                <option key={i}>
+                  {a.name} · {a.program}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Anotaciones
+            <textarea name="note" defaultValue={doc.note} maxLength={4000} rows={4} />
+          </label>
+          <button>Guardar referencias</button>
+          <p role="status">{error}</p>
+        </form>
+      </WriteScope>
     </article>
   );
 }
-export function Documents({ work, target }: { work: Workspace; target?: string }) {
+export function Documents({ work: source, target }: { work: Workspace; target?: string }) {
+  const work = useLocalPlan(source);
+  const { canEdit } = useTeam(work.id);
   const [files, set] = useState<DocumentRecord[]>([]);
   const [selected, pick] = useState(target);
   const [folder, choose] = useState('General');
@@ -142,7 +148,7 @@ export function Documents({ work, target }: { work: Workspace; target?: string }
     };
   }, [work.id, revision]);
   async function add(batch: File[]) {
-    if (!batch.length) return;
+    if (!canEdit || !batch.length) return;
     try {
       const rows = await storeFiles(work.id, batch, folder.trim() || 'General');
       tell('Originales guardados: ' + rows.length);
@@ -188,6 +194,7 @@ export function Documents({ work, target }: { work: Workspace; target?: string }
         >
           Arrastra o selecciona archivos
           <input
+            disabled={!canEdit}
             type="file"
             multiple
             onChange={(e) => {

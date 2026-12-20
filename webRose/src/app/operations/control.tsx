@@ -1,4 +1,5 @@
 'use client';
+import { useLocalPlan } from './local-plan';
 import { useState } from 'react';
 import type { Workspace, RecordEntry } from '../journal';
 import { useTeam } from './team';
@@ -139,6 +140,12 @@ function Ticket({ row, team, save }: { row: Case; team: Team; save: (row: Case) 
   function log(body: string, patch: Partial<Case> = {}) {
     return save({ ...row, ...patch, history: [event(team, body), ...row.history] });
   }
+  const [draft, setDraft] = useState('');
+  function decide() {
+    const note = draft.trim();
+    const label = row.closed ? 'Reabierto' : 'Aprobado';
+    if (log(note ? label + ' · ' + note : label, { closed: !row.closed })) setDraft('');
+  }
   const ready = row.checks.length === row.done.length;
   return (
     <article id={row.id} className="scroll-mt-16">
@@ -170,22 +177,24 @@ function Ticket({ row, team, save }: { row: Case; team: Team; save: (row: Case) 
           onSubmit={(e) => {
             e.preventDefault();
             const value = text(new FormData(e.currentTarget), 'body');
-            if (value && log(value)) e.currentTarget.reset();
+            if (value && log(value)) setDraft('');
           }}
         >
           <label>
             Respuesta o comentario
-            <input required name="body" placeholder="Menciona con @correo" />
+            <input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              required
+              name="body"
+              placeholder="Menciona con @correo"
+            />
           </label>
           <button>Comentar</button>
         </form>
       )}
       {team.canApprove && (
-        <button
-          disabled={!ready}
-          data-primary=""
-          onClick={() => log(row.closed ? 'Reabierto' : 'Aprobado', { closed: !row.closed })}
-        >
+        <button disabled={!ready} data-primary="" onClick={decide}>
           {row.closed ? 'Reabrir' : 'Aprobar'}
         </button>
       )}
@@ -203,7 +212,8 @@ function Ticket({ row, team, save }: { row: Case; team: Team; save: (row: Case) 
     </article>
   );
 }
-export function Control({ work }: { work: Workspace }) {
+export function Control({ work: source }: { work: Workspace }) {
+  const work = useLocalPlan(source);
   const team = useTeam(work.id);
   const { data, feedback, write } = useCases(work.id);
   const [filter, choose] = useState('Todos');

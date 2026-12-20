@@ -1,4 +1,5 @@
 'use client';
+import { WriteScope } from './team';
 import { useState } from 'react';
 import type { Workspace } from '../journal';
 import { calendar, end, revise, changeRequest, type Plan, type Task } from './planning';
@@ -215,43 +216,47 @@ export function Planner({ work, prompt = '' }: { work: Workspace; prompt?: strin
           {work.plan?.title ?? 'Programa local'} · Edición local con dependencias fin a inicio sin
           desfase. No se modifica el archivo original.
         </p>
-        {editing ? (
-          <Draft plan={plan} task={editing} publish={publish} close={() => edit(undefined)} />
-        ) : (
-          <>
-            <button
-              data-primary=""
-              onClick={() =>
-                edit({ name: '', id: uuid(), owner: '', startDay: 1, durationDays: 1, after: [] })
-              }
-            >
-              Nueva actividad
-            </button>
-            <Board plan={plan} edit={edit} />
-            {!!data.length && (
-              <details>
-                <summary>Versiones y línea base</summary>
-                <button onClick={() => publish(initial, 'Línea base')}>Restaurar línea base</button>
-                <ol className="studio-list">
-                  {data.map((version, i) => (
-                    <li key={version.at}>
-                      V{data.length - i} · {version.label} · {date(version.at)}{' '}
-                      {i > 0 && (
-                        <button
-                          onClick={() =>
-                            publish(version.plan, 'Restauración V' + (data.length - i))
-                          }
-                        >
-                          Restaurar
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ol>
-              </details>
-            )}
-          </>
-        )}
+        <WriteScope id={work.id}>
+          {editing ? (
+            <Draft plan={plan} task={editing} publish={publish} close={() => edit(undefined)} />
+          ) : (
+            <>
+              <button
+                data-primary=""
+                onClick={() =>
+                  edit({ name: '', id: uuid(), owner: '', startDay: 1, durationDays: 1, after: [] })
+                }
+              >
+                Nueva actividad
+              </button>
+              <Board plan={plan} edit={edit} />
+              {!!data.length && (
+                <details>
+                  <summary>Versiones y línea base</summary>
+                  <button onClick={() => publish(initial, 'Línea base')}>
+                    Restaurar línea base
+                  </button>
+                  <ol className="studio-list">
+                    {data.map((version, i) => (
+                      <li key={version.at}>
+                        V{data.length - i} · {version.label} · {date(version.at)}{' '}
+                        {i > 0 && (
+                          <button
+                            onClick={() =>
+                              publish(version.plan, 'Restauración V' + (data.length - i))
+                            }
+                          >
+                            Restaurar
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
+            </>
+          )}
+        </WriteScope>
         <p role="status">{feedback}</p>
       </article>
     </div>

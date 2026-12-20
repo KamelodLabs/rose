@@ -9,7 +9,11 @@ it('prevents approval before completing the inspection and preserves a trace', (
   const approve = screen.getByText('Aprobar');
   expect(approve.hasAttribute('disabled')).toBe(true);
   fireEvent.click(screen.getByLabelText('Aplomado'));
+  fireEvent.change(screen.getByLabelText('Respuesta o comentario'), {
+    target: { value: 'En sitio' },
+  });
   fireEvent.click(approve);
+  expect(screen.getByText(/En sitio/)).toBeDefined();
   expect(screen.getByText('Reabrir')).toBeDefined();
   expect(screen.getByText(/Administración · Aprobado/)).toBeDefined();
 });

@@ -3,6 +3,7 @@ import { Command } from './command';
 import { Sources } from './sources';
 import { useFinance } from './operations/ledger';
 import { storeFiles } from './operations/vault';
+import { WriteScope, useTeam } from './operations/team';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { Session, type ChatFile, type ChatMessage } from '@/features/assistant';
@@ -189,7 +190,13 @@ function Result(props: Props) {
         <h3 className="font-display text-base font-semibold">{titles[goal.kind]}</h3>
         <span className="text-xs text-muted">{phase[goal.stage]}</span>
       </header>
-      {approvals[goal.kind] ? <Review {...props} /> : <p>{goal.body}</p>}
+      {approvals[goal.kind] ? (
+        <WriteScope id={ctx.work.id}>
+          <Review {...props} />
+        </WriteScope>
+      ) : (
+        <p>{goal.body}</p>
+      )}
       <Sources goal={goal} work={ctx.work} />
       {goal.files?.length ? (
         <p className="text-xs text-muted">
@@ -228,6 +235,35 @@ function Result(props: Props) {
   );
 }
 
+function contextual(q: string, ctx: Context) {
+  const selected = new URLSearchParams(window.location.search).get('incidencia');
+  if (selected && /esta incidencia|este folio|esta observacion/.test(q))
+    return answer('INC-' + selected, ctx.work, ctx.entries);
+  if (/inspeccion|solicitud de informacion|acuerdo|\brfi\b/.test(q)) {
+    const pending = ctx.entries.filter((r) => r.control);
+    return {
+      text:
+        'Seguimientos pendientes: ' +
+        pending.length +
+        '. ' +
+        pending
+          .slice(0, 4)
+          .map((r) => r.title + ' · ' + r.body)
+          .join(' / '),
+      link: { href: '/resumen?vista=control', label: 'Ver seguimientos' },
+    };
+  }
+  if (/archivos?|documentos?|carpetas?|planos?/.test(q))
+    return {
+      text: 'Los originales y sus anotaciones se conservan en el navegador, separados por obra y versión.',
+      link: { href: '/resumen?vista=archivos', label: 'Explorar archivos' },
+    };
+  if (/invitaciones|invitar|miembros|permisos|portafolio/.test(q))
+    return {
+      text: 'Las invitaciones se revisan y aceptan de forma local. No se enviarán correos.',
+      link: { href: '/resumen?vista=equipo', label: 'Ver equipo' },
+    };
+}
 function prepare(text: string, ctx: Context, files?: ChatFile[]) {
   const goal = createGoal(text, ctx);
   const question = text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
@@ -246,7 +282,12 @@ function prepare(text: string, ctx: Context, files?: ChatFile[]) {
     goal.body = ctx.financial;
     goal.link = { href: '/resumen?vista=costos', label: 'Revisar costos' };
   }
-  if (files?.length) goal.files = files;
+  const local = goal.kind === 'answer' ? contextual(question, ctx) : undefined;
+  if (local) {
+    goal.body = local.text;
+    goal.link = local.link;
+  }
+  goal.files = files;
   return goal;
 }
 export function Studio({
@@ -258,6 +299,7 @@ export function Studio({
   children: ReactNode;
   panel?: boolean;
 }) {
+  const { canEdit } = useTeam(ctx.work.id);
   const { money, total, data } = useFinance(ctx.work.id);
   const financial = data.lines.length
     ? 'Presupuesto: ' +
@@ -278,6 +320,10 @@ export function Studio({
   }
   async function send(text: string, files?: ChatFile[]) {
     if (files?.length) {
+      if (!canEdit) {
+        notify('Modo de consulta: no se pueden añadir adjuntos.');
+        return;
+      }
       try {
         const items = await storeFiles(
           ctx.work.id,
