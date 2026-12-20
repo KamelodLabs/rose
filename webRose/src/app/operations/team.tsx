@@ -238,7 +238,11 @@ function MemberRow({
         <div>
           <strong>{m.email}</strong>
           <p>
-            {[m.team, m.role, self ? 'Tu perfil' : m.active ? 'Activo' : 'Invitación pendiente']
+            {[
+              m.team?.trim().toLowerCase() === m.role.toLowerCase() ? null : m.team,
+              m.role,
+              self ? 'Tu perfil' : m.active ? 'Activo' : 'Invitación pendiente',
+            ]
               .filter(Boolean)
               .join(' · ')}
           </p>

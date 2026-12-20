@@ -221,7 +221,12 @@ function Result(props: Props) {
   return (
     <article tabIndex={-1} className="studio-result" id={'run-' + goal.id}>
       <header className="flex flex-wrap items-center justify-between gap-1">
-        <h3 className="font-display text-base font-semibold">{titles[goal.kind]}</h3>
+        <div className="min-w-0">
+          <div className="sm:hidden truncate text-xs font-medium text-primary mb-1">
+            {ctx.work.name}
+          </div>
+          <h3 className="font-display text-base font-semibold">{titles[goal.kind]}</h3>
+        </div>
         <span className="text-xs text-muted">{phase[goal.stage]}</span>
       </header>
       {approvals[goal.kind] ? <Decision {...props} /> : <p>{goal.body}</p>}

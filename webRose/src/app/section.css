@@ -352,8 +352,11 @@
   padding-top: 1.4rem;
   border-top: 1px solid var(--line);
 }
+.site-create .field {
+  padding: 0.5rem 0.875rem;
+}
 .site-create input {
-  min-height: 48px;
+  min-height: 26px;
   font-size: 16px;
 }
 .site-create .arm {
