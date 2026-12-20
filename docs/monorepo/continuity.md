@@ -73,6 +73,24 @@ authentication or external invitations. Readers can inspect records and attachme
 can respond to requests and decide submissions. Switch back to the personal profile for planning,
 field capture, budget changes and team management. Restricted Dosp queries stay in memory on web.
 
+The browser remembers the active profile per project in local storage; the mobile workspace
+remembers it per local project slot. Company and trade identify the contractor responsible for
+assignments. In Programa open an activity, or open a report in Evidencia, then Conversación.
+Select a photo if applicable. Threads reference the report and original attachment position,
+not another copy of the media. Mention a participant to direct a question. Alertas and mobile
+Inicio → Coordinación y costos use the same event history, including replies saved offline.
+Assigned execution profiles can respond, correct or report fulfillment but cannot verify.
+Use Control for agreements, nonconformities, information requests and approvals. Try
+“decisiones pendientes de la obra” with Dosp. Web follow-up proposals require confirmation
+and retain a link to the created activity. These are deterministic suggestions, not AI inference.
+
+Costos keeps the original value of each line and a dated reason for later revisions. Lines with
+reserved quantities stay locked. Commitments are separate from approved estimates, not payments.
+Physical progress uses approved matching-unit quantities. Financial progress uses approved
+estimates divided by the current budget. Missing observations display as missing, not zero.
+The Resumen activity feed includes new reports and recently updated threads, not an audit log
+of every change. Notifications are in-app only.
+
 Control stores questions, inspections and changes under an activity. Each discussion retains
 the initial request, comments, resolution and any reason for reopening. The inbox shows each
 responsible person and due date. Failed inspections require reinspection;

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { start } from '@/shared/continuity/calendar';
 import { Settings, Predecessors, Progress, groups, Views, useHistory } from './planning';
+import { ContextThreads, type Access } from './coordination';
 import { Batch } from './batch';
 import { Button } from '@/shared/ui/button';
 import type { Activity, SharedProject } from '@/shared/continuity/project';
@@ -408,7 +409,11 @@ function detail(task: Activity) {
   );
 }
 
-export function Program(props: ProgramProps) {
+function TaskChat({ task, ...props }: Access & { task?: Activity }) {
+  if (!task || !props.project.tasks.some((t) => t.id === task.id)) return null;
+  return <ContextThreads key={'chat' + task.id} {...props} taskId={task.id} />;
+}
+export function Program(props: Access) {
   const { project } = props;
   const { tasks } = project;
   const [query, search] = useState('');
@@ -502,6 +507,7 @@ export function Program(props: ProgramProps) {
         ) : (
           <Editor key={task.id} task={task} tasks={tasks} save={save} close={dismiss} />
         ))}
+      <TaskChat task={task} {...props} />
       <Grid
         project={project}
         today={today}

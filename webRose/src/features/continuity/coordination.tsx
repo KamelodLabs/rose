@@ -1,10 +1,13 @@
+import { Brief, DigestRow } from './brief';
+import { Followup } from './followup';
+import type { FieldReport } from '@/shared/continuity/project';
 import { displayDate, measure } from '@/shared/continuity/display';
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { open } from '@/shared/continuity/workday';
 import { Button } from '@/shared/ui/button';
 import {
-  transitions,
+  permitted,
   stage,
   type Action,
   closed,
@@ -19,7 +22,15 @@ export const input =
 export const line = 'flex flex-wrap items-center gap-3 border-b border-line py-4';
 export const money = (v: number) =>
   v.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
-const kinds = ['Consulta', 'Inspección', 'Cambio'] as const;
+const kinds = [
+  'Consulta',
+  'Solicitud de información',
+  'Inspección',
+  'Acuerdo',
+  'No conformidad',
+  'Aprobación',
+  'Cambio',
+] as const;
 function closeForm(e: FormEvent) {
   const sheet = e.currentTarget.closest('details');
   if (!sheet) return;
@@ -29,6 +40,8 @@ function closeForm(e: FormEvent) {
 export function Team({ project, update, member, switchTo }: Access) {
   const members = project.members ?? [];
   const [name, set] = useState('');
+  const [company, companyName] = useState('');
+  const [trade, relationship] = useState<Member['trade']>('Interno');
   const [role, choose] = useState<Member['role']>('reader');
   const duplicate = members.some((m) => m.name.toLowerCase() === name.trim().toLowerCase());
   function add(e: FormEvent) {
@@ -36,9 +49,13 @@ export function Team({ project, update, member, switchTo }: Access) {
     if (!name.trim() || duplicate) return;
     update({
       ...project,
-      members: [...members, { id: crypto.randomUUID(), name: name.trim(), role }],
+      members: [
+        ...members,
+        { id: crypto.randomUUID(), name: name.trim(), role, company: company.trim(), trade },
+      ],
     });
     set('');
+    companyName('');
     closeForm(e);
   }
   return (
@@ -57,6 +74,11 @@ export function Team({ project, update, member, switchTo }: Access) {
           </span>
           <div className="grow">
             <h2 className="font-semibold">{m.name}</h2>
+            {m.company && (
+              <p>
+                {m.company} · {m.trade}
+              </p>
+            )}
             <p className="text-sm text-muted">
               {m.role === 'field'
                 ? 'Ejecución'
@@ -82,6 +104,23 @@ export function Team({ project, update, member, switchTo }: Access) {
               placeholder="Nombre del integrante"
               aria-label="Nombre del integrante"
             />
+            <input
+              aria-label="Empresa"
+              placeholder="Empresa"
+              className={input}
+              value={company}
+              onChange={(e) => companyName(e.target.value)}
+            />
+            <select
+              aria-label="Relación"
+              className={input}
+              value={trade}
+              onChange={(e) => relationship(e.target.value as Member['trade'])}
+            >
+              {['Interno', 'Contratista', 'Subcontratista'].map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
             <select
               className={input}
               value={role}
@@ -132,6 +171,8 @@ export function Team({ project, update, member, switchTo }: Access) {
 function Discussion({ project, update, member, thread }: Access & { thread: Thread }) {
   const [note, set] = useState('');
   const resolved = closed(thread);
+  const actions = permitted(thread, member);
+  const source = project.reports.find((r) => r.id === thread.reportId);
   function act(action: Action) {
     update(
       reply(project, thread.id, action, {
@@ -147,6 +188,11 @@ function Discussion({ project, update, member, thread }: Access & { thread: Thre
         {thread.kind} · {stage(thread)} · {thread.owner} · {displayDate(thread.due)}
       </p>
       <h3 className="font-semibold">{project.tasks.find((t) => t.id === thread.taskId)?.title}</h3>
+      {source && (
+        <Link className="underline" href={'/evidencia#' + source.id}>
+          {source.files[thread.fileIndex ?? -1]?.name ?? source.note}
+        </Link>
+      )}
       {thread.events.map((e, i) => (
         <div key={i}>
           <p className="text-xs text-muted">
@@ -155,7 +201,8 @@ function Discussion({ project, update, member, thread }: Access & { thread: Thre
           <p>{e.note}</p>
         </div>
       ))}
-      {(!member || member.role === 'reviewer') && (
+      {!member && <Followup project={project} update={update} thread={thread} />}
+      {actions.length > 0 && (
         <div className="flex flex-wrap gap-2">
           <input
             className={input + ' grow'}
@@ -164,7 +211,7 @@ function Discussion({ project, update, member, thread }: Access & { thread: Thre
             value={note}
             onChange={(e) => set(e.target.value)}
           />
-          {transitions(thread).map((action) => (
+          {actions.map((action) => (
             <Button
               key={action}
               variant={action === 'Comentar' ? 'secondary' : 'primary'}
@@ -177,6 +224,89 @@ function Discussion({ project, update, member, thread }: Access & { thread: Thre
         </div>
       )}
     </article>
+  );
+}
+export function ContextThreads({
+  taskId,
+  report,
+  ...props
+}: Access & { taskId: string; report?: FieldReport }) {
+  const { project, member, update } = props;
+  const [note, set] = useState('');
+  const [file, pick] = useState('');
+  const matches =
+    project.threads?.filter((t) => t.taskId === taskId && (!report || t.reportId === report.id)) ??
+    [];
+  const task = project.tasks.find((t) => t.id === taskId)!;
+  function send() {
+    const mentioned = project.members?.find((m) => note.includes('@' + m.name));
+    const t: Thread = {
+      id: crypto.randomUUID(),
+      kind: 'Consulta',
+      owner: mentioned?.name || task.owner || 'Supervisión web',
+      due: task.due,
+      taskId,
+      reportId: report?.id,
+      fileIndex: file === '' ? undefined : Number(file),
+      events: [
+        {
+          action: 'Abrir',
+          author: member?.name ?? 'Supervisión web',
+          date: new Date().toISOString(),
+          note: note.trim(),
+        },
+      ],
+    };
+    update({ ...project, threads: [t, ...(project.threads ?? [])] });
+    set('');
+  }
+  return (
+    <details className="space-y-3 text-sm">
+      <summary className="cursor-pointer">Conversación · {matches.length}</summary>
+      {member?.role !== 'reader' && (
+        <div className="flex flex-wrap gap-2">
+          {!!report?.files.length && (
+            <select
+              aria-label="Evidencia de la conversación"
+              className={input}
+              value={file}
+              onChange={(e) => pick(e.target.value)}
+            >
+              <option value="">Todo el reporte</option>
+              {report.files.map((f, i) => (
+                <option key={i} value={i}>
+                  {i + 1} · {f.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <input
+            className={input + ' grow'}
+            aria-label="Comentario"
+            placeholder="Escribe un comentario o menciona a @alguien"
+            value={note}
+            onChange={(e) => set(e.target.value)}
+          />
+          <select
+            className={input}
+            aria-label="Mencionar"
+            value=""
+            onChange={(e) => set(note + '@' + e.target.value + ' ')}
+          >
+            <option value="">Mencionar</option>
+            {project.members?.map((m) => (
+              <option key={m.name}>{m.name}</option>
+            ))}
+          </select>
+          <Button size="sm" disabled={!note.trim()} onClick={send}>
+            Publicar
+          </Button>
+        </div>
+      )}
+      {matches.map((t) => (
+        <Discussion key={t.id} thread={t} {...props} />
+      ))}
+    </details>
   );
 }
 export function Controls(props: Access) {
@@ -210,6 +340,10 @@ export function Controls(props: Access) {
     closeForm(e);
   }
   const hint = {
+    Acuerdo: 'Compromiso verificable',
+    'No conformidad': 'Desviación y criterio de corrección',
+    'Solicitud de información': 'Información necesaria',
+    Aprobación: 'Objeto de la aprobación',
     Consulta: 'Pregunta técnica',
     Inspección: 'Punto de inspección y criterio de aceptación',
     Cambio: 'Alcance y motivo del cambio',
@@ -291,22 +425,8 @@ export function Controls(props: Access) {
 }
 const review = '/resumen?vista=control';
 const costs = '/resumen?vista=costos';
-export function Inbox({ project: p }: ProgramProps) {
+export function Inbox({ project: p, member, update }: Access) {
   const links = [
-    ...(p.threads
-      ?.filter((t) => !closed(t))
-      .map((t) => [
-        review + '#' + t.id,
-        t.kind + ' · ' + t.events[0]!.note,
-        t.owner + ' · ' + displayDate(t.due),
-      ]) ?? []),
-    ...(p.claims
-      ?.filter((c) => c.status === 'En revisión')
-      .map((c) => [
-        costs + '#' + c.id,
-        'Estimación · ' + money(c.price * c.quantity),
-        p.tasks.find((t) => t.id === c.taskId)?.title,
-      ]) ?? []),
     ...p.reports
       .filter((r) => (r.mode === 'Incidencia' ? open(r) : r.reviews?.[0]?.status !== 'Aprobado'))
       .map((r) => [
@@ -317,7 +437,20 @@ export function Inbox({ project: p }: ProgramProps) {
   ];
   return (
     <>
-      <h2 className="font-semibold">Por atender · {links.length}</h2>
+      <h2 className="font-semibold">
+        Controles y reportes por atender ·{' '}
+        {links.length + (p.threads?.filter((t) => !closed(t)).length ?? 0)}
+      </h2>
+      {p.threads
+        ?.filter((t) => !closed(t))
+        .map((t) => (
+          <div className="space-y-2" key={t.id}>
+            <Link href={review + '#' + t.id} className="font-medium underline">
+              {t.kind + ' · ' + t.events[0]!.note}
+            </Link>
+            <Discussion project={p} member={member} thread={t} update={update} />
+          </div>
+        ))}
       {links.map(([href, label, detail]) => (
         <Link key={href} href={href!} className={line + ' hover:bg-raised'}>
           <span className="grow">{label}</span>
@@ -328,6 +461,7 @@ export function Inbox({ project: p }: ProgramProps) {
   );
 }
 export function Overview({ project: p }: ProgramProps) {
+  const today = new Date().toLocaleDateString('sv-SE');
   const totals = [
     [
       'Programa',
@@ -362,10 +496,11 @@ export function Overview({ project: p }: ProgramProps) {
           </Link>
         ))}
       </div>
+      <Brief project={p} />
       <h2 className="font-semibold">Avance por actividad</h2>
       {p.tasks.map((t) => (
         <div className={line} key={t.id}>
-          <span className="grow">{t.title}</span>
+          <DigestRow project={p} task={t} today={today} />
           {p.reports
             .filter((r) => r.taskId === t.id)
             .map((r) => (

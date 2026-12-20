@@ -213,7 +213,19 @@ export function Connected({
   );
   const [local, setLocal] = useState(false);
   const { section, taskId, project, choice } = useView(projects, active);
-  const [actors, setActors] = useState<Record<string, string>>({});
+  const [actors, setActors] = useState<Record<string, string>>(() => {
+    if (typeof window === 'undefined') return {};
+    try {
+      return JSON.parse(localStorage.getItem('duspine.profiles') || '{}') ?? {};
+    } catch {
+      return {};
+    }
+  });
+  function selectActor(projectId: string, name: string) {
+    const next = { ...actors, [projectId]: name };
+    setActors(next);
+    localStorage.setItem('duspine.profiles', JSON.stringify(next));
+  }
   const member = activeMember(project, actors);
   if (!ready)
     return (
@@ -306,7 +318,7 @@ export function Connected({
                 key={project.id + ':' + (member?.name ?? '')}
                 project={project}
                 member={member}
-                switchTo={(name) => setActors({ ...actors, [project.id]: name })}
+                switchTo={(name) => selectActor(project.id, name)}
                 update={(next) => {
                   if (member?.role !== 'reader') update(next);
                 }}

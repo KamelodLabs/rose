@@ -1,3 +1,4 @@
+import { decisions } from '@/shared/continuity/coordination';
 import type { SharedProject, Turn, Activity, FieldReport } from '@/shared/continuity/project';
 import { measure, latest } from '@/shared/continuity/display';
 import { reviseDates } from './plan';
@@ -66,7 +67,7 @@ export function respond(p: SharedProject, prompt: string, selected: string): Tur
     taskId: task?.id ?? p.tasks[0]!.id,
     original: '',
     reportId: last?.id,
-    body: describe(p, task, prompt, last),
+    body: decisions(p, prompt, task?.id) ?? describe(p, task, prompt, last),
   };
   if (/reprogram|cambia la fecha/i.test(prompt)) return plan(task, prompt, turn);
   return turn;

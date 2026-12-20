@@ -1,3 +1,4 @@
+import { Commitments } from './commitments';
 import { displayDate, unitLabel } from '@/shared/continuity/display';
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
@@ -14,6 +15,21 @@ function suggestedUnit(project: Access['project'], taskId: string) {
   return (
     project.reports.find((r) => r.taskId === taskId && (!r.mode || r.mode === 'Avance'))?.unit ?? ''
   );
+}
+function revisedRate(rate: Rate, current: Rate | undefined, reason: string) {
+  const amount = rate.quantity * rate.price;
+  const initial = current ? current.quantity * current.price : amount;
+  const entry = {
+    amount: amount - initial,
+    kind: 'Cambio' as const,
+    date: new Date().toISOString(),
+    reason,
+  };
+  return {
+    ...rate,
+    original: current?.original ?? initial,
+    entries: current ? [entry, ...(current.entries ?? [])] : [],
+  };
 }
 function Budget({ project, update }: Access) {
   const [taskId, pick] = useState(project.tasks[0]!.id);
@@ -36,9 +52,12 @@ function Budget({ project, update }: Access) {
       booked
     )
       return;
+    const reason = String(data.get('reason') ?? '').trim();
+    if (current && !reason) return;
+    const next = revisedRate(rate, current, reason);
     update({
       ...project,
-      rates: [rate, ...(project.rates ?? []).filter((r) => r.taskId !== taskId)],
+      rates: [next, ...(project.rates ?? []).filter((r) => r.taskId !== taskId)],
     });
   }
   return (
@@ -99,6 +118,15 @@ function Budget({ project, update }: Access) {
               defaultValue={current?.price}
             />
           </label>
+          {current && (
+            <input
+              required
+              name="reason"
+              placeholder="Justificación del cambio"
+              aria-label="Justificación del cambio"
+              className={input}
+            />
+          )}
           <Button type="submit">{current ? 'Actualizar' : 'Presupuestar'}</Button>
         </div>
       )}
@@ -156,7 +184,7 @@ function Part({ rate, project, update, member }: Access & { rate: Rate }) {
     </div>
   );
 }
-function Estimate({ claim, project, update, member }: Access & { claim: Claim }) {
+export function Estimate({ claim, project, update, member }: Access & { claim: Claim }) {
   const [note, set] = useState('');
   function review(status: 'Devuelta' | 'Aprobada') {
     update(
@@ -206,7 +234,8 @@ function Estimate({ claim, project, update, member }: Access & { claim: Claim })
 }
 export function Costs(props: Access) {
   const { rates = [], claims = [] } = props.project;
-  const total = (list: Rate[]) => money(list.reduce((s, r) => s + r.quantity * r.price, 0));
+  const total = (list: Rate[]) =>
+    !list.length ? 'Sin datos' : money(list.reduce((s, r) => s + r.quantity * r.price, 0));
   return (
     <>
       <div className="work-totals">
@@ -232,7 +261,10 @@ export function Costs(props: Access) {
         reservan hasta su devolución.
       </p>
       {rates.map((r) => (
-        <Part {...props} key={r.taskId} rate={r} />
+        <section key={r.taskId}>
+          <Part {...props} rate={r} />
+          <Commitments {...props} rate={r} />
+        </section>
       ))}
       <h2 className="font-semibold">Estimaciones · {claims.length}</h2>
       {!claims.length && (

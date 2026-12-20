@@ -11,8 +11,9 @@ import type { FieldReport, SharedProject } from '@/shared/continuity/project';
 import { Button } from '@/shared/ui/button';
 
 import { Program } from './program';
+import { ContextThreads } from './coordination';
 import { Controls, Team, Overview, Inbox, type Access } from './coordination';
-import { Costs } from './costs';
+import { Costs, Estimate } from './costs';
 const input = 'rounded-control border border-line bg-canvas px-3 py-2 text-sm focus:border-primary';
 const row = 'flex flex-wrap items-center gap-3 border-b border-line py-4';
 const muted = 'text-sm text-muted';
@@ -161,6 +162,13 @@ function Records({ project, update, section, member }: Access & { section: strin
                 <Preview key={i} file={f} />
               ))}
             </div>
+            <ContextThreads
+              taskId={r.taskId}
+              report={r}
+              project={project}
+              update={update}
+              member={member}
+            />
             {section === 'campo' || section === 'resumen' ? (
               <Link className="text-sm underline" href={'/resumen?vista=control#' + r.id}>
                 Revisar en Control
@@ -194,6 +202,30 @@ function toggleReminder(r: NonNullable<SharedProject['reminders']>[number]) {
   next.setUTCDate(next.getUTCDate() + r.interval);
   return { ...r, date: next.toISOString().slice(0, 10) };
 }
+function Assignments({ project, member }: Pick<Access, 'project' | 'member'>) {
+  const today = new Date().toLocaleDateString('sv-SE');
+  const own = project.tasks.filter(
+    (t) =>
+      !t.done && !t.blocked && ((t.due && t.due <= today) || (member && t.owner === member.name)),
+  );
+  return (
+    <>
+      {own.map((t) => (
+        <Link className={row} key={t.id} href={'/programa#' + t.id}>
+          {t.title} · {displayDate(t.due)} · {t.owner || 'Sin responsable'}
+        </Link>
+      ))}
+      {member &&
+        project.threads
+          ?.filter((t) => t.events.some((e) => e.note.includes('@' + member.name)))
+          .map((t) => (
+            <Link key={t.id} className={row} href={'/resumen?vista=control#' + t.id}>
+              Mención · {t.events.find((e) => e.note.includes('@' + member.name))?.note}
+            </Link>
+          ))}
+    </>
+  );
+}
 function Alerts({ project, update, member }: Access) {
   const reminders = project.reminders ?? [];
   return (
@@ -224,7 +256,13 @@ function Alerts({ project, update, member }: Access) {
           </span>
         </label>
       ))}
-      <Inbox project={project} update={update} />
+      {project.claims
+        ?.filter((c) => c.status === 'En revisión')
+        .map((c) => (
+          <Estimate key={c.id} project={project} update={update} member={member} claim={c} />
+        ))}
+      <Assignments project={project} member={member} />
+      <Inbox project={project} update={update} member={member} />
     </>
   );
 }
