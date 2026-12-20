@@ -1,6 +1,6 @@
 'use client';
 import { incidentStatus } from '@/features/overview';
-import { issueCode } from '@/shared/lib/record-labels';
+import { fieldMeasure, issueCode } from '@/shared/lib/record-labels';
 import { useLocalPlan } from '../operations/local-plan';
 import Link from 'next/link';
 import { useEntries } from '../desk';
@@ -27,7 +27,7 @@ function download(work: Workspace, records: RecordEntry[]) {
         r.title +
         ' · ' +
         (r.type === 'campo'
-          ? r.progress + '%'
+          ? fieldMeasure(r.progress)
           : r.level + ' · ' + (r.closed ? 'Resuelta' : 'Activa')) +
         ' · ' +
         r.body,
@@ -52,7 +52,7 @@ export function Overview({ work: source }: { work: Workspace }) {
   const reports = records.filter((r) => r.type === 'campo');
   const metrics = [
     ['/programa', 'Programadas hoy', today.length],
-    ['/campo', 'Avances registrados', reports.length],
+    ['/campo', 'Registros de campo', reports.length],
     ['/evidencia', 'Incidencias pendientes', issues.length],
     ['/alertas', 'Alertas activas', alerts.length],
   ] as const;
@@ -96,7 +96,9 @@ export function Overview({ work: source }: { work: Workspace }) {
           </p>
           <ul className="divide-y divide-line">
             {work.activities.map(({ name, program, underWay }, index) => {
-              const record = reports.find((r) => r.activity === JSON.stringify([program, name]));
+              const record = reports.find(
+                (r) => r.progress !== undefined && r.activity === JSON.stringify([program, name]),
+              );
               return (
                 <li key={index} className="py-4">
                   <div className="flex items-center justify-between gap-2">
@@ -111,14 +113,14 @@ export function Overview({ work: source }: { work: Workspace }) {
                       </Link>
                     </span>
                     <span className="font-mono text-sm">
-                      {record ? record.progress + '%' : '—'}
+                      {record ? fieldMeasure(record.progress) : '—'}
                     </span>
                   </div>
                   <p className="text-xs text-muted">
                     {work.activities[index - 1]?.program !== program ? program : null}
                     {underWay ? ' · Hoy' : ''}
                   </p>
-                  {record ? (
+                  {record?.progress !== undefined ? (
                     <progress
                       className="mt-1 h-2 w-full accent-primary"
                       aria-label={name}

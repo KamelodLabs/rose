@@ -264,7 +264,10 @@ export function Finance({ work: source }: { work: Workspace }) {
               row={row}
               team={team}
               book={book}
-              progress={records.find((r) => r.activity === row.activity)?.progress}
+              progress={
+                records.find((r) => r.progress !== undefined && r.activity === row.activity)
+                  ?.progress
+              }
             />
           ))}
         </div>

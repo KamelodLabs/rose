@@ -1,4 +1,4 @@
-import { issueCode } from '@/shared/lib/record-labels';
+import { fieldMeasure, issueCode } from '@/shared/lib/record-labels';
 import type { Thread } from './thread';
 import type { RecordEntry, Workspace } from './journal';
 import { answer } from './answer';
@@ -88,7 +88,12 @@ export function buildReport(work: Workspace, entries: RecordEntry[], now: Date) 
     work.name + ' · ' + since.toLocaleDateString('es-MX') + ' — ' + now.toLocaleDateString('es-MX'),
     'REGISTROS DE LA SEMANA',
     ...week.map(
-      (r) => r.title + ' · ' + (r.type === 'campo' ? r.progress + '%' : r.level) + ' — ' + r.body,
+      (r) =>
+        r.title +
+        ' · ' +
+        (r.type === 'campo' ? fieldMeasure(r.progress) : r.level) +
+        ' — ' +
+        r.body,
     ),
     ...(week.length ? [] : ['Sin registros locales en este periodo.']),
     'INCIDENCIAS SIN CERRAR AL CORTE',

@@ -4,3 +4,6 @@ export function issueCode(number: number) {
 export function countLabel(n: number, singular: string, plural: string) {
   return n + ' ' + (n === 1 ? singular : plural);
 }
+export function fieldMeasure(progress?: number) {
+  return progress === undefined ? 'Registro móvil' : progress + '%';
+}

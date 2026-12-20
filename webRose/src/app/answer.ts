@@ -1,4 +1,4 @@
-import { countLabel } from '@/shared/lib/record-labels';
+import { fieldMeasure, countLabel } from '@/shared/lib/record-labels';
 import type { Workspace, RecordEntry } from './journal';
 
 function normalized(value: string) {
@@ -36,7 +36,7 @@ function activity(query: string, work: Workspace, records: RecordEntry[]) {
   const key = JSON.stringify([row.program, row.name]);
   const latest = records.find((r) => r.activity === key);
   const progress = latest
-    ? `${latest.progress}% registrado · ${latest.body}`
+    ? `${fieldMeasure(latest.progress)} registrado · ${latest.body}`
     : 'Sin avance registrado.';
   return reply(
     `${row.name} · ${row.program}. ${progress}`,

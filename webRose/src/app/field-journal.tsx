@@ -1,6 +1,7 @@
 'use client';
 import { useLocalPlan } from './operations/local-plan';
 import { WriteScope, useTeam } from './operations/team';
+import { fieldMeasure } from '@/shared/lib/record-labels';
 import Link from 'next/link';
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useEntries } from './desk';
@@ -201,7 +202,7 @@ function Row({ record, id }: { record: RecordEntry; id: string }) {
         <strong className="rounded-control bg-context px-2 py-1 text-on-context">
           {alert
             ? record.level + ' · ' + (record.closed ? 'Resuelta' : 'Activa')
-            : record.progress + '%'}
+            : fieldMeasure(record.progress)}
         </strong>
       </div>
       <h3 className="font-medium break-words">{record.title}</h3>

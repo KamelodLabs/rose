@@ -1,4 +1,5 @@
 'use client';
+import { csv } from './handoff';
 import { useTeam } from './team';
 import { useState } from 'react';
 import type { Workspace } from '../journal';
@@ -160,6 +161,48 @@ function exportView(start: string, rows: Task[]) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+function MobileCsv({ start, rows }: { start: string; rows: Task[] }) {
+  const [message, tell] = useState('');
+  let value = '';
+  let error = '';
+  try {
+    value = csv(start, rows);
+  } catch (e) {
+    error = (e as Error).message;
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      tell('Copiado. En el móvil, abre Programa → Importar CSV.');
+    } catch {
+      tell('Selecciona y copia las filas manualmente.');
+    }
+  }
+  return (
+    <details>
+      <summary>Enviar fechas al móvil</summary>
+      <p>
+        Fechas de término de la vista actual. En Programa móvil, elige Importar CSV. No se
+        reemplazan las tareas existentes.
+      </p>
+      {error ? (
+        <p role="status">{error}</p>
+      ) : (
+        <>
+          <textarea
+            aria-label="CSV para móvil"
+            readOnly
+            value={value}
+            rows={4}
+            onFocus={(e) => e.target.select()}
+          />
+          <button onClick={copy}>Copiar CSV</button>
+          <p role="status">{message}</p>
+        </>
+      )}
+    </details>
+  );
+}
 function Board({ plan, edit }: { plan: Plan; edit?: (t: Task) => void }) {
   const [limit, show] = useState(8);
   const [query, search] = useState('');
@@ -194,6 +237,7 @@ function Board({ plan, edit }: { plan: Plan; edit?: (t: Task) => void }) {
           Descargar vista
         </button>
       </div>
+      <MobileCsv rows={rows} start={plan.start} />
       <ul className="plan-rows" key={mode}>
         {rows.slice(0, limit).map((t) => (
           <li key={t.id}>

@@ -1,4 +1,4 @@
-import { countLabel } from '@/shared/lib/record-labels';
+import { fieldMeasure, countLabel } from '@/shared/lib/record-labels';
 import { loadThread, saveThread, type Thread } from './thread';
 import type { RevisionChanges } from '@/features/schedule';
 export type Workspace = {
@@ -24,6 +24,7 @@ export type Workspace = {
   }[];
 };
 export type Entry = {
+  sourceKey?: string;
   type: 'campo' | 'alerta';
   title: string;
   body: string;
@@ -96,6 +97,16 @@ function persist(id: string, entries: RecordEntry[]) {
   localStorage.setItem(key(id), JSON.stringify(entries));
   window.dispatchEvent(new Event('journal'));
 }
+export function appendMobile(id: string, rows: RecordEntry[]) {
+  const saved = parseEntries(snapshot(id));
+  const known = new Set(saved.map((r) => r.sourceKey));
+  for (const row of rows) {
+    if (!row.sourceKey || known.has(row.sourceKey))
+      throw Error('Se detectaron duplicados. Revisa de nuevo el paquete.');
+    known.add(row.sourceKey);
+  }
+  persist(id, [...rows, ...saved]);
+}
 export function appendEntry(id: string, value: Entry) {
   persist(id, [
     { ...value, id: crypto.randomUUID(), at: new Date().toISOString() },
@@ -159,7 +170,7 @@ export function brief(work: Workspace | null, entries: RecordEntry[]) {
       prompt: '¿Cuál es el último avance?',
       keywords: ['avance', 'campo', 'bitacora', 'reporte'],
       text: notes[0]
-        ? `${name} · Último registro de campo: ${notes[0].title} · ${notes[0].progress}% — ${notes[0].body}`
+        ? `${name} · Último registro de campo: ${notes[0].title} · ${fieldMeasure(notes[0].progress)} — ${notes[0].body}`
         : 'Todavía no hay registros de campo en este navegador.',
       link: { href: '/campo', label: 'Registrar avance' },
     },
