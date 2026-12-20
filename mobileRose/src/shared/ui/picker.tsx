@@ -20,7 +20,7 @@ export function Sheet({
   return (
     <Modal transparent onRequestClose={close}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
         style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: section.index + '88' }}
       >
         <Pressable

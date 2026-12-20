@@ -19,13 +19,13 @@ type ScreenProps = {
 export function Screen({ children, footer, contentStyle }: ScreenProps) {
   const theme = useTheme();
   return (
-    <SafeAreaView
-      edges={['top', 'left', 'right']}
-      style={{ flex: 1, backgroundColor: theme.colors.canvas }}
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'web' ? undefined : 'padding'}
     >
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        style={{ flex: 1, backgroundColor: theme.colors.canvas }}
       >
         <ScrollView
           contentContainerStyle={[
@@ -44,8 +44,8 @@ export function Screen({ children, footer, contentStyle }: ScreenProps) {
           {children}
         </ScrollView>
         {footer}
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 
