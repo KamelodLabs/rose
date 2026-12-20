@@ -7177,11 +7177,11 @@ main li[id]:target {
   border: 1px solid var(--line);
   border-radius: 1rem;
 }
-.work-readings a {
+.work-readings button {
   padding: clamp(0.875rem, 2vw, 1.375rem);
   border-inline-start: 1px solid var(--line);
 }
-.work-readings a:first-child {
+.work-readings button:first-child {
   border: none;
 }
 .work-readings strong {
@@ -7263,13 +7263,13 @@ main li[id]:target {
   .work-readings {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .work-readings a:nth-child(n + 3) {
+  .work-readings button:nth-child(n + 3) {
     border-block-start: 1px solid var(--line);
   }
-  .work-readings a:nth-child(odd) {
+  .work-readings button:nth-child(odd) {
     border-inline-start: none;
   }
-  .work-readings a > span {
+  .work-readings button > span {
     font-size: 0.8125rem;
   }
   .ops-tabs {
@@ -7285,7 +7285,7 @@ main li[id]:target {
   .ops-tabs a[aria-current] {
     view-transition-name: duspine-section;
   }
-  .work-readings a,
+  .work-readings button,
   .ops-tabs a,
   .operations button {
     transition:

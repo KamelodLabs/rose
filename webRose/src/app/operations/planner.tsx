@@ -231,12 +231,70 @@ function MobileCsv({ start, rows }: { start: string; rows: Task[] }) {
     </details>
   );
 }
+function TaskTable({
+  plan,
+  rows,
+  edit,
+}: {
+  plan: Plan;
+  rows: Task[];
+  edit?: (task: Task) => void;
+}) {
+  return (
+    <div className="schedule-table" tabIndex={0} role="region" aria-label="Tabla de actividades">
+      <table>
+        <thead>
+          <tr>
+            <th>Actividad</th>
+            <th>Inicio</th>
+            <th>Fin</th>
+            <th>Responsable</th>
+            <th>Predecesoras</th>
+            {edit && <th>Acción</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((t) => (
+            <tr key={t.id}>
+              <th scope="row">
+                {t.name}
+                {t.milestone ? ' · Hito' : ''}
+              </th>
+              <td>{calendar(plan.start, t.startDay)}</td>
+              <td>{calendar(plan.start, end(t))}</td>
+              <td>{t.owner || 'Sin asignar'}</td>
+              <td>
+                {t.after.map((id) => plan.tasks.find((row) => row.id === id)?.name).join(', ') ||
+                  '—'}
+              </td>
+              {edit && (
+                <td>
+                  <button aria-label={'Editar ' + t.name} onClick={() => edit(t)}>
+                    Editar
+                  </button>
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+function matches(t: Task, filter: string) {
+  if (filter === 'Hitos') return t.milestone;
+  if (filter === 'Sin asignar') return !t.owner;
+  if (filter === 'Con predecesoras') return t.after.length > 0;
+  return true;
+}
 function Board({ plan, edit }: { plan: Plan; edit?: (t: Task) => void }) {
   const [limit, show] = useState(8);
   const [query, search] = useState('');
   const [mode, view] = useState('Gantt');
-  const rows = plan.tasks.filter((t) =>
-    (t.name + ' ' + t.owner).toLowerCase().includes(query.toLowerCase()),
+  const [filter, choose] = useState('Todas');
+  const rows = plan.tasks.filter(
+    (t) =>
+      matches(t, filter) && (t.name + ' ' + t.owner).toLowerCase().includes(query.toLowerCase()),
   );
   const length = plan.tasks.reduce((n, t) => Math.max(n, end(t)), 1);
   if (!plan.tasks.length) return <p>Sin actividades en este programa.</p>;
@@ -250,6 +308,17 @@ function Board({ plan, edit }: { plan: Plan; edit?: (t: Task) => void }) {
               {label}
             </button>
           ))}
+        </div>
+        <div>
+          <select
+            aria-label="Filtrar actividades"
+            value={filter}
+            onChange={(e) => choose(e.target.value)}
+          >
+            {['Todas', 'Hitos', 'Sin asignar', 'Con predecesoras'].map((option) => (
+              <option key={option}>{option}</option>
+            ))}
+          </select>
         </div>
         <input
           type="search"
@@ -268,43 +337,47 @@ function Board({ plan, edit }: { plan: Plan; edit?: (t: Task) => void }) {
         </button>
       </div>
       <MobileCsv rows={rows} start={plan.start} />
-      <ul className="plan-rows" key={mode}>
-        {rows.slice(0, limit).map((t, i) => (
-          <li key={t.id}>
-            {mode === 'Calendario' && rows[i - 1]?.startDay !== t.startDay && (
-              <div className="bg-context p-2 mb-2 text-on-context font-semibold">
-                {calendar(plan.start, t.startDay)}
+      {!rows.length && <p>Sin coincidencias. Revisa los filtros de actividad.</p>}
+      {mode === 'Lista' ? (
+        <TaskTable plan={plan} rows={rows.slice(0, limit)} edit={edit} />
+      ) : (
+        <ul className="plan-rows" key={mode}>
+          {rows.slice(0, limit).map((t, i) => (
+            <li key={t.id}>
+              {mode === 'Calendario' && rows[i - 1]?.startDay !== t.startDay && (
+                <div className="bg-context p-2 mb-2 text-on-context font-semibold">
+                  {calendar(plan.start, t.startDay)}
+                </div>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <strong>{t.name}</strong>
+                  <p>
+                    {calendar(plan.start, t.startDay)} → {calendar(plan.start, end(t))} ·{' '}
+                    {t.milestone ? 'Hito' : t.durationDays + ' d'} · {t.owner || 'Sin asignar'}
+                  </p>
+                </div>
+                {edit ? (
+                  <button onClick={() => edit(t)} aria-label={'Editar ' + t.name}>
+                    Editar
+                  </button>
+                ) : null}
               </div>
-            )}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <strong>{t.name}</strong>
-                <p>
-                  {calendar(plan.start, t.startDay)} → {calendar(plan.start, end(t))} ·{' '}
-                  {t.milestone ? 'Hito' : t.durationDays + ' d'} · {t.owner || 'Sin asignar'}
-                </p>
-                {mode === 'Lista' && <p>Predecesoras: {t.after.length}</p>}
-              </div>
-              {edit ? (
-                <button onClick={() => edit(t)} aria-label={'Editar ' + t.name}>
-                  Editar
-                </button>
-              ) : null}
-            </div>
-            {mode === 'Gantt' && (
-              <div className="my-2 h-2 overflow-hidden rounded-full bg-inset">
-                <div
-                  className="h-full min-w-1 rounded-full bg-primary"
-                  style={{
-                    marginLeft: (100 * (t.startDay - 1)) / length + '%',
-                    width: (100 * t.durationDays) / length + '%',
-                  }}
-                />
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
+              {mode === 'Gantt' && (
+                <div className="my-2 h-2 overflow-hidden rounded-full bg-inset">
+                  <div
+                    className="h-full min-w-1 rounded-full bg-primary"
+                    style={{
+                      marginLeft: (100 * (t.startDay - 1)) / length + '%',
+                      width: (100 * t.durationDays) / length + '%',
+                    }}
+                  />
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {rows.length > limit ? (
         <button onClick={() => show(limit + 8)}>
           Mostrar más · {rows.length - limit} restantes

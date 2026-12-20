@@ -111,12 +111,12 @@
   gap: 8px 22px;
   margin-top: 1.15rem;
 }
-.daily-facts a {
+.daily-facts button {
   font-weight: 550;
   font-size: 14px;
   color: var(--primary);
 }
-.daily-facts a:hover,
+.daily-facts button:hover,
 .ledger-title a:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -402,13 +402,13 @@
   color: var(--site-white);
   border: none;
 }
-.work-report .work-readings a {
+.work-report .work-readings button {
   border-color: var(--site-rule);
 }
-.work-report .work-readings a:hover {
+.work-report .work-readings button:hover {
   background: var(--site-rule);
 }
-.work-report .work-readings a span {
+.work-report .work-readings button span {
   color: var(--site-white);
 }
 .work-report .work-readings strong,
@@ -440,7 +440,7 @@
   }
 }
 @media print {
-  .work-report .work-readings :is(strong, a span) {
+  .work-report .work-readings :is(strong, button span) {
     color: var(--ink);
   }
 }

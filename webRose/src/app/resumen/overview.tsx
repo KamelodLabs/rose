@@ -2,6 +2,7 @@
 import { incidentStatus } from '@/features/overview';
 import { fieldMeasure, issueCode } from '@/shared/lib/record-labels';
 import { useLocalPlan } from '../operations/local-plan';
+import { Records, activityRows, recordRows, incidentRows } from '../records';
 import Link from 'next/link';
 import { useEntries } from '../desk';
 import type { Workspace, RecordEntry } from '../journal';
@@ -51,10 +52,10 @@ export function Overview({ work: source }: { work: Workspace }) {
   const alerts = records.filter((r) => r.type === 'alerta' && !r.closed);
   const reports = records.filter((r) => r.type === 'campo');
   const metrics = [
-    ['/programa', 'Programadas hoy', today.length],
-    ['/campo', 'Registros de campo', reports.length],
-    ['/evidencia', 'Incidencias pendientes', issues.length],
-    ['/alertas', 'Alertas activas', alerts.length],
+    ['/programa', 'Programadas hoy', activityRows(today)],
+    ['/campo', 'Registros de campo', recordRows(reports)],
+    ['/evidencia', 'Incidencias pendientes', incidentRows(issues)],
+    ['/alertas', 'Alertas activas', recordRows(alerts)],
   ] as const;
   return (
     <section className="work-report space-y-5">
@@ -81,11 +82,8 @@ export function Overview({ work: source }: { work: Workspace }) {
         </div>
       </div>
       <div className="work-readings">
-        {metrics.map(([href, label, n]) => (
-          <Link href={href} key={href} className="hover:bg-context">
-            <span className="block text-sm text-muted">{label}</span>
-            <strong className="mt-2 block font-display text-3xl tabular-nums">{n}</strong>
-          </Link>
+        {metrics.map(([href, label, rows]) => (
+          <Records key={href} label={label} rows={rows} href={href} />
         ))}
       </div>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -164,7 +162,11 @@ export function Overview({ work: source }: { work: Workspace }) {
             <h2 className="font-display text-xl font-semibold">Bitácora reciente</h2>
             {records.slice(0, 5).map((r) => (
               <Link
-                href={'/' + (r.type === 'campo' ? 'campo' : 'alertas') + '#' + r.id}
+                href={
+                  r.control
+                    ? '/resumen?vista=control#' + r.id
+                    : '/' + (r.type === 'campo' ? 'campo' : 'alertas') + '#' + r.id
+                }
                 className="my-4 block break-words hover:text-primary"
                 key={r.id}
               >

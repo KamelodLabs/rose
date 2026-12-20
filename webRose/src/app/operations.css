@@ -133,3 +133,92 @@
   padding: 0;
   border: 0;
 }
+.work-readings button {
+  text-align: left;
+}
+.record-reader {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  background: var(--surface);
+  color: var(--ink);
+  width: min(calc(100% - 2rem), 31rem);
+  max-height: 80dvh;
+  border-radius: 1.25rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 60px #00000026;
+}
+.record-reader[open] {
+  display: grid;
+  gap: 0.8rem;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.record-reader:has(input)[open] {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.record-reader::backdrop {
+  background: rgb(0 0 0 / 0.32);
+}
+.record-reader ul {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.record-reader li a {
+  display: block;
+  padding: 0.9rem 0.25rem;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.record-reader small {
+  display: block;
+  color: var(--muted);
+  margin-top: 0.2rem;
+}
+.record-reader li a:hover,
+.schedule-table tbody tr:hover {
+  background: var(--raised);
+}
+.schedule-table {
+  overflow: auto;
+  max-height: 65dvh;
+}
+.schedule-table table {
+  min-width: 44rem;
+  width: 100%;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-table :is(th, td) {
+  padding: 0.75rem;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.schedule-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--raised);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.schedule-table th:first-child {
+  position: sticky;
+  left: 0;
+  min-width: 10rem;
+  background: var(--surface);
+}
+.schedule-table thead th:first-child {
+  z-index: 1;
+  background: var(--raised);
+}
+.schedule-table td:nth-child(-n + 3) {
+  white-space: nowrap;
+}
+.schedule-table .operations button {
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .record-reader[open] {
+    animation: command-open 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}

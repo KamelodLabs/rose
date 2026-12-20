@@ -94,3 +94,5 @@ Duspine Section extends the Kamelod product layer with a neutral graphite index 
 The project directory separates device-local access previews from profile preferences. Active members and project fronts feed contextual suggestions; custom values remain valid.
 
 Read-only Dosp priorities open the corresponding field search instead of a capture form. Control links select and focus their follow-up after hydration. Mobile incident and evidence counts are journal records, not percentages; their source key, note and attachment names stay intact on import.
+
+Dosp uses the original Glacial grain assets in a bounded workspace. Native placeholder text remains crisp. File-operation signs follow IndexedDB open, read and write work; no minimum delay is added. History search is scoped to visible project messages. Counts open their exact source rows without navigating away; switching schedule views retains search and filters.

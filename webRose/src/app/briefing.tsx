@@ -1,3 +1,4 @@
+import { Records, activityRows, incidentRows } from './records';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AgentOrb } from '@/shared/ui/agent-orb';
@@ -181,12 +182,12 @@ export function Context({ work }: { work: Workspace }) {
             : '¿Qué necesitas organizar hoy?'}
       </p>
       <div className="daily-facts">
-        <Link href="/programa">
+        <Records label="Actividades vigentes" href="/programa" rows={activityRows(work.activities)}>
           {countLabel(work.activities.length, 'actividad vigente', 'actividades vigentes')}
-        </Link>
-        <Link href="/evidencia">
+        </Records>
+        <Records label="Incidencias pendientes" href="/evidencia" rows={incidentRows(open)}>
           {countLabel(open.length, 'incidencia pendiente', 'incidencias pendientes')}
-        </Link>
+        </Records>
       </div>
     </>
   );
