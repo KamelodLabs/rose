@@ -44,11 +44,11 @@ function task(title: string, due = ''): Task {
 
 export function createProject(state: Workspace, name: string, first: string): Workspace {
   const duplicate = state.projects.some((p) => p.name.toLowerCase() === name.trim().toLowerCase());
-  if (!name.trim() || !first.trim() || duplicate) return state;
+  if (!name.trim() || duplicate) return state;
   const project: Project = {
     name: name.trim(),
     selected: 0,
-    tasks: [task(first)],
+    tasks: [task(first.trim() || 'General de obra')],
     reports: [],
     documents: [],
   };
@@ -134,9 +134,35 @@ function blockingNote(project: Project, task: Task) {
   );
   return latest ? task.title + ': ' + latest.note : task.title;
 }
+export function sourceReports(p: Project, query: string) {
+  const all = /\bobra\b/i.test(query);
+  const related = p.reports.filter((r) => all || r.title === p.tasks[p.selected]!.title);
+  return /evidencia|foto|documento/i.test(query)
+    ? related.filter((r) => r.files.length > 0)
+    : related;
+}
+function worksiteAnswer(p: Project, query: string) {
+  const reports = sourceReports(p, query);
+  const last = reports[0];
+  const scope = /\bobra\b/i.test(query) ? p.name : p.tasks[p.selected]!.title;
+  if (/responsable|cargo/i.test(query))
+    return p.tasks.map((t) => t.title + ' · ' + (t.owner || 'Sin responsable')).join('\n');
+  if (/recordatorio|alerta/i.test(query))
+    return (
+      p.history
+        ?.filter((e) => e.kind === 'aviso' && e.status === 'confirmed')
+        .map((e) => e.date + ' · ' + e.body)
+        .join('\n') || 'Sin recordatorios pendientes.'
+    );
+  if (scope !== p.name || /bloque|riesgo/i.test(query)) return;
+  if (!last) return p.name + ' · Sin reportes para esta consulta.';
+  return p.name + ' · ' + last.title + ' · ' + last.quantity + ' ' + last.unit + ' · ' + last.note;
+}
 export function answer(p: Project, query: string) {
+  const broader = worksiteAnswer(p, query);
+  if (broader) return broader;
   const t = p.tasks[p.selected]!;
-  const last = p.reports.find((r) => r.title === t.title);
+  const last = sourceReports(p, query)[0];
   const context = t.title + ' · ' + (t.blocked ? 'Bloqueada' : 'En seguimiento');
   const summary = last
     ? 'Último reporte: ' + last.quantity + ' ' + last.unit + '. ' + last.note

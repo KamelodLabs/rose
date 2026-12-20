@@ -19,7 +19,19 @@ export type FieldReport = {
   files: FileRef[];
   reviews?: Review[];
 };
+export type Turn = {
+  created: string;
+  prompt: string;
+  body: string;
+  scope: 'project' | 'task';
+  taskId: string;
+  original: string;
+  reportId?: string;
+  kind: 'consulta' | 'fecha';
+  status: 'done' | 'review' | 'paused' | 'confirmed' | 'undone' | 'canceled';
+};
 export type SharedProject = {
+  turns?: Turn[];
   reminders?: {
     taskId: string;
     body: string;
@@ -88,6 +100,7 @@ function validTasks(tasks: Activity[]) {
 function validProjectsRows(p: SharedProject) {
   if (!validTasks(p.tasks)) return false;
   const tasks = new Set(p.tasks.map((t) => t.id));
+  if (!validTurns(p.turns, tasks)) return false;
   if (
     p.reminders !== undefined &&
     (!Array.isArray(p.reminders) ||
@@ -100,6 +113,18 @@ function validProjectsRows(p: SharedProject) {
     unique(p.reports) &&
     Array.isArray(p.documents) &&
     p.documents.every(attachment)
+  );
+}
+function validTurns(turns: Turn[] | undefined, tasks: Set<string>) {
+  if (turns === undefined) return true;
+  if (!Array.isArray(turns)) return false;
+  return turns.every(
+    (t) =>
+      tasks.has(t?.taskId) &&
+      ['consulta', 'fecha'].includes(t.kind) &&
+      ['done', 'review', 'paused', 'confirmed', 'undone', 'canceled'].includes(t.status) &&
+      [t.body, t.prompt, t.original, t.created].every((v) => typeof v === 'string') &&
+      Number.isFinite(Date.parse(t.created)),
   );
 }
 function validReminder(r: NonNullable<SharedProject['reminders']>[number]) {

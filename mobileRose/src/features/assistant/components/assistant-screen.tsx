@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { Keyboard, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useWorkspace } from '@/shared/workspace/provider';
-import { answer, update, changeTask, type Project } from '@/shared/workspace/model';
+import { answer, update, changeTask, sourceReports, type Project } from '@/shared/workspace/model';
 import { useTheme } from '@/shared/theme/theme-provider';
 import { PageHeader } from '@/shared/ui/page-header';
 import { Button } from '@/shared/ui/button';
@@ -34,14 +34,16 @@ export function AssistantScreen() {
 }
 
 function citation(project: Project, entry: Entry | undefined, blocked: boolean) {
-  const reports = project.reports.filter((r) => r.title === project.tasks[project.selected]!.title);
-  const count = entry?.sourceCount ?? (blocked ? project.tasks.length : reports.length);
+  const reports = sourceReports(project, entry?.prompt ?? 'Resumen');
+  const count = entry?.sourceCount ?? project.tasks.length;
   if (blocked) return { label: 'Plan de obra · Tareas: ' + count, date: '' };
   const date = entry ? entry.reference : reports[0]?.date;
-  const valid = reports.find((r) => r.date === date);
+  const valid = project.reports.find((r) => r.date === date);
   const unavailable = !valid;
   return {
-    label: unavailable ? 'Bitácora · Sin reporte vinculado' : 'Bitácora · Reportes: ' + count,
+    label: unavailable
+      ? 'Bitácora · Sin reporte vinculado'
+      : valid.title + ' · ' + valid.files.length + ' adjuntos · ' + dateLabel(valid.date),
     date: valid ? valid.date : 'journal',
   };
 }
@@ -126,7 +128,7 @@ function LocalAgent() {
   const log = entries(project);
   const thread = log
     .map((item, index) => ({ item, index }))
-    .filter(({ item }) => item.task === project.selected);
+    .filter(({ item }) => item.task === project.selected || item.scope === 'project');
   const current =
     focused !== null && log[focused]?.task === project.selected
       ? focused
@@ -145,6 +147,11 @@ function LocalAgent() {
   return (
     <Screen footer={<Composer compact={entry?.status === 'review'} send={send} />}>
       <Mast title="Dosp" subtitle={project.name + ' · ' + task.title} action={<Orb size={76} />} />
+      <Button
+        label="Resumen de toda la obra"
+        variant="quiet"
+        onPress={() => send('consulta', 'Resumen de la obra')}
+      />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <AppText variant="label" tone="muted">
           {entry

@@ -187,7 +187,7 @@ function ProjectEntry({ state, choose }: { state: Workspace; choose: (state: Wor
   const [name, setName] = useState('');
   const [first, setFirst] = useState('');
   const next = createProject(state, name, first);
-  const duplicate = !!name.trim() && !!first.trim() && next === state;
+  const duplicate = !!name.trim() && next === state;
   return (
     <Screen>
       <Mast subtitle="DUSPINE" title={state.projects.length ? 'Mis obras' : 'Tu jornada de obra'} />
@@ -196,7 +196,7 @@ function ProjectEntry({ state, choose }: { state: Workspace; choose: (state: Wor
       </AppText>
       {state.projects.map((p, i) => (
         <Row
-          key={p.name}
+          key={p.link?.id ?? String(i)}
           detail={p.tasks.length + ' tareas'}
           label={p.name}
           icon="layers"
@@ -213,7 +213,7 @@ function ProjectEntry({ state, choose }: { state: Workspace; choose: (state: Wor
         label="Primera tarea"
         value={first}
         onChangeText={setFirst}
-        placeholder="Ej. Colado de losa"
+        placeholder="Opcional · General de obra"
       />
       {duplicate && <AppText tone="danger">Ya existe una obra con ese nombre.</AppText>}
       <Button

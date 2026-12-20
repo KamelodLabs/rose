@@ -33,3 +33,9 @@ local web work without matching by name. Those previous records remain separate 
 Only the active project on the dedicated emulator publishes changes. A mobile conflict offers
 a private local copy before recovering the shared project. Private copies never publish. Attachments
 reuse an existing device file only when both the name and bytes match.
+
+To begin without a schedule, enter only a project name. Both clients use **General de obra** as
+the initial field context. Dosp shares questions and date proposals, not private working drafts,
+and can cite a report across activities via **Resumen de toda la obra**. A confirmed date change
+requires the original activity deadline to still match. Identity and source links are part of each
+saved turn, not inferred later from the latest report.

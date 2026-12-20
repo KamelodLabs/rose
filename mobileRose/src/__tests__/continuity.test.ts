@@ -7,6 +7,7 @@ import {
   decode,
 } from '@/shared/workspace/model';
 import { identify, publishable, receive, reconcile } from '@/shared/workspace/continuity';
+import { propose } from '@/shared/workspace/agent';
 
 it('keeps existing work and drafts across identity migration and roundtrip', () => {
   const start = createProject(initial, 'Torre Norte', 'Colado');
@@ -44,6 +45,24 @@ it('keeps existing work and drafts across identity migration and roundtrip', () 
   expect(reconcile({ ...next, name: 'New' }, 3)).toBe('conflict');
   expect(reconcile({ ...next, name: 'New' }, 2)).toBe('push');
   expect(reconcile(next, 3)).toBe('pull');
+});
+
+it('starts by name and cites the exact report in project scope across devices', () => {
+  const simple = createProject(initial, 'Torre Norte', '');
+  expect(simple.projects[0]!.tasks[0]!.title).toBe('General de obra');
+  const saved = finish(changeTask(simple, { note: 'Losa', unit: 'm2', quantity: '45' }));
+  const current = identify(addTask(saved, 'Acero', ''));
+  const asked = propose(current, 'consulta', 'Resumen de la obra');
+  const project = publishable(asked.projects[0]!, () => '');
+  expect(project.turns[0]!.body).toContain('45 m2');
+  expect(project.turns[0]!.reportId).toBe(project.reports[0]!.id);
+  const other = receive(
+    undefined,
+    { version: 1, project },
+    () => '',
+    () => '',
+  );
+  expect(other.history![0]!.reference).toBe(project.reports[0]!.date);
 });
 
 it('links only the active project and never substitutes a different photo with the same filename', () => {

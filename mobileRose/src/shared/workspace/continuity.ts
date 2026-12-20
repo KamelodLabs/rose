@@ -1,4 +1,5 @@
 import type { Attachment, Project, Report, Task, Workspace } from './model';
+import type { Entry } from './agent';
 
 export const identity = () =>
   Date.now().toString(36) +
@@ -23,6 +24,21 @@ export function identify(state: Workspace) {
   return projects.every((p, i) => p === state.projects[i]) ? state : { ...state, projects };
 }
 
+function turns(p: Project) {
+  return (p.history ?? [])
+    .filter((e) => e.kind === 'consulta' || e.kind === 'fecha')
+    .map((e) => ({
+      taskId: p.tasks[e.task]!.activityId!,
+      created: e.created,
+      prompt: e.prompt,
+      body: e.body,
+      kind: e.kind,
+      status: e.status,
+      original: e.original,
+      scope: e.scope ?? (/\bobra\b/i.test(e.prompt) ? 'project' : 'task'),
+      reportId: p.reports.find((r) => r.date === e.reference)?.reportId,
+    }));
+}
 export function publishable(p: Project, read: (uri: string) => string) {
   const file = ({ name, uri, image, folder }: Attachment) => ({
     name,
@@ -33,6 +49,7 @@ export function publishable(p: Project, read: (uri: string) => string) {
   return {
     id: p.link!.id,
     name: p.name,
+    turns: turns(p),
     tasks: p.tasks.map(({ activityId, title, due, blocked, owner }) => ({
       id: activityId!,
       title,
@@ -113,8 +130,31 @@ function report(r: Payload['reports'][number], save: Files, old?: Report): Repor
   };
 }
 
-function reminders(old: Project | undefined, project: Payload, tasks: Task[]) {
+function conversations(old: Project | undefined, project: Payload, tasks: Task[]) {
   const history = [...(old?.history ?? [])];
+  for (const turn of project.turns ?? []) {
+    const task = tasks.findIndex((t) => t.activityId === turn.taskId);
+    if (task < 0) continue;
+    const index = history.findIndex((e) => e.created === turn.created && e.kind === turn.kind);
+    const entry: Entry = {
+      kind: turn.kind,
+      status: turn.status,
+      task,
+      body: turn.body,
+      prompt: turn.prompt,
+      created: turn.created,
+      original: turn.original,
+      date: turn.created.slice(0, 10),
+      interval: 0,
+      reference: project.reports.find((r) => r.id === turn.reportId)?.date ?? '',
+      scope: turn.scope === 'project' ? 'project' : 'task',
+    };
+    history[index < 0 ? history.length : index] = { ...history[index], ...entry };
+  }
+  return history;
+}
+function reminders(old: Project | undefined, project: Payload, tasks: Task[]) {
+  const history = conversations(old, project, tasks);
   for (const r of project.reminders ?? []) {
     const task = tasks.findIndex((t) => t.activityId === r.taskId);
     if (task < 0) continue;

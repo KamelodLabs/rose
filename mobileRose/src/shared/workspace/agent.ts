@@ -1,5 +1,5 @@
 import { reminder, validTime } from './calendar';
-import { answer, update, type Project, type Workspace } from './model';
+import { answer, update, sourceReports, type Project, type Workspace } from './model';
 
 export const kinds = {
   consulta: 'Consulta',
@@ -16,6 +16,7 @@ export const kinds = {
 export type Kind = keyof typeof kinds;
 type Status = 'review' | 'paused' | 'confirmed' | 'canceled' | 'undone' | 'done';
 export type Entry = {
+  scope?: 'project' | 'task';
   kind: Kind;
   status: Status;
   task: number;
@@ -77,6 +78,7 @@ export function propose(state: Workspace, kind: Kind, prompt: string, body?: str
   const p = state.projects[state.active]!;
   const t = p.tasks[p.selected]!;
   const item: Entry = {
+    scope: /\bobra\b/i.test(prompt) ? 'project' : 'task',
     kind,
     prompt,
     body: body ?? draft(p, kind, prompt),
@@ -85,10 +87,8 @@ export function propose(state: Workspace, kind: Kind, prompt: string, body?: str
     created: new Date().toISOString(),
     original: t.due,
     ...(kind === 'aviso' ? reminder(prompt, today()) : { date: today(), interval: 0 }),
-    reference: kind === 'consulta' ? (p.reports.find((r) => r.title === t.title)?.date ?? '') : '',
-    sourceCount: /bloque|riesgo/i.test(prompt)
-      ? p.tasks.length
-      : p.reports.filter((r) => r.title === t.title).length,
+    reference: kind === 'consulta' ? (sourceReports(p, prompt)[0]?.date ?? '') : '',
+    sourceCount: /bloque|riesgo/i.test(prompt) ? p.tasks.length : sourceReports(p, prompt).length,
   };
   return update(state, { history: [...entries(p), item] });
 }
