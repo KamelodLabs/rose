@@ -107,7 +107,7 @@ function list<T>(value: unknown, valid: (item: T) => boolean) {
 function attachment(f: Attachment) {
   return (
     typeof f.uri === 'string' &&
-    f.uri.startsWith('file:') &&
+    (f.uri.startsWith('file:') || f.uri.startsWith('duspine:')) &&
     typeof f.name === 'string' &&
     typeof f.image === 'boolean'
   );
@@ -140,4 +140,15 @@ export function decode(source: string): Workspace {
   )
     throw new Error('Invalid workspace');
   return parsed;
+}
+
+export function attach(origin: Workspace, file: Attachment, scope: 'task' | 'project') {
+  return (state: Workspace) => {
+    const p = state.projects[state.active]!;
+    if (state.active !== origin.active) return state;
+    if (scope === 'project') return update(state, { documents: [file, ...p.documents] });
+    if (p.selected !== origin.projects[origin.active]!.selected) return state;
+    const task = p.tasks[p.selected]!;
+    return changeTask(state, { files: [...task.files, file] });
+  };
 }

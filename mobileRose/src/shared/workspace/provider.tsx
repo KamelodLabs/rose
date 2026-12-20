@@ -1,4 +1,11 @@
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
+import {
+  useSyncExternalStore,
+  createContext,
+  useContext,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { View, Keyboard } from 'react-native';
 import { Screen } from '@/shared/ui/screen';
 import { Button } from '@/shared/ui/button';
@@ -6,8 +13,8 @@ import { AppText } from '@/shared/ui/text';
 import { Input } from '@/shared/ui/input';
 import { PageHeader } from '@/shared/ui/page-header';
 import { useTheme } from '@/shared/theme/theme-provider';
-import { createProject, type Project, type Task, type Workspace } from './model';
-import { load, save } from './storage';
+import { initial, createProject, type Project, type Task, type Workspace } from './model';
+import { load, save, preserve } from './storage';
 
 type Session = {
   state: Workspace;
@@ -31,7 +38,51 @@ function restore() {
   }
 }
 
+const subscribe = () => () => {};
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
+  const mounted = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
+  return mounted ? <LocalWorkspace>{children}</LocalWorkspace> : null;
+}
+
+function Recovery({ restoreState }: { restoreState: (state: ReturnType<typeof load>) => void }) {
+  const [error, setError] = useState('');
+  function recover(fresh: boolean) {
+    try {
+      if (fresh) {
+        preserve();
+        restoreState({ state: initial, recovered: false });
+      } else restoreState(load());
+    } catch {
+      setError(
+        'No se pudo acceder a los datos. Revisa el espacio disponible y los permisos de almacenamiento.',
+      );
+    }
+  }
+  return (
+    <Screen>
+      <PageHeader
+        title="No se pudo abrir la bitácora"
+        description="Puedes volver a intentar la lectura o conservar una copia de los datos dañados antes de crear otra obra."
+      />
+      <Button label="Reintentar lectura" onPress={() => recover(false)} />
+      <Button
+        variant="secondary"
+        label="Conservar copia e iniciar otra bitácora"
+        onPress={() => recover(true)}
+      />
+      {!!error && (
+        <AppText accessibilityRole="alert" tone="danger">
+          {error}
+        </AppText>
+      )}
+    </Screen>
+  );
+}
+function LocalWorkspace({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState(restore);
   const current = useRef(snapshot?.state);
   const [switching, setSwitching] = useState(false);
@@ -39,12 +90,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   if (!snapshot)
     return (
-      <Screen>
-        <PageHeader
-          title="No se pudo abrir la bitácora"
-          description="Tus archivos siguen en el dispositivo. Reinicia la aplicación para volver a intentarlo."
-        />
-      </Screen>
+      <Recovery
+        restoreState={(next) => {
+          current.current = next.state;
+          setSnapshot(next);
+        }}
+      />
     );
   const { state, recovered } = snapshot;
   const project = state.projects[state.active];
@@ -82,7 +133,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         <View style={{ paddingTop: 36, paddingHorizontal: 16, backgroundColor: colors.warningBg }}>
           <AppText accessibilityRole="alert" tone="warning">
             {dirty
-              ? 'Cambios solo en memoria. No cierres la aplicación.'
+              ? 'Cambios sin guardar. No cierres la aplicación. Revisa el espacio disponible y si hay otra pestaña abierta.'
               : 'Se recuperó la última copia legible. Revisa los cambios.'}
           </AppText>
           {dirty && (

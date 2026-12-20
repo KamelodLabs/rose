@@ -6,7 +6,7 @@ import { Screen } from '@/shared/ui/screen';
 import { Input } from '@/shared/ui/input';
 import { AppText } from '@/shared/ui/text';
 import { PageHeader } from '@/shared/ui/page-header';
-import { canSubmit, changeTask, finish, type Task } from '@/shared/workspace/model';
+import { attach, canSubmit, changeTask, finish, type Task } from '@/shared/workspace/model';
 import { useWorkspace } from '@/shared/workspace/provider';
 import { pick } from '@/shared/workspace/storage';
 
@@ -16,7 +16,7 @@ export function FieldScreen() {
 }
 
 function ReportEditor() {
-  const { project, task, commit } = useWorkspace();
+  const { state, project, task, commit } = useWorkspace();
   const router = useRouter();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -24,14 +24,18 @@ function ReportEditor() {
     setMessage('');
     commit((s) => changeTask(s, patch));
   }
-  async function attach() {
+  async function chooseFile() {
     setBusy(true);
     try {
       const file = await pick();
-      if (file) edit({ files: [...task.files, file] });
-      else setMessage('No se adjuntó ningún archivo.');
+      if (file) {
+        setMessage('');
+        commit(attach(state, file, 'task'));
+      } else setMessage('No se adjuntó ningún archivo.');
     } catch {
-      setMessage('No se pudo copiar el archivo. Elige una imagen o un PDF e intenta de nuevo.');
+      setMessage(
+        'No se pudo copiar el archivo. Elige una imagen o PDF de hasta 10 MB y revisa el espacio disponible.',
+      );
     } finally {
       setBusy(false);
     }
@@ -100,7 +104,7 @@ function ReportEditor() {
         icon="upload"
         variant="secondary"
         disabled={busy}
-        onPress={attach}
+        onPress={chooseFile}
       />
       <Button label="Guardar reporte" disabled={busy || !canSubmit(task)} onPress={submit} />
       {!!message && <AppText accessibilityLiveRegion="polite">{message}</AppText>}

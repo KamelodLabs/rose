@@ -3,12 +3,17 @@ import { decode, initial, type Attachment, type Workspace } from './model';
 
 const snapshot = (name: string) => new File(Paths.document, 'duspine-' + name + '.json');
 
+let checked: string | null = null;
 export function load() {
   const main = snapshot('workspace');
   const backup = snapshot('backup');
+  checked = null;
   if (!main.exists && !backup.exists) return { state: initial, recovered: false };
   try {
-    return { state: decode(main.textSync()), recovered: false };
+    const text = main.textSync();
+    const state = decode(text);
+    checked = text;
+    return { state, recovered: false };
   } catch {
     return { state: decode(backup.textSync()), recovered: true };
   }
@@ -20,24 +25,16 @@ export function save(state: Workspace) {
   const data = JSON.stringify(state);
   temp.writeSync(data);
   if (temp.textSync() !== data) throw new Error('Incomplete write');
-  if (main.exists) {
-    const previous = main.textSync();
-    let valid = false;
-    try {
-      decode(previous);
-      valid = true;
-    } catch {
-      /* Preserve the last readable backup. */
-    }
-    if (valid) snapshot('backup').writeSync(previous);
-  }
+  if (checked !== null) snapshot('backup').writeSync(checked);
   temp.moveSync(main, { overwrite: true });
+  checked = data;
 }
 
 export async function pick(): Promise<Attachment | null> {
   const selected = await File.pickFileAsync({ mimeTypes: ['image/*', 'application/pdf'] });
   if (selected.canceled) return null;
   const source = selected.result;
+  if (source.size > 10 * 1024 * 1024) throw new Error('Attachment too large');
   const types: Record<string, string> = {
     'image/png': 'png',
     'image/jpeg': 'jpg',
@@ -56,6 +53,18 @@ export async function pick(): Promise<Attachment | null> {
 
 export async function preview(file: Attachment) {
   const local = new File(file.uri);
+  if (file.image) return file.uri;
   if (!local.exists || !(await local.canPreview())) throw new Error('No viewer');
   await local.preview();
+  return null;
+}
+
+export function release(url: string) {
+  void url; /* Native images use persistent file URLs. */
+}
+export function preserve() {
+  for (const name of ['workspace', 'backup']) {
+    const source = snapshot(name);
+    if (source.exists) source.copySync(snapshot(name + '-recovery-' + Date.now()));
+  }
 }

@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Share, Image } from 'react-native';
 import { useWorkspace } from '@/shared/workspace/provider';
-import { pick, preview } from '@/shared/workspace/storage';
-import { update, type Attachment, type Report } from '@/shared/workspace/model';
+import { pick, preview, release } from '@/shared/workspace/storage';
+import { attach, type Attachment, type Report } from '@/shared/workspace/model';
 import { PageHeader } from '@/shared/ui/page-header';
 import { AppText } from '@/shared/ui/text';
 import { Button } from '@/shared/ui/button';
@@ -12,15 +12,21 @@ import { SectionTitle } from '@/shared/ui/section-title';
 
 function Document({ file }: { file: Attachment }) {
   const [error, setError] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(
+    () => () => {
+      if (open) release(open);
+    },
+    [open],
+  );
   async function view() {
     setError(false);
-    if (file.image) {
-      setOpen(!open);
+    if (open) {
+      setOpen(null);
       return;
     }
     try {
-      await preview(file);
+      setOpen(await preview(file));
     } catch {
       setError(true);
     }
@@ -36,7 +42,7 @@ function Document({ file }: { file: Attachment }) {
       {open && (
         <Image
           accessibilityLabel={file.name}
-          source={{ uri: file.uri }}
+          source={{ uri: open }}
           resizeMode="contain"
           style={{ height: 240, width: '100%' }}
           onError={() => setError(true)}
@@ -94,7 +100,7 @@ function ReportDetail({ report }: { report: Report }) {
 }
 
 export function DriveScreen() {
-  const { project, commit } = useWorkspace();
+  const { state, project, commit } = useWorkspace();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   async function upload() {
@@ -102,10 +108,12 @@ export function DriveScreen() {
     setMessage('');
     try {
       const file = await pick();
-      if (file) commit((s) => update(s, { documents: [file, ...project.documents] }));
+      if (file) commit(attach(state, file, 'project'));
       else setMessage('No se agregó ningún archivo.');
     } catch {
-      setMessage('No se pudo copiar el archivo. Elige una imagen o un PDF.');
+      setMessage(
+        'No se pudo copiar el archivo. Elige una imagen o PDF de hasta 10 MB y revisa el espacio disponible.',
+      );
     } finally {
       setBusy(false);
     }
