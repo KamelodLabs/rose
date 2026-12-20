@@ -127,6 +127,12 @@ it('reviews a field record in its source activity with the actual attachment', (
   render(<Workday project={project} update={update} section="evidencia" />);
   expect(screen.getByText(/Turno tarde/)).toBeTruthy();
   expect(screen.getByAltText('a.png').getAttribute('src')).toBe('data:image/png;base64,YQ==');
+  for (const image of [screen.getByAltText('a.png'), screen.getByAltText('Vista ampliada')]) {
+    expect(image.getAttribute('data-nimg')).toBeNull();
+    expect(image.getAttribute('width')).toBeNull();
+    expect(image.getAttribute('height')).toBeNull();
+    expect(image.getAttribute('src')).toBe('data:image/png;base64,YQ==');
+  }
   fireEvent.click(screen.getByText('Revisar reporte'));
   fireEvent.click(screen.getByText('Aprobar'));
   expect(update.mock.calls[0]![0].reports[0].reviews[0].status).toBe('Aprobado');
@@ -185,6 +191,7 @@ it('keeps synced history off the live log without losing its source', () => {
   const history = screen.getByText(/Historial/).closest('details')!;
   expect(history.open).toBe(false);
   fireEvent.click(history.querySelector('summary')!);
+  expect(screen.getByAltText('a.png').getAttribute('data-nimg')).toBeNull();
   expect(screen.getByText(/Ver fuente/).closest('a')?.hash).toBe('#report-001');
 });
 it('presents measured quantities and dates without raw storage syntax', () => {

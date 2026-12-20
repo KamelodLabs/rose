@@ -1,7 +1,7 @@
 'use client';
 import { useState, createContext, useContext, type ReactNode } from 'react';
 import { displayDate } from '@/shared/continuity/display';
-import Image from 'next/image';
+import { AttachmentPhoto } from '@/shared/continuity/attachment';
 import Link from 'next/link';
 import { Session, type ChatMessage } from '@/features/assistant';
 import { respond, confirmDate } from '@/features/continuity';
@@ -92,19 +92,7 @@ function Response({ restricted, p, turn, update }: Context & { turn: Turn }) {
           href={'/evidencia#' + report.id}
         >
           {image && (
-            <Image
-              unoptimized
-              src={
-                'data:image/' +
-                (image.name.split('.').pop() === 'png' ? 'png' : 'jpeg') +
-                ';base64,' +
-                image.data
-              }
-              width={64}
-              height={48}
-              alt={image.name}
-              className="rounded-control object-cover"
-            />
+            <AttachmentPhoto file={image} className="h-12 w-16 rounded-control object-cover" />
           )}
           {report.title} · {displayDate(report.date)} · Ver fuente
         </Link>

@@ -1,22 +1,13 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
-import Image from 'next/image';
+import { AttachmentPhoto, fileURL, mime } from '@/shared/continuity/attachment';
 import type { FileRef } from '@/shared/continuity/project';
 import type { ProgramProps } from './program';
 import { Button } from '@/shared/ui/button';
 
-const types: Record<string, string> = {
-  jpeg: 'image/jpeg',
-  jpg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-  heic: 'image/heic',
-  pdf: 'application/pdf',
-};
-const mime = (name: string) => types[name.split('.').pop()?.toLowerCase() ?? ''];
 export function Preview({ file }: { file: FileRef }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const url = 'data:' + (mime(file.name) ?? 'application/octet-stream') + ';base64,' + file.data;
+  const url = fileURL(file);
   return (
     <>
       <button
@@ -25,14 +16,7 @@ export function Preview({ file }: { file: FileRef }) {
         onClick={() => ref.current?.showModal()}
       >
         {file.image && (
-          <Image
-            unoptimized
-            width={192}
-            height={128}
-            src={url}
-            alt={file.name}
-            className="h-32 w-full rounded-lg object-cover"
-          />
+          <AttachmentPhoto file={file} className="h-32 w-full rounded-lg object-cover" />
         )}
         <span className="truncate">{file.name}</span>
       </button>
@@ -51,11 +35,8 @@ export function Preview({ file }: { file: FileRef }) {
           </Button>
         </div>
         {file.image ? (
-          <Image
-            unoptimized
-            width={1024}
-            height={768}
-            src={url}
+          <AttachmentPhoto
+            file={file}
             alt="Vista ampliada"
             className="max-h-[72dvh] w-auto object-contain"
           />

@@ -7,6 +7,7 @@ requested.
 | Script           | Command                                                      | What it does                                                               |
 | ---------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
 | `dev.mjs`        | `node docs/scripts/dev.mjs <start\|status\|stop\|logs>`      | Starts, probes, stops, and tails detached dev services (api, web, mobile)  |
+| `readiness.mjs`  | `pnpm test:launcher`                                         | Tests pairing metadata and cold-start limits without starting services     |
 | `doctor`         | `node docs/scripts/doctor.mjs`                               | Checks Node/pnpm versions, tools, ports, dev state, Expo metadata, and git |
 | `clean`          | `node docs/scripts/clean.mjs [--yes]`                        | Lists (dry run) or removes generated caches                                |
 | `repo-status`    | `node docs/scripts/repo-status.mjs`                          | Branch, sync state, dirty files, services, Expo URL, PR, review and checks |
