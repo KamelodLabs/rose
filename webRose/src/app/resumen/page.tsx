@@ -1,3 +1,4 @@
+import { Control } from '../operations/control';
 import Link from 'next/link';
 import { Team } from '../operations/team';
 import { FirstProject, chooseProject, getProjects, saveProject } from '@/features/projects';
@@ -10,6 +11,7 @@ export default async function ResumenPage({ searchParams }: PageProps<'/resumen'
   const { vista } = await searchParams;
   const tabs = [
     ['general', 'Resumen'],
+    ['control', 'Control'],
     ['equipo', 'Equipo'],
   ] as const;
   return (
@@ -26,6 +28,7 @@ export default async function ResumenPage({ searchParams }: PageProps<'/resumen'
         ))}
       </nav>
       <div className="operations" key={work.id}>
+        {vista === 'control' ? <Control work={work} /> : null}
         {vista === 'equipo' ? (
           <Team id={work.id} projects={await getProjects()} choose={chooseProject} />
         ) : null}

@@ -1,4 +1,5 @@
 'use client';
+import { usePending } from './operations/control';
 import { Studio } from './studio';
 import { countLabel } from '@/shared/lib/record-labels';
 import { decode, listen, rawThread, empty } from './thread';
@@ -54,6 +55,7 @@ function Clock({ work }: { work: Workspace }) {
   ) : null;
 }
 export function useEntries(id: string) {
+  const cases = usePending(id);
   const thread = useThread(id);
   const raw = useSyncExternalStore(
     subscribe,
@@ -61,7 +63,9 @@ export function useEntries(id: string) {
     () => null,
   );
   try {
-    return withActions(parseEntries(raw), thread);
+    return [...cases, ...withActions(parseEntries(raw), thread)].sort((a, b) =>
+      b.at.localeCompare(a.at),
+    );
   } catch {
     return [];
   }

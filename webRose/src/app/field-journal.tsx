@@ -51,6 +51,12 @@ function SelectedActivity({ row }: { row?: Workspace['activities'][number] }) {
     </p>
   );
 }
+const resources = ['Cantidad ejecutada', 'Personal', 'Materiales', 'Equipos', 'Bloqueos'];
+function extras(values: Record<string, string>) {
+  return resources
+    .filter((key) => clean(values[key]))
+    .map((key) => key + ': ' + clean(values[key]));
+}
 function Editor({ work, type, target }: Props) {
   const field = type === 'campo';
   const { values, write } = useDraft(draftKey(work, type, target));
@@ -84,6 +90,7 @@ function Editor({ work, type, target }: Props) {
     if (!title || !body) return notify('Completa el título y el detalle.');
     const entry: Entry = { title, body, type };
     if (field) {
+      entry.body = [body, ...extras(values)].join('\n');
       entry.progress = Number(values.progress);
       if (selected) entry.activity = JSON.stringify([selected.program, selected.name]);
     } else entry.level = values.level ?? 'Normal';
@@ -159,6 +166,18 @@ function Editor({ work, type, target }: Props) {
         {field ? 'Observaciones' : 'Mensaje'}
         <textarea className={control} required rows={4} maxLength={1800} {...input('body')} />
       </label>
+      <details hidden={!field}>
+        <summary className="cursor-pointer py-2 font-semibold">Cantidades y recursos</summary>
+        {resources.map((key) => (
+          <label className="my-2 block" key={key}>
+            {key}
+            <input maxLength={160} className={control} {...input(key)} />
+          </label>
+        ))}
+      </details>
+      <Link className="block text-primary underline" href="/resumen?vista=control">
+        Inspecciones, acuerdos y solicitudes
+      </Link>
       <button className="w-full rounded-control bg-primary p-3 font-semibold text-on-primary hover:bg-primary-hover">
         {field ? 'Guardar avance' : 'Guardar alerta'}
       </button>
@@ -184,7 +203,11 @@ function Row({ record, id }: { record: RecordEntry; id: string }) {
       </div>
       <h3 className="font-medium break-words">{record.title}</h3>
       <p className="text-sm whitespace-pre-wrap text-muted break-words">{record.body}</p>
-      {alert ? (
+      {record.control ? (
+        <Link href={'/resumen?vista=control#' + record.id} className="text-primary underline">
+          Ver seguimiento
+        </Link>
+      ) : alert ? (
         <button
           className="py-2 text-sm font-semibold text-primary underline"
           onClick={() => {

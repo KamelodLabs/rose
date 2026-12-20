@@ -26,6 +26,7 @@ export type Entry = {
   body: string;
   progress?: number;
   activity?: string;
+  control?: boolean;
   level?: string;
   closed?: boolean;
 };
