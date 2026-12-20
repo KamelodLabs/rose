@@ -1,0 +1,18 @@
+# Duspine local workspace transport
+
+For development on a trusted workstation with the dedicated **Duspine** Android emulator running, set
+`$env:DUSPINE_EMULATOR` to its current serial from `adb devices` before `pnpm dev:start`.
+The launcher verifies the AVD name, selects IPv4 loopback for Next and Expo, reverses only the two
+selected ports, and passes the origin to each client. Use the exact web URL from `pnpm dev:status`.
+Run `pnpm dev:stop` before closing the emulator, then clear the environment variable.
+
+This mock is not a public API or a production sync service. It is disabled by default and in production.
+Local processes and apps on the chosen emulator can access the development workspace; use test data.
+One Next development process owns the ledger in `webRose/.data/continuity.json`. Restarting it retains
+revisioned projects and replay receipts. Do not run multiple writers against this file.
+
+The private protocol checks the Duspine header and origin. GET returns the latest revision and
+project snapshots; a matching `since` returns 204. POST requires the current project version and a
+unique operation ID. An exact replay returns its original version, not another write. HTTP 409 means
+retain the local edit and reconcile with the latest snapshot. Files travel inline for small local
+workloads. Never identify projects by display name or silently reset an existing ledger.
