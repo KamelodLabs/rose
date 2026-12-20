@@ -4,7 +4,7 @@ import { useFonts } from 'expo-font';
 import { Tabs } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { StatusBar, type ColorValue } from 'react-native';
+import { Platform, StatusBar, type ColorValue } from 'react-native';
 import { ThemeProvider, useTheme } from '@/shared/theme/theme-provider';
 import { Icon } from '@/shared/ui/icon';
 
@@ -26,6 +26,7 @@ function TabsLayout() {
         tabBarActiveBackgroundColor: section.divider,
         tabBarInactiveTintColor: section.secondary,
         tabBarStyle: {
+          ...(Platform.OS === 'web' ? { height: 68, paddingBottom: 8, paddingTop: 4 } : {}),
           backgroundColor: section.index,
           borderTopColor: theme.colors.line,
         },

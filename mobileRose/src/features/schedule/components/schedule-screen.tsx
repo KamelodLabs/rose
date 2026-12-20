@@ -144,7 +144,9 @@ export function ScheduleScreen() {
           justifyContent: 'space-between',
         }}
       >
-        <AppText variant="heading">{project.tasks.length} actividades</AppText>
+        <AppText variant="heading">
+          {project.tasks.length === 1 ? '1 actividad' : project.tasks.length + ' actividades'}
+        </AppText>
         <Button
           variant={blocked ? 'secondary' : 'quiet'}
           label={blocked ? 'Mostrar todas' : 'Solo bloqueadas'}

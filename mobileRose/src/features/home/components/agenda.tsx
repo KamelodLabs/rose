@@ -1,3 +1,4 @@
+import { dateLabel } from '@/shared/ui/section';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { agenda, kinds } from '@/shared/workspace/agent';
@@ -45,7 +46,7 @@ export function Agenda() {
             <AppText variant="small" tone="muted">
               {entry.status === 'confirmed'
                 ? entry.kind === 'aviso'
-                  ? entry.date + ' ' + (entry.time ?? '')
+                  ? dateLabel(entry.date) + ' ' + (entry.time ?? '')
                   : 'Activo'
                 : 'Por revisar'}
             </AppText>

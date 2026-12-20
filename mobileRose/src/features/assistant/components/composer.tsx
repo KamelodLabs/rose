@@ -8,7 +8,13 @@ import { Sheet } from '@/shared/ui/picker';
 import { intent, kinds, type Kind } from '@/shared/workspace/agent';
 
 const tools: Kind[] = ['aviso', 'informe', 'meta', 'fecha', 'visita', 'memoria', 'equipo'];
-export function Composer({ send }: { send: (type: Kind, value: string) => void }) {
+export function Composer({
+  send,
+  compact,
+}: {
+  compact: boolean;
+  send: (type: Kind, value: string) => void;
+}) {
   const { colors, fonts } = useTheme();
   const [open, set] = useState(false);
   const [text, write] = useState('');
@@ -27,26 +33,28 @@ export function Composer({ send }: { send: (type: Kind, value: string) => void }
         gap: 8,
       }}
     >
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {['Bloqueos', 'Evidencias', 'Resumen'].map((label) => (
-          <Pressable
-            key={label}
-            accessibilityRole="button"
-            onPress={() => send('consulta', label)}
-            style={({ pressed }) => ({
-              paddingHorizontal: 10,
-              minHeight: 44,
-              justifyContent: 'center',
-              backgroundColor: pressed ? colors.context : colors.inset,
-              borderRadius: 8,
-            })}
-          >
-            <AppText variant="label" tone="primary">
-              {label}
-            </AppText>
-          </Pressable>
-        ))}
-      </View>
+      {!compact && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {['Bloqueos', 'Evidencias', 'Resumen'].map((label) => (
+            <Pressable
+              key={label}
+              accessibilityRole="button"
+              onPress={() => send('consulta', label)}
+              style={({ pressed }) => ({
+                paddingHorizontal: 10,
+                minHeight: 44,
+                justifyContent: 'center',
+                backgroundColor: pressed ? colors.context : colors.inset,
+                borderRadius: 8,
+              })}
+            >
+              <AppText variant="label" tone="primary">
+                {label}
+              </AppText>
+            </Pressable>
+          ))}
+        </View>
+      )}
       <View
         style={{
           flexDirection: 'row',

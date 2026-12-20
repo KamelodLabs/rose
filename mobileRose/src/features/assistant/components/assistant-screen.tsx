@@ -3,7 +3,7 @@ import { Mast, Wave, Row, dateLabel } from '@/shared/ui/section';
 import { Sheet } from '@/shared/ui/picker';
 import { Reveal } from '@/shared/ui/reveal';
 import { History, Review } from './review';
-import { entries, propose, kinds, intent, type Kind } from '@/shared/workspace/agent';
+import { entries, propose, kinds, type Entry, type Kind } from '@/shared/workspace/agent';
 import { useState } from 'react';
 import { Keyboard, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -94,6 +94,17 @@ function Sources({ query, saved }: { query: string; saved?: string }) {
   );
 }
 
+function Reply({ entry, current }: { entry: Entry | undefined; current: number }) {
+  return (
+    <Reveal key={current}>
+      {entry && entry.kind !== 'consulta' ? (
+        <Review entry={entry} index={current} />
+      ) : (
+        <Sources query={entry?.prompt || 'Resumen'} saved={entry?.body} />
+      )}
+    </Reveal>
+  );
+}
 function LocalAgent() {
   const { project, task, commit, focus, focused } = useWorkspace();
   const { colors } = useTheme();
@@ -118,11 +129,18 @@ function LocalAgent() {
     set(false);
   }
   return (
-    <Screen footer={<Composer send={send} />}>
+    <Screen footer={<Composer compact={entry?.status === 'review'} send={send} />}>
       <Mast title="Dosp" subtitle={project.name + ' · ' + task.title} action={<Wave />} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <AppText variant="label" tone="muted">
-          REGISTRO DE OBRA
+          {entry
+            ? new Date(entry.created).toLocaleString('es', {
+                day: 'numeric',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+            : 'LECTURA DE OBRA'}
         </AppText>
         <Button
           label="Historial"
@@ -132,13 +150,7 @@ function LocalAgent() {
           onPress={() => set(true)}
         />
       </View>
-      <Reveal key={current}>
-        {entry && entry.kind !== 'consulta' ? (
-          <Review entry={entry} index={current} />
-        ) : (
-          <Sources query={entry?.prompt || 'Resumen'} saved={entry?.body} />
-        )}
-      </Reveal>
+      <Reply entry={entry} current={current} />
       {!entry && (
         <Stack>
           <AppText variant="heading">Para esta tarea</AppText>

@@ -37,7 +37,7 @@ function Editor({ entry, index }: Item) {
           label={entry.kind === 'equipo' ? 'Nombre de la persona' : 'Propuesta'}
           value={entry.body}
           placeholder="Escribe los detalles"
-          multiline={entry.kind === 'informe' || entry.kind === 'visita'}
+          multiline={entry.kind !== 'equipo'}
           maxLength={8000}
           onChangeText={(body) => patch({ body })}
         />
@@ -142,9 +142,7 @@ export function Review({ entry, index }: Item) {
         </AppText>
         <Badge>{labels[entry.status]}</Badge>
         {entry.kind === 'equipo' && (
-          <AppText>
-            Registro local sin envío ni acceso remoto. Incluye organización y persona.
-          </AppText>
+          <AppText>Solo en este dispositivo. No se envía una invitación externa.</AppText>
         )}
         {entry.status === 'review' ? (
           <Editor entry={entry} index={index} />

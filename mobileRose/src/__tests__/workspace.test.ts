@@ -42,6 +42,7 @@ it('records issues and evidence without requesting construction quantities', () 
   const issue = changeTask(site, { mode: 'Incidencia', note: 'Sin acceso' });
   const blocked = finish(issue);
   expect(blocked.projects[0]!.tasks[0]!.blocked).toBe(true);
+  expect(answer(blocked.projects[0]!, 'Bloqueos')).toContain('Acero: Sin acceso');
   const media = changeTask(blocked, { mode: 'Evidencia' });
   expect(finish(media)).toBe(media);
   const saved = finish(

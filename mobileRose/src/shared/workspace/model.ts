@@ -106,6 +106,12 @@ export function finish(state: Workspace, date = new Date().toISOString()) {
   });
 }
 
+function blockingNote(project: Project, task: Task) {
+  const latest = project.reports.find(
+    (r) => r.title === task.title && r.blocked && (!r.mode || r.mode === 'Incidencia'),
+  );
+  return latest ? task.title + ': ' + latest.note : task.title;
+}
 export function answer(p: Project, query: string) {
   const t = p.tasks[p.selected]!;
   const last = p.reports.find((r) => r.title === t.title);
@@ -127,7 +133,7 @@ export function answer(p: Project, query: string) {
   if (/bloque|riesgo/i.test(query)) {
     const blocked = p.tasks.filter((item) => item.blocked);
     return blocked.length
-      ? 'Bloqueos: ' + blocked.map((item) => item.title).join(' · ')
+      ? 'Bloqueos: ' + blocked.map((item) => blockingNote(p, item)).join('\n')
       : 'No hay bloqueos registrados en ' + p.name + '.';
   }
   if (/resumen|avance|reporte|estado|plan|tarea/i.test(query)) return context + '\n' + summary;
