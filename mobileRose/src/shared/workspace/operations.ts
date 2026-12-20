@@ -1,6 +1,7 @@
+import { fileChange } from './library';
 import { canReview } from './coordination';
 import { entries } from './agent';
-import { applyPatch, update, changeTask, type Workspace } from './model';
+import { applyPatch, changeTask, type Workspace } from './model';
 
 export function assign(s: Workspace, index: number) {
   const member = entries(s.projects[s.active]!)[index];
@@ -53,9 +54,5 @@ export function reviewReport(s: Workspace, id: string, status: Decision['status'
 }
 
 export function organize(s: Workspace, uri: string, folder: string) {
-  return update(s, {
-    documents: s.projects[s.active]!.documents.map((f) =>
-      f.uri === uri ? { ...f, folder: folder.trim() } : f,
-    ),
-  });
+  return fileChange(s, uri, folder.trim());
 }

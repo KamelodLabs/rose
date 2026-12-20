@@ -4,6 +4,7 @@ import { holds, impact, type Digest, type Issue } from './workday';
 import type { Decision } from './operations';
 import type { Entry } from './agent';
 export type Attachment = {
+  filing?: { date: string; title: string; tags: string; note: string; folder: string }[];
   folder?: string;
   name: string;
   uri: string;
@@ -167,7 +168,7 @@ function authorship(state: Workspace) {
   };
 }
 function incident(task: Task) {
-  if (task.mode === 'Incidencia') return { blocks: task.stopsWork !== false, events: [] };
+  if (task.mode === 'Incidencia') return { blocks: task.stopsWork === true, events: [] };
 }
 export function finish(state: Workspace, date = new Date().toISOString()) {
   const p = state.projects[state.active]!;
@@ -176,7 +177,7 @@ export function finish(state: Workspace, date = new Date().toISOString()) {
 
   const issue = current.mode === 'Incidencia';
   const evidence = current.mode === 'Evidencia';
-  const blocked = (issue && current.stopsWork !== false) || current.blocked;
+  const blocked = (issue && current.stopsWork === true) || current.blocked;
   const count = issue || evidence;
   const { drafts, ...submitted } = current;
   const report = {
@@ -192,7 +193,15 @@ export function finish(state: Workspace, date = new Date().toISOString()) {
   };
   return capturePatch(state, {
     tasks: p.tasks.map((t) =>
-      t === current ? { ...current, ...blank, drafts, blocked, stopsWork: undefined } : t,
+      t === current
+        ? {
+            ...current,
+            ...blank,
+            drafts,
+            blocked,
+            stopsWork: issue ? undefined : current.stopsWork,
+          }
+        : t,
     ),
     reports: [report, ...p.reports],
   });
@@ -294,8 +303,21 @@ export function answer(p: Project, query: string) {
 function list<T>(value: unknown, valid: (item: T) => boolean) {
   return Array.isArray(value) && value.every(valid);
 }
+function validFiling(f: Attachment) {
+  const edits = f.filing;
+  return (
+    edits === undefined ||
+    (Array.isArray(edits) &&
+      edits.every((edit) =>
+        [edit?.date, edit?.folder, edit?.tags, edit?.note, edit?.title].every(
+          (value) => typeof value === 'string',
+        ),
+      ))
+  );
+}
 function attachment(f: Attachment) {
   return (
+    validFiling(f) &&
     typeof f.uri === 'string' &&
     (f.uri.startsWith('file:') || f.uri.startsWith('duspine:')) &&
     (f.folder === undefined || typeof f.folder === 'string') &&
@@ -408,7 +430,18 @@ export function attach(origin: Workspace, file: Attachment, scope: 'task' | 'pro
   return (state: Workspace) => {
     const p = state.projects[state.active]!;
     if (state.active !== origin.active) return state;
-    if (scope === 'project') return update(state, { documents: [file, ...p.documents] });
+    if (scope === 'project') {
+      const versions = p.documents.filter(
+        (d) =>
+          d.name === file.name &&
+          (d.folder || '') === (file.folder || '') &&
+          d.taskId === file.taskId,
+      );
+      const version = 1 + Math.max(0, ...versions.map((d) => d.version ?? 1));
+      return update(state, {
+        documents: [{ ...file, version, added: new Date().toISOString() }, ...p.documents],
+      });
+    }
     if (p.selected !== origin.projects[origin.active]!.selected) return state;
     const task = p.tasks[p.selected]!;
     if (

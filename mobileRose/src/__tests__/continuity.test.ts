@@ -160,3 +160,23 @@ it('links only the active project and never substitutes a different photo with t
   );
   expect(next.documents[0]!.uri).toBe('file:b');
 });
+it('keeps filing metadata and local file identity when versions move', () => {
+  const p = identify(createProject(initial, 'Obra', 'Colado')).projects[0]!;
+  const jpg = {
+    image: true,
+    name: 'losa.jpg',
+    uri: 'file:///img.jpg',
+    filing: [{ date: '2026-12-10', title: 'Sur', tags: 'muro', folder: '', note: 'Junta' }],
+  };
+  const before = { ...p, documents: [jpg] };
+  const remote = publishable(before, () => 'YQ==');
+  expect(remote.documents[0]?.filing).toEqual(jpg.filing);
+  const incoming = {
+    ...remote,
+    documents: [{ ...remote.documents[0]!, version: 2, data: 'Yg==' }, ...remote.documents],
+  };
+  const write = jest.fn(() => 'file:///new.jpg');
+  const result = receive(before, { version: 3, project: incoming }, write, () => 'YQ==');
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(result.documents[1]?.uri).toEqual(jpg.uri);
+});

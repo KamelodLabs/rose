@@ -40,7 +40,7 @@ it('uses the task report evidence count', () => {
 
 it('records issues and evidence without requesting construction quantities', () => {
   const site = createProject(initial, 'A', 'Acero');
-  const issue = changeTask(site, { mode: 'Incidencia', note: 'Sin acceso' });
+  const issue = changeTask(site, { mode: 'Incidencia', note: 'Sin acceso', stopsWork: true });
   const blocked = finish(issue);
   expect(blocked.projects[0]!.tasks[0]!.blocked).toBe(true);
   expect(answer(blocked.projects[0]!, 'Bloqueos')).toContain('Acero: Sin acceso');
@@ -102,4 +102,11 @@ it('preserves progress measurements on legacy non-progress drafts', () => {
     note: '',
   });
   expect(finish(site).projects[0]!.reports[0]!.note).toBe('Lluvia');
+});
+it('never stops work for an incident unless explicitly selected', () => {
+  const state = createProject(initial, 'Torre', 'Muro');
+  const first = finish(changeTask(state, { mode: 'Incidencia', note: 'Polvo' }));
+  const second = finish(changeTask(first, { note: 'Pintura' }));
+  expect(second.projects[0]?.tasks[0]?.blocked).toBe(false);
+  expect(second.projects[0]?.reports.map((r) => r.issue?.blocks)).toEqual([false, false]);
 });

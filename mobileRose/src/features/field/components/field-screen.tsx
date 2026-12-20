@@ -1,8 +1,8 @@
 import { Quantity } from './quantity';
-import { Mast, Choices } from '@/shared/ui/section';
+import { Mast, Choices, Row } from '@/shared/ui/section';
 import { useState } from 'react';
 import { Keyboard, View, Image } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Sheet } from '@/shared/ui/picker';
 import { Button } from '@/shared/ui/button';
 import { Screen } from '@/shared/ui/screen';
 import { Input } from '@/shared/ui/input';
@@ -10,6 +10,7 @@ import { AppText } from '@/shared/ui/text';
 import { PageHeader } from '@/shared/ui/page-header';
 import {
   fieldMember,
+  update,
   attach,
   canSubmit,
   changeTask,
@@ -44,7 +45,7 @@ const copy = {
   Incidencia: {
     title: 'Guardar incidencia',
     hint: 'Indica si el equipo puede seguir trabajando.',
-    example: '¿Qué impide continuar?',
+    example: 'Describe lo ocurrido',
   },
   Evidencia: {
     title: 'Guardar evidencia',
@@ -84,7 +85,7 @@ function Blocker() {
 function ReportEditor() {
   const { state, project, task, commit } = useWorkspace();
   const labels = copy[task.mode ?? 'Avance'];
-  const router = useRouter();
+
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   function edit(patch: Partial<Task>) {
@@ -97,7 +98,8 @@ function ReportEditor() {
       const file = await pick();
       if (file) {
         setMessage('');
-        commit(attach(state, file, 'task'));
+        if (!commit(attach(state, file, 'task')))
+          setMessage('No se guardó el adjunto. Revisa la actividad y el estado del guardado.');
       } else setMessage('No se adjuntó ningún archivo.');
     } catch {
       setMessage(
@@ -116,20 +118,23 @@ function ReportEditor() {
       <Mast
         subtitle={project.name + ' · CAMPO'}
         title={task.title}
-        action={
-          <Button label="Cambiar" variant="secondary" onPress={() => router.push('/programa')} />
-        }
+        action={<ActivityPicker busy={busy} />}
       />
       <Choices
         options={['Avance', 'Incidencia', 'Evidencia']}
         value={task.mode ?? 'Avance'}
         select={(mode) => edit({ mode: mode as Task['mode'] })}
       />
+      <AppText variant="small" tone="muted">
+        {[task.owner, task.due && new Date(task.due + 'T12:00:00').toLocaleDateString('es-MX')]
+          .filter(Boolean)
+          .join(' · ')}
+      </AppText>
       <Blocker />
       {task.mode === 'Incidencia' && (
         <Choices
           options={['Bloquea', 'Sin bloqueo']}
-          value={task.stopsWork === false ? 'Sin bloqueo' : 'Bloquea'}
+          value={task.stopsWork ? 'Bloquea' : 'Sin bloqueo'}
           select={(choice) => edit({ stopsWork: choice === 'Bloquea' })}
         />
       )}
@@ -172,5 +177,37 @@ function ReportEditor() {
       <Button label={labels.title} disabled={busy || !canSubmit(task)} onPress={submit} />
       {!!message && <AppText accessibilityLiveRegion="polite">{message}</AppText>}
     </Screen>
+  );
+}
+function ActivityPicker({ busy }: { busy: boolean }) {
+  const [open, show] = useState(false);
+  const [query, search] = useState('');
+  const { project, commit } = useWorkspace();
+  const tasks = project.tasks.filter((t) =>
+    [t.title, t.owner].join(' ').toLowerCase().includes(query.toLowerCase()),
+  );
+  return (
+    <>
+      <Button label="Cambiar" disabled={busy} variant="secondary" onPress={() => show(true)} />
+      {open && (
+        <Sheet title="Actividad de campo" close={() => show(false)}>
+          <Input label="Buscar actividad o responsable" value={query} onChangeText={search} />
+          {!tasks.length && <AppText tone="muted">No hay coincidencias.</AppText>}
+          {tasks.map((t) => (
+            <Row
+              key={t.activityId ?? t.title}
+              name={'Seleccionar ' + t.title}
+              label={t.title}
+              detail={[t.owner, t.blocked ? 'Bloqueada' : ''].filter(Boolean).join(' · ')}
+              selected={project.tasks[project.selected] === t}
+              onPress={() => {
+                commit((s) => update(s, { selected: project.tasks.indexOf(t) }));
+                show(false);
+              }}
+            />
+          ))}
+        </Sheet>
+      )}
+    </>
   );
 }

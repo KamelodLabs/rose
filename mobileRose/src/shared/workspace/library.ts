@@ -1,0 +1,88 @@
+import {
+  sameTask,
+  update,
+  type Project,
+  type Workspace,
+  type Attachment,
+  type Report,
+} from './model';
+
+type Source = { file: Attachment; report?: Report };
+export type Metadata = { title: string; tags: string; note: string };
+export function indexFiles(p: Project) {
+  const sources: Source[] = p.documents.map((file) => ({ file }));
+  p.reports.forEach((report) => report.files.forEach((file) => sources.push({ file, report })));
+  return sources.map((source) => describe(source, p)).sort((a, b) => b.date.localeCompare(a.date));
+}
+function searchable(file: Attachment) {
+  const entry = file.filing?.[0];
+  return [file.name, file.folder, entry?.title, entry?.note, entry?.tags];
+}
+function describe({ file, report }: Source, p: Project) {
+  const task = p.tasks.find((t) =>
+    report ? sameTask(report, t) : !!file.taskId && t.activityId === file.taskId,
+  );
+  const owners = [task?.owner, report?.authorName].filter((s): s is string => !!s);
+  const cited = report ? references(p, report) : [];
+  const date = report?.date ?? file.added ?? '';
+  const terms = [...searchable(file), report?.note, report?.mode, task?.title, ...owners, ...cited]
+    .join(' ')
+    .toLowerCase();
+  return { file, report, task, owners, date, cited, terms };
+}
+function references(p: Project, r: Report) {
+  return (p.history ?? [])
+    .filter((e) => (e.sourceId ? e.sourceId === r.reportId : e.reference === r.date))
+    .map((e) => e.prompt);
+}
+export type Indexed = ReturnType<typeof describe>;
+export const allFilters = { kind: 'Todo', owner: '', activity: '', date: '', recent: false };
+export function matches(item: Indexed, f: typeof allFilters) {
+  if (f.kind !== 'Todo' && f.kind !== (item.file.image ? 'Fotos' : 'PDF')) return false;
+  if (f.owner && !item.owners.includes(f.owner)) return false;
+  if (f.activity && item.task?.title !== f.activity) return false;
+  return !f.date || new Date(item.date).toLocaleDateString('sv-SE') === f.date;
+}
+function sameSeries(file: Attachment, other: Attachment) {
+  return (
+    file.name === other.name &&
+    file.taskId === other.taskId &&
+    (file.folder || '') === (other.folder || '')
+  );
+}
+export function previous(p: Project, file: Attachment) {
+  return p.documents
+    .filter((f) => sameSeries(f, file) && (f.version ?? 1) < (file.version ?? 1))
+    .sort((a, b) => (b.version ?? 1) - (a.version ?? 1))[0];
+}
+function annotate(file: Attachment, folder: string, meta?: Metadata) {
+  const prior = file.filing ?? [];
+  const entry = {
+    title: file.name,
+    tags: '',
+    note: '',
+    ...prior[0],
+    ...meta,
+    date: new Date().toISOString(),
+    folder,
+  };
+  return { ...file, folder, filing: [entry, ...prior] };
+}
+export function fileChange(s: Workspace, uri: string, folder: string, meta?: Metadata) {
+  const p = s.projects[s.active]!;
+  const source = p.documents.find((d) => d.uri === uri);
+  if (!source) {
+    const report = p.reports.find((r) => r.files.some((f) => f.uri === uri));
+    if (!report) return s;
+    const files = report.files.map((f) => (f.uri === uri ? annotate(f, folder, meta) : f));
+    return update(s, { reports: p.reports.map((r) => (r === report ? { ...r, files } : r)) });
+  }
+  const move = (source.folder || '') !== folder;
+  if (move && p.documents.some((d) => sameSeries({ ...source, folder }, d))) return s;
+  return update(s, {
+    documents: p.documents.map((d) => {
+      if (d.uri === uri) return annotate(d, folder, meta);
+      return move && sameSeries(source, d) ? annotate(d, folder) : d;
+    }),
+  });
+}

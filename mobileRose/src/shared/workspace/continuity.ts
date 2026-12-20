@@ -41,7 +41,8 @@ function turns(p: Project) {
     }));
 }
 export function publishable(p: Project, read: (uri: string) => string) {
-  const file = ({ name, uri, image, folder, taskId, version, added }: Attachment) => ({
+  const file = ({ name, uri, image, folder, taskId, version, added, filing }: Attachment) => ({
+    filing,
     taskId,
     version,
     added,
@@ -164,9 +165,17 @@ function importFiles(
   { save, read }: Files,
   previous: Attachment[] = [],
 ) {
+  const used = new Set<string>();
   return files.map(({ data, ...f }, i) => {
-    const prev = previous[i];
-    const uri = prev?.name === f.name && read(prev.uri) === data ? prev.uri : save(data, f.name);
+    const matches = (prev: Attachment) =>
+      !used.has(prev.uri) &&
+      prev.name === f.name &&
+      prev.version === f.version &&
+      read(prev.uri) === data;
+    const direct = previous[i];
+    const prev = direct && matches(direct) ? direct : previous.find(matches);
+    const uri = prev?.uri ?? save(data, f.name);
+    used.add(uri);
     return { ...f, uri };
   });
 }
