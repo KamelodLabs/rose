@@ -1,0 +1,158 @@
+'use client';
+import Link from 'next/link';
+import { useEntries } from '../desk';
+import type { Workspace, RecordEntry } from '../journal';
+
+function download(work: Workspace, records: RecordEntry[]) {
+  const day = new Date().toLocaleDateString('es-MX');
+  const lines = [
+    'Duspine / ' + work.name + ' / ' + day,
+    'Programa vigente',
+    ...work.activities.map(
+      (a) => a.program + ' · ' + a.name + (a.underWay ? ' (programada hoy)' : ''),
+    ),
+    'Incidencias',
+    ...work.issues.map(
+      (i) => 'INC-' + i.number + ' · ' + i.title + ' · ' + i.place + ' · ' + status(i.status),
+    ),
+    'Bitácora local',
+    ...records.map(
+      (r) =>
+        r.at +
+        ' · ' +
+        r.title +
+        ' · ' +
+        (r.type === 'campo'
+          ? r.progress + '%'
+          : r.level + ' · ' + (r.closed ? 'Resuelta' : 'Activa')) +
+        ' · ' +
+        r.body,
+    ),
+  ];
+  const anchor = document.createElement('a');
+  anchor.href = URL.createObjectURL(
+    new Blob([lines.join('\r\n')], { type: 'text/plain;charset=utf-8' }),
+  );
+  anchor.download = 'Reporte - ' + work.name + '.txt';
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
+}
+function status(value: string) {
+  if (value === 'closed') return 'Cerrada';
+  return value === 'attending' ? 'En atención' : 'Abierta';
+}
+
+const surface = 'rounded-container border border-line bg-surface p-5';
+export function Overview({ work }: { work: Workspace }) {
+  const records = useEntries(work.id);
+  const today = work.activities.filter((a) => a.underWay);
+  const issues = work.issues.filter((i) => i.status !== 'closed');
+  const alerts = records.filter((r) => r.type === 'alerta' && !r.closed);
+  const reports = records.filter((r) => r.type === 'campo');
+  const metrics = [
+    ['/programa', 'Programadas hoy', today.length],
+    ['/campo', 'Avances registrados', reports.length],
+    ['/evidencia', 'Incidencias pendientes', issues.length],
+    ['/alertas', 'Alertas activas', alerts.length],
+  ] as const;
+  return (
+    <section className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-sm text-muted">Resumen de obra</p>
+          <h1 className="text-3xl font-semibold break-words">{work.name}</h1>
+        </div>
+        <button
+          onClick={() => download(work, records)}
+          className="rounded-control bg-primary px-5 py-3 text-sm font-semibold text-on-primary hover:bg-primary-hover"
+        >
+          Descargar reporte
+        </button>
+      </div>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {metrics.map(([href, label, n]) => (
+          <Link href={href} key={href} className={surface + ' hover:border-primary'}>
+            <span className="block text-sm text-muted">{label}</span>
+            <strong className="mt-2 block font-display text-3xl tabular-nums">{n}</strong>
+          </Link>
+        ))}
+      </div>
+      <div className="grid gap-4 xl:grid-cols-[3fr_2fr]">
+        <section className={surface}>
+          <h2 className="font-display text-xl font-semibold">Programa vigente</h2>
+          <p className="my-2 text-sm text-muted">
+            Último avance informado por actividad. Sin registro no equivale a 0 %.
+          </p>
+          <ul className="divide-y divide-line">
+            {work.activities.map(({ name, program, underWay }, index) => {
+              const record = reports.find((r) => r.activity === JSON.stringify([program, name]));
+              return (
+                <li key={index} className="py-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium">{name}</span>
+                    <span className="font-mono text-sm">
+                      {record ? record.progress + '%' : '—'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted">
+                    {program}
+                    {underWay ? ' · Hoy' : ''}
+                  </p>
+                  {record ? (
+                    <progress
+                      className="mt-1 h-2 w-full accent-primary"
+                      aria-label={name}
+                      value={record.progress}
+                      max={100}
+                    />
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          <Link className="text-sm font-semibold text-primary underline" href="/programa">
+            {work.activities.length ? 'Abrir programa' : 'Cargar programa'}
+          </Link>
+        </section>
+        <div className="space-y-4">
+          <section className={surface}>
+            <h2 className="font-display text-xl font-semibold">Por resolver</h2>
+            {issues.length === 0 ? (
+              <p className="mt-3 text-sm text-muted">No hay incidencias abiertas.</p>
+            ) : null}
+            {issues.map((i) => (
+              <Link
+                key={i.number}
+                className="mt-4 block border-t border-line pt-3 hover:text-primary"
+                href="/evidencia"
+              >
+                <span className="block text-xs text-muted">
+                  INC-{i.number} · {status(i.status)}
+                </span>
+                {i.title}
+              </Link>
+            ))}
+          </section>
+          <section className={surface}>
+            <h2 className="font-display text-xl font-semibold">Bitácora reciente</h2>
+            {records.slice(0, 5).map((r) => (
+              <Link
+                href={'/' + (r.type === 'campo' ? 'campo' : 'alertas')}
+                className="my-4 block break-words hover:text-primary"
+                key={r.id}
+              >
+                <span className="block text-xs text-muted">
+                  {new Date(r.at).toLocaleString('es-MX')}
+                </span>
+                {r.title}
+              </Link>
+            ))}
+            <Link href="/campo" className="text-sm font-semibold text-primary underline">
+              Registrar avance
+            </Link>
+          </section>
+        </div>
+      </div>
+    </section>
+  );
+}

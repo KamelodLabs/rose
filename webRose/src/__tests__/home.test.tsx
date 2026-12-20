@@ -21,7 +21,7 @@ vi.mock('next/link', () => ({
 }));
 
 import { Desk } from '@/app/desk';
-import ResumenPage from '@/app/resumen/page';
+import { Overview } from '@/app/resumen/overview';
 import { AppShell } from '@/shared/ui/app-shell';
 
 describe('Duspine home', () => {
@@ -43,17 +43,21 @@ describe('Duspine home', () => {
 });
 
 describe('Duspine overview', () => {
-  it('composes the dashboard from every feature', async () => {
-    render(await ResumenPage());
-
-    expect(screen.getByRole('heading', { level: 1, name: 'Resumen de obra' })).toBeDefined();
-    expect(screen.getAllByText('63.7%').length).toBeGreaterThan(0);
-    expect(screen.getByRole('img', { name: /Curva S de avance/ })).toBeDefined();
-    expect(screen.getByRole('heading', { name: 'Ruta crítica' })).toBeDefined();
-    expect(screen.getByText('Resumen de bitácora')).toBeDefined();
-    expect(screen.getByRole('table', { name: /Obras activas/ })).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Ver programa' })).toBeDefined();
-    expect(screen.getByText(/Datos locales de demostración/)).toBeDefined();
+  it('uses selected project records instead of a fixture dashboard', () => {
+    render(
+      <Overview
+        work={{
+          name: 'Norte',
+          id: 'norte',
+          issues: [],
+          activities: [{ name: 'Losa', program: 'Obra', critical: false, underWay: true }],
+        }}
+      />,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Norte' })).toBeDefined();
+    expect(screen.getByText('Losa')).toBeDefined();
+    expect(screen.queryByText('63.7%')).toBeNull();
+    expect(screen.getByRole('button', { name: /Descargar reporte/ })).toBeDefined();
   });
 });
 
@@ -132,7 +136,7 @@ describe('Duspine shell', () => {
     const current = within(rail).getByRole('link', { name: 'Programa' });
     // Every rail label takes a ramp of grain in its letters; no halo is drawn round the marks.
     const labels = [...rail.querySelectorAll('a [data-ramp]')];
-    expect(labels).toHaveLength(5);
+    expect(labels).toHaveLength(6);
     expect(labels.every((label) => label.classList.contains('nav-label'))).toBe(true);
     expect(within(current).getByText('Programa').hasAttribute('data-ramp')).toBe(true);
     const canvases = [...rail.querySelectorAll('canvas')];

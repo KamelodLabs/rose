@@ -18,8 +18,8 @@ export function FirstProject({ save }: { save: SaveAction }) {
           Da de alta tu obra
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-muted">
-          Todo se guarda por obra: sus programas de obra y, después, su campo y su evidencia. Con la
-          obra creada, aquí subes su programa.
+          Con el nombre es suficiente para empezar. Después podrás registrar avances, documentar
+          incidencias o importar el programa desde Excel.
         </p>
         <div className="mt-4">
           <ProjectForm save={save} />
