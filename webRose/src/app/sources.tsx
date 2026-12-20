@@ -1,34 +1,9 @@
+import { Planner } from './operations/planner';
 import Link from 'next/link';
 import type { Goal } from './goals';
 import type { Workspace } from './journal';
 import { issueCode } from '@/shared/lib/record-labels';
 
-function Timeline({ plan }: { plan: NonNullable<Workspace['plan']> }) {
-  const days = Math.max(1, plan.days);
-  return (
-    <ol className="studio-list">
-      {plan.rows.map(({ name, startDay, durationDays }, i) => (
-        <li key={i}>
-          <div className="flex justify-between gap-2">
-            <span>{name}</span>
-            <span className="shrink-0 tabular-nums">
-              Día {startDay} · {durationDays} d
-            </span>
-          </div>
-          <div aria-hidden className="my-2 h-1.5 overflow-hidden rounded-full bg-inset">
-            <div
-              className="h-full rounded-full bg-primary"
-              style={{
-                marginLeft: (100 * (startDay - 1)) / days + '%',
-                width: (100 * durationDays) / days + '%',
-              }}
-            />
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
-}
 function Delta({ changes }: { changes: NonNullable<Workspace['plan']>['changes'] }) {
   if (!changes) return <p>Se necesitan dos revisiones para comparar.</p>;
   return (
@@ -132,8 +107,11 @@ export function Sources({ work, goal }: { work: Workspace; goal: Goal }) {
   return (
     <>
       <Link href="/programa">{plan?.title ?? 'Subir el primer programa'}</Link>
-      {plan &&
-        (goal.kind === 'schedule' ? <Timeline plan={plan} /> : <Delta changes={plan.changes} />)}
+      {goal.kind === 'schedule' ? (
+        <Planner work={work} prompt={goal.prompt} />
+      ) : (
+        <Delta changes={plan?.changes} />
+      )}
     </>
   );
 }

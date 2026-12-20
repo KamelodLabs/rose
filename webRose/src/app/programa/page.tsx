@@ -1,3 +1,5 @@
+import { Planner } from '../operations/planner';
+import { workspace } from '../workspace';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { FirstProject, getActiveProject, saveProject } from '@/features/projects';
@@ -34,14 +36,29 @@ async function ProgramSection({ searchParams }: ProgramSectionProps) {
     revision: single(revision),
   });
   // Keyed by obra: an upload or a change open in one obra never carries over to another.
+  const work = await workspace();
   return (
-    <ProgramCard
-      key={project.id}
-      view={view}
-      upload={submitProgramFile.bind(null, project.id)}
-      change={changeProgram.bind(null, project.id)}
-      today={todayIso()}
-    />
+    <>
+      {work ? (
+        <details
+          key={work.id + work.plan?.scope}
+          id="plan-local"
+          className="mb-5 rounded-container border border-line bg-surface p-4"
+        >
+          <summary className="cursor-pointer py-1 font-display text-lg font-semibold text-primary">
+            Planificar con Dosp · Editar calendario y dependencias
+          </summary>
+          <Planner work={work} />
+        </details>
+      ) : null}
+      <ProgramCard
+        key={project.id}
+        view={view}
+        upload={submitProgramFile.bind(null, project.id)}
+        change={changeProgram.bind(null, project.id)}
+        today={todayIso()}
+      />
+    </>
   );
 }
 
