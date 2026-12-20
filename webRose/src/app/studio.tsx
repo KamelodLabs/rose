@@ -13,6 +13,7 @@ import { answer } from './answer';
 import { brief } from './journal';
 
 const titles: Record<Kind, string> = {
+  handoff: 'Importar del móvil',
   field: 'Registro de campo',
   report: 'Reporte semanal',
   tasks: 'Plan de trabajo',

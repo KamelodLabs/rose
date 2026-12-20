@@ -2,6 +2,7 @@
 import { useLocalPlan } from './operations/local-plan';
 import { WriteScope, useTeam } from './operations/team';
 import { fieldMeasure } from '@/shared/lib/record-labels';
+import { Transfer } from './operations/transfer';
 import Link from 'next/link';
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useEntries } from './desk';
@@ -252,6 +253,12 @@ export function Journal({ work: source, type, target }: Props) {
           {field ? 'Documentar incidencia' : 'Abrir campo'}
         </Link>
       </div>
+      {field && (
+        <details className={panel}>
+          <summary className="cursor-pointer font-medium text-primary">Importar del móvil</summary>
+          <Transfer work={work} />
+        </details>
+      )}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="xl:order-last">
           <WriteScope id={work.id}>

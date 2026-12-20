@@ -1,4 +1,5 @@
 import { Planner } from './operations/planner';
+import { Transfer } from './operations/transfer';
 import Link from 'next/link';
 import type { Goal } from './goals';
 import type { Workspace } from './journal';
@@ -101,6 +102,7 @@ function PlanLink({ work, goal }: { work: Workspace; goal: Goal }) {
 }
 export function Sources({ work, goal }: { work: Workspace; goal: Goal }) {
   if (goal.stage === 'cancelled') return null;
+  if (goal.kind === 'handoff') return <Transfer work={work} />;
   if (goal.kind === 'risk') return <Risks work={work} goal={goal} />;
   if (goal.kind === 'report')
     return (

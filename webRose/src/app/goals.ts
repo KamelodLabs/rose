@@ -10,6 +10,7 @@ export type Context = {
   thread: Thread;
 };
 export type Kind =
+  | 'handoff'
   | 'field'
   | 'report'
   | 'schedule'
@@ -114,6 +115,7 @@ export function buildReport(work: Workspace, entries: RecordEntry[], now: Date) 
 }
 
 const intents: [RegExp, Kind][] = [
+  [/(import|trae|recib|carga|pega|revisa|paquete).*(movil|celular|json)/, 'handoff'],
   [/retirar.*cimbra|descimbr|segur[oa].*estructura|autoriza|resistencia del concreto/, 'safety'],
   [
     /todos los|cada (semana|domingo|lunes|martes|miercoles|jueves|viernes|sabado)|recuerdame|recordatorio|avisame|programa (un|el) (resumen|reporte)/,
@@ -160,6 +162,7 @@ function content(kind: Kind, prompt: string, ctx: Context, now: Date) {
 
   const prior = ctx.thread.goals.findLast((g) => g.stage !== 'cancelled');
   const choices: Record<Kind, () => string> = {
+    handoff: () => 'Revisemos los registros de campo para ' + work.name + '.',
     report: () => {
       if (prior?.kind === 'report' && /breve|conciso/.test(simplify(prompt))) return prior.body;
       const report = [buildReport(work, entries, now), ctx.financial].filter(Boolean).join('\n');
