@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
 import './globals.css';
-import { AlertCount, AlertNotifications, getAlerts } from '@/features/alerts';
+import { AlertLink } from './field-journal';
 import { Desk } from './desk';
 import { workspace } from './workspace';
 import {
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   colorScheme: 'light dark',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#F1F3F4' },
+    { media: '(prefers-color-scheme: light)', color: '#F4F7FA' },
     { media: '(prefers-color-scheme: dark)', color: '#000000' },
   ],
 };
@@ -48,8 +48,8 @@ async function ShellProjectSwitcher() {
 }
 
 async function ShellNotifications() {
-  const alerts = await getAlerts();
-  return <AlertNotifications alerts={alerts} />;
+  const project = await getActiveProject();
+  return project ? <AlertLink id={project.id} /> : null;
 }
 
 async function ShellDosp() {
@@ -57,8 +57,8 @@ async function ShellDosp() {
 }
 
 async function ShellAlertCount() {
-  const alerts = await getAlerts();
-  return <AlertCount alerts={alerts} />;
+  const project = await getActiveProject();
+  return project ? <AlertLink id={project.id} badge /> : null;
 }
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

@@ -1,11 +1,12 @@
-import type { Metadata } from 'next';
-import { AlertsPage, getAlerts } from '@/features/alerts';
-
-export const metadata: Metadata = {
-  title: 'Alertas',
-};
-
+import { FirstProject, saveProject } from '@/features/projects';
+import { workspace } from '../workspace';
+import { Journal } from '../field-journal';
+export const metadata = { title: 'Alertas' };
 export default async function AlertasPage() {
-  const alerts = await getAlerts();
-  return <AlertsPage alerts={alerts} />;
+  const work = await workspace();
+  return work ? (
+    <Journal key={work.id} type="alerta" work={work} />
+  ) : (
+    <FirstProject save={saveProject} />
+  );
 }

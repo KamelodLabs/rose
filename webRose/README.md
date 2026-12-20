@@ -60,3 +60,5 @@ Dosp reads the selected project, activities in force and issue status. It routes
 Resumen shows reports per activity, not an inferred global percentage. Descargar reporte exports the selected local snapshot as plain text.
 
 Review relative finish-day differences below a saved timeline. Crew assignments are browser-local and scoped to the program revision.
+
+Campo records cumulative progress (0–100) for an activity, or a named entry without a program. Alertas supports local resolution and reopening. Drafts survive reload in the same browser and are isolated by project. No outgoing delivery is implied.
