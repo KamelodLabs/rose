@@ -160,7 +160,10 @@ function Notch({ pathname, replies, conversation }: NotchProps) {
           place={moduleName(pathname)}
           conversation={conversation}
           suggestions={notchSuggestions(replies, pathname, asked)}
-          onAsk={send}
+          onAsk={(text) => {
+            fieldRef.current?.focus({ preventScroll: true });
+            send(text);
+          }}
           onClose={close}
           fieldRef={fieldRef}
         />

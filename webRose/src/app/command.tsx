@@ -52,7 +52,10 @@ function History({ thread, close }: { thread: Thread; close: () => void }) {
               <a
                 className="flex items-center justify-between gap-3 hover:text-primary"
                 href={'#run-' + g.id}
-                onClick={close}
+                onClick={() => {
+                  document.getElementById('run-' + g.id)?.focus({ preventScroll: true });
+                  close();
+                }}
               >
                 <span className="truncate">{g.prompt}</span>
                 <span className="shrink-0 text-xs text-muted">{state[g.stage]}</span>

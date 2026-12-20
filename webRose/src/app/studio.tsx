@@ -182,7 +182,7 @@ const phase = {
 function Result(props: Props) {
   const { goal, ctx } = props;
   return (
-    <article className="studio-result" id={'run-' + goal.id}>
+    <article tabIndex={-1} className="studio-result" id={'run-' + goal.id}>
       <header className="flex flex-wrap items-center justify-between gap-1">
         <h3 className="font-display text-base font-semibold">{titles[goal.kind]}</h3>
         <span className="text-xs text-muted">{phase[goal.stage]}</span>

@@ -70,5 +70,7 @@ it('discovers tools without entering a prompt and reopens pending work', () => {
     true,
   );
   fireEvent.click(screen.getByRole('button', { name: /Historial/ }));
-  expect(screen.getByRole('link', { name: /Cada viernes/ })).toBeDefined();
+  const result = screen.getByRole('link', { name: /Cada viernes/ });
+  fireEvent.click(result);
+  expect(document.activeElement?.classList.contains('studio-result')).toBe(true);
 });

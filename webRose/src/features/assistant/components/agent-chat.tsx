@@ -123,6 +123,7 @@ export function AgentChat({ greeting, intro, introLink, replies }: AgentChatProp
       ?.querySelectorAll('.studio-result')
       .item(messages.length / 2 - 1);
     if (latest) {
+      if (latest instanceof HTMLElement) latest.focus({ preventScroll: true });
       latest.scrollIntoView?.({ block: 'start' });
       return;
     }

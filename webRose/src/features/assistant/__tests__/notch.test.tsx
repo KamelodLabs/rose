@@ -157,6 +157,10 @@ describe('DospNotch', () => {
     // The field takes the focus as the window opens.
     expect(document.activeElement).toBe(within(dialog).getByLabelText('Pregunta para Dosp'));
 
+    const chip = within(chips).getAllByRole('button')[0]!;
+    chip.focus();
+    fireEvent.click(chip);
+    expect(document.activeElement).toBe(within(dialog).getByLabelText('Pregunta para Dosp'));
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(notch.hasAttribute('data-open')).toBe(false);
     expect(tab.getAttribute('aria-expanded')).toBe('false');
