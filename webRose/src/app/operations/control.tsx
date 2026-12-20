@@ -2,7 +2,9 @@
 import { useLocalPlan } from './local-plan';
 import { useState } from 'react';
 import type { Workspace, RecordEntry } from '../journal';
-import { useTeam } from './team';
+import { Crew, PersonPicker } from '@/shared/ui/person-picker';
+import { Checklist } from './checklist';
+import { crew, useTeam } from './team';
 import { date, stamp, text, useShelf, uuid } from './shelf';
 
 type Case = {
@@ -49,14 +51,14 @@ function OpenCase({
   const [kind, set] = useState('Inspección');
   const [error, warn] = useState('');
   return (
-    <article>
-      <h2>Nuevo seguimiento</h2>
+    <article className="station-form">
       <form
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
-          const checks = text(f, 'checks')
-            .split('\n')
+          const checks = f
+            .getAll('checks')
+            .map(String)
             .map((s) => s.trim())
             .filter(Boolean);
           const subject = text(f, 'subject');
@@ -105,17 +107,9 @@ function OpenCase({
             ))}
           </select>
         </label>
-        <label>
-          Responsable
-          <input name="owner" list="crew" maxLength={100} />
-        </label>
-        <datalist id="crew">
-          {team.data.members
-            .filter((m) => m.active)
-            .map((m) => (
-              <option key={m.email}>{m.email}</option>
-            ))}
-        </datalist>
+        <Crew.Provider value={crew(team.data)}>
+          <PersonPicker label="Responsable" name="owner" />
+        </Crew.Provider>
         <label>
           Fecha límite
           <input type="date" name="due" />
@@ -124,12 +118,7 @@ function OpenCase({
           Detalle
           <textarea name="body" required={kind === 'Solicitud de información'} />
         </label>
-        {kind === 'Inspección' && (
-          <label>
-            Puntos de revisión
-            <textarea name="checks" placeholder="Un punto por línea" required />
-          </label>
-        )}
+        {kind === 'Inspección' && <Checklist />}
         {error && <p role="alert">{error}</p>}
         <button data-primary="">Abrir seguimiento</button>
       </form>
@@ -198,7 +187,7 @@ function Ticket({ row, team, save }: { row: Case; team: Team; save: (row: Case) 
           {row.closed ? 'Reabrir' : 'Aprobar'}
         </button>
       )}
-      <details open>
+      <details>
         <summary>Historial · {row.history.length}</summary>
         {row.history.map((h, i) => (
           <section key={i} className="border-t border-line py-2">
@@ -217,6 +206,8 @@ export function Control({ work: source }: { work: Workspace }) {
   const team = useTeam(work.id);
   const { data, feedback, write } = useCases(work.id);
   const [filter, choose] = useState('Todos');
+  const [creating, open] = useState(false);
+  const [selected, select] = useState('');
   const email = team.current?.email;
   const shown = data.filter((r) => {
     if (filter === 'Pendientes') return !r.closed;
@@ -225,37 +216,77 @@ export function Control({ work: source }: { work: Workspace }) {
     return true;
   });
   return (
-    <div className="grid gap-5 lg:grid-cols-[2fr_3fr]">
-      {team.canEdit ? (
-        <OpenCase work={work} team={team} add={(row) => write([row, ...data])} />
-      ) : (
-        <p>Modo de consulta</p>
+    <div className="space-y-4">
+      <div className="station-tools">
+        <h2>Seguimientos · {shown.length}</h2>
+        <div className="flex gap-2 flex-wrap">
+          <label>
+            <span className="sr-only">Filtrar seguimientos</span>
+            <select value={filter} onChange={(e) => choose(e.target.value)}>
+              <option>Todos</option>
+              <option>Pendientes</option>
+              {email && (
+                <>
+                  <option>Mis menciones</option>
+                  <option>Mis asignaciones</option>
+                </>
+              )}
+            </select>
+          </label>
+          {team.canEdit ? (
+            <button data-primary="" aria-expanded={creating} onClick={() => open(!creating)}>
+              {creating ? 'Cancelar' : 'Nuevo seguimiento'}
+            </button>
+          ) : (
+            <p>Modo de consulta</p>
+          )}
+        </div>
+      </div>
+      {creating && team.canEdit && (
+        <OpenCase
+          work={work}
+          team={team}
+          add={(row) => {
+            const ok = write([row, ...data]);
+            if (ok) {
+              choose('Todos');
+              select(row.id);
+              open(false);
+            }
+            return ok;
+          }}
+        />
       )}
-      <div className="space-y-4">
-        <label>
-          Seguimientos · {shown.length}
-          <select value={filter} onChange={(e) => choose(e.target.value)}>
-            <option>Todos</option>
-            <option>Pendientes</option>
-            {email && (
-              <>
-                <option>Mis menciones</option>
-                <option>Mis asignaciones</option>
-              </>
-            )}
-          </select>
-        </label>
-        <p role="status">{feedback}</p>
+      <p role="status">{feedback}</p>
+      <div>
         {!shown.length && (
           <p>Aquí aparecerán las inspecciones, acuerdos y solicitudes de información.</p>
         )}
         {shown.map((row) => (
-          <Ticket
+          <details
+            className="station-panel border-t border-line"
             key={row.id}
-            row={row}
-            team={team}
-            save={(next) => write(data.map((r) => (r.id === next.id ? next : r)))}
-          />
+            open={selected === row.id}
+            onToggle={(e) => {
+              if (e.currentTarget.open) select(row.id);
+              else select((prev) => (prev === row.id ? '' : prev));
+            }}
+          >
+            <summary>
+              <div className="grow">
+                <span className="block text-xs text-muted">
+                  {row.kind} · {row.owner || 'Sin asignar'}
+                </span>
+                {row.subject}
+              </div>
+              <small>{row.closed ? 'Aprobado' : 'Pendiente'}</small>
+            </summary>
+            <Ticket
+              row={row}
+              team={team}
+              save={(next) => write(data.map((r) => (r.id === next.id ? next : r)))}
+            />
+          </details>
         ))}
       </div>
     </div>

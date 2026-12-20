@@ -44,13 +44,18 @@ function Header({ book }: { book: Book }) {
     </article>
   );
 }
-function Catalog({ book, work }: { book: Book; work: Workspace }) {
+function Unit({metric}:{metric:boolean}){
+ const units=metric?['m³','m²','m','kg','t','L']:['ft³','ft²','ft','lb','yd³','gal'];
+ const [other,custom]=useState(false)
+ return <div><label>Unidad<select key={units[0]} name={other?undefined:'unit'} onChange={e=>custom(e.target.value==='Otra')}>{[...units,'pza','lote','h','jornada','Otra'].map(unit=><option key={unit}>{unit}</option>)}</select></label>
+ {other&&<label>Otra unidad<input name="unit" required maxLength={12} pattern=".*\S.*"/></label>}</div>
+}
+function Catalog({ book, work,close }: { book: Book; work: Workspace;close:()=>void }) {
   const { data, write } = book;
+  const [amount,set]=useState(0);
   const units = useShelf('profile', { units: 'Métrico' }).data.units;
   return (
-    <article>
-      <h2>Catálogo de conceptos</h2>
-      <form
+    <article className="station-form"><form onChange={e=>{const f=new FormData(e.currentTarget);set(Number(f.get('price'))*Number(f.get('qty')))}}
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
@@ -67,7 +72,7 @@ function Catalog({ book, work }: { book: Book; work: Workspace }) {
             row.name &&
             write({ currency: text(f, 'currency') || data.currency, lines: [row, ...data.lines] })
           )
-            e.currentTarget.reset();
+            close();
         }}
       >
         <label>
@@ -103,22 +108,12 @@ function Catalog({ book, work }: { book: Book; work: Workspace }) {
             Volumen
             <input name="qty" type="number" min=".001" max="100000000" step=".001" required />
           </label>
-          <label>
-            Unidad
-            <input
-              name="unit"
-              required
-              maxLength={12}
-              key={units}
-              defaultValue={units === 'Métrico' ? 'm³' : 'ft³'}
-            />
-          </label>
-        </div>
+<Unit metric={units==='Métrico'}/>        </div>
         <label>
           Precio unitario
           <input name="price" type="number" min=".01" max="100000000" step=".01" required />
         </label>
-        <button data-primary="">Agregar concepto</button>
+<output>Importe · {book.money(amount)}</output><button data-primary="">Agregar concepto</button>
       </form>
     </article>
   );
@@ -154,8 +149,15 @@ function Item({
     );
   }
   return (
-    <article>
-      <h2>{row.name}</h2>
+<details className="station-panel border-t border-line">
+ <summary className="tabular-nums">
+ <div className="grow"><span>{row.name}</span>
+ <p>{row.quantity} {row.unit} × {money(row.price)}</p>
+ {row.entries.some(e=>e.state==='Pendiente')&&<span className="text-primary text-xs">Por revisar</span>}
+ </div><div className="text-right">{money(totals.budget)}
+ <p>{money(totals.earned)} aprobado</p></div>
+ </summary>
+ <article>
       {row.activity ? (
         <p>
           {JSON.parse(row.activity)[1]} · Campo:{' '}
@@ -163,7 +165,7 @@ function Item({
         </p>
       ) : null}
       <p>
-        {totals.units} / {row.quantity} {row.unit} · {money(row.price)} por unidad
+        Ejecutado · {totals.units} {row.unit} · Disponible para estimar: {Number(remaining.toFixed(3))}
       </p>
       <strong>
         {money(totals.earned)} de {money(totals.budget)}
@@ -229,8 +231,7 @@ function Item({
           ) : null}
         </section>
       ))}
-    </article>
-  );
+</article></details>);
 }
 export function Finance({ work: source }: { work: Workspace }) {
   const work = useLocalPlan(source);
@@ -238,26 +239,26 @@ export function Finance({ work: source }: { work: Workspace }) {
   const team = useTeam(work.id);
   const records = useEntries(work.id);
   const [filter, search] = useState('');
-  const rows = book.data.lines.filter((r) => r.name.toLowerCase().includes(filter.toLowerCase()));
+ const [adding,toggle]=useState(false);
+ const rows = book.data.lines.filter((r) => r.name.toLowerCase().includes(filter.toLowerCase()));
   return (
     <div className="space-y-5">
       <Header book={book} />
       <p role="status">{book.feedback}</p>
-      <div className="grid gap-4 lg:grid-cols-[2fr_3fr]">
-        {team.canApprove ? (
-          <Catalog book={book} work={work} />
-        ) : (
-          <p>El catálogo se edita con permisos de supervisión.</p>
-        )}
-        <div className="space-y-4">
-          <input
+<article>
+ <div className="station-tools">
+ <h2>Conceptos · {rows.length}</h2>
+           <input
             type="search"
             value={filter}
             onChange={(e) => search(e.target.value)}
             aria-label="Buscar conceptos"
             placeholder="Buscar conceptos"
           />
-          {!rows.length ? <p>No hay conceptos para mostrar.</p> : null}
+{team.canApprove && <button data-primary="" aria-expanded={adding} onClick={()=>toggle(!adding)}>{adding?'Cancelar':'Nuevo concepto'}</button>}
+ </div>
+ {team.canApprove&&adding&&<Catalog book={book} work={work} close={()=>{toggle(false);search('')}}/>}
+ {!rows.length ? <p>No hay conceptos para mostrar.</p> : null}
           {rows.map((row) => (
             <Item
               key={row.id}
@@ -270,8 +271,6 @@ export function Finance({ work: source }: { work: Workspace }) {
               }
             />
           ))}
-        </div>
-      </div>
-    </div>
-  );
-}
+</article></div>);}
+
+
