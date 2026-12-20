@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Icon } from '@/shared/ui/icon';
 import type { Thread } from './thread';
 
@@ -70,6 +70,24 @@ function History({ thread, close }: { thread: Thread; close: () => void }) {
     </>
   );
 }
+function subscribeDay(refresh: () => void) {
+  const timer = setInterval(refresh, 60000);
+  return () => clearInterval(timer);
+}
+function Today() {
+  const day = useSyncExternalStore(
+    subscribeDay,
+    () =>
+      new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }),
+    () => 'Hoy',
+  );
+  return (
+    <strong className="mr-auto capitalize first-letter:uppercase">
+      <Icon name="calendar" size={17} />
+      {day}
+    </strong>
+  );
+}
 export function Command({ thread, send, setBrief }: Commands) {
   const [open, show] = useState('');
   const close = () => show('');
@@ -83,7 +101,7 @@ export function Command({ thread, send, setBrief }: Commands) {
       }}
     >
       <div className="flex flex-wrap items-center gap-1">
-        <strong className="mr-auto font-display text-lg">Dosp</strong>
+        <Today />
         <button
           aria-expanded={open === 'tools'}
           onClick={() => show(open === 'tools' ? '' : 'tools')}

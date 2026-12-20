@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
 import './globals.css';
+import './section.css';
 import { AlertLink } from './field-journal';
 import { Desk } from './desk';
 import { workspace } from './workspace';

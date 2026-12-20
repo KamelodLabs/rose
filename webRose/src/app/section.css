@@ -1,0 +1,348 @@
+/* Section — open spreads for decisions, technical rows for the underlying records. */
+:root {
+  --canvas: #f8faf9;
+  --ink: #132e38;
+  --muted: #526771;
+  --line: #d7e3e3;
+  --primary: #00685f;
+  --primary-hover: #00554f;
+  --primary-pressed: #06463e;
+  --context: #dff3ed;
+  --on-context: #10453e;
+  --raised: #f2f7f6;
+  --focus: #057c70;
+  --section-gap: clamp(1.6rem, 3vw, 3.25rem);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0e1c22;
+    --surface: #14262e;
+    --raised: #1a3039;
+    --ink: #ebf6f5;
+    --line: #324951;
+    --muted: #adbec4;
+    --primary: var(--site-accent);
+    --primary-hover: #a7f7df;
+    --on-primary: #0c302c;
+    --context: #153e3f;
+    --on-context: #ccf9eb;
+    --focus: var(--site-accent);
+  }
+}
+.site-main:has(.daily) {
+  padding-top: 1rem;
+}
+.site-main .studio-command {
+  width: 100%;
+  padding-block: 0.375rem;
+  margin: 0 0 var(--section-gap);
+  border-color: var(--line);
+}
+.studio-command > div > strong {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  letter-spacing: -0.03em;
+}
+.studio-command button {
+  font-size: 13px;
+}
+.daily {
+  display: grid;
+  grid-template-columns: minmax(0, 1.76fr) minmax(280px, 1fr);
+  gap: var(--section-gap);
+}
+.daily-side {
+  min-width: 0;
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: var(--section-gap);
+}
+.daily-kicker,
+.ledger-dates {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+}
+.daily-kicker span {
+  display: block;
+  width: 26px;
+  height: 19px;
+  background: currentColor;
+  clip-path: polygon(
+    0 35%,
+    10% 35%,
+    10% 65%,
+    0 65%,
+    0 35%,
+    22% 35%,
+    22% 12%,
+    32% 12%,
+    32% 88%,
+    22% 88%,
+    22% 35%,
+    45% 35%,
+    45% 0,
+    55% 0,
+    55% 100%,
+    45% 100%,
+    45% 35%,
+    68% 35%,
+    68% 12%,
+    78% 12%,
+    78% 88%,
+    68% 88%,
+    68% 35%,
+    90% 35%,
+    90% 31%,
+    100% 31%,
+    100% 69%,
+    90% 69%,
+    90% 35%
+  );
+}
+.daily h1,
+.work-report h1 {
+  font: 600 clamp(2rem, 3.5vw, 3.6rem)/1.08 var(--font-display);
+  margin: 0.85rem 0 0.75rem;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.daily-deck {
+  color: var(--muted);
+  max-width: 52ch;
+  text-wrap: pretty;
+  line-height: 1.55;
+  font-size: clamp(1rem, 1.23vw, 1.2rem);
+}
+.daily-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-top: 1.15rem;
+}
+.daily-facts a {
+  font-weight: 550;
+  font-size: 14px;
+  color: var(--primary);
+}
+.daily-facts a:hover,
+.ledger-title a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.daily-create {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.8rem 1.2rem;
+  border-radius: 10px;
+  color: var(--on-primary);
+  background: var(--primary);
+  font-weight: 600;
+  margin-top: 1.5rem;
+}
+.daily-art {
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--site-ink);
+}
+.drawing {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.daily-main,
+.daily [data-conversation] {
+  min-width: 0;
+  max-width: none;
+}
+.daily [data-conversation] > .sticky {
+  margin-top: 1.65rem;
+}
+.daily .grain-horizon {
+  display: none;
+}
+.daily .composer {
+  background: var(--surface);
+  border-radius: 17px;
+  border: 1px solid var(--control-line);
+  box-shadow:
+    0 6px 20px #12333e0a,
+    0 2px 3px #12333e0a;
+}
+.daily .composer:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--context);
+}
+.daily .composer textarea {
+  font-size: 16px;
+  padding-top: 1.1rem;
+  min-height: 4.25rem;
+}
+.daily .composer button[type='submit']:enabled {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.daily [aria-label='Consultas sugeridas'] {
+  display: flex;
+  justify-content: start;
+  mask-image: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-inline: 0;
+}
+.daily [aria-label='Consultas sugeridas'] button {
+  border-radius: 8px;
+  min-height: 40px;
+  font-weight: 550;
+  padding-inline: 12px;
+  background: var(--surface);
+}
+.daily [aria-label='Consultas sugeridas'] button:hover {
+  color: var(--primary);
+  background: var(--context);
+}
+.ledger {
+  margin-top: var(--section-gap);
+  font-size: 14px;
+}
+.ledger:first-child {
+  margin-top: 0;
+}
+.ledger-title,
+.ledger-row,
+.ledger-dates {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.ledger-title {
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.ledger h2 {
+  font: 600 1.25rem/1.3 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.ledger > h2 {
+  margin-bottom: 0.75rem;
+}
+.ledger-title a {
+  font-size: 13px;
+  color: var(--primary);
+  font-weight: 600;
+}
+.ledger-row {
+  padding: 1rem 0;
+  min-height: 56px;
+  border-top: 1px solid var(--line);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+}
+.ledger-row > span {
+  flex: 1;
+  min-width: 100px;
+}
+.ledger-row svg {
+  color: var(--primary);
+}
+.ledger-row:hover {
+  color: var(--primary);
+  background: var(--raised);
+}
+.ledger-row small {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+.ledger-row strong {
+  font-size: 12px;
+  letter-spacing: 0.025em;
+}
+.ledger-dates {
+  padding-bottom: 0.5rem;
+  font: 500 11px var(--font-mono);
+  letter-spacing: 0.01em;
+  color: var(--muted);
+}
+.ledger-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 5px;
+  background: var(--line);
+  overflow: hidden;
+}
+.ledger-track > div {
+  height: 100%;
+  min-width: 3px;
+  background: var(--primary);
+  border-radius: 5px;
+}
+@media (max-width: 55rem) {
+  .daily {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .daily-side {
+    border: none;
+    padding: 0;
+  }
+  .daily-art {
+    max-width: 460px;
+  }
+}
+@media (max-width: 30rem) {
+  .studio-command button {
+    padding-inline: 0.375rem;
+  }
+  .daily [aria-label='Consultas sugeridas'] button {
+    flex: 1;
+    justify-content: center;
+    font-size: 0.78rem;
+  }
+  .daily .composer textarea {
+    min-height: 3.4rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ledger-row,
+  .site-index nav a,
+  .daily-create {
+    transition:
+      color 0.18s ease,
+      background-color 0.18s ease;
+  }
+  .ledger-track > div {
+    animation: draw-plan 0.45s ease-out;
+    transform-origin: left;
+  }
+  @keyframes draw-plan {
+    from {
+      transform: scaleX(0);
+    }
+  }
+}
+.site-main .studio-command > div > strong {
+  font-size: 0.875rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.site-main .studio-command > div > strong svg {
+  color: var(--primary);
+}
+@media (max-width: 35rem) {
+  .site-main .studio-command > div > strong {
+    display: none;
+  }
+  .site-main .studio-command > div:first-child {
+    justify-content: space-between;
+  }
+}
