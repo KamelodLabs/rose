@@ -1,8 +1,38 @@
-import { FirstProject, saveProject } from '@/features/projects';
+import Link from 'next/link';
+import { Team } from '../operations/team';
+import { FirstProject, chooseProject, getProjects, saveProject } from '@/features/projects';
 import { workspace } from '../workspace';
 import { Overview } from './overview';
 export const metadata = { title: 'Resumen' };
-export default async function ResumenPage() {
+export default async function ResumenPage({ searchParams }: PageProps<'/resumen'>) {
   const work = await workspace();
-  return work ? <Overview key={work.id} work={work} /> : <FirstProject save={saveProject} />;
+  if (!work) return <FirstProject save={saveProject} />;
+  const { vista } = await searchParams;
+  const tabs = [
+    ['general', 'Resumen'],
+    ['equipo', 'Equipo'],
+  ] as const;
+  return (
+    <>
+      <nav className="ops-tabs print:hidden" aria-label="Vistas de obra">
+        {tabs.map(([key, title]) => (
+          <Link
+            key={key}
+            href={'/resumen?vista=' + key}
+            aria-current={(vista ?? 'general') === key ? 'page' : undefined}
+          >
+            {title}
+          </Link>
+        ))}
+      </nav>
+      <div className="operations" key={work.id}>
+        {vista === 'equipo' ? (
+          <Team id={work.id} projects={await getProjects()} choose={chooseProject} />
+        ) : null}
+      </div>
+      {!tabs.slice(1).some(([key]) => vista === key) ? (
+        <Overview key={work.id} work={work} />
+      ) : null}
+    </>
+  );
 }

@@ -7073,3 +7073,103 @@ main li[id]:target {
     display: none;
   }
 }
+
+.ops-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 1.5rem;
+}
+.ops-tabs a {
+  padding: 0.8rem;
+  font-size: 0.9rem;
+  font-weight: 550;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+.ops-tabs a[aria-current],
+.ops-tabs a:hover {
+  color: var(--primary);
+  border-color: currentColor;
+}
+.operations {
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+.operations article {
+  min-width: 0;
+  border-radius: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: clamp(0.875rem, 3vw, 1.4rem);
+  align-self: start;
+}
+.operations article > * + * {
+  margin-top: 0.8rem;
+}
+.operations h2 {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.operations p,
+.operations label {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.operations button {
+  border-radius: 0.675rem;
+  border: 1px solid var(--line);
+  padding: 0.625rem 0.875rem;
+  min-height: 44px;
+  background: var(--raised);
+  font-weight: 550;
+}
+.operations button:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+.operations button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.operations button[data-primary] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.operations form {
+  display: grid;
+  gap: 0.875rem;
+}
+.operations :is(input:not([type='checkbox']), select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--control-line);
+  background: var(--raised);
+  color: var(--ink);
+  font-size: 1rem;
+  margin-top: 0.25rem;
+}
+.operations summary {
+  font-weight: 600;
+  cursor: pointer;
+  padding-block: 0.625rem;
+}
+.operations input[type='checkbox'] {
+  margin-right: 0.5rem;
+  accent-color: var(--primary);
+}
+.operations a {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: underline;
+}
+.operations :is(label, form, section, div) {
+  min-width: 0;
+}
