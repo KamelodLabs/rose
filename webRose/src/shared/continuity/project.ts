@@ -1,5 +1,18 @@
-export type FileRef = { name: string; image: boolean; data: string; folder?: string };
+export type FileRef = {
+  name: string;
+  image: boolean;
+  data: string;
+  folder?: string;
+  taskId?: string;
+  version?: number;
+  added?: string;
+};
 export type Activity = {
+  duration?: number;
+  milestone?: boolean;
+  after?: string[];
+  baseline?: string;
+  done?: boolean;
   id: string;
   title: string;
   due: string;
@@ -8,6 +21,7 @@ export type Activity = {
 };
 type Review = { reviewer?: string; date: string; status: 'Observado' | 'Aprobado'; note: string };
 export type FieldReport = {
+  mode?: 'Avance' | 'Incidencia' | 'Evidencia';
   id: string;
   taskId: string;
   title: string;

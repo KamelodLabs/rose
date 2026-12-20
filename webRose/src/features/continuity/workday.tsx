@@ -2,97 +2,13 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import type { Activity, FileRef, FieldReport, SharedProject } from '@/shared/continuity/project';
+import type { FileRef, FieldReport, SharedProject } from '@/shared/continuity/project';
 import { Button } from '@/shared/ui/button';
 
-type Props = { project: SharedProject; update: (project: SharedProject) => void };
+import { Program, type ProgramProps as Props } from './program';
 const input = 'rounded-control border border-line bg-canvas px-3 py-2 text-sm focus:border-primary';
 const row = 'flex flex-wrap items-center gap-3 border-b border-line py-4';
 const muted = 'text-sm text-muted';
-function ActivityRow({
-  task,
-  change,
-}: {
-  task: Activity;
-  change: (patch: Partial<Activity>) => void;
-}) {
-  return (
-    <div className={row}>
-      <strong className="min-w-36 flex-1">{task.title}</strong>
-      <input
-        aria-label={'Responsable de ' + task.title}
-        key={task.owner}
-        className={input + ' w-36'}
-        defaultValue={task.owner}
-        placeholder="Sin responsable"
-        onBlur={(e) => {
-          if (e.target.value.trim() !== (task.owner ?? ''))
-            change({ owner: e.target.value.trim() });
-        }}
-      />
-      <input
-        aria-label={'Fecha de ' + task.title}
-        className={input}
-        type="date"
-        value={task.due}
-        onChange={(e) => change({ due: e.target.value })}
-      />
-      <Button
-        size="sm"
-        variant="secondary"
-        aria-pressed={task.blocked}
-        onClick={() => change({ blocked: !task.blocked })}
-      >
-        {task.blocked ? 'Desbloquear' : 'Bloquear'}
-      </Button>
-      <Link
-        className="rounded-control bg-primary px-3 py-2 text-sm text-on-primary hover:bg-primary-hover"
-        href={'/campo?tarea=' + task.id}
-      >
-        Registrar
-      </Link>
-    </div>
-  );
-}
-function Activities({ project, update }: Props) {
-  function create(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const title = String(new FormData(e.currentTarget).get('title')).trim();
-    if (!title || project.tasks.some((t) => t.title.toLowerCase() === title.toLowerCase())) return;
-    update({
-      ...project,
-      tasks: [...project.tasks, { id: crypto.randomUUID(), title, due: '', blocked: false }],
-    });
-    e.currentTarget.reset();
-  }
-  return (
-    <>
-      <form onSubmit={create} className="flex gap-2">
-        <input
-          required
-          maxLength={100}
-          name="title"
-          className={input + ' min-w-0 flex-1'}
-          placeholder="Nueva actividad"
-          aria-label="Nueva actividad"
-        />
-        <Button type="submit">Agregar</Button>
-      </form>
-      {project.tasks.map((task) => (
-        <ActivityRow
-          key={task.id}
-          task={task}
-          change={(patch) =>
-            update({
-              ...project,
-              tasks: project.tasks.map((t) => (t === task ? { ...t, ...patch } : t)),
-            })
-          }
-        />
-      ))}
-    </>
-  );
-}
 function FileLink({ file }: { file: FileRef }) {
   const ext = file.name.split('.').pop()?.toLowerCase();
   const types: Record<string, string> = {
@@ -344,12 +260,14 @@ export function Workday({
   return (
     <section className="mx-auto max-w-5xl space-y-5 px-5 py-8 text-ink sm:px-10">
       <p className={muted}>
-        {project.name} / {project.tasks.length} actividades · {project.reports.length} reportes
+        {project.name} /{' '}
+        {project.tasks.length === 1 ? '1 actividad' : project.tasks.length + ' actividades'} ·{' '}
+        {project.reports.length === 1 ? '1 reporte' : project.reports.length + ' reportes'}
       </p>
       <h1 className="text-2xl font-semibold tracking-tight">
         {labels[section] ?? 'Resumen de obra'}
       </h1>
-      {activities && <Activities {...props} />}
+      {activities && <Program {...props} />}
       {section === 'campo' && <Capture {...props} taskId={taskId} />}
       {section === 'alertas' && <Alerts {...props} />}
       {section === 'archivos' && (

@@ -3,6 +3,7 @@ import { useState, type ReactNode, type FormEvent } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { AgentChat, DospNotch } from '@/features/assistant';
 import { Workday, useProjects } from '@/features/continuity';
+import { readLinkedPlan } from './read-linked-plan';
 import type { SharedProject } from '@/shared/continuity/project';
 import { AppShell } from '@/shared/ui/app-shell';
 import { Button } from '@/shared/ui/button';
@@ -255,5 +256,13 @@ function Surface({
   taskId?: string;
 }) {
   if (!section || section === 'asistente') return <Opening project={project} />;
-  return <Workday project={project} update={update} section={section} taskId={taskId} />;
+  return (
+    <Workday
+      project={project}
+      update={update}
+      section={section}
+      taskId={taskId}
+      readPlan={readLinkedPlan}
+    />
+  );
 }

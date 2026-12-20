@@ -43,3 +43,10 @@ saved turn, not inferred later from the latest report.
 On Android use Agenda to group activities by date and status. Mark a task complete from its
 detail sheet or reopen it. Field incidents can be informational or block work. Resolving a
 blocker requires a note and appends a separate dated record without replacing the original.
+
+In Programa choose a row to edit dates, duration, predecessor links and milestones. The preview
+shows dependent dates that would move. The schedule uses calendar days and finish-to-start links
+without lag. The critical chain follows binding predecessors from the latest scheduled finish.
+Save a baseline before rescheduling. Undo applies to the most recent edit while the plan is unchanged.
+Import accepts a two-column Tarea,Fecha CSV with ISO dates or a supported painted-bar Excel sheet.
+Review the rows before appending them. Imports are not a replacement for existing activities.

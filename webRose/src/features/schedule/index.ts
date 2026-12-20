@@ -1,4 +1,5 @@
 export { changeProgram, submitProgramFile } from './api/program-actions';
+export { readLinkedPlan } from './api/read-linked-plan';
 export { getActivityOptions, getProgramView } from './api/program-api';
 export { getSchedule } from './api/schedule-api';
 export { CriticalPathSummary } from './components/critical-path-summary';
