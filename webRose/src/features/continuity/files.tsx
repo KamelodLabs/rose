@@ -133,7 +133,7 @@ function labelFor(file: FileRef) {
     .filter(Boolean)
     .join(' · ');
 }
-export function Library({ project, update }: ProgramProps) {
+export function Library({ project, update, readOnly }: ProgramProps) {
   const [q, search] = useState('');
   const [id, select] = useState('');
   const [folder, set] = useState('');
@@ -178,14 +178,18 @@ export function Library({ project, update }: ProgramProps) {
             </option>
           ))}
         </select>
-        <input
-          className="rounded-control border border-line px-3"
-          value={folder}
-          onChange={(e) => set(e.target.value)}
-          aria-label="Carpeta de destino"
-          placeholder="Carpeta de destino"
-        />
-        <Upload key={folder + id} label="Subir archivo" select={add} />
+        {!readOnly && (
+          <>
+            <input
+              className="rounded-control border border-line px-3"
+              value={folder}
+              onChange={(e) => set(e.target.value)}
+              aria-label="Carpeta de destino"
+              placeholder="Carpeta de destino"
+            />
+            <Upload key={folder + id} label="Subir archivo" select={add} />
+          </>
+        )}
       </div>
       <p className="text-sm text-muted">
         Para añadir una versión, conserva el nombre, la carpeta y la actividad.

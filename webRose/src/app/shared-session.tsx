@@ -7,7 +7,7 @@ import { respond, confirmDate } from '@/features/continuity';
 import type { SharedProject, Turn } from '@/shared/continuity/project';
 import { Button } from '@/shared/ui/button';
 
-type Context = { p: SharedProject; update: (p: SharedProject) => void };
+type Context = { restricted?: boolean; p: SharedProject; update: (p: SharedProject) => void };
 const Selection = createContext<{ task: string; select: (id: string) => void }>({
   task: '',
   select: () => {},
@@ -73,10 +73,10 @@ function Proposal({ p, turn, update }: Context & { turn: Turn }) {
     </div>
   );
 }
-function Response({ p, turn, update }: Context & { turn: Turn }) {
+function Response({ restricted, p, turn, update }: Context & { turn: Turn }) {
   const report = p.reports.find((r) => r.id === turn.reportId);
   const image = report?.files.find((f) => f.image);
-  if (turn.kind === 'fecha' && turn.status === 'review')
+  if (!restricted && turn.kind === 'fecha' && turn.status === 'review')
     return <Proposal p={p} turn={turn} update={update} />;
   return (
     <article className="studio-result space-y-2">
@@ -132,17 +132,20 @@ function messages(ctx: Context, selected: string): ChatMessage[] {
     ]);
 }
 export function SharedSession({
+  restricted,
   project,
   update,
   taskId,
   children,
 }: {
+  restricted?: boolean;
   project?: SharedProject;
   taskId?: string;
   update: Context['update'];
   children: ReactNode;
 }) {
   const [selections, set] = useState<Record<string, string>>({});
+  const [local, setLocal] = useState<Record<string, Turn[]>>({});
   if (!project) return children;
   const task =
     taskId ?? selections[project.id] ?? sessionStorage.getItem('task:' + project.id) ?? '';
@@ -150,9 +153,31 @@ export function SharedSession({
     sessionStorage.setItem('task:' + project!.id, id);
     set({ ...selections, [project!.id]: id });
   }
-  const ctx = { p: project, update };
+  const extra = restricted ? (local[project.id] ?? []) : [];
+  const ctx = {
+    p: { ...project, turns: [...(project.turns ?? []), ...extra] },
+    update,
+    restricted,
+  };
   function send(text: string) {
     const turn = respond(ctx.p, text, task);
+    if (restricted) {
+      setLocal({
+        ...local,
+        [ctx.p.id]: [
+          ...extra,
+          turn.kind === 'fecha'
+            ? {
+                ...turn,
+                kind: 'consulta',
+                status: 'done',
+                body: 'El perfil de gestión puede reprogramar actividades.',
+              }
+            : turn,
+        ],
+      });
+      return;
+    }
     if (turn.scope === 'task' && task && turn.taskId !== task) select(turn.taskId);
     update({ ...ctx.p, turns: [...(ctx.p.turns ?? []), turn] });
   }

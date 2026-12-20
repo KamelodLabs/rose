@@ -25,6 +25,59 @@ const project: SharedProject = {
     },
   ],
 };
+it('shows readers the actual review history without exposing writes', () => {
+  render(
+    <Workday
+      project={{
+        ...project,
+        reports: [
+          {
+            ...project.reports[0]!,
+            reviews: [{ date: '2026-12-23', status: 'Observado', note: 'Adjuntar medición' }],
+          },
+        ],
+      }}
+      update={vi.fn()}
+      section="control"
+      member={{ name: 'Ana', role: 'reader' }}
+    />,
+  );
+  expect(screen.getByText(/Adjuntar medición/)).toBeTruthy();
+  expect(screen.queryByText('Aprobar')).toBeNull();
+});
+it('submits only approved measured quantities and preserves the rate snapshot', () => {
+  const update = vi.fn();
+  const p: SharedProject = {
+    ...project,
+    rates: [{ taskId: 'task-001', quantity: 60, unit: 'm²', price: 250 }],
+    reports: [
+      {
+        ...project.reports[0]!,
+        reviews: [{ date: '2026-12-23', status: 'Aprobado', note: 'Conforme' }],
+      },
+    ],
+  };
+  render(<Workday project={p} update={update} section="costos" />);
+  expect(screen.getByLabelText('Cantidad a estimar')).toHaveProperty('value', '45');
+  fireEvent.click(screen.getByText('Enviar a revisión'));
+  expect(update.mock.calls[0]![0].claims[0]).toMatchObject({
+    quantity: 45,
+    price: 250,
+    status: 'En revisión',
+  });
+});
+it('opens a change request in context and links its inbox entry', () => {
+  const update = vi.fn();
+  const view = render(<Workday project={project} update={update} section="control" />);
+  fireEvent.change(screen.getByLabelText('Tipo de control'), { target: { value: 'Cambio' } });
+  fireEvent.change(screen.getByLabelText('Alcance y motivo del cambio'), {
+    target: { value: 'Ajustar nivel' },
+  });
+  fireEvent.click(screen.getByText('Abrir solicitud'));
+  const p = update.mock.calls[0]![0];
+  view.rerender(<Workday project={p} update={update} section="alertas" />);
+  expect(screen.getByText(/Cambio · Ajustar nivel/).closest('a')?.hash).toBe('#' + p.threads[0].id);
+});
 it('keeps field drafts isolated when switching tasks', () => {
   render(<Workday project={project} update={vi.fn()} section="campo" />);
   const draft = () => screen.getByRole('textbox', { name: 'Nota de campo' });

@@ -123,12 +123,13 @@ function validProjectsRows(p: SharedProject) {
       !p.reminders.every((r) => tasks.has(r?.taskId) && validReminder(r)))
   )
     return false;
+  return validReports(p, tasks) && Array.isArray(p.documents) && p.documents.every(attachment);
+}
+function validReports(p: SharedProject, tasks: Set<string>) {
   return (
     Array.isArray(p.reports) &&
     p.reports.every((r) => validReport(r) && tasks.has(r.taskId)) &&
-    unique(p.reports) &&
-    Array.isArray(p.documents) &&
-    p.documents.every(attachment)
+    unique(p.reports)
   );
 }
 function validTurns(turns: Turn[] | undefined, tasks: Set<string>) {

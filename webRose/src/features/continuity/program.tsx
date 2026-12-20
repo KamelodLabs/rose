@@ -6,6 +6,7 @@ import type { Activity, SharedProject } from '@/shared/continuity/project';
 import { calculate, iso, startOf, ordinal, lengthOf, reviseDates, importRows } from './plan';
 
 export type ProgramProps = {
+  readOnly?: boolean;
   project: SharedProject;
   update: (p: SharedProject) => void;
   readPlan?: (file: File, start: string) => Promise<{ rows: Activity[]; message: string }>;
@@ -282,12 +283,14 @@ function status(task: Activity) {
   return task.milestone ? 'Hito' : 'En curso';
 }
 function Grid({
+  readOnly,
   rows,
   axis,
   edit,
   owner,
   gantt,
 }: {
+  readOnly?: boolean;
   rows: Activity[];
   axis: Axis;
   edit: (t: Activity) => void;
@@ -326,6 +329,7 @@ function Grid({
               </td>
               <td>
                 <input
+                  readOnly={readOnly}
                   key={t.owner}
                   aria-label={'Responsable de ' + t.title}
                   className="w-32 rounded bg-transparent py-2 hover:bg-canvas"
@@ -355,7 +359,7 @@ function Grid({
                   href={'/campo?tarea=' + t.id}
                   className="text-xs font-medium underline underline-offset-4"
                 >
-                  Registrar
+                  {readOnly ? 'Ver' : 'Registrar'}
                 </Link>
               </td>
             </tr>
@@ -367,6 +371,17 @@ function Grid({
       )}
     </div>
   );
+}
+function detail(task: Activity) {
+  return (
+    <p>
+      {task.title} · {task.owner || 'Sin responsable'} · {date(task.due)} · {task.duration ?? 1}{' '}
+      días · {status(task)}
+    </p>
+  );
+}
+function canUndo(tasks: Activity[], undo?: { before: Activity[]; after: string }) {
+  return !!undo && undo.before.length === tasks.length && undo.after === JSON.stringify(tasks);
 }
 export function Program(props: ProgramProps) {
   const { project, update } = props;
@@ -412,44 +427,66 @@ export function Program(props: ProgramProps) {
         <Button variant="secondary" size="sm" onClick={() => toggle(!gantt)}>
           {gantt ? 'Ver tabla' : 'Ver Gantt'}
         </Button>
-        <Import {...props} />
-        <Button
-          size="sm"
-          onClick={() => edit({ id: crypto.randomUUID(), title: '', due: '', blocked: false })}
-        >
-          Nueva actividad
-        </Button>
+        {!props.readOnly && (
+          <>
+            <Import {...props} />
+            <Button
+              size="sm"
+              onClick={() => edit({ id: crypto.randomUUID(), title: '', due: '', blocked: false })}
+            >
+              Nueva actividad
+            </Button>
+          </>
+        )}
       </div>
-      {task && (
-        <Editor key={task.id} task={task} tasks={tasks} save={save} close={() => edit(undefined)} />
-      )}
-      <Grid rows={rows} axis={axis} edit={edit} owner={owner} gantt={gantt} />
+      {task &&
+        (props.readOnly ? (
+          detail(project.tasks.find((t) => t.id === task.id)!)
+        ) : (
+          <Editor
+            key={task.id}
+            task={task}
+            tasks={tasks}
+            save={save}
+            close={() => edit(undefined)}
+          />
+        ))}
+      <Grid
+        readOnly={props.readOnly}
+        rows={rows}
+        axis={axis}
+        edit={edit}
+        owner={owner}
+        gantt={gantt}
+      />
       <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
         <span className="grow">
           {axis.critical.size
             ? axis.critical.size + ' en ruta crítica · ' + axis.span + ' días'
             : 'Selecciona una actividad para asignar fechas o dependencias.'}
         </span>
-        {undo && undo.before.length === tasks.length && undo.after === JSON.stringify(tasks) && (
+        {!props.readOnly && canUndo(tasks, undo) && (
           <Button
             size="sm"
             variant="ghost"
             onClick={() => {
-              update({ ...project, tasks: undo.before });
+              update({ ...project, tasks: undo!.before });
               remember(undefined);
             }}
           >
             Deshacer
           </Button>
         )}
-        <Button
-          disabled={!axis.critical.size}
-          variant="secondary"
-          size="sm"
-          onClick={() => save(tasks.map((t) => ({ ...t, baseline: t.due })))}
-        >
-          Fijar línea base
-        </Button>
+        {!props.readOnly && (
+          <Button
+            disabled={!axis.critical.size}
+            variant="secondary"
+            size="sm"
+            onClick={() => save(tasks.map((t) => ({ ...t, baseline: t.due })))}
+          >
+            Fijar línea base
+          </Button>
+        )}
       </div>
     </div>
   );

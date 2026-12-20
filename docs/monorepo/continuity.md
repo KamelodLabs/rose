@@ -55,3 +55,20 @@ Campo separates progress, incidents and evidence. Attachments can be inspected b
 Use Control to filter submissions by review state; decisions stay on the source report. Archivos
 combines those attachments with standalone project files. Uploading the same document name to
 the same activity and folder adds a new version rather than replacing the earlier file.
+
+## Coordination in a connected workspace
+
+Use Equipo to add a named local profile and assign work. Profiles are UI simulations, not
+authentication or external invitations. Readers can inspect records and attachments. Reviewers
+can respond to requests and decide submissions. Switch back to the personal profile for planning,
+field capture, budget changes and team management. Restricted Dosp queries stay in memory on web.
+
+Control stores questions, inspections and changes under an activity. Each discussion retains
+the initial request, comments, resolution and any reason for reopening. Alertas links pending
+reviews and unresolved requests to their records. On mobile open Coordinación y costos on Inicio
+to read and respond to those requests and estimates, including when temporarily disconnected.
+
+Costos uses one MXN rate per activity. Submitted quantities cannot exceed approved progress
+in the same unit or the budget quantity. Outstanding and approved estimates reserve that quantity.
+Returning an estimate requires a reason and releases it for resubmission. Rates are fixed while
+an estimate is outstanding or approved; the historical estimate retains its own price.

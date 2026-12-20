@@ -6,15 +6,25 @@ import { Preview, Library } from './files';
 import type { FieldReport, SharedProject } from '@/shared/continuity/project';
 import { Button } from '@/shared/ui/button';
 
-import { Program, type ProgramProps as Props } from './program';
+import { Program } from './program';
+import { Controls, Team, Overview, Inbox, type Access } from './coordination';
+import { Costs } from './costs';
 const input = 'rounded-control border border-line bg-canvas px-3 py-2 text-sm focus:border-primary';
 const row = 'flex flex-wrap items-center gap-3 border-b border-line py-4';
 const muted = 'text-sm text-muted';
-function Review({ report, change }: { report: FieldReport; change: (r: FieldReport) => void }) {
+function Review({
+  report,
+  change,
+  member,
+}: {
+  member?: Access['member'];
+  report: FieldReport;
+  change: (r: FieldReport) => void;
+}) {
   const [note, setNote] = useState('');
   function decide(status: 'Observado' | 'Aprobado') {
     const review = {
-      reviewer: 'Supervisión web',
+      reviewer: member?.name ?? 'Supervisión web',
       date: new Date().toISOString(),
       status,
       note: note.trim() || 'Avance verificado',
@@ -29,7 +39,7 @@ function Review({ report, change }: { report: FieldReport; change: (r: FieldRepo
           {r.status} · {r.reviewer} · {r.note}
         </p>
       ))}
-      {report.reviews?.[0]?.status !== 'Aprobado' && (
+      {member?.role !== 'reader' && report.reviews?.[0]?.status !== 'Aprobado' && (
         <div className="flex flex-wrap gap-2">
           <input
             className={input}
@@ -47,7 +57,7 @@ function Review({ report, change }: { report: FieldReport; change: (r: FieldRepo
     </>
   );
 }
-function Records({ project, update, section }: Props & { section: string }) {
+function Records({ project, update, section, member }: Access & { section: string }) {
   const [query, search] = useState('');
   const [status, select] = useState('Todos');
   const records = project.reports
@@ -113,11 +123,12 @@ function Records({ project, update, section }: Props & { section: string }) {
             ))}
           </div>
           {section === 'campo' || section === 'resumen' ? (
-            <Link className="text-sm underline" href={'/control#' + r.id}>
+            <Link className="text-sm underline" href={'/resumen?vista=control#' + r.id}>
               Revisar en Control
             </Link>
           ) : (
             <Review
+              member={member}
               report={r}
               change={(next) =>
                 update({
@@ -138,7 +149,7 @@ function toggleReminder(r: NonNullable<SharedProject['reminders']>[number]) {
   next.setUTCDate(next.getUTCDate() + r.interval);
   return { ...r, date: next.toISOString().slice(0, 10) };
 }
-function Alerts({ project, update }: Props) {
+function Alerts({ project, update, member }: Access) {
   const reminders = project.reminders ?? [];
   return (
     <>
@@ -153,6 +164,7 @@ function Alerts({ project, update }: Props) {
         <label key={r.created} className={row}>
           <input
             type="checkbox"
+            disabled={!!member}
             checked={r.done}
             onChange={() =>
               update({
@@ -167,7 +179,7 @@ function Alerts({ project, update }: Props) {
           </span>
         </label>
       ))}
-      {!reminders.length && !project.tasks.some((t) => t.blocked) && <p>Sin alertas pendientes.</p>}
+      <Inbox project={project} update={update} />
     </>
   );
 }
@@ -179,17 +191,15 @@ const labels: Record<string, string> = {
   archivos: 'Archivos',
   control: 'Control',
   equipo: 'Equipo',
+  costos: 'Costos',
 };
-export function Workday({
-  section,
-  taskId,
-  ...props
-}: Props & { section: string; taskId?: string }) {
-  const { project } = props;
-  const activities = ['programa', 'equipo', 'resumen'].includes(section);
-  const records = ['campo', 'evidencia', 'control', 'resumen'].includes(section);
+function Entry({ taskId, ...props }: Access & { taskId?: string }) {
+  if (props.member) return null;
+  return <Capture {...props} taskId={taskId} />;
+}
+function Header({ project, member, section }: Access & { section: string }) {
   return (
-    <section className="mx-auto max-w-5xl space-y-5 px-5 py-8 text-ink sm:px-10">
+    <>
       <p className={muted}>
         {project.name} /{' '}
         {project.tasks.length === 1 ? '1 actividad' : project.tasks.length + ' actividades'} ·{' '}
@@ -198,11 +208,35 @@ export function Workday({
       <h1 className="text-2xl font-semibold tracking-tight">
         {labels[section] ?? 'Resumen de obra'}
       </h1>
-      {activities && <Program {...props} />}
-      {section === 'campo' && <Capture {...props} taskId={taskId} />}
+      {member && (
+        <p className={muted}>
+          {member.name} · {member.role === 'reader' ? 'Lectura' : 'Revisión'} ·{' '}
+          <Link className="underline" href="/resumen?vista=equipo">
+            Cambiar perfil
+          </Link>
+        </p>
+      )}
+    </>
+  );
+}
+export function Workday({
+  section,
+  taskId,
+  ...props
+}: Access & { section: string; taskId?: string }) {
+  const activities = section === 'programa';
+  const records = ['campo', 'evidencia', 'control', 'resumen'].includes(section);
+  return (
+    <section className="mx-auto max-w-5xl space-y-5 px-5 py-8 text-ink sm:px-10">
+      <Header {...props} section={section} />
+      {section === 'resumen' && <Overview {...props} />}
+      {section === 'equipo' && <Team {...props} />}
+      {section === 'control' && <Controls {...props} />}
+      {activities && <Program {...props} readOnly={!!props.member} />}
+      {section === 'campo' && <Entry {...props} taskId={taskId} />}
       {section === 'alertas' && <Alerts {...props} />}
-      {section === 'archivos' && <Library {...props} />}
-      {section === 'costos' && <p>No hay partidas de costos vinculadas a esta obra.</p>}
+      {section === 'archivos' && <Library {...props} readOnly={!!props.member} />}
+      {section === 'costos' && <Costs {...props} />}
       {records && <Records key={section} {...props} section={section} />}
     </section>
   );

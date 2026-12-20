@@ -2,6 +2,7 @@
 import { useState, type ReactNode, type FormEvent } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { AgentChat, DospNotch } from '@/features/assistant';
+import type { Member } from '@/shared/continuity/coordination';
 import { Workday, useProjects } from '@/features/continuity';
 import { readLinkedPlan } from './read-linked-plan';
 import type { SharedProject } from '@/shared/continuity/project';
@@ -152,6 +153,9 @@ function useView(projects: { project: SharedProject }[], active: string) {
     choice: active || project?.id || 'new',
   };
 }
+function activeMember(project: SharedProject | undefined, actors: Record<string, string>) {
+  return project?.members?.find((m) => m.name === actors[project.id]);
+}
 export function Connected({ children }: { children: ReactNode }) {
   const { projects, update, status, conflict, preserveCopy, ready } = useProjects();
   const [active, setActive] = useState(() =>
@@ -159,6 +163,8 @@ export function Connected({ children }: { children: ReactNode }) {
   );
   const [local, setLocal] = useState(false);
   const { section, taskId, project, choice } = useView(projects, active);
+  const [actors, setActors] = useState<Record<string, string>>({});
+  const member = activeMember(project, actors);
   if (!ready)
     return (
       <p role="status" className="p-6 text-muted">
@@ -203,7 +209,7 @@ export function Connected({ children }: { children: ReactNode }) {
   );
   const creating = !project || active === 'new';
   return (
-    <SharedSession project={project} update={update} taskId={taskId}>
+    <SharedSession restricted={!!member} project={project} update={update} taskId={taskId}>
       <AppShell
         projectSwitcher={choose}
         notifications={
@@ -233,9 +239,13 @@ export function Connected({ children }: { children: ReactNode }) {
           />
         ) : (
           <Surface
-            key={project.id}
+            key={project.id + ':' + (member?.name ?? '')}
             project={project}
-            update={update}
+            member={member}
+            switchTo={(name) => setActors({ ...actors, [project.id]: name })}
+            update={(next) => {
+              if (member?.role !== 'reader') update(next);
+            }}
             section={section}
             taskId={taskId}
           />
@@ -245,6 +255,8 @@ export function Connected({ children }: { children: ReactNode }) {
   );
 }
 function Surface({
+  member,
+  switchTo,
   project,
   section,
   update,
@@ -252,12 +264,16 @@ function Surface({
 }: {
   project: SharedProject;
   section: string;
+  member?: Member;
+  switchTo: (name: string) => void;
   update: (p: SharedProject) => void;
   taskId?: string;
 }) {
   if (!section || section === 'asistente') return <Opening project={project} />;
   return (
     <Workday
+      member={member}
+      switchTo={switchTo}
       project={project}
       update={update}
       section={section}
