@@ -11,7 +11,7 @@ const expoDir = path.join(mobileRoot, '.expo');
 const metadataPath = path.join(expoDir, 'rose-dev.json');
 const qrPath = path.join(expoDir, 'expo-go-qr.png');
 const firstPort = 8081;
-const readyTimeoutMs = 90_000;
+import { expoWait as readyTimeoutMs } from '../../docs/scripts/readiness.mjs';
 
 const virtualInterface =
   /(vmware|virtualbox|vEthernet|hyper-v|wsl|docker|loopback|tailscale|zerotier|hamachi)/i;
@@ -82,6 +82,7 @@ function buildMetadata({ mode, host, port, url, pid, status }) {
     host,
     port,
     expoGoUrl: url,
+    ...(mode === 'localhost' && { pairedOrigin: process.env.EXPO_PUBLIC_DUSPINE_ORIGIN }),
     qrPath,
     metadataPath,
     pid: pid ?? null,
@@ -118,7 +119,24 @@ function canConnect(port) {
 async function waitForServer(port, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (await canConnect(port)) return true;
+    if (await canConnect(port)) {
+      try {
+        const status = await fetch('http://127.0.0.1:' + port + '/status', {
+          redirect: 'manual',
+          signal: AbortSignal.timeout(3000),
+        });
+        const root = decodeURI(status.headers.get('x-react-native-project-root') ?? '');
+        if (
+          status.ok &&
+          root &&
+          path.relative(mobileRoot, root) === '' &&
+          (await status.text()).trim() === 'packager-status:running'
+        )
+          return true;
+      } catch {
+        // Metro may accept sockets before its status handler is ready.
+      }
+    }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   return false;
@@ -220,7 +238,9 @@ async function main() {
     );
     console.log('[rose-mobile] ready');
   } else {
-    console.warn(`[rose-mobile] warn: server did not answer on 127.0.0.1:${port} within 90s.`);
+    console.warn(
+      `[rose-mobile] warn: server did not answer on 127.0.0.1:${port} within ${readyTimeoutMs / 1000}s.`,
+    );
   }
 }
 

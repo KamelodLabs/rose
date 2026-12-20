@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isAlive, parseCliResult, portIsFree } from './lib.mjs';
 
+import { launcherWait, matchesPair, pairedSite } from './readiness.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const stateDir = path.join(root, '.dev');
 const logDir = path.join(stateDir, 'logs');
@@ -193,10 +194,15 @@ function mobileStatus(metadata) {
   return 'ready';
 }
 
-async function serviceStatus(name, service) {
+async function serviceStatus(name, service, pairedOrigin) {
   if (!isAlive(service.pid)) return 'stopped';
-  if (name === 'mobile')
-    return mobileStatus(readMobileMetadata()) === 'ready' ? 'ready' : 'degraded';
+  if (name === 'mobile') {
+    const meta = readMobileMetadata();
+    if (pairedOrigin && (!matchesPair(meta, pairedOrigin) || meta.expoGoUrl !== service.url))
+      return 'degraded';
+    return mobileStatus(meta) === 'ready' ? 'ready' : 'degraded';
+  }
+  if (name === 'web' && pairedOrigin && !(await pairedSite(pairedOrigin))) return 'degraded';
   const probe = await probeHttp(service.health);
   if (name === 'api') {
     return probe.status >= 200 && probe.status < 300 ? 'ready' : 'degraded';
@@ -210,7 +216,11 @@ async function refreshStatuses(registry) {
     serviceNames.map(async (name) => {
       const service = registry.services[name];
       if (!service) return;
-      service.status = await serviceStatus(name, service);
+      service.status = await serviceStatus(
+        name,
+        service,
+        registry.emulator ? registry.services.web?.url : undefined,
+      );
     }),
   );
   return registry;
@@ -298,6 +308,15 @@ async function start(flags) {
       process.stderr.write('Stop the existing services before selecting a different emulator.\n');
       return 1;
     }
+    if (
+      existing.emulator &&
+      serviceNames.some((name) => existing.services[name]?.status !== 'ready')
+    ) {
+      process.stderr.write(
+        'The running paired workspace is not ready. Check dev:status before restarting.\n',
+      );
+      return 1;
+    }
     return 0;
   }
 
@@ -366,13 +385,22 @@ async function start(flags) {
   writeRegistry(registry);
 
   const apiCheck = httpCheck(registry.services.api.health, 'api');
-  const webCheck = httpCheck(registry.services.web.health, 'web');
+  const checkWeb = httpCheck(registry.services.web.health, 'web');
+  const webCheck = async () => {
+    const result = await checkWeb();
+    if (!result.ok || !emulator) return result;
+    if (result.status !== 200 || !(await pairedSite(webUrl)))
+      return { ok: false, detail: 'Duspine origin not ready' };
+    return result;
+  };
   const mobileCheck = () => {
     const metadata = readMobileMetadata();
     if (!metadata) return { ok: false, detail: 'metadata pending' };
     if (previousMobile?.startedAt && metadata.startedAt === previousMobile.startedAt) {
       return { ok: false, detail: 'metadata is stale' };
     }
+    if (emulator && !matchesPair(metadata, webUrl))
+      return { ok: false, detail: 'Expo origin does not match Duspine' };
     const status = mobileStatus(metadata);
     if (status === 'ready') return { ok: true, metadata };
     return { ok: false, detail: `metadata ${status}` };
@@ -380,8 +408,8 @@ async function start(flags) {
 
   const [apiResult, webResult, mobileResult] = await Promise.all([
     waitUntil(apiPid, apiCheck, 90_000),
-    waitUntil(webPid, webCheck, 90_000),
-    waitUntil(mobilePid, mobileCheck, 120_000),
+    waitUntil(webPid, webCheck, emulator ? launcherWait : 90_000),
+    waitUntil(mobilePid, mobileCheck, launcherWait),
   ]);
 
   const results = { api: apiResult, web: webResult, mobile: mobileResult };
