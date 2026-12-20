@@ -1,3 +1,6 @@
+import { useContext } from 'react';
+import { Session } from '@/features/assistant';
+import { SharedSession, Scope } from '@/app/shared-session';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { Workday } from '@/features/continuity';
@@ -147,4 +150,37 @@ it('moves a weekly reminder to its next date instead of closing it', () => {
   );
   fireEvent.click(screen.getByRole('checkbox'));
   expect(update.mock.calls[0]![0].reminders[0]).toMatchObject({ done: false, date: '2026-12-27' });
+});
+it('keeps synced history off the live log without losing its source', () => {
+  function Live() {
+    const session = useContext(Session)!;
+    return <div role="log">{session.messages.map((m) => m.text)}</div>;
+  }
+  const p: SharedProject = {
+    ...project,
+    turns: [
+      {
+        created: '2026-12-20T12:00:00Z',
+        scope: 'project',
+        prompt: 'Última evidencia',
+        kind: 'consulta',
+        body: 'Turno tarde',
+        status: 'done',
+        taskId: 'task-001',
+        reportId: 'report-001',
+        original: '',
+      },
+    ],
+  };
+  render(
+    <SharedSession project={p} update={vi.fn()}>
+      <Scope project={p} />
+      <Live />
+    </SharedSession>,
+  );
+  expect(screen.getByRole('log').textContent).toBe('');
+  const history = screen.getByText(/Historial/).closest('details')!;
+  expect(history.open).toBe(false);
+  fireEvent.click(history.querySelector('summary')!);
+  expect(screen.getByText(/Ver fuente/).closest('a')?.hash).toBe('#report-001');
 });

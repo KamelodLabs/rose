@@ -1,5 +1,6 @@
 'use client';
 import { useState, createContext, useContext, type ReactNode } from 'react';
+import { displayDate } from '@/shared/continuity/display';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Session, type ChatMessage } from '@/features/assistant';
@@ -12,27 +13,31 @@ const Selection = createContext<{ task: string; select: (id: string) => void }>(
   task: '',
   select: () => {},
 });
+const History = createContext<ReactNode>(null);
 export function useScope() {
   return useContext(Selection).task;
 }
 export function Scope({ project }: { project: SharedProject }) {
   const { task, select } = useContext(Selection);
   return (
-    <label className="mx-auto mb-4 flex max-w-[46rem] items-center gap-2 text-sm text-muted">
-      Consultar
-      <select
-        className="rounded-control border border-line bg-canvas p-2 text-ink"
-        value={task}
-        onChange={(e) => select(e.target.value)}
-      >
-        <option value="">Toda la obra</option>
-        {project.tasks.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.title}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="dosp-scope">
+      <label className="mx-auto mb-4 flex max-w-[46rem] items-center gap-2 text-sm text-muted">
+        Consultar
+        <select
+          className="rounded-control border border-line bg-canvas p-2 text-ink"
+          value={task}
+          onChange={(e) => select(e.target.value)}
+        >
+          <option value="">Toda la obra</option>
+          {project.tasks.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.title}
+            </option>
+          ))}
+        </select>
+      </label>
+      {useContext(History)}
+    </div>
   );
 }
 function Proposal({ p, turn, update }: Context & { turn: Turn }) {
@@ -44,7 +49,7 @@ function Proposal({ p, turn, update }: Context & { turn: Turn }) {
     update({ ...p, turns: p.turns?.map((t) => (t === turn ? { ...t, status: 'canceled' } : t)) });
   }
   return (
-    <div className="studio-result space-y-3 border-l-2 border-primary pl-4">
+    <div tabIndex={-1} className="studio-result space-y-3 border-l-2 border-primary pl-4">
       <p>
         Reprogramar <strong>{task.title}</strong> · {task.due || 'Sin fecha'}
       </p>
@@ -79,7 +84,7 @@ function Response({ restricted, p, turn, update }: Context & { turn: Turn }) {
   if (!restricted && turn.kind === 'fecha' && turn.status === 'review')
     return <Proposal p={p} turn={turn} update={update} />;
   return (
-    <article className="studio-result space-y-2">
+    <article tabIndex={-1} className="studio-result space-y-2">
       <p className="whitespace-pre-wrap">{turn.kind === 'fecha' ? dateStatus(turn) : turn.body}</p>
       {report && (
         <Link
@@ -101,7 +106,7 @@ function Response({ restricted, p, turn, update }: Context & { turn: Turn }) {
               className="rounded-control object-cover"
             />
           )}
-          {report.title} · {new Date(report.date).toLocaleString('es-MX')} · Ver fuente
+          {report.title} · {displayDate(report.date)} · Ver fuente
         </Link>
       )}
     </article>
@@ -118,9 +123,12 @@ function dateStatus(turn: Turn) {
   };
   return labels[turn.status] + ' · ' + turn.body;
 }
-function messages(ctx: Context, selected: string): ChatMessage[] {
+function messages(ctx: Context, selected: string, active: string[]): ChatMessage[] {
   return (ctx.p.turns ?? [])
-    .filter((t) => !selected || t.taskId === selected || t.scope === 'project')
+    .filter(
+      (t) =>
+        active.includes(t.created) && (!selected || t.taskId === selected || t.scope === 'project'),
+    )
     .flatMap((turn) => [
       { role: 'user', text: turn.prompt, id: 'q' + turn.created },
       {
@@ -130,6 +138,42 @@ function messages(ctx: Context, selected: string): ChatMessage[] {
         result: <Response {...ctx} turn={turn} />,
       },
     ]);
+}
+function HistoryList({ ctx, turns }: { ctx: Context; turns: Turn[] }) {
+  const [query, set] = useState('');
+  if (!turns.length) return null;
+  const pending = turns.filter((t) => t.status === 'review').length;
+  const filtered = turns
+    .filter((t) => (t.prompt + ' ' + t.body).toLowerCase().includes(query.toLowerCase()))
+    .reverse();
+  return (
+    <details className="dosp-history">
+      <summary>
+        Historial · {turns.length}
+        {pending ? ' · ' + pending + ' por revisar' : ''}
+      </summary>
+      <section aria-label="Conversaciones anteriores">
+        <input
+          className="mb-3 w-full rounded-control border border-line bg-canvas p-2"
+          type="search"
+          aria-label="Buscar en el historial"
+          placeholder="Buscar en el historial"
+          value={query}
+          onChange={(e) => set(e.target.value)}
+        />
+        {!filtered.length && <p>No hay coincidencias.</p>}
+        {filtered.map((turn) => (
+          <div key={turn.created} className="space-y-2 border-t border-line py-4">
+            <time className="text-xs text-muted" dateTime={turn.created}>
+              {displayDate(turn.created)}
+            </time>
+            <p className="font-semibold">{turn.prompt}</p>
+            <Response {...ctx} turn={turn} />
+          </div>
+        ))}
+      </section>
+    </details>
+  );
 }
 export function SharedSession({
   restricted,
@@ -144,6 +188,7 @@ export function SharedSession({
   update: Context['update'];
   children: ReactNode;
 }) {
+  const [active, mark] = useState<string[]>([]);
   const [selections, set] = useState<Record<string, string>>({});
   const [local, setLocal] = useState<Record<string, Turn[]>>({});
   if (!project) return children;
@@ -161,6 +206,7 @@ export function SharedSession({
   };
   function send(text: string) {
     const turn = respond(ctx.p, text, task);
+    mark((ids) => [...ids, turn.created]);
     if (restricted) {
       setLocal({
         ...local,
@@ -181,11 +227,18 @@ export function SharedSession({
     if (turn.scope === 'task' && task && turn.taskId !== task) select(turn.taskId);
     update({ ...ctx.p, turns: [...(ctx.p.turns ?? []), turn] });
   }
+  const history = ctx.p.turns.filter(
+    (t) => !active.includes(t.created) && (!task || t.taskId === task || t.scope === 'project'),
+  );
   return (
-    <Selection.Provider value={{ task, select }}>
-      <Session.Provider value={{ send, messages: messages(ctx, task) }}>
-        {children}
-      </Session.Provider>
-    </Selection.Provider>
+    <History.Provider value={<HistoryList ctx={ctx} turns={history} />}>
+      <Selection.Provider value={{ task, select }}>
+        <Session.Provider
+          value={{ send, attachments: false, messages: messages(ctx, task, active) }}
+        >
+          {children}
+        </Session.Provider>
+      </Selection.Provider>
+    </History.Provider>
   );
 }

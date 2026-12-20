@@ -9,14 +9,15 @@ import type { SharedProject } from '@/shared/continuity/project';
 import { AppShell } from '@/shared/ui/app-shell';
 import { Button } from '@/shared/ui/button';
 import Link from 'next/link';
+import { displayDate, measure, latest } from '@/shared/continuity/display';
 import { SharedSession, Scope, useScope } from './shared-session';
 
 function answers(p: SharedProject) {
-  const last = p.reports[0];
+  const last = latest(p.reports);
   const blocked = p.tasks.filter((t) => t.blocked);
   const reminders = p.reminders?.filter((r) => !r.done) ?? [];
   const report = last
-    ? last.title + ' · ' + last.quantity + ' ' + last.unit + ' · ' + last.note
+    ? last.title + ' · ' + measure(last) + ' · ' + last.note
     : 'Aún no hay reportes.';
   return [
     {
@@ -54,51 +55,81 @@ function answers(p: SharedProject) {
   ];
 }
 
-function Opening({ project }: { project: SharedProject }) {
+function Opening({ project, member }: { project: SharedProject; member?: Member }) {
   const scope = useScope();
   const task = project.tasks.find((t) => t.id === scope);
-  const replies = answers(
-    task
-      ? {
-          ...project,
-          name: task.title,
-          tasks: [task],
-          reports: project.reports.filter((r) => r.taskId === scope),
-        }
-      : project,
+  const reports = task ? project.reports.filter((r) => r.taskId === scope) : project.reports;
+  const report = latest(reports);
+  const tasks = task ? [task] : project.tasks;
+  const focus = [...tasks].sort(
+    (a, b) =>
+      Number(b.blocked) - Number(a.blocked) ||
+      Number(!!a.done) - Number(!!b.done) ||
+      (a.due || '9999').localeCompare(b.due || '9999'),
   );
   return (
-    <div className="mx-auto max-w-4xl px-5 py-10">
-      <Scope project={project} />
-      <AgentChat
-        key={project.id}
-        greeting="Dosp"
-        intro=""
-        replies={replies}
-        opening={
-          <>
-            <h1 className="text-2xl font-semibold">{project.name}</h1>
-            <p>{replies[0]!.text}</p>
-          </>
-        }
-      />
-      <div className="mx-auto mt-6 max-w-[46rem] space-y-3">
-        <h2 className="font-semibold">Actividades</h2>
-        {project.tasks.map((t) => (
-          <div className="flex flex-wrap items-center gap-3 border-t border-line py-3" key={t.id}>
-            <strong className="grow">{t.title}</strong>
-            <span className="text-sm text-muted">
-              {t.owner || 'Sin responsable'} · {t.blocked ? 'Bloqueada' : t.due || 'Sin fecha'}
-            </span>
-            <Link
-              className="rounded-control border border-line px-3 py-2 text-sm hover:bg-raised"
-              href={'/campo?tarea=' + t.id}
-            >
-              Registrar avance
+    <div className="daily paired-home">
+      <div className="daily-main">
+        <Scope project={project} />
+        <AgentChat
+          key={project.id}
+          greeting="Dosp"
+          intro=""
+          replies={answers(project)}
+          opening={
+            <>
+              <h1>{task?.title ?? project.name}</h1>
+              {report ? (
+                <Link href={'/evidencia#' + report.id} className="daily-deck report-source">
+                  <strong>
+                    {report.title} · {measure(report)}
+                  </strong>
+                  <span className="line-clamp-2">{report.note}</span>
+                  <span className="source-link">{displayDate(report.date)} · Ver fuente →</span>
+                </Link>
+              ) : (
+                <p className="daily-deck">
+                  Sin reportes todavía. Consulta responsables, fechas y bloqueos del programa.
+                </p>
+              )}
+            </>
+          }
+        />
+      </div>
+      <aside className="daily-side">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-semibold">Frentes de obra</h2>
+          <Link href="/programa" className="source-link">
+            Programa →
+          </Link>
+        </div>
+        {focus.slice(0, 6).map((t) => (
+          <div key={t.id} className="front">
+            <Link href={'/programa#' + t.id} className="font-semibold">
+              {t.title}
             </Link>
+            <span className="text-sm text-muted">
+              {t.owner || 'Sin responsable'} · {displayDate(t.due)}
+            </span>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <span className="text-sm">
+                {t.blocked ? 'Bloqueada' : t.done ? 'Terminada' : 'En curso'}
+              </span>
+              <Link
+                className="source-link"
+                href={member || t.done ? '/programa#' + t.id : '/campo?tarea=' + t.id}
+              >
+                {member || t.done ? 'Ver actividad' : 'Registrar avance'} →
+              </Link>
+            </div>
           </div>
         ))}
-      </div>
+        {focus.length > 6 && (
+          <Link className="source-link" href="/programa">
+            Todas las actividades ({focus.length}) →
+          </Link>
+        )}
+      </aside>
     </div>
   );
 }
@@ -156,6 +187,9 @@ function useView(projects: { project: SharedProject }[], active: string) {
 function activeMember(project: SharedProject | undefined, actors: Record<string, string>) {
   return project?.members?.find((m) => m.name === actors[project.id]);
 }
+function sessionKey(project: SharedProject | undefined, section: string, member?: Member) {
+  return [project?.id, section, member?.name].join(':');
+}
 export function Connected({ children }: { children: ReactNode }) {
   const { projects, update, status, conflict, preserveCopy, ready } = useProjects();
   const [active, setActive] = useState(() =>
@@ -187,7 +221,7 @@ export function Connected({ children }: { children: ReactNode }) {
   const choose = (
     <select
       aria-label="Obra activa"
-      className="max-w-48 truncate bg-canvas font-semibold"
+      className="w-full max-w-48 truncate bg-canvas font-semibold"
       value={choice}
       onChange={(e) => {
         if (e.target.value === 'local') {
@@ -209,7 +243,13 @@ export function Connected({ children }: { children: ReactNode }) {
   );
   const creating = !project || active === 'new';
   return (
-    <SharedSession restricted={!!member} project={project} update={update} taskId={taskId}>
+    <SharedSession
+      key={sessionKey(project, section, member)}
+      restricted={!!member}
+      project={project}
+      update={update}
+      taskId={taskId}
+    >
       <AppShell
         projectSwitcher={choose}
         notifications={
@@ -269,7 +309,7 @@ function Surface({
   update: (p: SharedProject) => void;
   taskId?: string;
 }) {
-  if (!section || section === 'asistente') return <Opening project={project} />;
+  if (!section || section === 'asistente') return <Opening project={project} member={member} />;
   return (
     <Workday
       member={member}

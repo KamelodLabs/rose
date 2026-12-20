@@ -1,6 +1,8 @@
 'use client';
 
+import { Session } from '../hooks/session';
 import {
+  useContext,
   useEffect,
   useId,
   useRef,
@@ -115,7 +117,7 @@ type ToolsProps = {
 function ComposerTools({ waveRef, onFiles, dictation, canSend }: ToolsProps) {
   return (
     <div className="relative flex items-center gap-1 px-2 pt-1 pb-2">
-      <AttachButton onFiles={onFiles} />
+      {useContext(Session)?.attachments !== false && <AttachButton onFiles={onFiles} />}
       <div ref={waveRef} className="flex h-9 min-w-0 flex-1 items-center px-2">
         {/* Polite, like a status, but the page's status is Dosp's stage. */}
         <p aria-live="polite" className="truncate text-xs text-muted">

@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import './globals.css';
 import './section.css';
 import './operations.css';
+import './connected.css';
 import { AlertLink } from './field-journal';
 import { Desk } from './desk';
 import { workspace } from './workspace';

@@ -1,4 +1,5 @@
 import type { SharedProject, Turn, Activity, FieldReport } from '@/shared/continuity/project';
+import { measure, latest } from '@/shared/continuity/display';
 import { reviseDates } from './plan';
 
 function describe(p: SharedProject, task: Activity | undefined, query: string, last?: FieldReport) {
@@ -27,7 +28,7 @@ function describe(p: SharedProject, task: Activity | undefined, query: string, l
 function reportSummary(scope: string, last?: FieldReport) {
   if (!last) return scope + ' · Sin reportes para esta consulta.';
   const title = scope === last.title ? scope : scope + ' · ' + last.title;
-  return title + ' · ' + last.quantity + ' ' + last.unit + ' · ' + last.note;
+  return title + ' · ' + measure(last) + ' · ' + last.note;
 }
 function context(p: SharedProject, prompt: string, selected: string) {
   if (/\bobra\b/i.test(prompt)) return;
@@ -39,9 +40,11 @@ function context(p: SharedProject, prompt: string, selected: string) {
 }
 function source(p: SharedProject, prompt: string, task?: Activity) {
   if (!/avance|reporte|resumen|evidencia|foto|estado/i.test(prompt)) return;
-  return p.reports.find(
-    (r) =>
-      (!task || r.taskId === task.id) && (!/foto|evidencia/i.test(prompt) || r.files.length > 0),
+  return latest(
+    p.reports.filter(
+      (r) =>
+        (!task || r.taskId === task.id) && (!/foto|evidencia/i.test(prompt) || r.files.length > 0),
+    ),
   );
 }
 function plan(task: Activity | undefined, prompt: string, base: Turn): Turn {
