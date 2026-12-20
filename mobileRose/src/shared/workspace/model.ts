@@ -1,16 +1,15 @@
 import type { Decision } from './operations';
 import type { Entry } from './agent';
 export type Attachment = { folder?: string; name: string; uri: string; image: boolean };
-export type Task = {
-  mode?: 'Avance' | 'Incidencia' | 'Evidencia';
+type Mode = 'Avance' | 'Incidencia' | 'Evidencia';
+type Draft = { note: string; quantity: string; unit: string; files: Attachment[] };
+export type Task = Draft & {
+  mode?: Mode;
+  drafts?: Partial<Record<Mode, Draft>>;
   owner?: string;
   title: string;
   due: string;
-  note: string;
-  quantity: string;
-  unit: string;
   blocked: boolean;
-  files: Attachment[];
 };
 export type Report = Task & { author?: number; reviews?: Decision[]; date: string };
 export type Project = {
@@ -66,9 +65,24 @@ export function addTask(state: Workspace, title: string, due: string) {
   return update(state, { tasks: [...tasks, task(title, due.trim())], selected: tasks.length });
 }
 
+// Keep the active draft in the original journal fields. Park only inactive drafts.
+function switchMode(task: Task, mode: Mode) {
+  const from = task.mode ?? 'Avance';
+  if (from === mode) return task;
+  const { note, files, quantity, unit } = task;
+  const drafts = { ...task.drafts, [from]: { note, files, quantity, unit } };
+  const incoming = drafts[mode] ?? blank;
+  delete drafts[mode];
+  return { ...task, ...incoming, mode, drafts };
+}
+
 export function changeTask(state: Workspace, patch: Partial<Task>) {
   const { tasks, selected } = state.projects[state.active]!;
-  return update(state, { tasks: tasks.map((t, i) => (i === selected ? { ...t, ...patch } : t)) });
+  const task = tasks[selected]!;
+  const active = patch.mode ? switchMode(task, patch.mode) : task;
+  return update(state, {
+    tasks: tasks.map((t, i) => (i === selected ? { ...active, ...patch } : t)),
+  });
 }
 
 export function canSubmit(t: Task) {
@@ -91,8 +105,9 @@ export function finish(state: Workspace, date = new Date().toISOString()) {
   const evidence = current.mode === 'Evidencia';
   const blocked = issue || current.blocked;
   const count = issue || evidence;
+  const { drafts, ...submitted } = current;
   const report = {
-    ...current,
+    ...submitted,
     date,
     author: state.actor,
     blocked,
@@ -100,8 +115,7 @@ export function finish(state: Workspace, date = new Date().toISOString()) {
     quantity: count ? '1' : current.quantity,
     unit: issue ? 'incidencia' : evidence ? 'evidencia' : current.unit,
   };
-  const remaining = count ? { quantity: current.quantity, unit: current.unit } : {};
-  return update(changeTask(state, { ...blank, ...remaining, mode: undefined, blocked }), {
+  return update(changeTask(state, { ...blank, drafts, blocked }), {
     reports: [report, ...p.reports],
   });
 }
@@ -152,10 +166,32 @@ function attachment(f: Attachment) {
     typeof f.image === 'boolean'
   );
 }
+function validDraft(d: Draft) {
+  return (
+    !!d &&
+    [d.note, d.quantity, d.unit].every((v) => typeof v === 'string') &&
+    list(d.files, attachment)
+  );
+}
+function validDrafts(t: Task) {
+  if (t.drafts === undefined) return true;
+  return (
+    !!t.drafts &&
+    typeof t.drafts === 'object' &&
+    !Array.isArray(t.drafts) &&
+    Object.entries(t.drafts).every(
+      ([k, v]) =>
+        k !== (t.mode ?? 'Avance') &&
+        ['Avance', 'Incidencia', 'Evidencia'].includes(k) &&
+        validDraft(v),
+    )
+  );
+}
 function validTask(t: Task) {
   return (
     [t.title, t.due, t.note, t.quantity, t.unit].every((v) => typeof v === 'string') &&
     (t.owner === undefined || typeof t.owner === 'string') &&
+    validDrafts(t) &&
     (t.mode === undefined || ['Avance', 'Incidencia', 'Evidencia'].includes(t.mode)) &&
     typeof t.blocked === 'boolean' &&
     list(t.files, attachment)
@@ -176,6 +212,7 @@ function validEntry(e: Entry) {
       'control',
     ].includes(e.kind) &&
     ['review', 'paused', 'confirmed', 'canceled', 'undone', 'done'].includes(e.status) &&
+    (e.sourceCount === undefined || Number.isInteger(e.sourceCount)) &&
     Number.isInteger(e.task) &&
     [e.body, e.prompt, e.created, e.date, e.original, e.reference].every(
       (v) => typeof v === 'string',
@@ -209,6 +246,14 @@ function validProject(p: Project) {
   );
 }
 
+// Before mode isolation, changing to an incident hid progress-only measurements.
+function migrateDraft(task: Task): Task {
+  if (task.drafts || !task.mode || task.mode === 'Avance' || !(task.quantity || task.unit))
+    return task;
+  const { quantity, unit } = task;
+  return { ...task, quantity: '', unit: '', drafts: { Avance: { ...blank, quantity, unit } } };
+}
+
 export function decode(source: string): Workspace {
   const parsed: Workspace = JSON.parse(source);
   if (
@@ -218,6 +263,7 @@ export function decode(source: string): Workspace {
     !parsed.projects[parsed.active]
   )
     throw new Error('Invalid workspace');
+  for (const project of parsed.projects) project.tasks = project.tasks.map(migrateDraft);
   return parsed;
 }
 
@@ -228,6 +274,11 @@ export function attach(origin: Workspace, file: Attachment, scope: 'task' | 'pro
     if (scope === 'project') return update(state, { documents: [file, ...p.documents] });
     if (p.selected !== origin.projects[origin.active]!.selected) return state;
     const task = p.tasks[p.selected]!;
+    if (
+      (task.mode ?? 'Avance') !==
+      (origin.projects[origin.active]!.tasks[p.selected]!.mode ?? 'Avance')
+    )
+      return state;
     return changeTask(state, { files: [...task.files, file] });
   };
 }

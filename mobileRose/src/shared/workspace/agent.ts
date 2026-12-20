@@ -27,6 +27,7 @@ export type Entry = {
   time?: string;
   interval: number;
   reference: string;
+  sourceCount?: number;
 };
 export const entries = (p: Project) => p.history ?? [];
 export const today = () => {
@@ -84,7 +85,10 @@ export function propose(state: Workspace, kind: Kind, prompt: string, body?: str
     created: new Date().toISOString(),
     original: t.due,
     ...(kind === 'aviso' ? reminder(prompt, today()) : { date: today(), interval: 0 }),
-    reference: '',
+    reference: kind === 'consulta' ? (p.reports.find((r) => r.title === t.title)?.date ?? '') : '',
+    sourceCount: /bloque|riesgo/i.test(prompt)
+      ? p.tasks.length
+      : p.reports.filter((r) => r.title === t.title).length,
   };
   return update(state, { history: [...entries(p), item] });
 }

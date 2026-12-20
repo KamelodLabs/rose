@@ -90,9 +90,13 @@ function ReportDetail({ report }: { report: Report }) {
   );
 }
 
+function displayTab(record: string, selected: string) {
+  return record ? 'Bitácora' : selected;
+}
 export function DriveScreen() {
   const { state, project, commit, record, openRecord } = useWorkspace();
-  const [tab, choose] = useState('Archivos');
+  const [selectedTab, choose] = useState('Archivos');
+  const tab = displayTab(record, selectedTab);
   const [folder, select] = useState('');
   const [file, inspect] = useState<Attachment>();
   const active = project.reports.find((r) => r.date === record);
@@ -119,7 +123,14 @@ export function DriveScreen() {
   return (
     <Screen>
       <Mast title="Drive" subtitle={project.name} action={<Handoff />} />
-      <Choices options={['Archivos', 'Bitácora']} value={tab} select={choose} />
+      <Choices
+        options={['Archivos', 'Bitácora']}
+        value={tab}
+        select={(name) => {
+          openRecord('');
+          choose(name);
+        }}
+      />
       <Input
         label="Buscar en la obra"
         value={search}

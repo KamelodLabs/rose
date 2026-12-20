@@ -1,5 +1,6 @@
 import {
   createProject,
+  attach,
   finish,
   changeTask,
   decode,
@@ -50,4 +51,55 @@ it('records issues and evidence without requesting construction quantities', () 
   );
   expect(saved.projects[0]!.reports[0]!.note).toBe('Muro');
   expect(saved.projects[0]!.reports[1]!.unit).toBe('incidencia');
+});
+
+it('preserves each capture through reload, submission and late picker responses', () => {
+  const site = createProject(initial, 'Norte', 'Losa');
+  const image = { name: 'placa', uri: 'file:///p', image: true };
+  const progress = changeTask(site, {
+    note: 'Avance parcial',
+    quantity: '15',
+    unit: 'kg',
+    files: [image],
+  });
+  const issue = changeTask(progress, { mode: 'Incidencia' });
+  expect(issue.projects[0]!.tasks[0]).toMatchObject({
+    note: '',
+    files: [],
+    quantity: '',
+    unit: '',
+  });
+  expect(attach(progress, image, 'task')(issue)).toBe(issue);
+  const media = changeTask(changeTask(issue, { note: 'Sin luz' }), {
+    mode: 'Evidencia',
+    note: 'Plano',
+  });
+  const restored = decode(JSON.stringify(media));
+  const saved = finish(changeTask(restored, { mode: 'Incidencia' }));
+  expect(saved.projects[0]!.reports[0]).toMatchObject({ note: 'Sin luz', files: [] });
+  expect(saved.projects[0]!.reports[0]).not.toHaveProperty('drafts');
+  expect(changeTask(saved, { mode: 'Avance' }).projects[0]!.tasks[0]).toMatchObject({
+    note: 'Avance parcial',
+    quantity: '15',
+    files: [image],
+  });
+  expect(changeTask(saved, { mode: 'Incidencia' }).projects[0]!.tasks[0]!.note).toBe('');
+  expect(changeTask(saved, { mode: 'Evidencia' }).projects[0]!.tasks[0]!.note).toBe('Plano');
+});
+
+it('preserves progress measurements on legacy non-progress drafts', () => {
+  const old = createProject(initial, 'Norte', 'Cimientos');
+  Object.assign(old.projects[0]!.tasks[0]!, {
+    mode: 'Incidencia',
+    quantity: '6',
+    unit: 'm',
+    note: 'Lluvia',
+  });
+  const site = decode(JSON.stringify(old));
+  expect(changeTask(site, { mode: 'Avance' }).projects[0]!.tasks[0]).toMatchObject({
+    quantity: '6',
+    unit: 'm',
+    note: '',
+  });
+  expect(finish(site).projects[0]!.reports[0]!.note).toBe('Lluvia');
 });

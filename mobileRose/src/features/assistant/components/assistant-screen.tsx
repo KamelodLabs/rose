@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Keyboard, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useWorkspace } from '@/shared/workspace/provider';
-import { answer, update, changeTask } from '@/shared/workspace/model';
+import { answer, update, changeTask, type Project } from '@/shared/workspace/model';
 import { useTheme } from '@/shared/theme/theme-provider';
 import { PageHeader } from '@/shared/ui/page-header';
 import { Button } from '@/shared/ui/button';
@@ -32,16 +32,25 @@ export function AssistantScreen() {
   return <LocalAgent key={task.title + ':' + focused} />;
 }
 
-function Sources({ query, saved }: { query: string; saved?: string }) {
+function citation(project: Project, entry: Entry | undefined, blocked: boolean) {
+  const reports = project.reports.filter((r) => r.title === project.tasks[project.selected]!.title);
+  const count = entry?.sourceCount ?? (blocked ? project.tasks.length : reports.length);
+  if (blocked) return { label: 'Plan de obra · Tareas: ' + count, date: '' };
+  const date = entry ? entry.reference : reports[0]?.date;
+  const valid = reports.find((r) => r.date === date);
+  const unavailable = !valid;
+  return {
+    label: unavailable ? 'Bitácora · Sin reporte vinculado' : 'Bitácora · Reportes: ' + count,
+    date: valid ? valid.date : 'journal',
+  };
+}
+function Sources({ query, saved }: { query: string; saved?: Entry }) {
   const router = useRouter();
   const { project, task, openRecord, commit, state } = useWorkspace();
   const { colors, spacing } = useTheme();
   const blocked = /bloque|riesgo/i.test(query);
   const evidence = /evidencia|foto|documento/i.test(query);
-  const reports = project.reports.filter((r) => r.title === task.title);
-  const source = blocked
-    ? 'Plan de obra · Tareas: ' + project.tasks.length
-    : 'Bitácora · Reportes: ' + reports.length;
+  const source = citation(project, saved, blocked);
   const action = evidence
     ? 'Adjuntar evidencia en campo'
     : task.blocked
@@ -54,13 +63,13 @@ function Sources({ query, saved }: { query: string; saved?: string }) {
           {query}
         </AppText>
         <AppText accessibilityLiveRegion="polite" variant="heading">
-          {saved ?? answer(project, query)}
+          {saved?.body ?? answer(project, query)}
         </AppText>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={blocked ? 'Abrir plan de obra' : 'Abrir bitácora'}
           onPress={() => {
-            if (!blocked) openRecord(reports[0]?.date || '');
+            if (!blocked) openRecord(source.date);
             router.push(blocked ? '/programa' : '/drive');
           }}
           style={({ pressed }) => ({
@@ -75,7 +84,7 @@ function Sources({ query, saved }: { query: string; saved?: string }) {
         >
           <Icon name={blocked ? 'layers' : 'file-text'} color={colors.onContext} size={18} />
           <AppText variant="small" style={{ flex: 1 }}>
-            Fuente: {source}
+            Fuente: {source.label}
           </AppText>
           <Icon name="arrow-right" color={colors.onContext} size={18} />
         </Pressable>
@@ -86,7 +95,11 @@ function Sources({ query, saved }: { query: string; saved?: string }) {
         icon={evidence ? 'image' : 'workflow'}
         disabled={state.actor !== undefined}
         onPress={() => {
-          if (evidence) commit((s) => changeTask(s, { mode: 'Evidencia' }));
+          commit((s) =>
+            changeTask(s, {
+              mode: evidence ? 'Evidencia' : task.blocked ? 'Incidencia' : 'Avance',
+            }),
+          );
           router.push('/campo');
         }}
       />
@@ -100,7 +113,7 @@ function Reply({ entry, current }: { entry: Entry | undefined; current: number }
       {entry && entry.kind !== 'consulta' ? (
         <Review entry={entry} index={current} />
       ) : (
-        <Sources query={entry?.prompt || 'Resumen'} saved={entry?.body} />
+        <Sources query={entry?.prompt || 'Resumen'} saved={entry} />
       )}
     </Reveal>
   );

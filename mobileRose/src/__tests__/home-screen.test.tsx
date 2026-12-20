@@ -126,3 +126,32 @@ it('ties Dosp suggestions and next actions to the selected task', async () => {
   expect(screen.getByText('10:00')).toBeTruthy();
   await press('Crear recordatorio');
 });
+
+it('routes Dosp actions to their own draft and historical answers to the cited report', async () => {
+  await render(
+    <WorkspaceProvider>
+      <AssistantScreen />
+      <FieldScreen />
+      <DriveScreen />
+    </WorkspaceProvider>,
+  );
+  const press = async (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+  const write = async (l: string, v: string) => fireEvent.changeText(screen.getByLabelText(l), v);
+  await write('Nombre de la obra', 'Torre');
+  await write('Primera tarea', 'Acero');
+  await press('Crear obra');
+  await press('Incidencia');
+  await write('Nota de campo', 'Sin acceso');
+  await press('Registrar avance');
+  expect(screen.getByLabelText('Nota de campo').props.value).toBe('');
+  for (const note of ['Primero', 'Segundo']) {
+    await write('Cantidad', '3');
+    await press('m²');
+    await write('Nota de campo', note);
+    await press('Guardar reporte');
+    if (note === 'Primero') await press('Resumen');
+  }
+  await press('Abrir bitácora');
+  expect(screen.getByText('Primero')).toBeTruthy();
+  expect(screen.queryByText('Segundo')).toBeNull();
+});
