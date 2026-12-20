@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Keyboard, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useWorkspace } from '@/shared/workspace/provider';
-import { answer } from '@/shared/workspace/model';
+import { answer, update } from '@/shared/workspace/model';
 import { useTheme } from '@/shared/theme/theme-provider';
 import { PageHeader } from '@/shared/ui/page-header';
 import { Button } from '@/shared/ui/button';
@@ -30,7 +30,7 @@ export function AssistantScreen() {
   return <LocalAgent key={task.title + ':' + focused} />;
 }
 
-function Sources({ query }: { query: string }) {
+function Sources({ query, saved }: { query: string; saved?: string }) {
   const router = useRouter();
   const { project, task } = useWorkspace();
   const { colors, spacing } = useTheme();
@@ -53,7 +53,7 @@ function Sources({ query }: { query: string }) {
             {query}
           </AppText>
           <AppText accessibilityLiveRegion="polite" variant="heading">
-            {answer(project, query)}
+            {saved ?? answer(project, query)}
           </AppText>
           <Pressable
             accessibilityRole="button"
@@ -89,6 +89,7 @@ function Sources({ query }: { query: string }) {
 function LocalAgent() {
   const { project, task, commit, focused, focus } = useWorkspace();
   const { colors, spacing, radii } = useTheme();
+  const [more, setMore] = useState(false);
   const [prompt, setPrompt] = useState('');
   const [query, setQuery] = useState('Resumen');
   const log = entries(project);
@@ -171,28 +172,34 @@ function LocalAgent() {
         ))}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-        {(['meta', 'aviso', 'fecha', 'informe', 'memoria', 'visita', 'equipo'] as Kind[]).map(
-          (kind) => (
-            <Button
-              key={kind}
-              label={kinds[kind]}
-              variant="quiet"
-              onPress={() => start(kind, prompt)}
-            />
-          ),
-        )}
+        {(
+          (more
+            ? ['meta', 'aviso', 'fecha', 'informe', 'memoria', 'visita', 'equipo']
+            : ['meta', 'aviso', 'informe']) as Kind[]
+        ).map((kind) => (
+          <Button
+            key={kind}
+            label={kinds[kind]}
+            variant="quiet"
+            onPress={() => start(kind, prompt)}
+          />
+        ))}
+        <Button
+          label={more ? 'Menos' : 'Más acciones'}
+          variant="secondary"
+          onPress={() => setMore(!more)}
+        />
       </View>
       <Reveal key={current}>
         {item && item.kind !== 'consulta' ? (
           <Review key={item.created} index={current} entry={item} />
-        ) : item && item.task !== project.selected ? (
-          <Review entry={item} index={current} />
         ) : (
-          <Sources query={item?.prompt || query} />
+          <Sources query={item?.prompt || query} saved={item?.body} />
         )}
       </Reveal>
       <History
         select={(index) => {
+          commit((s) => update(s, { selected: log[index]!.task }));
           focus(index);
           select(index);
         }}

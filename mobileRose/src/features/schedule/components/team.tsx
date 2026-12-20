@@ -36,7 +36,7 @@ export function Team() {
             label={'Asignar a ' + e.body}
             variant="secondary"
             onPress={() => commit((s) => assign(s, i))}
-          />{' '}
+          />
           <Button
             variant="quiet"
             label={'Simular revisión · ' + e.body}

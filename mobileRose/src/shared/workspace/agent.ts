@@ -1,3 +1,4 @@
+import { reminder, validTime } from './calendar';
 import { answer, update, type Project, type Workspace } from './model';
 
 export const kinds = {
@@ -23,6 +24,7 @@ export type Entry = {
   created: string;
   original: string;
   date: string;
+  time?: string;
   interval: number;
   reference: string;
 };
@@ -45,7 +47,13 @@ export function isDate(date: string) {
 }
 export function draft(p: Project, kind: Kind, prompt: string) {
   const task = p.tasks[p.selected]!;
-  if (kind === 'consulta') return answer(p, prompt);
+  if (kind === 'consulta') {
+    const memory = entries(p)
+      .filter((e) => e.kind === 'memoria' && e.status === 'confirmed' && e.task === p.selected)
+      .slice(-3)
+      .map((e) => 'Memoria: ' + e.body);
+    return [answer(p, prompt), ...memory].join('\n');
+  }
   if (kind === 'fecha') return prompt.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? task.due;
   if (kind === 'informe') {
     const recent = p.reports.filter((r) => r.title === task.title).slice(0, 5);
@@ -75,8 +83,7 @@ export function propose(state: Workspace, kind: Kind, prompt: string, body?: str
     task: p.selected,
     created: new Date().toISOString(),
     original: t.due,
-    date: today(),
-    interval: 0,
+    ...(kind === 'aviso' ? reminder(prompt, today()) : { date: today(), interval: 0 }),
     reference: '',
   };
   return update(state, { history: [...entries(p), item] });
@@ -94,7 +101,7 @@ function allowedChange(p: Project, e: Entry, status: Status) {
   if (status === 'done') return ['meta', 'aviso', 'equipo'].includes(e.kind);
   if (!['confirmed', 'undone'].includes(status)) return true;
   if (!e.body.trim()) return false;
-  if (e.kind === 'aviso') return isDate(e.date);
+  if (e.kind === 'aviso') return isDate(e.date) && validTime(e.time);
   if (e.kind === 'fecha')
     return (
       isDate(e.body) && p.tasks[e.task]!.due === (status === 'confirmed' ? e.original : e.body)
@@ -108,7 +115,7 @@ export function transition(
   state: Workspace,
   index: number,
   status: Status,
-  edit?: string | Partial<Pick<Entry, 'body' | 'interval' | 'date'>>,
+  edit?: string | Partial<Pick<Entry, 'body' | 'interval' | 'date' | 'time'>>,
 ) {
   const p = state.projects[state.active]!;
   const history = [...entries(p)];
@@ -130,7 +137,7 @@ export function intent(value: string): Kind {
   const options: [RegExp, Kind][] = [
     [/^reprogram|cambia la fecha/i, 'fecha'],
     [/^recuerda que|^memoriza/i, 'memoria'],
-    [/recordar|recuérdame|recordatorio/i, 'aviso'],
+    [/recordar|recuérdame|recuerdame|recordatorio|avísame/i, 'aviso'],
     [/informe|prepara.*reporte/i, 'informe'],
     [/^meta|objetivo/i, 'meta'],
     [/visita/i, 'visita'],

@@ -45,7 +45,7 @@ export function Agenda() {
             <AppText variant="small" tone="muted">
               {entry.status === 'confirmed'
                 ? entry.kind === 'aviso'
-                  ? entry.date
+                  ? entry.date + ' ' + (entry.time ?? '')
                   : 'Activo'
                 : 'Por revisar'}
             </AppText>

@@ -37,6 +37,13 @@ function Editor({ entry, index }: Item) {
       {entry.kind === 'aviso' && (
         <>
           <Input
+            label="Hora local"
+            placeholder="HH:MM · opcional"
+            value={entry.time ?? ''}
+            maxLength={5}
+            onChangeText={(time) => patch({ time })}
+          />
+          <Input
             label="Fecha del aviso"
             value={entry.date}
             onChangeText={(date) => patch({ date })}
@@ -135,7 +142,11 @@ export function Review({ entry, index }: Item) {
         ) : (
           <AppText>{entry.body}</AppText>
         )}
-        {entry.kind === 'aviso' && <AppText>Próximo aviso · {entry.date}</AppText>}
+        {entry.kind === 'aviso' && (
+          <AppText>
+            Próximo aviso · {entry.date} {entry.time}
+          </AppText>
+        )}
         <Controls entry={entry} index={index} />
         <Button
           variant="quiet"

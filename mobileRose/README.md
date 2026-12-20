@@ -28,3 +28,4 @@ Plan switches between fronts, target-date order and blocked tasks. Accept a loca
 Inicio links to active goals, local memory, open proposals and due reminders. Select a row to return to its task. Dosp result transitions respect the system reduced motion setting.
 
 Drive exports project JSON (version 1, source duspine-mobile), including visits and filenames but no attachment contents. Plan accepts up to 100 pasted two-column Tarea,Fecha CSV rows with ISO dates. Use accepted invitations to simulate a reader or independent reviewer in Plan. These local role checks are not authentication. If another tab saves, download your unsaved snapshot before confirming reload.
+Dosp interprets local dates and times in Spanish for review before confirmation. History opens the original task and saved response; confirmed project memory informs new answers.
