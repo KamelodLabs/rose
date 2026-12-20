@@ -61,16 +61,24 @@ function extras(values: Record<string, string>) {
     .filter((key) => clean(values[key]))
     .map((key) => key + ': ' + clean(values[key]));
 }
-function Editor({ work, type, target }: Props) {
+function useProgress(id: string, activity: string, draft?: string) {
+  const last = useEntries(id).find(
+    (entry) => entry.activity === activity && entry.progress !== undefined,
+  );
+  return String(draft ?? last?.progress ?? '');
+}
+function Editor({ work, type, target, close }: Props & { close: () => void }) {
   const field = type === 'campo';
   const { values, write } = useDraft(draftKey(work, type, target));
   const [message, notify] = useState('');
   const selected = pick(work, values.activity, target);
+  const progress = useProgress(work.id, activityId(selected), values.progress);
   function pick(work: Workspace, requested?: string, preferred?: string) {
     return (
       work.activities.find(
         (row) => JSON.stringify([row.program, row.name]) === (requested || preferred),
-      ) ?? (requested ? undefined : work.activities[0])
+      ) ??
+      (requested ? undefined : (work.activities.find((row) => row.underWay) ?? work.activities[0]))
     );
   }
   function input(name: string, fallback = '') {
@@ -79,7 +87,9 @@ function Editor({ work, type, target }: Props) {
       value: String(values[name] ?? fallback),
       onChange: (event: { target: { value: string } }) => {
         try {
-          write({ ...values, [name]: event.target.value });
+          const next = { ...values, [name]: event.target.value };
+          if (name === 'activity') delete next.progress;
+          write(next);
           notify('Borrador local guardado.');
         } catch {
           notify(unavailable);
@@ -95,7 +105,7 @@ function Editor({ work, type, target }: Props) {
     const entry: Entry = { title, body, type };
     if (field) {
       entry.body = [body, ...extras(values)].join('\n');
-      entry.progress = Number(values.progress);
+      entry.progress = Number(progress);
       if (selected) entry.activity = JSON.stringify([selected.program, selected.name]);
     } else entry.level = values.level ?? 'Normal';
     try {
@@ -105,7 +115,7 @@ function Editor({ work, type, target }: Props) {
     }
     try {
       write({});
-      notify('Registro guardado en la bitácora.');
+      close();
     } catch {
       notify('Registro guardado. No se pudo limpiar el borrador.');
     }
@@ -153,7 +163,7 @@ function Editor({ work, type, target }: Props) {
             step={0.1}
             required
             className={control}
-            {...input('progress')}
+            {...input('progress', progress)}
           />
         </label>
       ) : (
@@ -179,9 +189,6 @@ function Editor({ work, type, target }: Props) {
           </label>
         ))}
       </details>
-      <Link className="block text-primary underline" href="/resumen?vista=control">
-        Inspecciones, acuerdos y solicitudes
-      </Link>
       <button className="w-full rounded-control bg-primary p-3 font-semibold text-on-primary hover:bg-primary-hover">
         {field ? 'Guardar avance' : 'Guardar alerta'}
       </button>
@@ -232,6 +239,53 @@ function Row({ record, id }: { record: RecordEntry; id: string }) {
     </li>
   );
 }
+function FieldTools({
+  work,
+  field,
+  canEdit,
+  editing,
+  toggle,
+}: {
+  work: Workspace;
+  field: boolean;
+  canEdit: boolean;
+  editing: boolean;
+  toggle: (value: boolean) => void;
+}) {
+  return (
+    <>
+      {' '}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-semibold">
+          {field ? 'Bitácora de campo' : 'Alertas'} · {work.name}
+        </h1>
+        {canEdit && (
+          <button
+            aria-expanded={editing}
+            className="rounded-control px-4 py-3 font-semibold bg-primary text-on-primary"
+            onClick={() => toggle(!editing)}
+          >
+            {editing ? 'Cerrar captura' : field ? 'Registrar avance' : 'Nueva alerta'}
+          </button>
+        )}
+      </div>
+      <nav className="flex gap-x-5 gap-y-2 flex-wrap text-sm text-primary font-medium">
+        <Link className="py-2" href={field ? '/evidencia' : '/campo'}>
+          {field ? 'Documentar incidencia' : 'Abrir campo'}
+        </Link>
+        <Link className="py-2" href="/resumen?vista=control">
+          Inspecciones y acuerdos
+        </Link>
+        {field && (
+          <details className="py-2">
+            <summary className="cursor-pointer">Importar del móvil</summary>
+            <Transfer work={work} />
+          </details>
+        )}
+      </nav>
+    </>
+  );
+}
 export function Journal({ work: source, type, target }: Props) {
   const work = useLocalPlan(source);
   const [filter, setFilter] = useState('');
@@ -243,30 +297,35 @@ export function Journal({ work: source, type, target }: Props) {
       (r.title + ' ' + r.body).toLowerCase().includes(filter.trim().toLowerCase()),
   );
   const field = type === 'campo';
+  const { canEdit } = useTeam(work.id);
+  const [active, toggle] = useState<boolean>();
+  const editing = canEdit && (active ?? (!!target || !records.length));
   return (
     <section className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold">
-          {field ? 'Bitácora de campo' : 'Alertas'} · {work.name}
-        </h1>
-        <Link className="font-medium text-primary underline" href={field ? '/evidencia' : '/campo'}>
-          {field ? 'Documentar incidencia' : 'Abrir campo'}
-        </Link>
-      </div>
-      {field && (
-        <details className={panel}>
-          <summary className="cursor-pointer font-medium text-primary">Importar del móvil</summary>
-          <Transfer work={work} />
-        </details>
-      )}
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="xl:order-last">
-          <WriteScope id={work.id}>
-            <Editor target={target} work={work} type={type} />
-          </WriteScope>
-        </div>
+      <FieldTools work={work} field={field} canEdit={canEdit} editing={editing} toggle={toggle} />
+      <div className={editing ? 'grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]' : ''}>
+        {editing && (
+          <div className="xl:order-last">
+            <WriteScope id={work.id}>
+              <Editor
+                key={target}
+                target={target}
+                work={work}
+                type={type}
+                close={() => toggle(false)}
+              />
+            </WriteScope>
+          </div>
+        )}
         <section className={panel}>
-          <h2 className="font-display text-xl font-semibold">Historial · {shown.length}</h2>
+          <div className="station-tools">
+            <h2 className="font-display text-xl font-semibold">Historial · {shown.length}</h2>
+            {field && (
+              <Link className="text-sm text-primary underline" href="/programa">
+                Ver programa
+              </Link>
+            )}
+          </div>
           <input
             type="search"
             aria-label="Buscar registros"

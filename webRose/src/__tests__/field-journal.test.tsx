@@ -19,6 +19,9 @@ it('keeps a project draft, then records the selected activity', () => {
   expect(screen.getByDisplayValue('Instaladas')).toBeDefined();
   fill('Avance acumulado (%)', '80');
   fireEvent.click(screen.getByText('Guardar avance'));
+  expect(screen.queryByLabelText('Observaciones')).toBeNull();
+  fireEvent.click(screen.getByText('Registrar avance'));
+  expect((screen.getByLabelText('Avance acumulado (%)') as HTMLInputElement).value).toBe('80');
   expect(readEntries('active')[0]).toMatchObject({
     title: 'Puertas',
     body: 'Instaladas',
