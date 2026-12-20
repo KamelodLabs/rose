@@ -143,7 +143,7 @@ function content(kind: Kind, prompt: string, ctx: Context, now: Date) {
     reminder: () => prompt.replace(/^recuérdame\s*/i, ''),
     connector: () => 'Vista previa local · No se transmitirá información.',
     comparison: () => 'Cambios entre las dos revisiones consultadas del programa principal.',
-    schedule: () => 'Programa de obra · Fechas relativas y avance registrado.',
+    schedule: () => 'Duración prevista por actividad, en días desde el inicio del programa.',
     answer: () =>
       answer(prompt, work, entries)?.text ??
       'Puedo consultar el programa, preparar un informe o registrar un recordatorio.',

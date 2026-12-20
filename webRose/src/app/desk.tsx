@@ -69,7 +69,7 @@ export function useEntries(id: string) {
 function issueCount(work: Workspace) {
   return work.issues.filter((issue) => issue.status !== 'closed').length;
 }
-export function Desk({ work, panel = false }: { work: Workspace | null; panel?: boolean }) {
+export function Desk({ work, panel }: { work: Workspace | null; panel?: boolean }) {
   const id = work?.id ?? '';
   const entries = useEntries(id);
   const replies = brief(work, entries).map((reply) => ({

@@ -22,3 +22,42 @@ it('persists review across reload, approves an alert, undoes and resumes', () =>
   fireEvent.click(screen.getByRole('button', { name: 'Reanudar' }));
   expect(loadThread(work.id).goals[0]?.stage).toBe('review');
 });
+it('links an open risk to its source and distinguishes changed dates', () => {
+  render(
+    <Desk
+      work={{
+        ...work,
+        id: 'sources',
+        issues: [
+          {
+            number: 3,
+            title: 'Puntal pendiente',
+            place: 'Acceso',
+            status: 'open',
+            assignee: 'Rosa',
+          },
+        ],
+        plan: {
+          title: 'Norte',
+          days: 10,
+          rows: [],
+          changes: {
+            endDay: { from: 8, to: 10 },
+            activities: [{ kind: 'moved', name: 'Colado', days: 2 }],
+          },
+        },
+      }}
+    />,
+  );
+  const ask = (value: string) => {
+    const field = screen.getByRole('textbox', { name: 'Pregunta al asistente' });
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form')!);
+  };
+  ask('¿Qué riesgos tenemos?');
+  expect(screen.getByRole('link', { name: /INC-003/ }).getAttribute('href')).toBe(
+    '/evidencia?incidencia=3',
+  );
+  ask('Compara las revisiones');
+  expect(screen.getByText('+2 días')).toBeDefined();
+});

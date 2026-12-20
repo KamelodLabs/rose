@@ -1,4 +1,5 @@
 'use client';
+import { Sources } from './sources';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { Session, type ChatFile, type ChatMessage } from '@/features/assistant';
@@ -131,6 +132,7 @@ function Result(props: Props) {
         <span className="text-xs text-muted">{phase[goal.stage]}</span>
       </header>
       {approvals[goal.kind] ? <Review {...props} /> : <p>{goal.body}</p>}
+      <Sources goal={goal} work={ctx.work} />
       {goal.link ? <Link href={goal.link.href}>{goal.link.label}</Link> : null}
       <details>
         <summary>Fuentes y alcance</summary>

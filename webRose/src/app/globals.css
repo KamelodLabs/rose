@@ -6926,3 +6926,111 @@ main li[id]:target {
     color: var(--ink);
   }
 }
+
+/* A reading shares the product palette in the home and in the dark field drawer. */
+.studio-result {
+  display: grid;
+  gap: 0.875rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: 1.125rem;
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  scroll-margin-block-start: 6rem;
+}
+.dosp-notch .studio-result {
+  --primary: var(--chart-physical);
+  --on-primary: var(--canvas);
+  padding: 0.875rem;
+}
+.studio-result header {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+.studio-result header h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+.studio-result header h3::before {
+  content: '';
+  width: 0.65rem;
+  height: 0.65rem;
+  background: var(--primary);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--context);
+}
+.studio-result button {
+  justify-self: start;
+  min-height: 2.75rem;
+  padding: 0.55rem 1rem;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  font-weight: 600;
+}
+.studio-result button[data-primary] {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: transparent;
+}
+.studio-result button:disabled {
+  opacity: 0.48;
+}
+.studio-input {
+  display: block;
+  padding: 0.875rem;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid var(--control-line);
+  border-radius: 0.75rem;
+  font-size: 1rem;
+  resize: vertical;
+}
+.studio-result summary,
+.studio-result a {
+  font-size: 0.875rem;
+  color: var(--primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+.studio-result a:hover {
+  text-decoration: underline;
+}
+.studio-list {
+  max-height: 18rem;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-inline: 0.25rem;
+}
+.studio-list li {
+  padding-block: 0.625rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+.studio-result button:hover:not(:disabled),
+.studio-result:target {
+  box-shadow: 0 0 0 3px var(--context);
+  border-color: var(--primary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .studio-result {
+    animation: reading-in 0.22s ease-out;
+  }
+  .studio-result button {
+    transition: box-shadow 0.16s ease;
+  }
+  @keyframes reading-in {
+    from {
+      opacity: 0.25;
+      transform: translateY(6px);
+    }
+  }
+}

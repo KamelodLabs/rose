@@ -1,6 +1,13 @@
 import { countLabel } from '@/shared/lib/record-labels';
 import { loadThread, saveThread, type Thread } from './thread';
+import type { RevisionChanges } from '@/features/schedule';
 export type Workspace = {
+  plan?: {
+    title: string;
+    days: number;
+    rows: { name: string; startDay: number; durationDays: number }[];
+    changes?: RevisionChanges;
+  };
   id: string;
   name: string;
   activities: { name: string; program: string; critical: boolean; underWay: boolean }[];
