@@ -104,12 +104,25 @@ it('ties Dosp suggestions and next actions to the selected task', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Evidencias' }));
   expect(screen.getByRole('button', { name: 'Adjuntar evidencia en campo' })).toBeTruthy();
   const press = async (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+  await press('Acciones de Dosp');
   await press('Objetivo');
   await fireEvent.changeText(screen.getByLabelText('Propuesta'), 'Completar el muro');
+  await press('Opciones de propuesta');
   await press('Pausar');
   await press('Retomar');
   await press('Confirmar');
   expect(screen.getByText('Completar el muro')).toBeTruthy();
+  await press('Opciones de propuesta');
   await press('Deshacer');
   expect(screen.getByText('Deshecho')).toBeTruthy();
+  await fireEvent.changeText(
+    screen.getByLabelText('Consulta'),
+    'Recordatorio viernes a las 9 revisar acero',
+  );
+  await press('Consultar');
+  await press('Hora local');
+  await press('Sumar hora');
+  await press('Usar hora');
+  expect(screen.getByText('10:00')).toBeTruthy();
+  await press('Crear recordatorio');
 });

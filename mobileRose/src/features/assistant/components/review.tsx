@@ -1,5 +1,9 @@
+import { DayPicker, Sheet } from '@/shared/ui/picker';
+import { TimePicker } from '@/shared/ui/time-picker';
+import { Choices, dateLabel, Row } from '@/shared/ui/section';
+import { Badge } from '@/shared/ui/badge';
 import { useState } from 'react';
-import { Share, View } from 'react-native';
+import { Share } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useWorkspace } from '@/shared/workspace/provider';
 import { entries, kinds, transition, type Entry } from '@/shared/workspace/agent';
@@ -23,43 +27,36 @@ function Editor({ entry, index }: Item) {
   const patch = (data: Partial<Entry>) => commit((s) => transition(s, index, 'review', data));
   return (
     <Stack>
-      <Input
-        label="Propuesta"
-        value={entry.body}
-        placeholder={entry.kind === 'fecha' ? 'AAAA-MM-DD' : 'Escribe los detalles'}
-        multiline={entry.kind !== 'fecha'}
-        maxLength={8000}
-        onChangeText={(body) => patch({ body })}
-      />
-      {entry.kind === 'fecha' && (
-        <AppText tone="muted">Fecha anterior: {entry.original || 'sin fecha'} · AAAA-MM-DD</AppText>
+      {entry.kind === 'fecha' ? (
+        <>
+          <AppText tone="muted">Fecha anterior: {dateLabel(entry.original)}</AppText>
+          <DayPicker label="Nueva fecha" value={entry.body} onChange={(body) => patch({ body })} />
+        </>
+      ) : (
+        <Input
+          label={entry.kind === 'equipo' ? 'Nombre de la persona' : 'Propuesta'}
+          value={entry.body}
+          placeholder="Escribe los detalles"
+          multiline={entry.kind === 'informe' || entry.kind === 'visita'}
+          maxLength={8000}
+          onChangeText={(body) => patch({ body })}
+        />
       )}
       {entry.kind === 'aviso' && (
         <>
-          <Input
-            label="Hora local"
-            placeholder="HH:MM · opcional"
-            value={entry.time ?? ''}
-            maxLength={5}
-            onChangeText={(time) => patch({ time })}
-          />
-          <Input
+          <DayPicker
             label="Fecha del aviso"
             value={entry.date}
-            onChangeText={(date) => patch({ date })}
+            onChange={(date) => patch({ date })}
           />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-            {[0, 1, 7].map((interval, i) => (
-              <Button
-                key={interval}
-                label={['Una vez', 'Diario', 'Semanal'][i]!}
-                variant={entry.interval === interval ? 'primary' : 'quiet'}
-                onPress={() => patch({ interval })}
-              />
-            ))}
-          </View>
+          <TimePicker value={entry.time ?? ''} onChange={(time) => patch({ time })} />
+          <Choices
+            options={['Una vez', 'Diario', 'Semanal']}
+            value={entry.interval === 1 ? 'Diario' : entry.interval === 7 ? 'Semanal' : 'Una vez'}
+            select={(v) => patch({ interval: v === 'Diario' ? 1 : v === 'Semanal' ? 7 : 0 })}
+          />
           <AppText variant="small" tone="muted">
-            Aparecerá en Inicio al abrir la obra. No genera notificaciones externas.
+            Visible en Inicio, sin notificaciones externas.
           </AppText>
         </>
       )}
@@ -67,15 +64,38 @@ function Editor({ entry, index }: Item) {
   );
 }
 
+function Options({ entry, apply }: { entry: Entry; apply: (status: Entry['status']) => void }) {
+  const [options, show] = useState(false);
+  const active = entry.status === 'confirmed';
+  const review = entry.status === 'review';
+  return (
+    <>
+      {['review', 'confirmed', 'paused'].includes(entry.status) && (
+        <Button variant="quiet" label="Opciones de propuesta" onPress={() => show(true)} />
+      )}
+      {options && (
+        <Sheet title={kinds[entry.kind]} close={() => show(false)}>
+          {review && <Row label="Pausar" onPress={() => apply('paused')} />}
+          {active ? (
+            <Row label="Deshacer" onPress={() => apply('undone')} />
+          ) : (
+            <Row label="Cancelar" onPress={() => apply('canceled')} />
+          )}
+        </Sheet>
+      )}
+    </>
+  );
+}
 function Controls({ entry, index }: Item) {
   const { commit } = useWorkspace();
   const [error, setError] = useState('');
+
   function apply(status: Entry['status']) {
     const ok = commit((s) => transition(s, index, status));
     setError(ok ? '' : 'Revisa el contenido, la fecha y los cambios recientes en el plan.');
   }
   const review = entry.status === 'review';
-  const pause = () => (review ? ('paused' as const) : ('review' as const));
+
   const caption = () =>
     entry.kind === 'equipo' ? 'Aceptar invitación local' : 'Marcar como hecho';
   const active = entry.status === 'confirmed';
@@ -88,21 +108,12 @@ function Controls({ entry, index }: Item) {
       )}
       {review && (
         <Button
-          label="Confirmar"
+          label={entry.kind === 'aviso' ? 'Crear recordatorio' : 'Confirmar'}
           disabled={!entry.body.trim()}
           onPress={() => apply('confirmed')}
         />
       )}
-      {['review', 'paused'].includes(entry.status) && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-          <Button
-            label={review ? 'Pausar' : 'Retomar'}
-            variant="quiet"
-            onPress={() => apply(pause())}
-          />
-          <Button label="Cancelar" variant="quiet" onPress={() => apply('canceled')} />
-        </View>
-      )}
+      {entry.status === 'paused' && <Button label="Retomar" onPress={() => apply('review')} />}
       {active && ['meta', 'aviso', 'equipo'].includes(entry.kind) && (
         <Button label={caption()} onPress={() => apply('done')} />
       )}
@@ -114,7 +125,7 @@ function Controls({ entry, index }: Item) {
           }
         />
       )}
-      {active && <Button label="Deshacer" variant="secondary" onPress={() => apply('undone')} />}
+      <Options key={entry.status} entry={entry} apply={apply} />
     </Stack>
   );
 }
@@ -129,9 +140,7 @@ export function Review({ entry, index }: Item) {
         <AppText variant="label" tone="muted">
           {kinds[entry.kind]} · {project.tasks[entry.task]?.title}
         </AppText>
-        <AppText variant="heading" accessibilityLiveRegion="polite">
-          {labels[entry.status]}
-        </AppText>
+        <Badge>{labels[entry.status]}</Badge>
         {entry.kind === 'equipo' && (
           <AppText>
             Registro local sin envío ni acceso remoto. Incluye organización y persona.
@@ -140,11 +149,11 @@ export function Review({ entry, index }: Item) {
         {entry.status === 'review' ? (
           <Editor entry={entry} index={index} />
         ) : (
-          <AppText>{entry.body}</AppText>
+          <AppText>{entry.kind === 'fecha' ? dateLabel(entry.body) : entry.body}</AppText>
         )}
-        {entry.kind === 'aviso' && (
+        {entry.kind === 'aviso' && entry.status === 'confirmed' && (
           <AppText>
-            Próximo aviso · {entry.date} {entry.time}
+            Próximo aviso · {dateLabel(entry.date)} {entry.time}
           </AppText>
         )}
         <Controls entry={entry} index={index} />
@@ -170,16 +179,19 @@ export function History({ select }: { select: (index: number) => void }) {
         .reverse()
         .slice(0, expanded ? undefined : 4)
         .map((item, i) => (
-          <Button
+          <Row
             key={item.created}
-            variant="secondary"
             label={
               kinds[item.kind] +
               ' · ' +
-              labels[item.status] +
-              ' · ' +
-              (item.prompt || item.body || project.tasks[item.task]!.title).slice(0, 46)
+              (item.prompt || item.body || project.tasks[item.task]!.title).slice(0, 80)
             }
+            detail={[
+              project.tasks[item.task]!.title,
+              kinds[item.kind],
+              labels[item.status],
+              dateLabel(item.created),
+            ].join(' · ')}
             onPress={() => select(log.length - 1 - i)}
           />
         ))}

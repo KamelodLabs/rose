@@ -1,36 +1,50 @@
 import type { ReactNode } from 'react';
-import { ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/shared/theme/theme-provider';
 
 type ScreenProps = {
   children: ReactNode;
+  footer?: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
 };
 
-export function Screen({ children, contentStyle }: ScreenProps) {
+export function Screen({ children, footer, contentStyle }: ScreenProps) {
   const theme = useTheme();
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
       style={{ flex: 1, backgroundColor: theme.colors.canvas }}
     >
-      <ScrollView
-        contentContainerStyle={[
-          {
-            paddingHorizontal: theme.layout.screenPadding,
-            paddingTop: theme.spacing.lg,
-            paddingBottom: theme.spacing.xxl,
-            gap: theme.spacing.lg,
-          },
-          contentStyle,
-        ]}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-        showsVerticalScrollIndicator={false}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {children}
-      </ScrollView>
+        <ScrollView
+          contentContainerStyle={[
+            {
+              paddingHorizontal: theme.layout.screenPadding,
+              paddingTop: theme.spacing.lg,
+              paddingBottom: theme.spacing.xxl,
+              gap: theme.spacing.lg,
+            },
+            contentStyle,
+          ]}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets={false}
+          showsVerticalScrollIndicator={false}
+        >
+          {children}
+        </ScrollView>
+        {footer}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

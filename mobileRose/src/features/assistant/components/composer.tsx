@@ -1,0 +1,111 @@
+import { useState } from 'react';
+import { View, Pressable, TextInput } from 'react-native';
+import { useTheme } from '@/shared/theme/theme-provider';
+import { Icon } from '@/shared/ui/icon';
+import { AppText } from '@/shared/ui/text';
+import { Row } from '@/shared/ui/section';
+import { Sheet } from '@/shared/ui/picker';
+import { intent, kinds, type Kind } from '@/shared/workspace/agent';
+
+const tools: Kind[] = ['aviso', 'informe', 'meta', 'fecha', 'visita', 'memoria', 'equipo'];
+export function Composer({ send }: { send: (type: Kind, value: string) => void }) {
+  const { colors, fonts } = useTheme();
+  const [open, set] = useState(false);
+  const [text, write] = useState('');
+  function submit(kind: Kind, value: string) {
+    set(false);
+    write('');
+    send(kind, value.trim());
+  }
+  return (
+    <View
+      style={{
+        padding: 12,
+        backgroundColor: colors.surface,
+        borderTopColor: colors.line,
+        borderTopWidth: 1,
+        gap: 8,
+      }}
+    >
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {['Bloqueos', 'Evidencias', 'Resumen'].map((label) => (
+          <Pressable
+            key={label}
+            accessibilityRole="button"
+            onPress={() => send('consulta', label)}
+            style={({ pressed }) => ({
+              paddingHorizontal: 10,
+              minHeight: 44,
+              justifyContent: 'center',
+              backgroundColor: pressed ? colors.context : colors.inset,
+              borderRadius: 8,
+            })}
+          >
+            <AppText variant="label" tone="primary">
+              {label}
+            </AppText>
+          </Pressable>
+        ))}
+      </View>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 4,
+          borderWidth: 1,
+          borderColor: colors.controlLine,
+          borderRadius: 16,
+          padding: 5,
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Acciones de Dosp"
+          onPress={() => set(true)}
+          style={{ padding: 12 }}
+        >
+          <Icon name="plus" color={colors.onContext} />
+        </Pressable>
+        <TextInput
+          accessibilityLabel="Consulta"
+          value={text}
+          placeholder="Pregunta o pide una acción"
+          placeholderTextColor={colors.muted}
+          returnKeyType="send"
+          onSubmitEditing={() => {
+            if (text.trim()) submit(intent(text.trim()), text);
+          }}
+          onChangeText={write}
+          style={{
+            flex: 1,
+            minHeight: 44,
+            fontFamily: fonts.sans,
+            fontSize: 16,
+            color: colors.ink,
+          }}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Consultar"
+          disabled={!text.trim()}
+          onPress={() => submit(intent(text.trim()), text)}
+          style={{
+            backgroundColor: colors.primary,
+            opacity: text.trim() ? 1 : 0.55,
+            borderRadius: 12,
+            padding: 12,
+          }}
+        >
+          <Icon name="arrow-right" color={colors.onPrimary} />
+        </Pressable>
+      </View>
+      {open && (
+        <Sheet title="Acciones de Dosp" close={() => set(false)}>
+          {tools.map((kind) => (
+            <Row key={kind} label={kinds[kind]} onPress={() => submit(kind, text)} />
+          ))}
+        </Sheet>
+      )}
+    </View>
+  );
+}
