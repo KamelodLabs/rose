@@ -1,131 +1,134 @@
-import { View } from 'react-native';
-import { documents, folders, project, recentEvidence } from '@/shared/fixtures/demo-data';
-import { useTheme } from '@/shared/theme/theme-provider';
-import { Badge, type BadgeTone } from '@/shared/ui/badge';
-import { Card } from '@/shared/ui/card';
-import { Icon } from '@/shared/ui/icon';
+import { useState } from 'react';
+import { Share, Image } from 'react-native';
+import { useWorkspace } from '@/shared/workspace/provider';
+import { pick, preview } from '@/shared/workspace/storage';
+import { update, type Attachment, type Report } from '@/shared/workspace/model';
 import { PageHeader } from '@/shared/ui/page-header';
-import { Screen } from '@/shared/ui/screen';
-import { SectionTitle } from '@/shared/ui/section-title';
 import { AppText } from '@/shared/ui/text';
+import { Button } from '@/shared/ui/button';
+import { Card } from '@/shared/ui/card';
+import { Screen, Stack } from '@/shared/ui/screen';
+import { SectionTitle } from '@/shared/ui/section-title';
 
-const permissionTone: Record<string, BadgeTone> = {
-  Privado: 'neutral',
-  Lectura: 'info',
-  Editable: 'warning',
-};
+function Document({ file }: { file: Attachment }) {
+  const [error, setError] = useState(false);
+  const [open, setOpen] = useState(false);
+  async function view() {
+    setError(false);
+    if (file.image) {
+      setOpen(!open);
+      return;
+    }
+    try {
+      await preview(file);
+    } catch {
+      setError(true);
+    }
+  }
+  return (
+    <Stack>
+      <Button
+        icon={file.image ? 'image' : 'file-text'}
+        variant="secondary"
+        label={file.name}
+        onPress={view}
+      />
+      {open && (
+        <Image
+          accessibilityLabel={file.name}
+          source={{ uri: file.uri }}
+          resizeMode="contain"
+          style={{ height: 240, width: '100%' }}
+          onError={() => setError(true)}
+        />
+      )}
+      {error && <AppText tone="danger">Archivo no disponible o sin visor compatible.</AppText>}
+    </Stack>
+  );
+}
+
+function ReportDetail({ report }: { report: Report }) {
+  const { project } = useWorkspace();
+  const [error, setError] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const date = new Date(report.date).toLocaleString('es-MX');
+  const summary = report.title + ' · ' + report.quantity + ' ' + report.unit;
+  async function share() {
+    setError(false);
+    const status = report.blocked ? 'Bloqueada' : 'En seguimiento';
+    const message = [project.name, date, summary, status, report.note].join('\n');
+    try {
+      await Share.share({ message });
+    } catch {
+      setError(true);
+    }
+  }
+  return (
+    <Card>
+      <Stack>
+        <AppText variant="small" tone="muted">
+          {date}
+        </AppText>
+        <AppText variant="heading">{summary}</AppText>
+        <AppText numberOfLines={expanded ? undefined : 2}>{report.note}</AppText>
+        <Button
+          label={expanded ? 'Ocultar detalle' : 'Ver detalle · Archivos: ' + report.files.length}
+          variant="secondary"
+          onPress={() => setExpanded(!expanded)}
+        />
+        {expanded && (
+          <>
+            <AppText>
+              {report.blocked ? 'Bloqueada al registrar' : 'En seguimiento al registrar'}
+            </AppText>
+            {report.files.map((file) => (
+              <Document key={file.uri} file={file} />
+            ))}
+            <Button label="Compartir solo texto" onPress={share} />
+            {error && <AppText tone="danger">No se pudo abrir el menú para compartir.</AppText>}
+          </>
+        )}
+      </Stack>
+    </Card>
+  );
+}
 
 export function DriveScreen() {
-  const theme = useTheme();
+  const { project, commit } = useWorkspace();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  async function upload() {
+    setBusy(true);
+    setMessage('');
+    try {
+      const file = await pick();
+      if (file) commit((s) => update(s, { documents: [file, ...project.documents] }));
+      else setMessage('No se agregó ningún archivo.');
+    } catch {
+      setMessage('No se pudo copiar el archivo. Elige una imagen o un PDF.');
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <Screen>
       <PageHeader
-        meta={`${project.name} · 1,734 archivos`}
         title="Drive"
-        description="Planos, evidencia y actas. Permisos locales de demostración."
+        meta={project.name}
+        description="Archivos de obra y reportes guardados en este dispositivo."
       />
-
-      <SectionTitle title="Carpetas" trailing={<Badge tone="neutral">4 carpetas</Badge>} />
-      <Card>
-        <View style={{ gap: theme.spacing.md }}>
-          {folders.map((folder) => (
-            <View
-              key={folder.id}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }}
-            >
-              <View
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: theme.radii.control,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: theme.colors.context,
-                }}
-              >
-                <Icon name="folder" size={17} color={theme.colors.onContext} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppText variant="small" style={{ fontWeight: '600' }}>
-                  {folder.name}
-                </AppText>
-                <AppText variant="label" tone="muted">
-                  {folder.files}
-                </AppText>
-              </View>
-              <Badge tone={permissionTone[folder.permission] ?? 'neutral'} icon="shield-check">
-                {folder.permission}
-              </Badge>
-            </View>
-          ))}
-        </View>
-      </Card>
-
-      <SectionTitle title="Documentos" trailing={<Badge tone="neutral">4 archivos</Badge>} />
-      <Card>
-        <View style={{ gap: theme.spacing.md }}>
-          {documents.map((document) => (
-            <View key={document.id} style={{ gap: 6 }}>
-              <View
-                style={{ flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm }}
-              >
-                <Icon name="file-text" size={15} color={theme.colors.muted} />
-                <View style={{ flex: 1 }}>
-                  <AppText variant="small" style={{ fontWeight: '600' }}>
-                    {document.name}
-                  </AppText>
-                  <AppText variant="label" tone="muted">
-                    {document.detail} · {document.updated}
-                  </AppText>
-                </View>
-                <Badge tone={permissionTone[document.permission] ?? 'neutral'}>
-                  {document.permission}
-                </Badge>
-              </View>
-            </View>
-          ))}
-        </View>
-      </Card>
-
-      <SectionTitle
-        title="Evidencia reciente"
-        trailing={<Badge tone="primary">3 capturas</Badge>}
-      />
-      <Card>
-        <View style={{ gap: theme.spacing.md }}>
-          {recentEvidence.map((evidence) => (
-            <View
-              key={evidence.id}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}
-            >
-              <View
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: theme.radii.control,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: theme.colors.raised,
-                }}
-              >
-                <Icon name="image" size={15} color={theme.colors.muted} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <AppText variant="small" style={{ fontWeight: '600' }}>
-                  {evidence.title}
-                </AppText>
-                <AppText variant="label" tone="muted">
-                  {evidence.meta}
-                </AppText>
-              </View>
-            </View>
-          ))}
-        </View>
-      </Card>
-
-      <AppText variant="small" tone="muted" style={{ textAlign: 'center' }}>
-        Sin carga, descarga ni verificación de inmutabilidad conectadas.
-      </AppText>
+      <Button label="Agregar archivo" icon="upload" disabled={busy} onPress={upload} />
+      {!!message && <AppText accessibilityLiveRegion="polite">{message}</AppText>}
+      {project.documents.map((file) => (
+        <Document key={file.uri} file={file} />
+      ))}
+      <SectionTitle title={'Bitácora · ' + project.reports.length} />
+      {!project.reports.length && (
+        <AppText tone="muted">Guarda tu primer reporte en Campo para verlo aquí.</AppText>
+      )}
+      {project.reports.map((report) => (
+        <ReportDetail key={report.date} report={report} />
+      ))}
     </Screen>
   );
 }

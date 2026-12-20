@@ -1,3 +1,5 @@
+import { ScheduleScreen } from '@/features/schedule';
+import { DriveScreen } from '@/features/drive';
 /* eslint-disable @typescript-eslint/no-require-imports */
 import type { ReactNode } from 'react';
 import { render, screen, fireEvent } from '@testing-library/react-native';
@@ -52,4 +54,27 @@ it('creates a standalone workspace, adds evidence and saves a field report', asy
   await press('Guardar reporte');
   expect(screen.getByText('Reporte guardado en este dispositivo.')).toBeTruthy();
   expect(screen.getByLabelText('Nota de campo').props.value).toBe('');
+});
+
+it('adds a task, selects it and attaches a local document to Drive', async () => {
+  await render(
+    <WorkspaceProvider>
+      <ScheduleScreen />
+      <DriveScreen />
+    </WorkspaceProvider>,
+  );
+  const type = async (label: string, v: string) =>
+    fireEvent.changeText(screen.getByLabelText(label), v);
+  const press = async (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+  await type('Nombre de la obra', 'Obra B');
+  await type('Primera tarea', 'Losa');
+  await press('Crear obra');
+  await type('Nueva tarea', 'Columnas');
+  await type('Fecha objetivo', '2027-04-31');
+  expect(screen.getByRole('button', { name: 'Agregar tarea' })).toBeDisabled();
+  await type('Fecha objetivo', '2027-04-30');
+  await press('Agregar tarea');
+  expect(screen.getByText('Columnas')).toBeTruthy();
+  await press('Agregar archivo');
+  expect(await screen.findByText('losa.pdf')).toBeTruthy();
 });

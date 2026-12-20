@@ -1,11 +1,16 @@
 import { createProject, initial, changeTask } from '@/shared/workspace/model';
-import { load, save } from '@/shared/workspace/storage';
+import { load, save, pick } from '@/shared/workspace/storage';
 
 jest.mock('expo-file-system', () => {
   const files = new Map<string, string>();
   return {
     Paths: { document: 'app' },
     File: class {
+      static pickFileAsync = jest.fn();
+      size = 10;
+      get uri() {
+        return 'file:///' + this.name;
+      }
       name: string;
       constructor(_base: string, name: string) {
         this.name = name;
@@ -40,4 +45,19 @@ it('restores a draft and recovers the previous valid snapshot after corruption',
   expect(load()).toEqual({ state, recovered: true });
   files.set('duspine-backup.json', '{');
   expect(load).toThrow();
+});
+
+it('uses provider MIME metadata for Android document identifiers without extensions', async () => {
+  const { File } = jest.requireMock('expo-file-system');
+  File.pickFileAsync.mockResolvedValue({
+    canceled: false,
+    result: {
+      name: 'image%3A45',
+      type: 'image/png',
+      copy: (to: { writeSync: (s: string) => void }) => to.writeSync('image'),
+    },
+  });
+  const attachment = await pick();
+  expect(attachment?.image).toBe(true);
+  expect(attachment?.uri).toMatch(/\.png$/);
 });

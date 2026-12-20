@@ -23,3 +23,16 @@ it('isolates drafts and rejects an empty, invalid or duplicate report', () => {
   expect(answer(saved.projects[0]!, 'resumen')).toContain('Colado');
   expect(answer(saved.projects[1]!, 'resumen')).not.toContain('Colado');
 });
+
+it('uses the task report evidence count', () => {
+  const item = createProject(initial, 'Norte', 'Pilotes');
+  const saved = finish(
+    changeTask(item, {
+      quantity: '1',
+      unit: 'm',
+      note: 'Inicio',
+      files: [{ uri: 'file:///a.png', image: true, name: 'a.png' }],
+    }),
+  );
+  expect(answer(saved.projects[0]!, 'evidencias')).toContain('1 archivo en reportes');
+});

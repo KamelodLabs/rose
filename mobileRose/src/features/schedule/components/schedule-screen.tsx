@@ -1,236 +1,119 @@
-import { View } from 'react-native';
-import { curing, milestones, miniCurve, project } from '@/shared/fixtures/demo-data';
-import { useTheme } from '@/shared/theme/theme-provider';
-import { Badge, type BadgeTone } from '@/shared/ui/badge';
-import { Card } from '@/shared/ui/card';
-import { Icon } from '@/shared/ui/icon';
+import { useState } from 'react';
+import { Keyboard } from 'react-native';
+import { useRouter } from 'expo-router';
 import { PageHeader } from '@/shared/ui/page-header';
-import { Progress } from '@/shared/ui/progress';
-import { Screen } from '@/shared/ui/screen';
-import { SectionTitle } from '@/shared/ui/section-title';
 import { AppText } from '@/shared/ui/text';
+import { Button } from '@/shared/ui/button';
+import { Input } from '@/shared/ui/input';
+import { Card } from '@/shared/ui/card';
+import { Badge } from '@/shared/ui/badge';
+import { Screen, Stack } from '@/shared/ui/screen';
+import { SectionTitle } from '@/shared/ui/section-title';
+import { addTask, changeTask, update, type Task } from '@/shared/workspace/model';
+import { useWorkspace } from '@/shared/workspace/provider';
 
-const MAX_SCALE = 70;
-
-const milestoneTone: Record<string, BadgeTone> = {
-  'En riesgo': 'danger',
-  'En curso': 'primary',
-  Pendiente: 'neutral',
-};
-
-function pct(value: number): `${number}%` {
-  return `${Math.round((value / MAX_SCALE) * 100)}%` as `${number}%`;
+function validDate(date: string) {
+  if (!date) return true;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const d = new Date(date);
+  return Number.isFinite(d.valueOf()) && d.toISOString().slice(0, 10) === date;
 }
 
-function MiniCurve() {
-  const theme = useTheme();
-  const latest = miniCurve[miniCurve.length - 1] ?? { physical: 0, financial: 0 };
-  return (
-    <View
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={`Mini curva S. Avance físico ${latest.physical}% y financiero ${latest.financial}% en el corte S15.`}
-      style={{ gap: theme.spacing.md }}
-    >
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.lg }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <View
-            style={{
-              width: 10,
-              height: 10,
-              borderRadius: 3,
-              backgroundColor: theme.colors.chartPhysical,
-            }}
-          />
-          <AppText variant="label" tone="muted">
-            Físico
-          </AppText>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <View
-            style={{
-              width: 10,
-              height: 10,
-              borderRadius: 3,
-              backgroundColor: theme.colors.chartFinancial,
-            }}
-          />
-          <AppText variant="label" tone="muted">
-            Financiero
-          </AppText>
-        </View>
-      </View>
-
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
-        {miniCurve.map((point) => (
-          <View key={point.label} style={{ flex: 1, alignItems: 'center', gap: 5 }}>
-            <View
-              style={{
-                width: '100%',
-                height: 112,
-                flexDirection: 'row',
-                alignItems: 'flex-end',
-                justifyContent: 'center',
-                gap: 3,
-              }}
-            >
-              <View
-                style={{
-                  width: 9,
-                  height: pct(point.physical),
-                  borderRadius: 4,
-                  backgroundColor: theme.colors.chartPhysical,
-                }}
-              />
-              <View
-                style={{
-                  width: 9,
-                  height: pct(point.financial),
-                  borderRadius: 4,
-                  backgroundColor: theme.colors.chartFinancial,
-                }}
-              />
-            </View>
-            <AppText variant="label" tone="muted">
-              {point.label}
-            </AppText>
-          </View>
-        ))}
-      </View>
-
-      <View
-        style={{
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          borderTopWidth: 1,
-          borderTopColor: theme.colors.line,
-          paddingTop: theme.spacing.sm,
-        }}
-      >
-        <AppText variant="small" tone="muted">
-          Corte S15
-        </AppText>
-        <AppText variant="mono" tone="muted">
-          {latest.physical}% · {latest.financial}%
-        </AppText>
-      </View>
-    </View>
-  );
+function taskLabels(task?: Task) {
+  return task
+    ? { initial: task.due, field: 'Reprogramar', button: 'Guardar fecha' }
+    : { initial: '', field: 'Fecha objetivo', button: 'Agregar tarea' };
 }
 
-function CurveCard() {
+function TaskForm({ task }: { task?: Task }) {
+  const { commit, state } = useWorkspace();
+  const [title, setTitle] = useState('');
+  const labels = taskLabels(task);
+  const [due, setDue] = useState(labels.initial);
+  const valid = validDate(due);
+  const duplicate = !!title.trim() && addTask(state, title, due) === state;
+  const disabled = task ? task.due === due : !title.trim() || duplicate;
+  function submit() {
+    Keyboard.dismiss();
+    if (task) commit((s) => changeTask(s, { due }));
+    else if (commit((s) => addTask(s, title, due))) {
+      setTitle('');
+      setDue('');
+    }
+  }
   return (
-    <Card>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: 8,
-        }}
-      >
-        <View style={{ flex: 1 }}>
-          <AppText variant="heading">Curva S</AppText>
-          <AppText variant="small" tone="muted" style={{ marginTop: 2 }}>
-            Avance físico contra financiero.
-          </AppText>
-        </View>
-        <Badge tone="warning">Brecha -3.5 pp</Badge>
-      </View>
-      <View style={{ marginTop: 12 }}>
-        <MiniCurve />
-      </View>
-    </Card>
-  );
-}
-
-function MilestonesCard() {
-  return (
-    <Card>
-      <SectionTitle
-        title="Hitos del programa"
-        trailing={<Badge tone="danger">2 en riesgo</Badge>}
+    <Stack>
+      {!task && (
+        <Input
+          label="Nueva tarea"
+          placeholder="Nombre de la actividad"
+          value={title}
+          onChangeText={setTitle}
+        />
+      )}
+      {duplicate && <AppText tone="danger">Ya existe una tarea con ese nombre.</AppText>}
+      <Input
+        label={labels.field}
+        placeholder="AAAA-MM-DD · opcional"
+        value={due}
+        maxLength={10}
+        onChangeText={setDue}
       />
-      <View style={{ marginTop: 12, gap: 14 }}>
-        {milestones.map((milestone) => (
-          <View key={milestone.id} style={{ gap: 6 }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
-                gap: 8,
-              }}
-            >
-              <View style={{ flex: 1 }}>
-                <AppText variant="small" style={{ fontWeight: '600' }}>
-                  {milestone.name}
-                </AppText>
-                <AppText variant="label" tone="muted">
-                  {milestone.window}
-                </AppText>
-              </View>
-              <Badge tone={milestoneTone[milestone.status] ?? 'neutral'}>{milestone.status}</Badge>
-            </View>
-            <Progress
-              label={`Avance de ${milestone.name}`}
-              value={milestone.progress}
-              showValue={false}
-              tone={milestone.status === 'En riesgo' ? 'danger' : 'primary'}
-            />
-          </View>
-        ))}
-      </View>
-    </Card>
+      {!valid && <AppText tone="danger">Usa una fecha válida en formato AAAA-MM-DD.</AppText>}
+      <Button label={labels.button} disabled={!valid || disabled} onPress={submit} />
+    </Stack>
   );
 }
 
-function CuringCard() {
-  const theme = useTheme();
+function ActiveTask() {
+  const { task, project } = useWorkspace();
+  const router = useRouter();
+  const reports = project.reports.filter((r) => r.title === task.title);
   return (
-    <Card tone="accent">
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Icon name="clock" size={15} color={theme.colors.onContext} />
-        <AppText variant="label" tone="primary">
-          Tiempo crítico
+    <Card tone="soft">
+      <Stack>
+        <Badge tone={task.blocked ? 'danger' : 'primary'}>
+          {task.blocked ? 'Bloqueada' : 'Tarea activa'}
+        </Badge>
+        <AppText variant="title">{task.title}</AppText>
+        <AppText>
+          {task.due ? 'Objetivo: ' + task.due : 'Sin fecha objetivo'} · Reportes: {reports.length}
         </AppText>
-      </View>
-      <AppText variant="heading" style={{ marginTop: theme.spacing.sm }}>
-        {curing.title}
-      </AppText>
-      <AppText variant="small" tone="muted" style={{ marginTop: 2 }}>
-        {curing.detail}
-      </AppText>
-      <View
-        style={{
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          borderTopWidth: 1,
-          borderTopColor: theme.colors.line,
-          marginTop: theme.spacing.md,
-          paddingTop: theme.spacing.sm,
-        }}
-      >
-        <AppText variant="small" tone="muted">
-          Temperatura registrada
-        </AppText>
-        <AppText variant="mono">{curing.temperature}</AppText>
-      </View>
+        {reports[0] && (
+          <AppText>
+            Último avance: {reports[0].quantity} {reports[0].unit} · {reports[0].note}
+          </AppText>
+        )}
+        <Button label="Abrir en campo" onPress={() => router.push('/campo')} />
+        <TaskForm key={task.title} task={task} />
+      </Stack>
     </Card>
   );
 }
 
 export function ScheduleScreen() {
+  const { project, commit } = useWorkspace();
   return (
     <Screen>
-      <PageHeader
-        meta={`${project.name} · Revisión 18`}
-        title="Programa"
-        description="Hitos, curva S y ventanas de curado. Datos locales de demostración."
-      />
-      <CurveCard />
-      <MilestonesCard />
-      <CuringCard />
+      <PageHeader title="Plan de obra" meta={project.name} />
+      <ActiveTask />
+      <SectionTitle title="Cambiar de tarea" />
+      {project.tasks.length === 1 && (
+        <AppText tone="muted">Agrega otra tarea para cambiar el frente activo.</AppText>
+      )}
+      {project.tasks.map((item, i) =>
+        i === project.selected ? null : (
+          <Button
+            key={item.title}
+            label={[item.title, item.due, item.blocked ? 'Bloqueada' : '']
+              .filter(Boolean)
+              .join(' · ')}
+            variant="secondary"
+            onPress={() => commit((s) => update(s, { selected: i }))}
+          />
+        ),
+      )}
+      <TaskForm />
     </Screen>
   );
 }

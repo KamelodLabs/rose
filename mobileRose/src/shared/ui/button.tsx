@@ -79,7 +79,9 @@ export function Button({
       ]}
     >
       {icon ? <Icon name={icon} size={16} color={textColor} /> : null}
-      <AppText style={{ color: textColor, fontSize: 14, lineHeight: 18, fontWeight: '600' }}>
+      <AppText
+        style={{ flexShrink: 1, color: textColor, fontSize: 14, lineHeight: 18, fontWeight: '600' }}
+      >
         {label}
       </AppText>
     </Pressable>

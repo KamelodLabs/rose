@@ -38,12 +38,20 @@ export async function pick(): Promise<Attachment | null> {
   const selected = await File.pickFileAsync({ mimeTypes: ['image/*', 'application/pdf'] });
   if (selected.canceled) return null;
   const source = selected.result;
-  const extension = source.name.split('.').pop()?.toLowerCase() ?? '';
+  const types: Record<string, string> = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/webp': 'webp',
+    'image/heic': 'heic',
+    'application/pdf': 'pdf',
+  };
+  const extension = types[source.type] ?? source.name.split('.').pop()?.toLowerCase() ?? '';
   if (!/^(jpg|jpeg|png|webp|heic|pdf)$/.test(extension)) throw new Error('Unsupported attachment');
   const copy = new File(Paths.document, 'duspine-' + Date.now() + '.' + extension);
   await source.copy(copy);
   if (!copy.exists || !copy.size) throw new Error('Missing attachment');
-  return { name: source.name, uri: copy.uri, image: extension !== 'pdf' };
+  const name = /\.(jpe?g|png|webp|heic|pdf)$/i.test(source.name) ? source.name : copy.name;
+  return { name, uri: copy.uri, image: extension !== 'pdf' };
 }
 
 export async function preview(file: Attachment) {

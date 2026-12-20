@@ -83,7 +83,12 @@ export function answer(p: Project, query: string) {
   if (/evidencia|foto|documento/i.test(query)) {
     const files = p.reports.filter((r) => r.title === t.title).flatMap((r) => r.files);
     return (
-      context + '\n' + files.length + ' archivos en reportes y ' + t.files.length + ' en borrador.'
+      context +
+      '\n' +
+      files.length +
+      (files.length === 1 ? ' archivo en reportes y ' : ' archivos en reportes y ') +
+      t.files.length +
+      ' en borrador.'
     );
   }
   if (/bloque|riesgo/i.test(query)) {
