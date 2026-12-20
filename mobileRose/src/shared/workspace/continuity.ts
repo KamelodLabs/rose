@@ -74,6 +74,8 @@ export function publishable(p: Project, read: (uri: string) => string) {
     ),
     reports: p.reports.map((r) => ({
       mode: r.mode,
+      authorId: r.authorId,
+      authorName: r.authorName,
       id: r.reportId!,
       taskId: r.activityId!,
       title: r.title,
@@ -102,6 +104,18 @@ export function publishable(p: Project, read: (uri: string) => string) {
 type Payload = ReturnType<typeof publishable>;
 export type Remote = { project: Payload; version: number };
 export const signature = (p: Project) => JSON.stringify(publishable(p, (uri) => uri));
+export function stageUpload(p: Project): Project {
+  if (p.outbox) return p;
+  return { ...p, outbox: { operation: identity(), snapshot: p } };
+}
+export function ackUpload(p: Project, version: number): Project {
+  const snapshot = p.outbox!.snapshot;
+  return {
+    ...p,
+    outbox: undefined,
+    link: { id: p.link!.id, version, signature: signature(snapshot) },
+  };
+}
 export function reconcile(p: Project, version: number) {
   const link = p.link!;
   if (link.signature !== signature(p)) return link.version === version ? 'push' : 'conflict';

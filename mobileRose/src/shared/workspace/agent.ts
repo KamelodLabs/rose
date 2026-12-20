@@ -1,5 +1,13 @@
 import { reminder, validTime } from './calendar';
-import { answer, update, sourceReports, dateAllowed, type Project, type Workspace } from './model';
+import {
+  sameTask,
+  answer,
+  update,
+  sourceReports,
+  dateAllowed,
+  type Project,
+  type Workspace,
+} from './model';
 
 export const kinds = {
   consulta: 'Consulta',
@@ -58,7 +66,7 @@ export function draft(p: Project, kind: Kind, prompt: string) {
   }
   if (kind === 'fecha') return prompt.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? task.due;
   if (kind === 'informe') {
-    const recent = p.reports.filter((r) => r.title === task.title).slice(0, 5);
+    const recent = p.reports.filter((r) => sameTask(r, task)).slice(0, 5);
     const evidence = recent.map(
       (r) => r.date.slice(0, 10) + ' · ' + r.quantity + ' ' + r.unit + ' · ' + r.note,
     );

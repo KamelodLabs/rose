@@ -10,6 +10,10 @@ import { Sheet } from '@/shared/ui/picker';
 import { Button } from '@/shared/ui/button';
 import { AppText } from '@/shared/ui/text';
 
+function roleCode(value: string) {
+  if (value === 'Ejecución') return 'field';
+  return value === 'Lectura' ? 'reader' : 'reviewer';
+}
 export function Team({ close, settings = false }: { close: () => void; settings?: boolean }) {
   const { project, task, commit, state, focus } = useWorkspace();
   const router = useRouter();
@@ -20,17 +24,11 @@ export function Team({ close, settings = false }: { close: () => void; settings?
   function profile(name: string) {
     const member = project.members?.find((m) => m.name === name);
     if (role !== 'Actual') return role;
+    if (member?.role === 'field') return 'Ejecución';
     return member?.role === 'reviewer' ? 'Revisión' : 'Lectura';
   }
   function choose(i: number) {
-    if (settings)
-      commit((s) =>
-        selectProfile(
-          s,
-          i,
-          profile(entries(project)[i]!.body) === 'Lectura' ? 'reader' : 'reviewer',
-        ),
-      );
+    if (settings) commit((s) => selectProfile(s, i, roleCode(profile(entries(project)[i]!.body))));
     else commit((s) => assign(s, i));
     close();
   }
@@ -44,7 +42,7 @@ export function Team({ close, settings = false }: { close: () => void; settings?
     return (
       <>
         <AppText>
-          Perfil local de {state.role === 'reader' ? 'lectura' : 'revisión'} ·{' '}
+          Perfil local de {profile(entries(project)[state.actor]!.body).toLowerCase()} ·{' '}
           {entries(project)[state.actor]?.body}
         </AppText>
         <Button
@@ -65,7 +63,11 @@ export function Team({ close, settings = false }: { close: () => void; settings?
             obra compartida. No concede acceso remoto.
           </AppText>
           {members.length > 0 && (
-            <Choices options={['Actual', 'Lectura', 'Revisión']} value={role} select={set} />
+            <Choices
+              options={['Actual', 'Lectura', 'Revisión', 'Ejecución']}
+              value={role}
+              select={set}
+            />
           )}
         </>
       ) : (

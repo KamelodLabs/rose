@@ -14,13 +14,19 @@ export type Decision = {
   note: string;
   date: string;
 };
+function own(s: Workspace, author?: string) {
+  const p = s.projects[s.active]!;
+  const name = entries(p)[s.actor ?? -1]?.body;
+  return author !== undefined && p.members?.find((m) => m.name === name)?.id === author;
+}
 export function reviewReport(s: Workspace, id: string, status: Decision['status'], note: string) {
   const project = s.projects[s.active]!;
   const report = project.reports.find((r) => r.date === id);
-  const member = entries(project)[s.actor ?? -1];
+  const member = entries(project)[Number(s.actor)];
   if (
     !note.trim() ||
     !report ||
+    own(s, report.authorId) ||
     report.author === s.actor ||
     !member ||
     !canReview(s) ||

@@ -13,6 +13,9 @@ import { Costs } from './costs';
 const input = 'rounded-control border border-line bg-canvas px-3 py-2 text-sm focus:border-primary';
 const row = 'flex flex-wrap items-center gap-3 border-b border-line py-4';
 const muted = 'text-sm text-muted';
+function canReview(member: Access['member'], r: FieldReport) {
+  return !member || (member.role === 'reviewer' && (!member.id || member.id !== r.authorId));
+}
 function Review({
   report,
   change,
@@ -40,7 +43,7 @@ function Review({
           {r.status} · {r.reviewer} · {r.note}
         </p>
       ))}
-      {member?.role !== 'reader' && report.reviews?.[0]?.status !== 'Aprobado' && (
+      {canReview(member, report) && report.reviews?.[0]?.status !== 'Aprobado' && (
         <div className="flex flex-wrap gap-2">
           <input
             className={input}
@@ -67,7 +70,7 @@ function State({ report }: { report: FieldReport }) {
   );
 }
 function evaluateLabel(member: Access['member'], report: FieldReport) {
-  return member?.role === 'reader' || report.reviews?.[0]?.status === 'Aprobado'
+  return !canReview(member, report) || report.reviews?.[0]?.status === 'Aprobado'
     ? 'Ver revisión'
     : 'Revisar reporte';
 }
@@ -142,7 +145,8 @@ function Records({ project, update, section, member }: Access & { section: strin
             </div>
             <p>{r.note}</p>
             <p className={muted}>
-              <State report={r} /> {r.blocked ? 'Bloqueo registrado' : 'Sin bloqueo al registrar'}
+              <State report={r} /> {r.authorName} ·{' '}
+              {r.blocked ? 'Bloqueo registrado' : 'Sin bloqueo al registrar'}
             </p>
             <div className="report-files flex flex-wrap gap-3">
               {r.files.map((f, i) => (
@@ -225,7 +229,7 @@ const labels: Record<string, string> = {
   costos: 'Costos',
 };
 function Entry({ taskId, ...props }: Access & { taskId?: string }) {
-  if (props.member) return null;
+  if (props.member && props.member.role !== 'field') return null;
   return <Capture {...props} taskId={taskId} />;
 }
 function Header({ project, member, section }: Access & { section: string }) {
@@ -240,7 +244,13 @@ function Header({ project, member, section }: Access & { section: string }) {
       </header>
       {member && (
         <p className={muted}>
-          {member.name} · {member.role === 'reader' ? 'Lectura' : 'Revisión'} ·{' '}
+          {member.name} ·{' '}
+          {member.role === 'field'
+            ? 'Ejecución'
+            : member.role === 'reader'
+              ? 'Lectura'
+              : 'Revisión'}{' '}
+          ·{' '}
           <Link className="underline" href="/resumen?vista=equipo">
             Cambiar perfil
           </Link>

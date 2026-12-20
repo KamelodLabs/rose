@@ -4,6 +4,8 @@ import { File, Paths } from 'expo-file-system';
 import {
   identify,
   identity,
+  stageUpload,
+  ackUpload,
   publishable,
   receive,
   reconcile,
@@ -34,6 +36,8 @@ async function request(body?: string) {
       body,
       signal: abort.signal,
     });
+    if (response.status === 409 && response.headers.get('x-duspine') === 'continuity-v1')
+      return null;
     if (!response.ok || response.headers.get('x-duspine') !== 'continuity-v1')
       throw Error('Unconfirmed workspace');
     return await response.json();
@@ -43,14 +47,19 @@ async function request(body?: string) {
 }
 
 async function send(p: Project) {
+  const { operation, snapshot } = p.outbox!;
   const result = await request(
-    JSON.stringify({ operation: identity(), base: p.link!.version, project: publishable(p, read) }),
+    JSON.stringify({
+      operation,
+      base: snapshot.link!.version,
+      project: publishable(snapshot, read),
+    }),
   );
-  return { ...p, link: { id: p.link!.id, version: result.version, signature: signature(p) } };
+  return result ? ackUpload(p, result.version) : null;
 }
 async function exchange(p: Project, remote?: Remote) {
   const action = reconcile(p, remote?.version ?? 0);
-  if (action === 'push') return send(p);
+  if (p.outbox) return send(p);
   if (action === 'pull') return receive(p, remote!, write, read);
   if (action === 'idle') return p;
   // A previous upload may have succeeded even if the response was lost.
@@ -60,12 +69,29 @@ async function exchange(p: Project, remote?: Remote) {
   return null;
 }
 type Commit = (change: (s: Workspace) => Workspace) => boolean;
-async function sync(before: Workspace, commit: Commit) {
+function prepare(before: Workspace, commit: Commit) {
   const state = identify(before);
   if (state !== before) {
     commit(() => state);
     return 'Preparando obra';
   }
+  const active = state.projects[state.active];
+  if (
+    active &&
+    !active.privateCopy &&
+    !active.outbox &&
+    signature(active) !== active.link!.signature
+  ) {
+    const staged = stageUpload(active);
+    commit((s) =>
+      s === state ? { ...s, projects: s.projects.map((p) => (p === active ? staged : p)) } : s,
+    );
+    return 'Guardando cambios';
+  }
+}
+async function sync(state: Workspace, commit: Commit) {
+  const preparing = prepare(state, commit);
+  if (preparing) return preparing;
   const { projects }: { projects: Remote[] } = await request();
   const local = [...state.projects];
   let conflict = false;
@@ -108,6 +134,7 @@ export async function preserveCopy(commit: Commit, id?: string) {
       name: active.name + ' · Copia local',
       link: undefined,
       privateCopy: true,
+      outbox: undefined,
     };
     const items = state.projects.map((p, i) => (i === state.active ? shared : p));
     const next = { ...state, projects: [...items, copy], actor: undefined, role: undefined };
@@ -116,16 +143,18 @@ export async function preserveCopy(commit: Commit, id?: string) {
   });
 }
 
+function sent(p: Project, old: Project, link: Project['link']) {
+  if (!link || link.version <= p.link!.version) return p;
+  if (p.outbox && p.outbox.operation === old.outbox?.operation) return ackUpload(p, link.version);
+  return link.signature === signature(old) ? { ...p, link } : p;
+}
 function acknowledge(s: Workspace, before: Workspace, remote: Project[]) {
   return {
     ...s,
     projects: s.projects.map((p, i) => {
       const old = before.projects[i];
       if (!old || !p.link || old.link?.id !== p.link.id) return p;
-      const link = remote[i]?.link;
-      if (link && link.version > p.link.version && link.signature === signature(old))
-        return { ...p, link };
-      return p;
+      return sent(p, old, remote[i]?.link);
     }),
   };
 }

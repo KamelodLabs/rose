@@ -5,11 +5,12 @@ import type { Activity, FieldReport, FileRef } from '@/shared/continuity/project
 import { Preview, Upload } from './files';
 import { resolveBlock } from './plan';
 import type { ProgramProps } from './program';
+import type { Member } from '@/shared/continuity/coordination';
 
 const input = 'rounded-control border border-line bg-canvas px-3 py-2 text-sm';
 const modes = ['Avance', 'Incidencia', 'Evidencia'] as const;
 type Mode = (typeof modes)[number];
-type Selection = ProgramProps & { task: Activity };
+type Selection = ProgramProps & { task: Activity; member?: Member };
 function Resolution({ project, update, task }: Selection) {
   const [reason, set] = useState('');
   return (
@@ -68,13 +69,15 @@ function record(task: Activity, mode: Mode, data: FormData, files: FileRef[]): F
     files,
   };
 }
-function Entry({ project, update, task, mode }: Selection & { mode: Mode }) {
+function Entry({ project, update, task, mode, member }: Selection & { mode: Mode }) {
   const [files, set] = useState<FileRef[]>([]);
   const [reading, busy] = useState(false);
   const [message, tell] = useState('');
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const r = record(task, mode, new FormData(e.currentTarget), files);
+    r.authorName = member?.name ?? 'Supervisión web';
+    r.authorId = member?.id ?? 'personal-web';
     if (!r.note) {
       tell('Describe lo ocurrido en campo.');
       return;
@@ -133,7 +136,7 @@ function Entry({ project, update, task, mode }: Selection & { mode: Mode }) {
     </form>
   );
 }
-export function Capture({ taskId, ...props }: ProgramProps & { taskId?: string }) {
+export function Capture({ taskId, ...props }: ProgramProps & { taskId?: string; member?: Member }) {
   const [id, select] = useState(taskId);
   const [mode, pick] = useState<Mode>('Avance');
   const task = props.project.tasks.find((t) => t.id === id) ?? props.project.tasks[0]!;
@@ -170,7 +173,7 @@ export function Capture({ taskId, ...props }: ProgramProps & { taskId?: string }
           ))}
         </div>
       </div>
-      {task.blocked && <Resolution {...props} task={task} key={task.id} />}
+      {task.blocked && !props.member && <Resolution {...props} task={task} key={task.id} />}
       {props.project.tasks
         .filter((t) => visited.has(t.id))
         .flatMap((t) =>

@@ -33,7 +33,10 @@ export function Team({ project, update, member, switchTo }: Access) {
   function add(e: FormEvent) {
     e.preventDefault();
     if (!name.trim() || duplicate) return;
-    update({ ...project, members: [...members, { name: name.trim(), role }] });
+    update({
+      ...project,
+      members: [...members, { id: crypto.randomUUID(), name: name.trim(), role }],
+    });
     set('');
     closeForm(e);
   }
@@ -54,8 +57,12 @@ export function Team({ project, update, member, switchTo }: Access) {
           <div className="grow">
             <h2 className="font-semibold">{m.name}</h2>
             <p className="text-sm text-muted">
-              {m.role === 'reader' ? 'Lectura' : 'Revisión y decisiones'} · Actividades:{' '}
-              {project.tasks.filter((t) => t.owner === m.name).length}
+              {m.role === 'field'
+                ? 'Ejecución'
+                : m.role === 'reader'
+                  ? 'Lectura'
+                  : 'Revisión y decisiones'}{' '}
+              · Actividades: {project.tasks.filter((t) => t.owner === m.name).length}
             </p>
           </div>
           <Button variant="secondary" disabled={!!member} onClick={() => switchTo?.(m.name)}>
@@ -80,6 +87,7 @@ export function Team({ project, update, member, switchTo }: Access) {
               aria-label="Permiso"
               onChange={(e) => choose(e.target.value as Member['role'])}
             >
+              <option value="field">Ejecución</option>
               <option value="reader">Lectura</option>
               <option value="reviewer">Revisión y decisiones</option>
             </select>
@@ -146,7 +154,7 @@ function Discussion({ project, update, member, thread }: Access & { thread: Thre
           <p>{e.note}</p>
         </div>
       ))}
-      {member?.role !== 'reader' && (
+      {(!member || member.role === 'reviewer') && (
         <div className="flex flex-wrap gap-2">
           <input
             className={input + ' grow'}
@@ -207,7 +215,7 @@ export function Controls(props: Access) {
   };
   return (
     <>
-      {member?.role !== 'reader' && (
+      {(!member || member.role === 'reviewer') && (
         <details className="action-sheet">
           <summary>Nueva solicitud</summary>
           <form className={line} onSubmit={add}>

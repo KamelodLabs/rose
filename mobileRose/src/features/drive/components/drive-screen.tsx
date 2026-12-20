@@ -75,7 +75,7 @@ function ReportDetail({ report }: { report: Report }) {
   return (
     <Stack>
       <AppText variant="small" tone="muted">
-        {date}
+        {date} · {report.authorName}
       </AppText>
       <AppText variant="heading">{summary}</AppText>
       <AppText>{report.note}</AppText>

@@ -21,6 +21,8 @@ export type Activity = {
 };
 type Review = { reviewer?: string; date: string; status: 'Observado' | 'Aprobado'; note: string };
 export type FieldReport = {
+  authorId?: string;
+  authorName?: string;
   mode?: 'Avance' | 'Incidencia' | 'Evidencia';
   id: string;
   taskId: string;

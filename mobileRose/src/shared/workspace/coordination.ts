@@ -1,6 +1,6 @@
 import { applyPatch, type Workspace, type Project } from './model';
 import type { Entry } from './agent';
-export type Member = { name: string; role: 'reader' | 'reviewer' };
+export type Member = { id?: string; name: string; role: 'reader' | 'reviewer' | 'field' };
 export type Rate = { taskId: string; quantity: number; unit: string; price: number };
 type Message = { author: string; note: string };
 export type Claim = Rate & {
@@ -28,7 +28,7 @@ export function team(project: Project) {
   const list: Member[] = [...(project.members ?? [])];
   for (const e of project.history ?? []) {
     if (e.kind === 'equipo' && e.status === 'done' && !list.some((m) => m.name === e.body))
-      list.push({ name: e.body, role: 'reader' });
+      list.push({ id: 'mobile-' + e.created, name: e.body, role: 'reader' });
   }
   return list.length ? list : undefined;
 }
@@ -85,7 +85,9 @@ export function selectProfile(s: Workspace, index: number, role: Member['role'])
   const p = s.projects[s.active]!;
   const entry = p.history?.[index];
   if (entry?.kind !== 'equipo' || entry.status !== 'done') return s;
-  const members = team(p)!.map((m) => (m.name === entry.body ? { ...m, role } : m));
+  const members = team(p)!.map((m) =>
+    m.name === entry.body ? { ...m, id: m.id ?? 'mobile-' + entry.created, role } : m,
+  );
   return { ...applyPatch(s, { members }), actor: index, role };
 }
 export function canReview(s: Workspace) {
@@ -95,7 +97,7 @@ export function canReview(s: Workspace) {
   return (
     member?.kind === 'equipo' &&
     member.status === 'done' &&
-    p.members?.find((m) => m.name === member.body)?.role !== 'reader'
+    (p.members?.find((m) => m.name === member.body)?.role ?? s.role) === 'reviewer'
   );
 }
 const unit = (u: string) => u.trim().toLowerCase().replace('²', '2').replace('³', '3');

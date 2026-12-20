@@ -9,6 +9,7 @@ import { Input } from '@/shared/ui/input';
 import { AppText } from '@/shared/ui/text';
 import { PageHeader } from '@/shared/ui/page-header';
 import {
+  fieldMember,
   attach,
   canSubmit,
   changeTask,
@@ -21,7 +22,7 @@ import { pick } from '@/shared/workspace/storage';
 
 export function FieldScreen() {
   const { task, state } = useWorkspace();
-  if (state.actor !== undefined)
+  if (state.actor !== undefined && !fieldMember(state))
     return (
       <Screen>
         <PageHeader
@@ -30,7 +31,7 @@ export function FieldScreen() {
         />
       </Screen>
     );
-  return <ReportEditor key={task.title} />;
+  return <ReportEditor key={task.activityId ?? task.title} />;
 }
 
 const copy = {
@@ -51,8 +52,9 @@ const copy = {
   },
 };
 function Blocker() {
-  const { commit } = useWorkspace();
+  const { commit, state, task } = useWorkspace();
   const [note, set] = useState('');
+  if (!task.blocked || state.actor !== undefined) return null;
   return (
     <View>
       <Input
@@ -114,7 +116,7 @@ function ReportEditor() {
         value={task.mode ?? 'Avance'}
         select={(mode) => edit({ mode: mode as Task['mode'] })}
       />
-      {task.blocked && <Blocker />}
+      <Blocker />
       {task.mode === 'Incidencia' && (
         <Choices
           options={['Bloquea', 'Sin bloqueo']}

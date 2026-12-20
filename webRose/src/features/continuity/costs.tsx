@@ -182,7 +182,7 @@ function Estimate({ claim, project, update, member }: Access & { claim: Claim })
           </p>
         )}
       </div>
-      {claim.status === 'En revisión' && member?.role !== 'reader' && (
+      {claim.status === 'En revisión' && (!member || member.role === 'reviewer') && (
         <>
           <input
             className={input}

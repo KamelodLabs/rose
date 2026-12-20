@@ -29,6 +29,8 @@ export type Task = Draft & {
 };
 export type Report = Task & {
   reportId?: string;
+  authorId?: string;
+  authorName?: string;
   author?: number;
   reviews?: Decision[];
   date: string;
@@ -36,6 +38,7 @@ export type Report = Task & {
 
 export type Project = Coordination & {
   privateCopy?: boolean;
+  outbox?: { operation: string; snapshot: Project };
   link?: { id: string; version: number; signature: string };
   history?: Entry[];
   name: string;
@@ -46,7 +49,7 @@ export type Project = Coordination & {
 };
 export type Workspace = {
   actor?: number;
-  role?: 'reader' | 'reviewer';
+  role?: 'reader' | 'reviewer' | 'field';
   version: 1;
   active: number;
   projects: Project[];
@@ -112,12 +115,28 @@ export function dateAllowed(tasks: Task[], index: number, due: string) {
     }),
   );
 }
+export function fieldMember(s: Workspace) {
+  if (s.role !== 'field' || s.actor === undefined) return;
+  const p = s.projects[s.active]!;
+  const entry = p.history?.[s.actor];
+  return p.members?.find((m) => m.name === entry?.body && m.role === 'field');
+}
+function capturePatch(s: Workspace, patch: Partial<Project>) {
+  return fieldMember(s) ? applyPatch(s, patch) : update(s, patch);
+}
 export function changeTask(state: Workspace, patch: Partial<Task>) {
   const { tasks, selected } = state.projects[state.active]!;
   if (patch.due !== undefined && !dateAllowed(tasks, selected, patch.due)) return state;
   const task = tasks[selected]!;
+  if (
+    state.actor !== undefined &&
+    Object.keys(patch).some(
+      (k) => !['mode', 'files', 'quantity', 'note', 'unit', 'stopsWork'].includes(k),
+    )
+  )
+    return state;
   const active = patch.mode ? switchMode(task, patch.mode) : task;
-  return update(state, {
+  return capturePatch(state, {
     tasks: tasks.map((t, i) => (i === selected ? { ...active, ...patch } : t)),
   });
 }
@@ -133,6 +152,10 @@ export function canSubmit(t: Task) {
   );
 }
 
+function authorship(state: Workspace) {
+  const member = fieldMember(state);
+  return { authorId: member?.id ?? 'personal-mobile', authorName: member?.name ?? 'Campo' };
+}
 export function finish(state: Workspace, date = new Date().toISOString()) {
   const p = state.projects[state.active]!;
   const current = p.tasks[p.selected]!;
@@ -145,6 +168,7 @@ export function finish(state: Workspace, date = new Date().toISOString()) {
   const { drafts, ...submitted } = current;
   const report = {
     ...submitted,
+    ...authorship(state),
     date,
     author: state.actor,
     blocked,
@@ -152,7 +176,10 @@ export function finish(state: Workspace, date = new Date().toISOString()) {
     quantity: count ? '1' : current.quantity,
     unit: issue ? 'incidencia' : evidence ? 'evidencia' : current.unit,
   };
-  return update(changeTask(state, { ...blank, drafts, blocked, stopsWork: undefined }), {
+  return capturePatch(state, {
+    tasks: p.tasks.map((t) =>
+      t === current ? { ...current, ...blank, drafts, blocked, stopsWork: undefined } : t,
+    ),
     reports: [report, ...p.reports],
   });
 }
@@ -175,15 +202,18 @@ export function resolveBlock(state: Workspace, note: string) {
   return update(changeTask(state, { blocked: false }), { reports: [report, ...p.reports] });
 }
 
+export function sameTask(r: Report, t: Task) {
+  return r.activityId && t.activityId ? r.activityId === t.activityId : r.title === t.title;
+}
 function blockingNote(project: Project, task: Task) {
   const latest = project.reports.find(
-    (r) => r.title === task.title && r.blocked && (!r.mode || r.mode === 'Incidencia'),
+    (r) => sameTask(r, task) && r.blocked && (!r.mode || r.mode === 'Incidencia'),
   );
   return latest ? task.title + ': ' + latest.note : task.title;
 }
 export function sourceReports(p: Project, query: string) {
   const all = /\bobra\b/i.test(query);
-  const related = p.reports.filter((r) => all || r.title === p.tasks[p.selected]!.title);
+  const related = p.reports.filter((r) => all || sameTask(r, p.tasks[p.selected]!));
   return /evidencia|foto|documento/i.test(query)
     ? related.filter((r) => r.files.length > 0)
     : related;
@@ -215,7 +245,7 @@ export function answer(p: Project, query: string) {
     ? 'Último reporte: ' + last.quantity + ' ' + last.unit + '. ' + last.note
     : 'Sin reportes registrados.';
   if (/evidencia|foto|documento/i.test(query)) {
-    const files = p.reports.filter((r) => r.title === t.title).flatMap((r) => r.files);
+    const files = p.reports.filter((r) => sameTask(r, t)).flatMap((r) => r.files);
     return (
       context +
       '\n' +

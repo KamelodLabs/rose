@@ -1,5 +1,5 @@
 import type { SharedProject } from './project';
-export type Member = { name: string; role: 'reader' | 'reviewer' };
+export type Member = { id?: string; name: string; role: 'reader' | 'reviewer' | 'field' };
 export type Rate = { taskId: string; quantity: number; unit: string; price: number };
 type Message = { author: string; note: string };
 export type Claim = Rate & {
@@ -154,7 +154,7 @@ export function validCoordination(p: Coordination, tasks: Set<string>) {
   return (
     optional(
       p.members,
-      (m) => typeof m?.name === 'string' && ['reader', 'reviewer'].includes(m.role),
+      (m) => typeof m?.name === 'string' && ['reader', 'reviewer', 'field'].includes(m.role),
     ) &&
     optional(p.rates, (r) => validRate(r, tasks)) &&
     optional(p.threads, (t) => validThread(t, tasks)) &&
