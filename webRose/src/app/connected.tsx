@@ -177,7 +177,11 @@ function useView(projects: { project: SharedProject }[], active: string) {
   const path = usePathname();
   const params = useSearchParams();
   const section = params.get('vista') ?? path.slice(1);
-  const project = projects.find((s) => s.project.id === active)?.project ?? projects[0]?.project;
+  const current = projects.find((s) => s.project.id === active)?.project ?? projects[0]?.project;
+  const project = current && {
+    ...current,
+    members: current.members?.map((m) => (m.id ? m : { ...m, id: 'legacy:' + m.name })),
+  };
   return {
     section,
     taskId: params.get('tarea') ?? undefined,

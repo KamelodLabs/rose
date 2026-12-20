@@ -1,7 +1,7 @@
 import type { Attachment, Project, Report, Task, Workspace } from './model';
 import type { Entry } from './agent';
 
-import { team, includeTeam } from './coordination';
+import { team, includeTeam, memberId } from './coordination';
 export const identity = () =>
   Date.now().toString(36) +
   '-' +
@@ -241,7 +241,7 @@ export function receive(
         old?.reports.find((o) => o.reportId === r.id),
       ),
     ),
-    members: project.members,
+    members: project.members?.map(memberId),
     rates: project.rates,
     digests: project.digests,
     threads: project.threads,

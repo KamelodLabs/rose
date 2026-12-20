@@ -18,6 +18,31 @@ import { selectProfile } from '@/shared/workspace/coordination';
 import { advance, period, impact } from '@/shared/workspace/workday';
 import { reviewReport } from '@/shared/workspace/operations';
 const start = identify(createProject(initial, 'Torre Norte', 'Acero'));
+it('backfills legacy identity consistently and isolates same-time reviews', () => {
+  const source = publishable(start.projects[0]!, String);
+  const member = { name: 'Ana', role: 'reviewer' as const };
+  const row = finish(
+    changeTask(start, { mode: 'Evidencia', files: [{ uri: 'file:1', name: 'a', image: true }] }),
+  ).projects[0]!.reports[0]!;
+  const site = receive(
+    undefined,
+    { project: { ...source, members: [member] }, version: 1 },
+    String,
+    String,
+  );
+  const p = {
+    ...site,
+    reports: [
+      { ...row, reportId: 'note-01' },
+      { ...row, reportId: 'note-02' },
+    ],
+  };
+  expect(p.members?.[0]?.id).toBe('legacy:Ana');
+  const reviewer = selectProfile({ ...start, projects: [p] }, 0, 'reviewer');
+  expect(reviewReport(reviewer, row.date, 'Aprobado', 'ok')).toBe(reviewer);
+  const result = reviewReport(reviewer, 'note-02', 'Aprobado', 'ok');
+  expect(result.projects[0]!.reports.map((r) => r.reviews?.length)).toEqual([undefined, 1]);
+});
 it('keeps decisions and source ids on mobile and exposes missing dates', () => {
   const saved = identify(finish(changeTask(start, { mode: 'Incidencia', note: 'Falta grúa' })))
     .projects[0]!;

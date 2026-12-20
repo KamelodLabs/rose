@@ -10,7 +10,7 @@ export function profile(s: Workspace): Who {
   const m = p.members?.find((m) => m.name === author);
   return {
     author,
-    authorId: m?.id ?? 'mobile-' + author,
+    authorId: m?.id ?? 'legacy:' + author,
     role: m?.role === s.role ? s.role : 'reader',
   };
 }

@@ -37,6 +37,17 @@ const p: SharedProject = {
   ],
 };
 const ana = { name: 'Ana', id: 'ana-001', role: 'field' as const };
+it('cites only the active blocking incident', () => {
+  const later = {
+    ...p.reports[0]!,
+    id: 'note-02',
+    date: '2026-12-21',
+    issue: { blocks: false, events: [] },
+  };
+  expect(respond({ ...p, reports: [later, ...p.reports] }, 'Impacto Acero', '').reportId).toBe(
+    'note-01',
+  );
+});
 const supervisor = {
   author: 'Luis',
   authorId: 'luis-001',

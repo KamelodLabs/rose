@@ -16,7 +16,7 @@ import { input, line, type Access } from './coordination';
 function actor(member: Access['member']) {
   return {
     author: member?.name ?? 'Supervisión web',
-    authorId: member?.id ?? 'personal-web',
+    authorId: member ? (member.id ?? 'legacy:' + member.name) : 'personal-web',
     role: member?.role,
   };
 }

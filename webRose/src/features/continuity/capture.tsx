@@ -81,7 +81,7 @@ function Entry({ project, update, task, mode, member }: Selection & { mode: Mode
     e.preventDefault();
     const r = record(task, mode, new FormData(e.currentTarget), files);
     r.authorName = member?.name ?? 'Supervisión web';
-    r.authorId = member?.id ?? 'personal-web';
+    r.authorId = member ? (member.id ?? 'legacy:' + member.name) : 'personal-web';
     if (!r.note) {
       tell('Describe lo ocurrido en campo.');
       return;

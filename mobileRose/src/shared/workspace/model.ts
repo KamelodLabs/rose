@@ -1,5 +1,5 @@
 import type { Coordination } from './coordination';
-import { impact, type Digest, type Issue } from './workday';
+import { holds, impact, type Digest, type Issue } from './workday';
 import type { Decision } from './operations';
 import type { Entry } from './agent';
 export type Attachment = {
@@ -219,14 +219,14 @@ export function sameTask(r: Report, t: Task) {
 }
 function blockingNote(project: Project, task: Task) {
   const latest = project.reports.find(
-    (r) => sameTask(r, task) && r.blocked && (!r.mode || r.mode === 'Incidencia'),
+    (r) => sameTask(r, task) && (holds(r) || (!r.mode && r.unit === 'incidencia' && r.blocked)),
   );
   return latest ? task.title + ': ' + latest.note : task.title;
 }
 export function sourceReports(p: Project, query: string) {
   if (/impacto|consecuencia|retrasar|incidencia/i.test(query)) {
     const task = impactTask(p, query);
-    return p.reports.filter((r) => sameTask(r, task) && r.mode === 'Incidencia');
+    return p.reports.filter((r) => sameTask(r, task) && holds(r));
   }
   const all = /\bobra\b/i.test(query);
   const related = p.reports.filter((r) => all || sameTask(r, p.tasks[p.selected]!));

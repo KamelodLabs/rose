@@ -1,7 +1,7 @@
 import type { SharedProject, Turn, Activity, FieldReport } from '@/shared/continuity/project';
 import { measure, latest } from '@/shared/continuity/display';
 import { reviseDates } from './plan';
-import { impact } from '@/shared/continuity/workday';
+import { holds, impact } from '@/shared/continuity/workday';
 
 function describe(p: SharedProject, task: Activity | undefined, query: string, last?: FieldReport) {
   const scope = task?.title ?? p.name;
@@ -72,9 +72,7 @@ export function respond(p: SharedProject, prompt: string, selected: string): Tur
   return turn;
 }
 function assess(p: SharedProject, prompt: string, task?: Activity): Turn {
-  const issue = latest(
-    p.reports.filter((r) => r.mode === 'Incidencia' && (!task || task.id === r.taskId)),
-  );
+  const issue = latest(p.reports.filter((r) => holds(r) && (!task || task.id === r.taskId)));
   const subject = task ?? p.tasks.find((t) => t.id === issue?.taskId);
   return {
     created: new Date().toISOString(),

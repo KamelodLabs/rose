@@ -24,8 +24,11 @@ export type Coordination = {
   threads?: Thread[];
 };
 
+export function memberId(m: Member) {
+  return m.id ? m : { ...m, id: 'legacy:' + m.name };
+}
 export function team(project: Project) {
-  const list: Member[] = [...(project.members ?? [])];
+  const list: Member[] = (project.members ?? []).map(memberId);
   for (const e of project.history ?? []) {
     if (e.kind === 'equipo' && e.status === 'done' && !list.some((m) => m.name === e.body))
       list.push({ id: 'mobile-' + e.created, name: e.body, role: 'reader' });

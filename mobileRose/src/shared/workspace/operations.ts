@@ -19,9 +19,15 @@ function own(s: Workspace, author?: string) {
   const name = entries(p)[s.actor ?? -1]?.body;
   return author !== undefined && p.members?.find((m) => m.name === name)?.id === author;
 }
+function lookup(p: Workspace['projects'][number], id: string) {
+  const exact = p.reports.find((r) => r.reportId === id);
+  if (exact) return exact;
+  const legacy = p.reports.filter((r) => r.date === id);
+  return legacy.length === 1 ? legacy[0] : undefined;
+}
 export function reviewReport(s: Workspace, id: string, status: Decision['status'], note: string) {
   const project = s.projects[s.active]!;
-  const report = project.reports.find((r) => r.date === id);
+  const report = lookup(project, id);
   const member = entries(project)[Number(s.actor)];
   if (
     !note.trim() ||
@@ -41,7 +47,7 @@ export function reviewReport(s: Workspace, id: string, status: Decision['status'
   };
   return applyPatch(s, {
     reports: s.projects[s.active]!.reports.map((r) =>
-      r.date === id ? { ...r, reviews: [review, ...(r.reviews ?? [])] } : r,
+      r === report ? { ...r, reviews: [review, ...(r.reviews ?? [])] } : r,
     ),
   });
 }

@@ -13,7 +13,7 @@ export function ReviewLog({ report }: { report: Report }) {
   const { commit, state } = useWorkspace();
   const [note, setNote] = useState('');
   function review(status: Decision['status']) {
-    if (commit((s) => reviewReport(s, report.date, status, note))) setNote('');
+    if (commit((s) => reviewReport(s, report.reportId ?? report.date, status, note))) setNote('');
   }
   return (
     <Stack>
