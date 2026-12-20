@@ -72,6 +72,7 @@ it('submits only approved measured quantities and preserves the rate snapshot', 
 it('opens a change request in context and links its inbox entry', () => {
   const update = vi.fn();
   const view = render(<Workday project={project} update={update} section="control" />);
+  fireEvent.click(screen.getByText('Nueva solicitud'));
   fireEvent.change(screen.getByLabelText('Tipo de control'), { target: { value: 'Cambio' } });
   fireEvent.change(screen.getByLabelText('Alcance y motivo del cambio'), {
     target: { value: 'Ajustar nivel' },
@@ -125,6 +126,7 @@ it('reviews a field record in its source activity with the actual attachment', (
   render(<Workday project={project} update={update} section="evidencia" />);
   expect(screen.getByText(/Turno tarde/)).toBeTruthy();
   expect(screen.getByAltText('a.png').getAttribute('src')).toBe('data:image/png;base64,YQ==');
+  fireEvent.click(screen.getByText('Revisar reporte'));
   fireEvent.click(screen.getByText('Aprobar'));
   expect(update.mock.calls[0]![0].reports[0].reviews[0].status).toBe('Aprobado');
 });
@@ -183,4 +185,18 @@ it('keeps synced history off the live log without losing its source', () => {
   expect(history.open).toBe(false);
   fireEvent.click(history.querySelector('summary')!);
   expect(screen.getByText(/Ver fuente/).closest('a')?.hash).toBe('#report-001');
+});
+it('presents measured quantities and dates without raw storage syntax', () => {
+  render(<Workday project={project} update={vi.fn()} section="evidencia" />);
+  expect(screen.getByText(/45 m²/)).toBeTruthy();
+  expect(screen.getByRole('time').getAttribute('datetime')).toBe(project.reports[0]!.date);
+});
+it('opens the activity editor in the keyboard reading path', () => {
+  render(<Workday project={project} update={vi.fn()} section="programa" />);
+  fireEvent.click(screen.getByText('Acero'));
+  expect(document.activeElement?.closest('form')).toBeTruthy();
+});
+it('keeps new requests out of the review queue until requested', () => {
+  render(<Workday project={project} update={vi.fn()} section="control" />);
+  expect(screen.getByLabelText('Tipo de control').closest('details')?.open).toBe(false);
 });

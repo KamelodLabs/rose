@@ -1,6 +1,6 @@
 import type { FieldReport } from './project';
 
-export function displayDate(value: string) {
+export function displayDate(value?: string) {
   if (!value) return 'Sin fecha';
   const day = value.length === 10;
   const when = new Date(day ? value + 'T12:00:00' : value);

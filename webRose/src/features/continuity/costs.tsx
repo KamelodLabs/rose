@@ -1,3 +1,4 @@
+import { displayDate, unitLabel } from '@/shared/continuity/display';
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
@@ -9,6 +10,11 @@ import {
   type Claim,
 } from '@/shared/continuity/coordination';
 import { input, line, money, type Access } from './coordination';
+function suggestedUnit(project: Access['project'], taskId: string) {
+  return (
+    project.reports.find((r) => r.taskId === taskId && (!r.mode || r.mode === 'Avance'))?.unit ?? ''
+  );
+}
 function Budget({ project, update }: Access) {
   const [taskId, pick] = useState(project.tasks[0]!.id);
   const current = project.rates?.find((r) => r.taskId === taskId);
@@ -73,7 +79,7 @@ function Budget({ project, update }: Access) {
               pattern=".*\S.*"
               list="units"
               name="unit"
-              defaultValue={current?.unit ?? project.reports.find((r) => r.taskId === taskId)?.unit}
+              defaultValue={unitLabel(current?.unit ?? suggestedUnit(project, taskId))}
             />
           </label>
           <datalist id="units">
@@ -122,7 +128,8 @@ function Part({ rate, project, update, member }: Access & { rate: Rate }) {
           {money(rate.quantity * rate.price)}
         </h3>
         <p className="text-sm text-muted">
-          {rate.quantity} {rate.unit} × {money(rate.price)} · Disponible: {left} {rate.unit}
+          {rate.quantity} {unitLabel(rate.unit)} × {money(rate.price)} · Disponible: {left}{' '}
+          {unitLabel(rate.unit)}
         </p>
       </div>
       {!member && left > 0 ? (
@@ -160,20 +167,18 @@ function Estimate({ claim, project, update, member }: Access & { claim: Claim })
     );
   }
   return (
-    <article id={claim.id} className={line}>
+    <article tabIndex={-1} id={claim.id} className={line}>
       <div className="grow">
         <h3 className="font-semibold">
           {project.tasks.find((t) => t.id === claim.taskId)?.title} ·{' '}
           {money(claim.quantity * claim.price)}
         </h3>
         <p className="text-sm text-muted">
-          {claim.status} · {claim.quantity} {claim.unit} ·{' '}
-          {new Date(claim.date).toLocaleString('es-MX')}
+          {claim.status} · {claim.quantity} {unitLabel(claim.unit)} · {displayDate(claim.date)}
         </p>
         {claim.decision && (
           <p>
-            {claim.decision.author} · {new Date(claim.decision.date).toLocaleString('es-MX')} ·{' '}
-            {claim.decision.note}
+            {claim.decision.author} · {displayDate(claim.decision.date)} · {claim.decision.note}
           </p>
         )}
       </div>
@@ -204,7 +209,7 @@ export function Costs(props: Access) {
   const total = (list: Rate[]) => money(list.reduce((s, r) => s + r.quantity * r.price, 0));
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="work-totals">
         {[
           ['Presupuesto · MXN', total(rates)],
           ['En revisión', total(claims.filter((c) => c.status === 'En revisión'))],
@@ -216,7 +221,12 @@ export function Costs(props: Access) {
           </div>
         ))}
       </div>
-      {!props.member && <Budget {...props} />}
+      {!props.member && (
+        <details className="action-sheet">
+          <summary>{rates.length ? 'Editar presupuesto' : 'Crear presupuesto'}</summary>
+          <Budget {...props} />
+        </details>
+      )}
       <p className="text-sm text-muted">
         Solo puedes estimar avances aprobados en la misma unidad. Las cantidades enviadas se
         reservan hasta su devolución.
@@ -225,6 +235,9 @@ export function Costs(props: Access) {
         <Part {...props} key={r.taskId} rate={r} />
       ))}
       <h2 className="font-semibold">Estimaciones · {claims.length}</h2>
+      {!claims.length && (
+        <p className="text-sm text-muted">Todavía no hay estimaciones enviadas.</p>
+      )}
       {claims.map((c) => (
         <Estimate {...props} key={c.id} claim={c} />
       ))}

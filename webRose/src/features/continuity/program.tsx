@@ -1,5 +1,5 @@
 'use client';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
 import type { Activity, SharedProject } from '@/shared/continuity/project';
@@ -128,6 +128,12 @@ function Editor({
   close: () => void;
 }) {
   const [draft, set] = useState(task);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const target = form.current?.querySelector<HTMLInputElement>('input:not([readonly])');
+    target?.focus({ preventScroll: true });
+    form.current?.scrollIntoView?.({ block: 'nearest' });
+  }, []);
   const patch = (change: Partial<Activity>) => set({ ...draft, ...change });
   const { error, next } = draftRows(tasks, draft, task);
   const shifted = next?.filter((t, i) => t.id !== draft.id && t.due !== tasks[i]?.due) ?? [];
@@ -141,6 +147,11 @@ function Editor({
   }
   return (
     <form
+      ref={form}
+      aria-label="Detalles de la actividad"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') close();
+      }}
       onSubmit={submit}
       className="grid gap-4 rounded-xl border border-line bg-raised p-5 sm:grid-cols-3"
     >
@@ -299,7 +310,7 @@ function Grid({
 }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-line">
-      <table className="w-full text-left text-sm">
+      <table className="plan-rows w-full text-left text-sm">
         <thead className="bg-raised text-xs text-muted">
           <tr>
             <th className="p-4">Actividad</th>
@@ -317,7 +328,7 @@ function Grid({
         </thead>
         <tbody>
           {rows.map((t) => (
-            <tr className="border-t border-line hover:bg-raised" key={t.id}>
+            <tr id={t.id} tabIndex={-1} className="border-t border-line hover:bg-raised" key={t.id}>
               <td>
                 <button className="grid min-w-40 gap-1 p-4 text-left" onClick={() => edit(t)}>
                   <strong>{t.title}</strong>
@@ -344,7 +355,7 @@ function Grid({
                 </button>
               </td>
               {gantt && (
-                <td className="px-3">
+                <td className="plan-bar px-3">
                   <button
                     className="w-full"
                     aria-label={'Editar fechas de ' + t.title}
@@ -354,9 +365,10 @@ function Grid({
                   </button>
                 </td>
               )}
-              <td className="px-3">
+              <td className="plan-action px-3">
                 <Link
                   href={'/campo?tarea=' + t.id}
+                  aria-label={(readOnly ? 'Ver bitácora de ' : 'Registrar avance de ') + t.title}
                   className="text-xs font-medium underline underline-offset-4"
                 >
                   {readOnly ? 'Ver' : 'Registrar'}
@@ -391,6 +403,15 @@ export function Program(props: ProgramProps) {
   const [gantt, toggle] = useState(true);
   const [task, edit] = useState<Activity>();
   const [undo, remember] = useState<{ before: Activity[]; after: string }>();
+  const opener = useRef<HTMLElement | null>(null);
+  function open(t: Activity) {
+    opener.current = document.activeElement as HTMLElement;
+    edit(t);
+  }
+  function dismiss() {
+    edit(undefined);
+    opener.current?.focus();
+  }
   const axis = calculate(tasks);
   const rows = tasks.filter(
     (t) =>
@@ -406,7 +427,7 @@ export function Program(props: ProgramProps) {
   }
   return (
     <div className="space-y-4">
-      <div className="relative flex flex-wrap items-center gap-2">
+      <div className="plan-tools relative flex flex-wrap items-center gap-2">
         <input
           className={control + ' min-w-0 grow'}
           placeholder="Buscar actividad o responsable"
@@ -432,7 +453,7 @@ export function Program(props: ProgramProps) {
             <Import {...props} />
             <Button
               size="sm"
-              onClick={() => edit({ id: crypto.randomUUID(), title: '', due: '', blocked: false })}
+              onClick={() => open({ id: crypto.randomUUID(), title: '', due: '', blocked: false })}
             >
               Nueva actividad
             </Button>
@@ -443,19 +464,13 @@ export function Program(props: ProgramProps) {
         (props.readOnly ? (
           detail(project.tasks.find((t) => t.id === task.id)!)
         ) : (
-          <Editor
-            key={task.id}
-            task={task}
-            tasks={tasks}
-            save={save}
-            close={() => edit(undefined)}
-          />
+          <Editor key={task.id} task={task} tasks={tasks} save={save} close={dismiss} />
         ))}
       <Grid
         readOnly={props.readOnly}
         rows={rows}
         axis={axis}
-        edit={edit}
+        edit={open}
         owner={owner}
         gantt={gantt}
       />

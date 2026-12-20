@@ -1,3 +1,4 @@
+import { displayDate, measure } from '@/shared/continuity/display';
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
@@ -18,6 +19,12 @@ export const line = 'flex flex-wrap items-center gap-3 border-b border-line py-4
 export const money = (v: number) =>
   v.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
 const kinds = ['Consulta', 'Inspección', 'Cambio'] as const;
+function closeForm(e: FormEvent) {
+  const sheet = e.currentTarget.closest('details');
+  if (!sheet) return;
+  sheet.open = false;
+  sheet.querySelector('summary')?.focus();
+}
 export function Team({ project, update, member, switchTo }: Access) {
   const members = project.members ?? [];
   const [name, set] = useState('');
@@ -28,11 +35,12 @@ export function Team({ project, update, member, switchTo }: Access) {
     if (!name.trim() || duplicate) return;
     update({ ...project, members: [...members, { name: name.trim(), role }] });
     set('');
+    closeForm(e);
   }
   return (
     <>
       <p className="text-sm text-muted">
-        Perfiles de la obra compartida. Puedes comprobar permisos sin enviar invitaciones externas.
+        Los perfiles permiten revisar permisos en esta obra. No se envían invitaciones.
       </p>
       <div className={line}>
         <strong className="grow">Perfil personal · Gestión</strong>
@@ -40,6 +48,9 @@ export function Team({ project, update, member, switchTo }: Access) {
       </div>
       {members.map((m) => (
         <div className={line} key={m.name}>
+          <span className="profile-glyph" aria-hidden>
+            {m.name.slice(0, 1).toUpperCase()}
+          </span>
           <div className="grow">
             <h2 className="font-semibold">{m.name}</h2>
             <p className="text-sm text-muted">
@@ -53,28 +64,31 @@ export function Team({ project, update, member, switchTo }: Access) {
         </div>
       ))}
       {!member && (
-        <form className={line} onSubmit={add}>
-          <input
-            className={input + ' grow'}
-            value={name}
-            onChange={(e) => set(e.target.value)}
-            placeholder="Nombre del integrante"
-            aria-label="Nombre del integrante"
-          />
-          <select
-            className={input}
-            value={role}
-            aria-label="Permiso"
-            onChange={(e) => choose(e.target.value as Member['role'])}
-          >
-            <option value="reader">Lectura</option>
-            <option value="reviewer">Revisión y decisiones</option>
-          </select>
-          <Button type="submit" disabled={!name.trim() || duplicate}>
-            Agregar al equipo
-          </Button>
-          {duplicate && <p role="alert">El nombre ya está en el equipo.</p>}
-        </form>
+        <details className="action-sheet">
+          <summary>Nuevo integrante</summary>
+          <form className={line} onSubmit={add}>
+            <input
+              className={input + ' grow'}
+              value={name}
+              onChange={(e) => set(e.target.value)}
+              placeholder="Nombre del integrante"
+              aria-label="Nombre del integrante"
+            />
+            <select
+              className={input}
+              value={role}
+              aria-label="Permiso"
+              onChange={(e) => choose(e.target.value as Member['role'])}
+            >
+              <option value="reader">Lectura</option>
+              <option value="reviewer">Revisión y decisiones</option>
+            </select>
+            <Button type="submit" disabled={!name.trim() || duplicate}>
+              Agregar al equipo
+            </Button>
+            {duplicate && <p role="alert">El nombre ya está en el equipo.</p>}
+          </form>
+        </details>
       )}
       {!member && (
         <>
@@ -119,15 +133,15 @@ function Discussion({ project, update, member, thread }: Access & { thread: Thre
     set('');
   }
   return (
-    <article id={thread.id} className="space-y-3 border-l-2 border-line pl-4">
+    <article tabIndex={-1} id={thread.id} className="space-y-3 border-l-2 border-line pl-4">
       <p className="text-sm text-muted">
-        {thread.kind} · {stage(thread)} · {thread.owner} · {thread.due || 'Sin fecha'}
+        {thread.kind} · {stage(thread)} · {thread.owner} · {displayDate(thread.due)}
       </p>
       <h3 className="font-semibold">{project.tasks.find((t) => t.id === thread.taskId)?.title}</h3>
       {thread.events.map((e, i) => (
         <div key={i}>
           <p className="text-xs text-muted">
-            {e.author} · {e.action} · {new Date(e.date).toLocaleString('es-MX')}
+            {e.author} · {e.action} · {displayDate(e.date)}
           </p>
           <p>{e.note}</p>
         </div>
@@ -184,6 +198,7 @@ export function Controls(props: Access) {
     };
     update({ ...project, threads: [thread, ...(project.threads ?? [])] });
     set('');
+    closeForm(e);
   }
   const hint = {
     Consulta: 'Pregunta técnica',
@@ -193,68 +208,71 @@ export function Controls(props: Access) {
   return (
     <>
       {member?.role !== 'reader' && (
-        <form className={line} onSubmit={add}>
-          <select
-            className={input}
-            aria-label="Tipo de control"
-            value={kind}
-            onChange={(e) => select(e.target.value as Thread['kind'])}
-          >
-            {kinds.map((k) => (
-              <option key={k}>{k}</option>
-            ))}
-          </select>
-          <select
-            className={input}
-            aria-label="Actividad de control"
-            value={taskId}
-            onChange={(e) => pick(e.target.value)}
-          >
-            {project.tasks.map((t) => (
-              <option value={t.id} key={t.id}>
-                {t.title}
-              </option>
-            ))}
-          </select>
-          <label className="grid gap-1 text-xs text-muted">
-            Responsable
-            <input
-              name="owner"
-              required
-              pattern=".*\S.*"
-              list="control-team"
-              key={taskId}
-              defaultValue={task.owner || 'Supervisión web'}
+        <details className="action-sheet">
+          <summary>Nueva solicitud</summary>
+          <form className={line} onSubmit={add}>
+            <select
               className={input}
-            />
-          </label>
-          <datalist id="control-team">
-            {project.members?.map((m) => (
-              <option key={m.name}>{m.name}</option>
-            ))}
-          </datalist>
-          <label className="grid gap-1 text-xs text-muted">
-            Vencimiento
-            <input
-              key={'date' + taskId}
-              name="due"
-              required
-              type="date"
-              defaultValue={task.due || deadline}
+              aria-label="Tipo de control"
+              value={kind}
+              onChange={(e) => select(e.target.value as Thread['kind'])}
+            >
+              {kinds.map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+            <select
               className={input}
+              aria-label="Actividad de control"
+              value={taskId}
+              onChange={(e) => pick(e.target.value)}
+            >
+              {project.tasks.map((t) => (
+                <option value={t.id} key={t.id}>
+                  {t.title}
+                </option>
+              ))}
+            </select>
+            <label className="grid gap-1 text-xs text-muted">
+              Responsable
+              <input
+                name="owner"
+                required
+                pattern=".*\S.*"
+                list="control-team"
+                key={taskId}
+                defaultValue={task.owner || 'Supervisión web'}
+                className={input}
+              />
+            </label>
+            <datalist id="control-team">
+              {project.members?.map((m) => (
+                <option key={m.name}>{m.name}</option>
+              ))}
+            </datalist>
+            <label className="grid gap-1 text-xs text-muted">
+              Vencimiento
+              <input
+                key={'date' + taskId}
+                name="due"
+                required
+                type="date"
+                defaultValue={task.due || deadline}
+                className={input}
+              />
+            </label>
+            <input
+              aria-label={hint[kind]}
+              className={input + ' grow'}
+              placeholder={hint[kind]}
+              value={note}
+              onChange={(e) => set(e.target.value)}
             />
-          </label>
-          <input
-            aria-label={hint[kind]}
-            className={input + ' grow'}
-            placeholder={hint[kind]}
-            value={note}
-            onChange={(e) => set(e.target.value)}
-          />
-          <Button type="submit" disabled={!note.trim()}>
-            Abrir solicitud
-          </Button>
-        </form>
+            <Button type="submit" disabled={!note.trim()}>
+              Abrir solicitud
+            </Button>
+          </form>
+        </details>
       )}
       {project.threads?.map((t) => (
         <Discussion key={t.id} thread={t} {...props} />
@@ -271,7 +289,7 @@ export function Inbox({ project: p }: ProgramProps) {
       .map((t) => [
         review + '#' + t.id,
         t.kind + ' · ' + t.events[0]!.note,
-        t.owner + ' · ' + (t.due || 'Sin fecha'),
+        t.owner + ' · ' + displayDate(t.due),
       ]) ?? []),
     ...(p.claims
       ?.filter((c) => c.status === 'En revisión')
@@ -323,7 +341,7 @@ export function Overview({ project: p }: ProgramProps) {
   ] as const;
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="work-totals">
         {totals.map(([label, value, href]) => (
           <Link
             className="space-y-1 border-t border-line py-4 hover:bg-raised"
@@ -343,8 +361,7 @@ export function Overview({ project: p }: ProgramProps) {
             .filter((r) => r.taskId === t.id)
             .map((r) => (
               <Link className="text-sm underline" key={r.id} href={'/evidencia#' + r.id}>
-                {r.quantity || r.mode || 'Reporte'} {r.unit} ·{' '}
-                {r.reviews?.[0]?.status ?? 'Pendiente'}
+                {measure(r)} · {r.reviews?.[0]?.status ?? 'Pendiente'}
               </Link>
             ))}
         </div>

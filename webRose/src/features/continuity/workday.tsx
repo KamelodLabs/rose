@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { displayDate, measure } from '@/shared/continuity/display';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Capture } from './capture';
 import { Preview, Library } from './files';
@@ -57,6 +58,19 @@ function Review({
     </>
   );
 }
+function State({ report }: { report: FieldReport }) {
+  const status = report.reviews?.[0]?.status;
+  return (
+    <span className="review-state" data-stage={status}>
+      {status ?? 'Pendiente de revisión'}
+    </span>
+  );
+}
+function evaluateLabel(member: Access['member'], report: FieldReport) {
+  return member?.role === 'reader' || report.reviews?.[0]?.status === 'Aprobado'
+    ? 'Ver revisión'
+    : 'Revisar reporte';
+}
 function Records({ project, update, section, member }: Access & { section: string }) {
   const [query, search] = useState('');
   const [status, select] = useState('Todos');
@@ -69,20 +83,26 @@ function Records({ project, update, section, member }: Access & { section: strin
     )
     .filter((r) => status === 'Todos' || (r.reviews?.[0]?.status ?? 'Pendiente') === status)
     .sort((a, b) => b.date.localeCompare(a.date));
+  const gallery = section === 'evidencia';
   if (!project.reports.length)
     return (
       <p>
-        No hay reportes.{' '}
-        <Link className="underline" href="/campo">
-          Registrar avance
-        </Link>
+        Todavía no hay reportes.{' '}
+        {member ? null : (
+          <>
+            <Link className="underline" href="/campo">
+              Registrar avance
+            </Link>
+          </>
+        )}
       </p>
     );
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="grow font-semibold">
-          {section === 'control' ? 'Cola de revisión' : 'Bitácora'} · {records.length}
+          {gallery ? 'Galería de obra' : section === 'control' ? 'Cola de revisión' : 'Bitácora'} ·{' '}
+          {records.length}
         </h2>
         <input
           className={input}
@@ -104,42 +124,53 @@ function Records({ project, update, section, member }: Access & { section: strin
         </select>
       </div>
       {!records.length && <p>No hay reportes que coincidan.</p>}
-      {records.map((r) => (
-        <article id={r.id} key={r.id} className="space-y-3 border-b border-line py-5">
-          <div className="flex flex-wrap justify-between gap-2">
-            <h2 className="font-semibold">
-              {r.title} · {r.quantity} {r.unit}
-            </h2>
-            <time className={muted}>{new Date(r.date).toLocaleString('es-MX')}</time>
-          </div>
-          <p>{r.note}</p>
-          <p className={muted}>
-            {r.reviews?.[0]?.status ?? 'Pendiente de revisión'} ·{' '}
-            {r.blocked ? 'Bloqueo registrado' : 'Sin bloqueo al registrar'}
-          </p>
-          <div className="flex flex-wrap gap-3">
-            {r.files.map((f, i) => (
-              <Preview key={i} file={f} />
-            ))}
-          </div>
-          {section === 'campo' || section === 'resumen' ? (
-            <Link className="text-sm underline" href={'/resumen?vista=control#' + r.id}>
-              Revisar en Control
-            </Link>
-          ) : (
-            <Review
-              member={member}
-              report={r}
-              change={(next) =>
-                update({
-                  ...project,
-                  reports: project.reports.map((item) => (item === r ? next : item)),
-                })
-              }
-            />
-          )}
-        </article>
-      ))}
+      <div className={gallery ? 'site-gallery' : 'report-feed'}>
+        {records.map((r) => (
+          <article
+            tabIndex={-1}
+            id={r.id}
+            key={r.id}
+            className="space-y-3 border-b border-line py-5"
+          >
+            <div className="flex flex-wrap justify-between gap-2">
+              <h2 className="font-semibold">
+                {r.title} · {measure(r)}
+              </h2>
+              <time className={muted} dateTime={r.date}>
+                {displayDate(r.date)}
+              </time>
+            </div>
+            <p>{r.note}</p>
+            <p className={muted}>
+              <State report={r} /> {r.blocked ? 'Bloqueo registrado' : 'Sin bloqueo al registrar'}
+            </p>
+            <div className="report-files flex flex-wrap gap-3">
+              {r.files.map((f, i) => (
+                <Preview key={i} file={f} />
+              ))}
+            </div>
+            {section === 'campo' || section === 'resumen' ? (
+              <Link className="text-sm underline" href={'/resumen?vista=control#' + r.id}>
+                Revisar en Control
+              </Link>
+            ) : (
+              <details className="action-sheet">
+                <summary>{evaluateLabel(member, r)}</summary>
+                <Review
+                  member={member}
+                  report={r}
+                  change={(next) =>
+                    update({
+                      ...project,
+                      reports: project.reports.map((item) => (item === r ? next : item)),
+                    })
+                  }
+                />
+              </details>
+            )}
+          </article>
+        ))}
+      </div>
     </>
   );
 }
@@ -156,7 +187,7 @@ function Alerts({ project, update, member }: Access) {
       {project.tasks
         .filter((t) => t.blocked)
         .map((t) => (
-          <Link key={t.id} href="/programa" className={row}>
+          <Link key={t.id} href={'/programa#' + t.id} className={row}>
             {t.title} · Bloqueada
           </Link>
         ))}
@@ -175,7 +206,7 @@ function Alerts({ project, update, member }: Access) {
           />
           {r.body}
           <span className={muted}>
-            {r.date} {r.time}
+            {displayDate(r.date)} {r.time}
           </span>
         </label>
       ))}
@@ -200,14 +231,13 @@ function Entry({ taskId, ...props }: Access & { taskId?: string }) {
 function Header({ project, member, section }: Access & { section: string }) {
   return (
     <>
-      <p className={muted}>
-        {project.name} /{' '}
-        {project.tasks.length === 1 ? '1 actividad' : project.tasks.length + ' actividades'} ·{' '}
-        {project.reports.length === 1 ? '1 reporte' : project.reports.length + ' reportes'}
-      </p>
-      <h1 className="text-2xl font-semibold tracking-tight">
-        {labels[section] ?? 'Resumen de obra'}
-      </h1>
+      <header className="workday-title">
+        <h1>{labels[section] ?? 'Resumen de obra'}</h1>
+        <p>
+          {project.tasks.length === 1 ? '1 actividad' : project.tasks.length + ' actividades'} ·{' '}
+          {project.reports.length === 1 ? '1 reporte' : project.reports.length + ' reportes'}
+        </p>
+      </header>
       {member && (
         <p className={muted}>
           {member.name} · {member.role === 'reader' ? 'Lectura' : 'Revisión'} ·{' '}
@@ -224,10 +254,32 @@ export function Workday({
   taskId,
   ...props
 }: Access & { section: string; taskId?: string }) {
+  useEffect(() => {
+    function reveal() {
+      const target = document.getElementById(location.hash.slice(1));
+      if (!target?.closest('.workday')) return;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView?.({ block: 'center' });
+    }
+    reveal();
+    window.addEventListener('hashchange', reveal);
+    return () => window.removeEventListener('hashchange', reveal);
+  }, [section]);
   const activities = section === 'programa';
   const records = ['campo', 'evidencia', 'control', 'resumen'].includes(section);
   return (
-    <section className="mx-auto max-w-5xl space-y-5 px-5 py-8 text-ink sm:px-10">
+    <section data-view={section} className="workday mx-auto space-y-5 text-ink">
+      <nav aria-label="Gestión de obra" className="paired-links">
+        {['archivos', 'costos', 'control', 'equipo'].map((key) => (
+          <Link
+            key={key}
+            aria-current={key === section ? 'page' : undefined}
+            href={'/resumen?vista=' + key}
+          >
+            {labels[key]}
+          </Link>
+        ))}
+      </nav>
       <Header {...props} section={section} />
       {section === 'resumen' && <Overview {...props} />}
       {section === 'equipo' && <Team {...props} />}
