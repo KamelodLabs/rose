@@ -27,7 +27,8 @@ const project: SharedProject = {
 it('distinguishes the worksite from the current activity and links the record', () => {
   const full = respond(project, 'Resumen de la obra', 'task-002');
   expect(full.reportId).toBe('report-001');
-  expect(full.body).toContain('45 m2');
+  expect(full.body).toContain('45 m²');
+  expect(project.reports[0]?.unit).toBe('m2');
   const task = respond(project, 'Resumen', 'task-002');
   expect(task.body).toContain('Acero');
   expect(task.reportId).toBeUndefined();
@@ -39,4 +40,15 @@ it('only applies a reviewed date to the intended activity and refuses stale prop
   expect(updated.tasks[1]?.due).toBe('2026-12-30');
   expect(updated.tasks[0]?.due).toBe('');
   expect(confirmDate(updated, draft, '2026-12-31')).toBe(updated);
+});
+it('uses the most recent dated source even when the replica order differs', () => {
+  const newer = {
+    ...project.reports[0]!,
+    id: 'report-002',
+    date: '2026-12-20T01:00:00Z',
+    unit: 'm3',
+  };
+  const turn = respond({ ...project, reports: [...project.reports, newer] }, 'Último avance', '');
+  expect(turn.reportId).toBe('report-002');
+  expect(turn.body).toContain('45 m³');
 });

@@ -1,3 +1,4 @@
+import { RouteOutlet } from '../route-outlet';
 import { WriteScope } from '../operations/team';
 import Link from 'next/link';
 import type { Metadata } from 'next';
@@ -13,7 +14,14 @@ export const metadata: Metadata = {
  * The incidencias of the obra in view (DEC-031), read at request time with the activities of its
  * programs in force, for a report to point at; with no obra, the form to create one.
  */
-export default async function EvidenciaPage({ searchParams }: PageProps<'/evidencia'>) {
+export default function EvidenciaPage(props: PageProps<'/evidencia'>) {
+  return (
+    <RouteOutlet>
+      <LocalEvidenciaPage {...props} />
+    </RouteOutlet>
+  );
+}
+async function LocalEvidenciaPage({ searchParams }: PageProps<'/evidencia'>) {
   const project = await getActiveProject();
   if (!project) {
     return (

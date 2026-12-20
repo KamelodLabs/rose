@@ -1,3 +1,4 @@
+import { RouteOutlet } from '../route-outlet';
 import { ProgramScope } from '../operations/team';
 import { Planner } from '../operations/planner';
 import { workspace } from '../workspace';
@@ -79,7 +80,14 @@ function ProgramFallback() {
   );
 }
 
-export default function ProgramaPage({ searchParams }: PageProps<'/programa'>) {
+export default function ProgramaPage(props: PageProps<'/programa'>) {
+  return (
+    <RouteOutlet>
+      <LocalProgramaPage {...props} />
+    </RouteOutlet>
+  );
+}
+function LocalProgramaPage({ searchParams }: PageProps<'/programa'>) {
   return (
     <SchedulePage
       program={

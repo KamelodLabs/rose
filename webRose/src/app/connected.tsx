@@ -1,6 +1,7 @@
 'use client';
 import { useState, type ReactNode, type FormEvent } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { PairedSurface } from './route-outlet';
 import { AgentChat, DospNotch } from '@/features/assistant';
 import type { Member } from '@/shared/continuity/coordination';
 import { Workday, useProjects } from '@/features/continuity';
@@ -190,7 +191,13 @@ function activeMember(project: SharedProject | undefined, actors: Record<string,
 function sessionKey(project: SharedProject | undefined, section: string, member?: Member) {
   return [project?.id, section, member?.name].join(':');
 }
-export function Connected({ children }: { children: ReactNode }) {
+export function Connected({
+  children,
+  localShell,
+}: {
+  children: ReactNode;
+  localShell: ReactNode;
+}) {
   const { projects, update, status, conflict, preserveCopy, ready } = useProjects();
   const [active, setActive] = useState(() =>
     typeof window === 'undefined' ? '' : (sessionStorage.getItem('duspine-project') ?? ''),
@@ -201,9 +208,15 @@ export function Connected({ children }: { children: ReactNode }) {
   const member = activeMember(project, actors);
   if (!ready)
     return (
-      <p role="status" className="p-6 text-muted">
-        Abriendo tus obras…
-      </p>
+      <PairedSurface.Provider
+        value={
+          <p role="status" className="p-6 text-muted">
+            Abriendo tus obras…
+          </p>
+        }
+      >
+        {children}
+      </PairedSurface.Provider>
     );
   if (local)
     return (
@@ -215,7 +228,7 @@ export function Connected({ children }: { children: ReactNode }) {
         >
           Volver al espacio compartido
         </Button>
-        {children}
+        {localShell}
       </>
     );
   const choose = (
@@ -269,27 +282,33 @@ export function Connected({ children }: { children: ReactNode }) {
             </Button>
           </div>
         )}
-        {creating ? (
-          <NewProject
-            create={(p) => {
-              update(p);
-              sessionStorage.setItem('duspine-project', p.id);
-              setActive(p.id);
-            }}
-          />
-        ) : (
-          <Surface
-            key={project.id + ':' + (member?.name ?? '')}
-            project={project}
-            member={member}
-            switchTo={(name) => setActors({ ...actors, [project.id]: name })}
-            update={(next) => {
-              if (member?.role !== 'reader') update(next);
-            }}
-            section={section}
-            taskId={taskId}
-          />
-        )}
+        <PairedSurface.Provider
+          value={
+            creating ? (
+              <NewProject
+                create={(p) => {
+                  update(p);
+                  sessionStorage.setItem('duspine-project', p.id);
+                  setActive(p.id);
+                }}
+              />
+            ) : (
+              <Surface
+                key={project.id + ':' + (member?.name ?? '')}
+                project={project}
+                member={member}
+                switchTo={(name) => setActors({ ...actors, [project.id]: name })}
+                update={(next) => {
+                  if (member?.role !== 'reader') update(next);
+                }}
+                section={section}
+                taskId={taskId}
+              />
+            )
+          }
+        >
+          {children}
+        </PairedSurface.Provider>
       </AppShell>
     </SharedSession>
   );

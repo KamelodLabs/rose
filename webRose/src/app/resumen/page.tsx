@@ -1,3 +1,4 @@
+import { RouteOutlet } from '../route-outlet';
 import { Control } from '../operations/control';
 import { Finance } from '../operations/finance';
 import { Documents } from '../operations/documents';
@@ -7,7 +8,14 @@ import { FirstProject, chooseProject, getProjects, saveProject } from '@/feature
 import { workspace } from '../workspace';
 import { Overview } from './overview';
 export const metadata = { title: 'Resumen' };
-export default async function ResumenPage({ searchParams }: PageProps<'/resumen'>) {
+export default function ResumenPage(props: PageProps<'/resumen'>) {
+  return (
+    <RouteOutlet>
+      <LocalResumenPage {...props} />
+    </RouteOutlet>
+  );
+}
+async function LocalResumenPage({ searchParams }: PageProps<'/resumen'>) {
   const work = await workspace();
   if (!work) return <FirstProject save={saveProject} />;
   const { vista, archivo } = await searchParams;

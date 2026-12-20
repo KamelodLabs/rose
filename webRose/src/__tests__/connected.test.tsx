@@ -1,3 +1,4 @@
+import { RouteOutlet, PairedSurface } from '@/app/route-outlet';
 import { useContext } from 'react';
 import { Session } from '@/features/assistant';
 import { SharedSession, Scope } from '@/app/shared-session';
@@ -199,4 +200,20 @@ it('opens the activity editor in the keyboard reading path', () => {
 it('keeps new requests out of the review queue until requested', () => {
   render(<Workday project={project} update={vi.fn()} section="control" />);
   expect(screen.getByLabelText('Tipo de control').closest('details')?.open).toBe(false);
+});
+it('renders exactly one work surface in the active route segment', () => {
+  const Legacy = vi.fn(() => <div>Local</div>);
+  const slot = (
+    <RouteOutlet>
+      <Legacy />
+    </RouteOutlet>
+  );
+  const view = render(
+    <PairedSurface.Provider value={<div>Compartida</div>}>{slot}</PairedSurface.Provider>,
+  );
+  expect(screen.getByText('Compartida')).toBeTruthy();
+  expect(Legacy).not.toHaveBeenCalled();
+  view.rerender(slot);
+  expect(screen.getByText('Local')).toBeTruthy();
+  expect(screen.queryByText('Compartida')).toBeNull();
 });

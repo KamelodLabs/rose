@@ -1,7 +1,25 @@
 # webRose
 
-Web front end of Duspine (Next 16 + React 19 + Tailwind 4). It runs on its own: every screen reads
-local demo data, so apiRose (Go) and mobileRose are **not** needed to work on the UI prototype.
+Web front end of Duspine (Next 16 + React 19 + Tailwind 4). The standalone workspace and
+the paired development workspace run without apiRose (Go).
+
+## Paired development workspace
+
+When the local launcher sets `DUSPINE_LOCAL_ORIGIN` in development, each page renders the
+shared workspace instead of the standalone controls. The project switcher can still open
+**Obras locales anteriores**. Neither surface is mounted behind the other. Switching modes
+does not import or merge projects.
+
+Dosp opens on the latest dated field record in scope. The record links to its evidence.
+Use **Historial** to search older exchanges or finish a pending date proposal. Only new
+questions enter the live conversation. Paired replies use project data and local rules, not a
+remote model. Add images and PDFs in **Campo** or **Archivos**, not in the paired composer.
+
+On narrow screens, management links appear above module headings. Programa keeps each
+activity, date, owner, field action and timeline together in one row group. Open the activity
+to edit its dates and dependencies; Escape cancels. **Evidencia** puts attachments first;
+**Control** prioritizes requests and report decisions. Profiles are local previews, not
+authenticated accounts. The remaining standalone feature notes do not imply paired parity.
 
 ## Turn on the front end
 

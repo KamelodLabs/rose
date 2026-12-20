@@ -100,7 +100,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <body className="min-h-full">
         {process.env.NODE_ENV === 'development' && process.env.DUSPINE_LOCAL_ORIGIN ? (
           <Suspense fallback={<Skeleton className="h-16 w-full" />}>
-            <Connected>{local}</Connected>
+            <Connected localShell={local}>{children}</Connected>
           </Suspense>
         ) : (
           local
