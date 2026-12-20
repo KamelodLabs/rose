@@ -170,3 +170,28 @@ it('marks the current Dosp tab with a physical indicator', async () => {
   await screen.rerender(<TabOrb focused />);
   expect(screen.getByTestId('current-tab', { includeHiddenElements: true })).toBeTruthy();
 });
+it('switches activities inside field and finds its evidence directly in Drive', async () => {
+  await render(
+    <WorkspaceProvider>
+      <ScheduleScreen />
+      <FieldScreen />
+      <DriveScreen />
+    </WorkspaceProvider>,
+  );
+  const press = async (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+  const type = async (label: string, v: string) =>
+    fireEvent.changeText(screen.getByLabelText(label), v);
+  await type('Nombre de la obra', 'Obra');
+  await type('Primera tarea', 'Colado');
+  await press('Crear obra');
+  await press('Crear tarea');
+  await type('Nueva tarea', 'Muro');
+  await press('Agregar tarea');
+  await press('Cambiar');
+  await press('Seleccionar Colado');
+  await press('Evidencia');
+  await press('Adjuntar foto o PDF');
+  await press('Guardar evidencia');
+  await press('losa.pdf');
+  expect(screen.getByText('Ver registro')).toBeTruthy();
+});
