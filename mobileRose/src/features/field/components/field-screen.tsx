@@ -1,3 +1,5 @@
+import { Quantity } from './quantity';
+import { Mast, Choices } from '@/shared/ui/section';
 import { useState } from 'react';
 import { Keyboard, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -24,8 +26,26 @@ export function FieldScreen() {
   return <ReportEditor key={task.title} />;
 }
 
+const copy = {
+  Avance: {
+    title: 'Guardar reporte',
+    hint: 'Indica cantidad, unidad y trabajo realizado.',
+    example: 'Describe el trabajo realizado',
+  },
+  Incidencia: {
+    title: 'Guardar incidencia',
+    hint: 'Guardar la incidencia bloqueará la tarea.',
+    example: '¿Qué impide continuar?',
+  },
+  Evidencia: {
+    title: 'Guardar evidencia',
+    hint: 'Adjunta al menos un archivo.',
+    example: 'Contexto opcional',
+  },
+};
 function ReportEditor() {
   const { state, project, task, commit } = useWorkspace();
+  const labels = copy[task.mode ?? 'Avance'];
   const router = useRouter();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -55,48 +75,36 @@ function ReportEditor() {
   }
   return (
     <Screen>
-      <PageHeader
-        meta={project.name + '   /   CAMPO'}
+      <Mast
+        subtitle={project.name + ' · CAMPO'}
         title={task.title}
-        trailing={
-          <Button label="Cambiar" variant="quiet" onPress={() => router.push('/programa')} />
+        action={
+          <Button label="Cambiar" variant="secondary" onPress={() => router.push('/programa')} />
         }
       />
-      <Button
-        label={task.blocked ? 'Resolver bloqueo' : 'Marcar bloqueo'}
-        variant={task.blocked ? 'danger' : 'secondary'}
-        onPress={() => edit({ blocked: !task.blocked })}
+      <Choices
+        options={['Avance', 'Incidencia', 'Evidencia']}
+        value={task.mode ?? 'Avance'}
+        select={(mode) => edit({ mode: mode as Task['mode'] })}
       />
-      <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Input
-          label="Cantidad"
-          placeholder="0"
-          maxLength={13}
-          keyboardType="decimal-pad"
-          value={task.quantity}
-          onChangeText={(quantity) => edit({ quantity })}
+      {task.blocked && (
+        <Button
+          label="Resolver bloqueo"
+          variant="danger"
+          onPress={() => edit({ blocked: false, mode: 'Avance' })}
         />
-        <Input
-          label="Unidad"
-          placeholder="m²"
-          maxLength={12}
-          value={task.unit}
-          onChangeText={(unit) => edit({ unit })}
-        />
-      </View>
+      )}
+      {(!task.mode || task.mode === 'Avance') && <Quantity edit={edit} />}
       <Input
         label="Nota de campo"
         multiline
         maxLength={1200}
-        placeholder="Describe el trabajo o el bloqueo"
+        placeholder={labels.example}
         value={task.note}
         onChangeText={(note) => edit({ note })}
       />
       <AppText variant="small" tone="muted">
-        {task.blocked
-          ? 'Puedes registrar 0 si la tarea está bloqueada.'
-          : 'Indica una cantidad positiva, unidad y nota.'}{' '}
-        El borrador se guarda al escribir.
+        {labels.hint} Borrador local automático.
       </AppText>
       {task.files.map((f) => (
         <View key={f.uri}>
@@ -115,7 +123,7 @@ function ReportEditor() {
         disabled={busy}
         onPress={chooseFile}
       />
-      <Button label="Guardar reporte" disabled={busy || !canSubmit(task)} onPress={submit} />
+      <Button label={labels.title} disabled={busy || !canSubmit(task)} onPress={submit} />
       {!!message && <AppText accessibilityLiveRegion="polite">{message}</AppText>}
     </Screen>
   );

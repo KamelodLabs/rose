@@ -49,7 +49,7 @@ it('creates a standalone workspace, adds evidence and saves a field report', asy
   expect(screen.getByText('Torre')).toBeTruthy();
   expect(screen.getByText('Jornada')).toBeTruthy();
   await type('Cantidad', '5');
-  await type('Unidad', 'm²');
+  await press('m²');
   await type('Nota de campo', 'Turno completo');
   await press('Adjuntar foto o PDF');
   expect(await screen.findByText('losa.pdf')).toBeTruthy();

@@ -2,6 +2,7 @@ import type { Decision } from './operations';
 import type { Entry } from './agent';
 export type Attachment = { folder?: string; name: string; uri: string; image: boolean };
 export type Task = {
+  mode?: 'Avance' | 'Incidencia' | 'Evidencia';
   owner?: string;
   title: string;
   due: string;
@@ -71,6 +72,8 @@ export function changeTask(state: Workspace, patch: Partial<Task>) {
 }
 
 export function canSubmit(t: Task) {
+  if (t.mode === 'Incidencia') return !!t.note.trim();
+  if (t.mode === 'Evidencia') return !!t.files.length;
   return Boolean(
     t.note.trim() &&
     t.unit.trim() &&
@@ -83,8 +86,24 @@ export function finish(state: Workspace, date = new Date().toISOString()) {
   const p = state.projects[state.active]!;
   const current = p.tasks[p.selected]!;
   if (!canSubmit(current)) return state;
-  const report = { ...current, date, author: state.actor };
-  return update(changeTask(state, blank), { reports: [report, ...p.reports] });
+
+  const issue = current.mode === 'Incidencia';
+  const evidence = current.mode === 'Evidencia';
+  const blocked = issue || current.blocked;
+  const count = issue || evidence;
+  const report = {
+    ...current,
+    date,
+    author: state.actor,
+    blocked,
+    note: current.note.trim() || current.files.map((f) => f.name).join(', '),
+    quantity: count ? '1' : current.quantity,
+    unit: issue ? 'incidencia' : evidence ? 'evidencia' : current.unit,
+  };
+  const remaining = count ? { quantity: current.quantity, unit: current.unit } : {};
+  return update(changeTask(state, { ...blank, ...remaining, mode: undefined, blocked }), {
+    reports: [report, ...p.reports],
+  });
 }
 
 export function answer(p: Project, query: string) {
@@ -131,6 +150,7 @@ function validTask(t: Task) {
   return (
     [t.title, t.due, t.note, t.quantity, t.unit].every((v) => typeof v === 'string') &&
     (t.owner === undefined || typeof t.owner === 'string') &&
+    (t.mode === undefined || ['Avance', 'Incidencia', 'Evidencia'].includes(t.mode)) &&
     typeof t.blocked === 'boolean' &&
     list(t.files, attachment)
   );

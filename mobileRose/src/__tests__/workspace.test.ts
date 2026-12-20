@@ -36,3 +36,17 @@ it('uses the task report evidence count', () => {
   );
   expect(answer(saved.projects[0]!, 'evidencias')).toContain('1 archivo en reportes');
 });
+
+it('records issues and evidence without requesting construction quantities', () => {
+  const site = createProject(initial, 'A', 'Acero');
+  const issue = changeTask(site, { mode: 'Incidencia', note: 'Sin acceso' });
+  const blocked = finish(issue);
+  expect(blocked.projects[0]!.tasks[0]!.blocked).toBe(true);
+  const media = changeTask(blocked, { mode: 'Evidencia' });
+  expect(finish(media)).toBe(media);
+  const saved = finish(
+    changeTask(media, { files: [{ uri: 'file:///a', name: 'Muro', image: true }] }),
+  );
+  expect(saved.projects[0]!.reports[0]!.note).toBe('Muro');
+  expect(saved.projects[0]!.reports[1]!.unit).toBe('incidencia');
+});
