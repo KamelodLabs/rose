@@ -49,6 +49,7 @@ it('gates assignments on local acceptance, preserves report decisions and file o
   );
   const approved = reviewReport(flagged, date, 'Aprobado', 'Revisado');
   expect(approved.projects[0]!.reports[0]!.reviews?.length).toBe(2);
+  expect(reviewReport(approved, date, 'Observado', 'Revertir')).toBe(approved);
   const file = { name: 'losa.png', uri: 'file:///losa.png', image: true };
   const uploaded = attach(approved, file, 'project')({ ...approved, actor: undefined });
   const restored = decode(JSON.stringify(organize(uploaded, file.uri, 'Nivel 8')));

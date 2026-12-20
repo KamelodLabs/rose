@@ -5,6 +5,8 @@ For development on a trusted workstation with the dedicated **Duspine** Android 
 The launcher verifies the AVD name, selects IPv4 loopback for Next and Expo, reverses only the two
 selected ports, and passes the origin to each client. Use the exact web URL from `pnpm dev:status`.
 Run `pnpm dev:stop` before closing the emulator, then clear the environment variable.
+Metro has four minutes for a cold start, with another 30 seconds for its supervisor.
+Readiness checks Metro's project root, the paired Expo URL and origin, and Next's workspace header.
 
 This mock is not a public API or a production sync service. It is disabled by default and in production.
 Local processes and apps on the chosen emulator can access the development workspace; use test data.
@@ -64,7 +66,9 @@ can respond to requests and decide submissions. Switch back to the personal prof
 field capture, budget changes and team management. Restricted Dosp queries stay in memory on web.
 
 Control stores questions, inspections and changes under an activity. Each discussion retains
-the initial request, comments, resolution and any reason for reopening. Alertas links pending
+the initial request, comments, resolution and any reason for reopening. The inbox shows each
+responsible person and due date. Failed inspections require reinspection;
+change requests require impact assessment before acceptance or rejection. Alertas links pending
 reviews and unresolved requests to their records. On mobile open Coordinación y costos on Inicio
 to read and respond to those requests and estimates, including when temporarily disconnected.
 

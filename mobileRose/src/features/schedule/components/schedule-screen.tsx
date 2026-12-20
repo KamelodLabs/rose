@@ -115,7 +115,7 @@ function Activities({
       {!rows.length && <AppText tone="muted">No hay actividades con este filtro.</AppText>}
       {rows.map(({ t, i }, index) => {
         const late = status(t) === 'Vencida';
-        const detail = [t.milestone ? 'Hito' : '', status(t), dateLabel(t.due), t.owner]
+        const detail = [t.milestone ? 'Hito' : '', status(t), t.due && dateLabel(t.due), t.owner]
           .filter(Boolean)
           .join(' · ');
         return (

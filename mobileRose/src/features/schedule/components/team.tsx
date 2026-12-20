@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { entries, propose } from '@/shared/workspace/agent';
+import { selectProfile } from '@/shared/workspace/coordination';
 import { assign } from '@/shared/workspace/operations';
 import { changeTask } from '@/shared/workspace/model';
 import { useWorkspace } from '@/shared/workspace/provider';
@@ -12,24 +13,24 @@ import { AppText } from '@/shared/ui/text';
 export function Team({ close, settings = false }: { close: () => void; settings?: boolean }) {
   const { project, task, commit, state, focus } = useWorkspace();
   const router = useRouter();
-  const [role, set] = useState('Lectura');
+  const [role, set] = useState('Actual');
   const members = entries(project)
     .map((e, i) => ({ e, i }))
     .filter(({ e }) => e.kind === 'equipo' && e.status === 'done');
   function profile(name: string) {
     const member = project.members?.find((m) => m.name === name);
-    if (!member) return role;
-    return member.role === 'reader' ? 'Lectura' : 'Revisión';
+    if (role !== 'Actual') return role;
+    return member?.role === 'reviewer' ? 'Revisión' : 'Lectura';
   }
   function choose(i: number) {
     if (settings)
-      commit((s) => ({
-        ...s,
-        actor: i,
-        role:
-          project.members?.find((m) => m.name === entries(project)[i]?.body)?.role ??
-          (role === 'Lectura' ? 'reader' : 'reviewer'),
-      }));
+      commit((s) =>
+        selectProfile(
+          s,
+          i,
+          profile(entries(project)[i]!.body) === 'Lectura' ? 'reader' : 'reviewer',
+        ),
+      );
     else commit((s) => assign(s, i));
     close();
   }
@@ -60,10 +61,11 @@ export function Team({ close, settings = false }: { close: () => void; settings?
       {settings ? (
         <>
           <AppText tone="muted">
-            Simula un perfil local para comprobar permisos. No concede acceso remoto.
+            Selecciona un perfil para probar sus permisos. Si eliges otro rol, se guardará en la
+            obra compartida. No concede acceso remoto.
           </AppText>
-          {members.some(({ e }) => !project.members?.some((m) => m.name === e.body)) && (
-            <Choices options={['Lectura', 'Revisión']} value={role} select={set} />
+          {members.length > 0 && (
+            <Choices options={['Actual', 'Lectura', 'Revisión']} value={role} select={set} />
           )}
         </>
       ) : (

@@ -197,7 +197,7 @@ function ProjectEntry({ state, choose }: { state: Workspace; choose: (state: Wor
       {state.projects.map((p, i) => (
         <Row
           key={p.link?.id ?? String(i)}
-          detail={p.tasks.length + ' tareas'}
+          detail={p.tasks.length === 1 ? '1 tarea' : p.tasks.length + ' tareas'}
           label={p.name}
           icon="layers"
           onPress={() => choose({ ...state, active: i })}

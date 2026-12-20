@@ -10,7 +10,13 @@ import {
 import { identify, publishable, receive, reconcile } from '@/shared/workspace/continuity';
 import { propose, transition } from '@/shared/workspace/agent';
 
-import { respondToItem } from '@/shared/workspace/coordination';
+import { respondToItem, selectProfile } from '@/shared/workspace/coordination';
+it('retains a locally selected reviewer role on the wire', () => {
+  const s = identify(createProject(initial, 'Torre', 'Colado'));
+  const joined = transition(transition(propose(s, 'equipo', 'Ana'), 0, 'confirmed'), 0, 'done');
+  const active = selectProfile(joined, 0, 'reviewer');
+  expect(publishable(active.projects[0]!, String).members?.[0]?.role).toBe('reviewer');
+});
 it('synchronizes reviewer decisions and protects reader access', () => {
   const s = identify(createProject(initial, 'Torre', 'Acero'));
   const raw = publishable(s.projects[0]!, String);
@@ -39,6 +45,12 @@ it('synchronizes reviewer decisions and protects reader access', () => {
   );
   const reader = { ...s, projects: [p], actor: 0, role: 'reader' as const };
   expect(respondToItem(reader, 'claim-001', 'Devuelta', 'Revisar')).toBe(reader);
+  expect(
+    respondToItem(sWithRole(), 'claim-001', 'Aprobada', 'Conforme').projects[0]!.claims![0]!.status,
+  ).toBe('En revisión');
+  function sWithRole() {
+    return { ...reader, role: 'reviewer' as const };
+  }
   const result = respondToItem({ ...reader, role: 'reviewer' }, 'claim-001', 'Devuelta', 'Revisar');
   expect(
     publishable(decode(JSON.stringify(result)).projects[0]!, String).claims?.[0]?.decision?.author,

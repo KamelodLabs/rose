@@ -6,9 +6,21 @@ import { Row, dateLabel } from '@/shared/ui/section';
 import { Input } from '@/shared/ui/input';
 import { AppText } from '@/shared/ui/text';
 import { useWorkspace } from '@/shared/workspace/provider';
-import { resolved, respondToItem, type Claim, type Thread } from '@/shared/workspace/coordination';
+import {
+  transitions,
+  stage,
+  canReview,
+  supported,
+  resolved,
+  respondToItem,
+  type Claim,
+  type Thread,
+} from '@/shared/workspace/coordination';
 const money = (value: number) =>
   value.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
+function actionable(item: Claim | Thread) {
+  return !('status' in item) || item.status === 'En revisión';
+}
 function Item({ item }: { item: Claim | Thread }) {
   const { commit, project, state } = useWorkspace();
   const [note, set] = useState('');
@@ -16,6 +28,7 @@ function Item({ item }: { item: Claim | Thread }) {
   function action(label: Parameters<typeof respondToItem>[2]) {
     return (
       <Button
+        key={label}
         label={label}
         variant={label === 'Comentar' ? 'primary' : 'secondary'}
         disabled={!note.trim()}
@@ -31,7 +44,7 @@ function Item({ item }: { item: Claim | Thread }) {
       {'events' in item ? (
         <>
           <AppText>
-            {item.kind} · {item.owner} · {resolved(item) ? 'Resuelto' : 'Abierto'}
+            {item.kind} · {item.owner} · {stage(item)} · {item.due || 'Sin fecha'}
           </AppText>
           {item.events.map((e, i) => (
             <AppText key={i}>
@@ -56,21 +69,18 @@ function Item({ item }: { item: Claim | Thread }) {
           )}
         </>
       )}
-      {state.role !== 'reader' && (!('status' in item) || item.status === 'En revisión') && (
+      {(state.actor === undefined || canReview(state)) && actionable(item) && (
         <>
           <Input label="Comentario o motivo" value={note} onChangeText={set} multiline />
           {'events' in item ? (
-            resolved(item) ? (
-              action('Reabrir')
-            ) : (
-              <>
-                {action('Comentar')}
-                {action('Resolver')}
-              </>
-            )
+            transitions(item).map(action)
           ) : (
             <>
-              {action('Aprobada')}
+              {supported(project, item) ? (
+                action('Aprobada')
+              ) : (
+                <AppText tone="muted">Falta avance aprobado para cubrir la estimación.</AppText>
+              )}
               {action('Devuelta')}
             </>
           )}
@@ -112,7 +122,11 @@ export function Coordination() {
                     'events' in t
                       ? t.kind +
                         ' · ' +
-                        (resolved(t) ? 'Resuelto' : 'Abierto') +
+                        stage(t) +
+                        ' · ' +
+                        t.owner +
+                        ' · ' +
+                        (t.due || 'Sin fecha') +
                         ' · ' +
                         t.events[0]?.note
                       : 'Estimación · ' + t.status + ' · ' + money(t.price * t.quantity)

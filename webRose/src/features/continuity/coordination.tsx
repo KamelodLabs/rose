@@ -1,7 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
-import { closed, reply, type Member, type Thread } from '@/shared/continuity/coordination';
+import {
+  transitions,
+  stage,
+  type Action,
+  closed,
+  reply,
+  type Member,
+  type Thread,
+} from '@/shared/continuity/coordination';
 import type { ProgramProps } from './program';
 export type Access = ProgramProps & { member?: Member; switchTo?: (name: string) => void };
 export const input =
@@ -101,7 +109,7 @@ export function Team({ project, update, member, switchTo }: Access) {
 function Discussion({ project, update, member, thread }: Access & { thread: Thread }) {
   const [note, set] = useState('');
   const resolved = closed(thread);
-  function act(action: 'Comentar' | 'Resolver' | 'Reabrir') {
+  function act(action: Action) {
     update(
       reply(project, thread.id, action, {
         note: note.trim(),
@@ -113,7 +121,7 @@ function Discussion({ project, update, member, thread }: Access & { thread: Thre
   return (
     <article id={thread.id} className="space-y-3 border-l-2 border-line pl-4">
       <p className="text-sm text-muted">
-        {thread.kind} · {resolved ? 'Resuelto' : 'Abierto'} · {thread.owner}
+        {thread.kind} · {stage(thread)} · {thread.owner} · {thread.due || 'Sin fecha'}
       </p>
       <h3 className="font-semibold">{project.tasks.find((t) => t.id === thread.taskId)?.title}</h3>
       {thread.events.map((e, i) => (
@@ -133,14 +141,16 @@ function Discussion({ project, update, member, thread }: Access & { thread: Thre
             value={note}
             onChange={(e) => set(e.target.value)}
           />
-          {!resolved && (
-            <Button variant="secondary" disabled={!note.trim()} onClick={() => act('Comentar')}>
-              Comentar
+          {transitions(thread).map((action) => (
+            <Button
+              key={action}
+              variant={action === 'Comentar' ? 'secondary' : 'primary'}
+              disabled={!note.trim()}
+              onClick={() => act(action)}
+            >
+              {action}
             </Button>
-          )}
-          <Button disabled={!note.trim()} onClick={() => act(resolved ? 'Reabrir' : 'Resolver')}>
-            {resolved ? 'Reabrir' : 'Resolver'}
-          </Button>
+          ))}
         </div>
       )}
     </article>
@@ -148,18 +158,21 @@ function Discussion({ project, update, member, thread }: Access & { thread: Thre
 }
 export function Controls(props: Access) {
   const { project, member, update } = props;
+  const [deadline] = useState(() => new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
   const [kind, select] = useState<Thread['kind']>('Consulta');
   const [taskId, pick] = useState(project.tasks[0]!.id);
   const [note, set] = useState('');
   const task = project.tasks.find((t) => t.id === taskId)!;
-  function add(e: FormEvent) {
+  function add(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!note.trim()) return;
+    const data = new FormData(e.currentTarget);
     const thread: Thread = {
       kind,
       id: crypto.randomUUID(),
       taskId,
-      owner: task.owner || 'Sin asignar',
+      owner: String(data.get('owner')).trim() || 'Supervisión web',
+      due: String(data.get('due')),
       events: [
         {
           note: note.trim(),
@@ -203,6 +216,34 @@ export function Controls(props: Access) {
               </option>
             ))}
           </select>
+          <label className="grid gap-1 text-xs text-muted">
+            Responsable
+            <input
+              name="owner"
+              required
+              pattern=".*\S.*"
+              list="control-team"
+              key={taskId}
+              defaultValue={task.owner || 'Supervisión web'}
+              className={input}
+            />
+          </label>
+          <datalist id="control-team">
+            {project.members?.map((m) => (
+              <option key={m.name}>{m.name}</option>
+            ))}
+          </datalist>
+          <label className="grid gap-1 text-xs text-muted">
+            Vencimiento
+            <input
+              key={'date' + taskId}
+              name="due"
+              required
+              type="date"
+              defaultValue={task.due || deadline}
+              className={input}
+            />
+          </label>
           <input
             aria-label={hint[kind]}
             className={input + ' grow'}
@@ -227,7 +268,11 @@ export function Inbox({ project: p }: ProgramProps) {
   const links = [
     ...(p.threads
       ?.filter((t) => !closed(t))
-      .map((t) => [review + '#' + t.id, t.kind + ' · ' + t.events[0]!.note, t.owner]) ?? []),
+      .map((t) => [
+        review + '#' + t.id,
+        t.kind + ' · ' + t.events[0]!.note,
+        t.owner + ' · ' + (t.due || 'Sin fecha'),
+      ]) ?? []),
     ...(p.claims
       ?.filter((c) => c.status === 'En revisión')
       .map((c) => [

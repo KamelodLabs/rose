@@ -12,8 +12,9 @@ export type Thread = {
   id: string;
   taskId: string;
   owner: string;
+  due?: string;
   kind: 'Consulta' | 'Inspección' | 'Cambio';
-  events: (Message & { date: string; action: 'Abrir' | 'Comentar' | 'Resolver' | 'Reabrir' })[];
+  events: (Message & { date: string; action: 'Abrir' | Action })[];
 };
 export type Coordination = {
   members?: Member[];
@@ -21,24 +22,50 @@ export type Coordination = {
   claims?: Claim[];
   threads?: Thread[];
 };
+export type Action =
+  | 'Comentar'
+  | 'Resolver'
+  | 'Reabrir'
+  | 'No conforme'
+  | 'Reinspeccionar'
+  | 'Conforme'
+  | 'Evaluar impacto'
+  | 'Aceptar cambio'
+  | 'Rechazar cambio';
+export function stage(t: Thread) {
+  return t.events.filter((e) => e.action !== 'Comentar').at(-1)?.action ?? 'Abrir';
+}
+export function transitions(t: Thread): Action[] {
+  const last = stage(t);
+  if (['Resolver', 'Conforme', 'Aceptar cambio', 'Rechazar cambio'].includes(last))
+    return ['Reabrir'];
+  if (t.kind === 'Consulta') return ['Comentar', 'Resolver'];
+  if (t.kind === 'Inspección')
+    return last === 'No conforme'
+      ? ['Comentar', 'Reinspeccionar']
+      : ['Comentar', 'Conforme', 'No conforme'];
+  return last === 'Evaluar impacto'
+    ? ['Comentar', 'Aceptar cambio', 'Rechazar cambio']
+    : ['Comentar', 'Evaluar impacto'];
+}
 export function closed(thread: Thread) {
-  return thread.events.filter((e) => e.action !== 'Comentar').at(-1)?.action === 'Resolver';
+  return transitions(thread)[0] === 'Reabrir';
 }
 export function reply<T extends Coordination>(
   p: T,
   id: string,
-  action: 'Comentar' | 'Resolver' | 'Reabrir',
+  action: Action,
   message: Message,
 ): T {
   const thread = p.threads?.find((t) => t.id === id);
-  if (!thread || !message.note.trim() || closed(thread) !== (action === 'Reabrir')) return p;
+  if (!thread || !message.note.trim() || !transitions(thread).includes(action)) return p;
   const event = { ...message, action, date: new Date().toISOString() };
   return {
     ...p,
     threads: p.threads!.map((t) => (t === thread ? { ...t, events: [...t.events, event] } : t)),
   };
 }
-export function decide<T extends Coordination>(
+export function decide<T extends SharedProject>(
   p: T,
   id: string,
   status: 'Devuelta' | 'Aprobada',
@@ -46,12 +73,22 @@ export function decide<T extends Coordination>(
 ): T {
   const claim = p.claims?.find((c) => c.id === id);
   if (claim?.status !== 'En revisión' || (status === 'Devuelta' && !message.note.trim())) return p;
+  if (status === 'Aprobada' && !supported(p, claim)) return p;
   const decision = { ...message, date: new Date().toISOString() };
   return { ...p, claims: p.claims!.map((c) => (c === claim ? { ...c, status, decision } : c)) };
 }
 
 const normalize = (u: string) => u.trim().toLowerCase().replace('²', '2').replace('³', '3');
+export function supported(p: SharedProject, c: Claim) {
+  const r = p.rates?.find((r) => r.taskId === c.taskId);
+  return (
+    !!r && r.price === c.price && normalize(r.unit) === normalize(c.unit) && balance(p, r) >= 0
+  );
+}
 export function available(p: SharedProject, rate: Rate) {
+  return Math.max(0, balance(p, rate));
+}
+function balance(p: SharedProject, rate: Rate) {
   const approved = p.reports.filter(
     (r) =>
       r.taskId === rate.taskId &&
@@ -66,7 +103,7 @@ export function available(p: SharedProject, rate: Rate) {
   const reserved = (p.claims ?? [])
     .filter((c) => c.taskId === rate.taskId && c.status !== 'Devuelta')
     .reduce((sum, c) => sum + c.quantity, 0);
-  return Math.max(0, Number((Math.min(rate.quantity, earned) - reserved).toFixed(6)));
+  return Number((Math.min(rate.quantity, earned) - reserved).toFixed(6));
 }
 function validRate(r: Rate, tasks: Set<string>) {
   return (
@@ -93,7 +130,20 @@ function validThread(t: Thread, tasks: Set<string>) {
     Array.isArray(t.events) &&
     t.events.length > 0 &&
     t.events.every(
-      (e) => validMessage(e) && ['Abrir', 'Comentar', 'Resolver', 'Reabrir'].includes(e.action),
+      (e) =>
+        validMessage(e) &&
+        [
+          'Abrir',
+          'Comentar',
+          'Resolver',
+          'Reabrir',
+          'Conforme',
+          'No conforme',
+          'Reinspeccionar',
+          'Evaluar impacto',
+          'Aceptar cambio',
+          'Rechazar cambio',
+        ].includes(e.action),
     )
   );
 }

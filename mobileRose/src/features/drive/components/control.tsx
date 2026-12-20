@@ -1,3 +1,4 @@
+import { canReview } from '@/shared/workspace/coordination';
 import { Row } from '@/shared/ui/section';
 import { useState } from 'react';
 import { useWorkspace } from '@/shared/workspace/provider';
@@ -25,7 +26,8 @@ export function ReviewLog({ report }: { report: Report }) {
           <AppText>{item.note}</AppText>
         </Stack>
       ))}
-      {state.actor !== undefined && state.role === 'reviewer' && state.actor !== report.author ? (
+      {report.reviews?.[0]?.status === 'Aprobado' ? null : canReview(state) &&
+        state.actor !== report.author ? (
         <>
           <Input label="Motivo de la decisión" value={note} onChangeText={setNote} />
           <Button

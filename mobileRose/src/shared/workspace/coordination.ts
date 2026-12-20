@@ -13,8 +13,9 @@ export type Thread = {
   id: string;
   taskId: string;
   owner: string;
+  due?: string;
   kind: 'Consulta' | 'Inspección' | 'Cambio';
-  events: (Message & { date: string; action: 'Abrir' | 'Comentar' | 'Resolver' | 'Reabrir' })[];
+  events: (Message & { date: string; action: 'Abrir' | Action })[];
 };
 export type Coordination = {
   members?: Member[];
@@ -51,15 +52,76 @@ export function includeTeam(history: Entry[], members?: Member[]) {
   }
   return history;
 }
-export const resolved = (t: Thread) =>
-  t.events.filter((e) => e.action !== 'Comentar').at(-1)?.action === 'Resolver';
-type Response = 'Devuelta' | 'Aprobada' | 'Comentar' | 'Resolver' | 'Reabrir';
+export type Action =
+  | 'Comentar'
+  | 'Resolver'
+  | 'Reabrir'
+  | 'No conforme'
+  | 'Reinspeccionar'
+  | 'Conforme'
+  | 'Evaluar impacto'
+  | 'Aceptar cambio'
+  | 'Rechazar cambio';
+export function stage(t: Thread) {
+  return t.events.filter((e) => e.action !== 'Comentar').at(-1)?.action ?? 'Abrir';
+}
+export function transitions(t: Thread): Action[] {
+  const last = stage(t);
+  if (['Resolver', 'Conforme', 'Aceptar cambio', 'Rechazar cambio'].includes(last))
+    return ['Reabrir'];
+  if (t.kind === 'Consulta') return ['Comentar', 'Resolver'];
+  if (t.kind === 'Inspección')
+    return last === 'No conforme'
+      ? ['Comentar', 'Reinspeccionar']
+      : ['Comentar', 'Conforme', 'No conforme'];
+  return last === 'Evaluar impacto'
+    ? ['Comentar', 'Aceptar cambio', 'Rechazar cambio']
+    : ['Comentar', 'Evaluar impacto'];
+}
+export const resolved = (t: Thread) => transitions(t)[0] === 'Reabrir';
+type Response = 'Devuelta' | 'Aprobada' | Action;
+export function selectProfile(s: Workspace, index: number, role: Member['role']) {
+  if (s.actor !== undefined) return s;
+  const p = s.projects[s.active]!;
+  const entry = p.history?.[index];
+  if (entry?.kind !== 'equipo' || entry.status !== 'done') return s;
+  const members = team(p)!.map((m) => (m.name === entry.body ? { ...m, role } : m));
+  return { ...applyPatch(s, { members }), actor: index, role };
+}
+export function canReview(s: Workspace) {
+  if (s.actor === undefined || s.role !== 'reviewer') return false;
+  const p = s.projects[s.active]!;
+  const member = p.history?.[s.actor];
+  return (
+    member?.kind === 'equipo' &&
+    member.status === 'done' &&
+    p.members?.find((m) => m.name === member.body)?.role !== 'reader'
+  );
+}
+const unit = (u: string) => u.trim().toLowerCase().replace('²', '2').replace('³', '3');
+export function supported(p: Project, c: Claim) {
+  const rate = p.rates?.find((r) => r.taskId === c.taskId);
+  if (!rate || rate.price !== c.price || unit(rate.unit) !== unit(c.unit)) return false;
+  const reserved = (p.claims ?? [])
+    .filter((r) => r.taskId === c.taskId && r.status !== 'Devuelta')
+    .reduce((s, r) => s + r.quantity, 0);
+  const earned = p.reports
+    .filter(
+      (r) =>
+        r.activityId === c.taskId &&
+        (!r.mode || r.mode === 'Avance') &&
+        unit(r.unit) === unit(c.unit) &&
+        r.reviews?.[0]?.status === 'Aprobado',
+    )
+    .reduce((s, r) => s + Math.max(0, Number(r.quantity.replace(',', '.')) || 0), 0);
+  return Number((Math.min(rate.quantity, earned) - reserved).toFixed(6)) >= 0;
+}
 function reviewer(s: Workspace) {
   const p = s.projects[s.active]!;
   if (s.role === 'reader') return;
   if (s.actor === undefined) return 'Campo';
   const member = p.history?.[s.actor];
-  if (member?.kind !== 'equipo' || member.status !== 'done' || s.role !== 'reviewer') return;
+  if (!member || !canReview(s)) return;
   return member.body;
 }
 export function respondToItem(s: Workspace, id: string, action: Response, note: string) {
@@ -74,6 +136,7 @@ export function respondToItem(s: Workspace, id: string, action: Response, note: 
   if (action === 'Aprobada' || action === 'Devuelta') {
     const claim = p.claims?.find((c) => c.id === id);
     if (claim?.status !== 'En revisión') return s;
+    if (action === 'Aprobada' && !supported(p, claim)) return s;
     return applyPatch(s, {
       claims: p.claims!.map((c) => (c === claim ? { ...c, status: action, decision: message } : c)),
     });
@@ -83,12 +146,12 @@ export function respondToItem(s: Workspace, id: string, action: Response, note: 
 function recordEvent(
   s: Workspace,
   id: string,
-  action: 'Comentar' | 'Resolver' | 'Reabrir',
+  action: Action,
   message: Message & { date: string },
 ) {
   const p = s.projects[s.active]!;
   const item = p.threads?.find((t) => t.id === id);
-  if (!item || resolved(item) !== (action === 'Reabrir')) return s;
+  if (!item || !transitions(item).includes(action)) return s;
   return applyPatch(s, {
     threads: p.threads!.map((t) =>
       t === item ? { ...t, events: [...t.events, { ...message, action }] } : t,

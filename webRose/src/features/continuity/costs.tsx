@@ -1,7 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
-import { available, decide, type Rate, type Claim } from '@/shared/continuity/coordination';
+import {
+  supported,
+  available,
+  decide,
+  type Rate,
+  type Claim,
+} from '@/shared/continuity/coordination';
 import { input, line, money, type Access } from './coordination';
 function Budget({ project, update }: Access) {
   const [taskId, pick] = useState(project.tasks[0]!.id);
@@ -183,7 +189,11 @@ function Estimate({ claim, project, update, member }: Access & { claim: Claim })
           <Button variant="secondary" disabled={!note.trim()} onClick={() => review('Devuelta')}>
             Devolver
           </Button>
-          <Button onClick={() => review('Aprobada')}>Aprobar</Button>
+          {supported(project, claim) ? (
+            <Button onClick={() => review('Aprobada')}>Aprobar</Button>
+          ) : (
+            <p>Falta avance aprobado para cubrir la estimación.</p>
+          )}
         </>
       )}
     </article>

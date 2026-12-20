@@ -1,3 +1,4 @@
+import { canReview } from './coordination';
 import { entries } from './agent';
 import { applyPatch, update, changeTask, type Workspace } from './model';
 
@@ -21,9 +22,9 @@ export function reviewReport(s: Workspace, id: string, status: Decision['status'
     !note.trim() ||
     !report ||
     report.author === s.actor ||
-    member?.kind !== 'equipo' ||
-    member.status !== 'done' ||
-    s.role !== 'reviewer'
+    !member ||
+    !canReview(s) ||
+    report.reviews?.[0]?.status === 'Aprobado'
   )
     return s;
   const review = {

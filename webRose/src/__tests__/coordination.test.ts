@@ -53,6 +53,39 @@ it('reserves submitted quantities and requires a traceable return before reusing
     }),
   ).toBe(false);
 });
+it('refuses approval when measured backing is lost or over-reserved', () => {
+  const stale = { ...project, reports: [] };
+  expect(decide(stale, 'claim-01', 'Aprobada', { author: 'Ana', note: '' })).toBe(stale);
+  const over = {
+    ...project,
+    claims: [...project.claims!, { ...project.claims![0]!, id: 'claim-02' }],
+  };
+  expect(decide(over, 'claim-01', 'Aprobada', { author: 'Ana', note: '' })).toBe(over);
+  expect(
+    decide(project, 'claim-01', 'Aprobada', { author: 'Ana', note: '' }).claims![0]!.status,
+  ).toBe('Aprobada');
+});
+it('enforces inspection and change transitions', () => {
+  const p: SharedProject = {
+    ...project,
+    threads: [
+      {
+        id: 'thread-01',
+        taskId: 'task-01',
+        kind: 'Inspección',
+        owner: 'Luis',
+        due: '2026-12-25',
+        events: [{ action: 'Abrir', author: 'Luis', note: 'Nivel', date: '2026-12-20' }],
+      },
+    ],
+  };
+  const message = { author: 'Ana', note: 'Verificar' };
+  expect(reply(p, 'thread-01', 'Aceptar cambio', message)).toBe(p);
+  const failed = reply(p, 'thread-01', 'No conforme', message);
+  expect(reply(failed, 'thread-01', 'Conforme', message)).toBe(failed);
+  const retried = reply(failed, 'thread-01', 'Reinspeccionar', message);
+  expect(reply(retried, 'thread-01', 'Conforme', message).threads![0]!.events).toHaveLength(4);
+});
 it('records decisions and reopening without losing the question', () => {
   const thread = {
     id: 'thread-01',
