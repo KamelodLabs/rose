@@ -1,3 +1,5 @@
+import { Folder, ReviewLog } from './control';
+import { Input } from '@/shared/ui/input';
 import { useEffect, useState } from 'react';
 import { Share, Image } from 'react-native';
 import { useWorkspace } from '@/shared/workspace/provider';
@@ -90,6 +92,7 @@ function ReportDetail({ report }: { report: Report }) {
             {report.files.map((file) => (
               <Document key={file.uri} file={file} />
             ))}
+            <ReviewLog report={report} />
             <Button label="Compartir solo texto" onPress={share} />
             {error && <AppText tone="danger">No se pudo abrir el menú para compartir.</AppText>}
           </>
@@ -101,6 +104,7 @@ function ReportDetail({ report }: { report: Report }) {
 
 export function DriveScreen() {
   const { state, project, commit } = useWorkspace();
+  const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   async function upload() {
@@ -127,9 +131,17 @@ export function DriveScreen() {
       />
       <Button label="Agregar archivo" icon="upload" disabled={busy} onPress={upload} />
       {!!message && <AppText accessibilityLiveRegion="polite">{message}</AppText>}
-      {project.documents.map((file) => (
-        <Document key={file.uri} file={file} />
-      ))}
+      <Input label="Buscar por archivo o carpeta" value={search} onChangeText={setSearch} />
+      {project.documents
+        .filter((f) =>
+          (f.name + ' ' + (f.folder ?? '')).toLowerCase().includes(search.toLowerCase()),
+        )
+        .map((file) => (
+          <Stack key={file.uri}>
+            <Document file={file} />
+            <Folder file={file} />
+          </Stack>
+        ))}
       <SectionTitle title={'Bitácora · ' + project.reports.length} />
       {!project.reports.length && (
         <AppText tone="muted">Guarda tu primer reporte en Campo para verlo aquí.</AppText>

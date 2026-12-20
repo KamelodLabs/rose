@@ -1,6 +1,8 @@
+import type { Decision } from './operations';
 import type { Entry } from './agent';
-export type Attachment = { name: string; uri: string; image: boolean };
+export type Attachment = { folder?: string; name: string; uri: string; image: boolean };
 export type Task = {
+  owner?: string;
   title: string;
   due: string;
   note: string;
@@ -9,7 +11,7 @@ export type Task = {
   blocked: boolean;
   files: Attachment[];
 };
-export type Report = Task & { date: string };
+export type Report = Task & { reviews?: Decision[]; date: string };
 export type Project = {
   history?: Entry[];
   name: string;
@@ -110,6 +112,7 @@ function attachment(f: Attachment) {
   return (
     typeof f.uri === 'string' &&
     (f.uri.startsWith('file:') || f.uri.startsWith('duspine:')) &&
+    (f.folder === undefined || typeof f.folder === 'string') &&
     typeof f.name === 'string' &&
     typeof f.image === 'boolean'
   );
@@ -117,6 +120,7 @@ function attachment(f: Attachment) {
 function validTask(t: Task) {
   return (
     [t.title, t.due, t.note, t.quantity, t.unit].every((v) => typeof v === 'string') &&
+    (t.owner === undefined || typeof t.owner === 'string') &&
     typeof t.blocked === 'boolean' &&
     list(t.files, attachment)
   );
@@ -152,7 +156,20 @@ function validProject(p: Project) {
     Number.isInteger(p.selected) &&
     !!p.tasks[p.selected]! &&
     list(p.documents, attachment) &&
-    list(p.reports, (r: Report) => validTask(r) && Number.isFinite(Date.parse(r.date)))
+    list(
+      p.reports,
+      (r: Report) =>
+        validTask(r) &&
+        Number.isFinite(Date.parse(r.date)) &&
+        (r.reviews === undefined ||
+          list(
+            r.reviews,
+            (d: Decision) =>
+              typeof d.note === 'string' &&
+              ['Aprobado', 'Observado'].includes(d.status) &&
+              Number.isFinite(Date.parse(d.date)),
+          )),
+    )
   );
 }
 

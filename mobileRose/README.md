@@ -22,3 +22,5 @@ Dosp reads the current task and project. Open the linked source or continue to C
 Dosp records proposals and their status within each project. Original journals remain readable. Date changes refuse to replace a newer date on confirmation or undo. Reminder dates use the local calendar; reminders are in-app only.
 
 Select a Dosp action to edit a draft before confirming it. History lets you resume, cancel or undo eligible actions. Recurrence advances when you mark the reminder complete. Invitations remain local and do not grant external access.
+
+Plan switches between fronts, target-date order and blocked tasks. Accept a local Dosp invitation before assigning a member. Drive supports folder labels and filename search. Each report decision includes a reason and remains in the local review log.

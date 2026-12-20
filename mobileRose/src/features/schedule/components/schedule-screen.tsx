@@ -1,3 +1,4 @@
+import { ScheduleList, Team } from './team';
 import { useState } from 'react';
 import { Keyboard } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -9,7 +10,7 @@ import { Card } from '@/shared/ui/card';
 import { Badge } from '@/shared/ui/badge';
 import { Screen, Stack } from '@/shared/ui/screen';
 import { SectionTitle } from '@/shared/ui/section-title';
-import { addTask, changeTask, update, type Task } from '@/shared/workspace/model';
+import { addTask, changeTask, type Task } from '@/shared/workspace/model';
 import { useWorkspace } from '@/shared/workspace/provider';
 
 function validDate(date: string) {
@@ -85,14 +86,14 @@ function ActiveTask() {
           </AppText>
         )}
         <Button label="Abrir en campo" onPress={() => router.push('/campo')} />
-        <TaskForm key={task.title} task={task} />
+        <TaskForm key={task.title + task.due} task={task} />
       </Stack>
     </Card>
   );
 }
 
 export function ScheduleScreen() {
-  const { project, commit } = useWorkspace();
+  const { project } = useWorkspace();
   return (
     <Screen>
       <PageHeader title="Plan de obra" meta={project.name} />
@@ -101,19 +102,9 @@ export function ScheduleScreen() {
       {project.tasks.length === 1 && (
         <AppText tone="muted">Agrega otra tarea para cambiar el frente activo.</AppText>
       )}
-      {project.tasks.map((item, i) =>
-        i === project.selected ? null : (
-          <Button
-            key={item.title}
-            label={[item.title, item.due, item.blocked ? 'Bloqueada' : '']
-              .filter(Boolean)
-              .join(' · ')}
-            variant="secondary"
-            onPress={() => commit((s) => update(s, { selected: i }))}
-          />
-        ),
-      )}
+      <ScheduleList />
       <TaskForm />
+      <Team />
     </Screen>
   );
 }

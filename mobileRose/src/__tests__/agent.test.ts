@@ -1,4 +1,12 @@
-import { createProject, initial, decode, changeTask } from '@/shared/workspace/model';
+import { reviewReport, assign, organize } from '@/shared/workspace/operations';
+import {
+  finish,
+  attach,
+  createProject,
+  initial,
+  decode,
+  changeTask,
+} from '@/shared/workspace/model';
 import { propose, transition, entries, nextDate } from '@/shared/workspace/agent';
 const start = createProject(initial, 'Aurora', 'Losa');
 const log = (s: typeof start) => entries(s.projects[s.active]!);
@@ -23,4 +31,21 @@ it('keeps local reminders recurring and canceled actions terminal', () => {
   const canceled = transition(reminder, 0, 'canceled');
   expect(transition(canceled, 0, 'confirmed')).toBe(canceled);
   expect(log(transition(reminder, 0, 'confirmed'))[0]?.body).toBe('Revisar');
+});
+
+it('gates assignments on local acceptance, preserves report decisions and file organization', () => {
+  const invite = transition(propose(start, 'equipo', 'Equipo · Ana'), 0, 'confirmed');
+  expect(assign(invite, 0)).toBe(invite);
+  const accepted = assign(transition(invite, 0, 'done'), 0);
+  expect(accepted.projects[0]!.tasks[0]!.owner).toBe('Equipo · Ana');
+  const saved = finish(changeTask(accepted, { note: 'Concreto', unit: 'm3', quantity: '8' }));
+  const date = saved.projects[0]!.reports[0]!.date;
+  expect(reviewReport(saved, date, 'Observado', '')).toBe(saved);
+  const flagged = reviewReport(saved, date, 'Observado', 'Faltan fotos');
+  const approved = reviewReport(flagged, date, 'Aprobado', 'Revisado');
+  expect(approved.projects[0]!.reports[0]!.reviews?.length).toBe(2);
+  const file = { name: 'losa.png', uri: 'file:///losa.png', image: true };
+  const uploaded = attach(approved, file, 'project')(approved);
+  const restored = decode(JSON.stringify(organize(uploaded, file.uri, 'Nivel 8')));
+  expect(restored.projects[0]!.documents[0]!.folder).toBe('Nivel 8');
 });
