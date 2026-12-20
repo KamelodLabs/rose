@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon } from '@/shared/ui/icon';
 import { countLabel, issueCode, fieldMeasure } from '@/shared/lib/record-labels';
+import { useTeam } from './operations/team';
 import { Drawing } from './drawing';
 import type { Workspace, RecordEntry } from './journal';
 import { baseline, useEditions } from './operations/local-plan';
@@ -23,6 +24,7 @@ function todayOffset(start: string, length: number, today?: string) {
   if (index >= 0 && index < length) return ((index + 0.5) / length) * 100 + '%';
 }
 function Schedule({ work }: { work: Workspace }) {
+  const { canEdit } = useTeam(work.id);
   const { data } = useEditions(work);
   const plan = data[0]?.plan ?? baseline(work);
   const length = plan.tasks.reduce((n, t) => Math.max(n, end(t)), 1);
@@ -62,13 +64,14 @@ function Schedule({ work }: { work: Workspace }) {
         </>
       ) : (
         <Link href="/programa" className="ledger-row">
-          Importar programa o crear actividades →
+          {canEdit ? 'Importar programa o crear actividades →' : 'Consultar programa →'}
         </Link>
       )}
     </section>
   );
 }
 function NextWork({ work, entries }: Props) {
+  const { canEdit } = useTeam(work.id);
   const issues = work.issues.filter((i) => i.status !== 'closed');
   const alerts = entries.filter((e) => e.type === 'alerta' && !e.closed);
   const today = work.activities.filter((a) => a.underWay);
@@ -105,6 +108,7 @@ function NextWork({ work, entries }: Props) {
       {today.slice(0, 3).map((a, i) => (
         <Link
           key={i}
+          aria-label={a.name + ' · ' + (canEdit ? 'Registrar avance' : 'Consultar registros')}
           className="ledger-row"
           href={'/campo?actividad=' + encodeURIComponent(JSON.stringify([a.program, a.name]))}
         >
@@ -113,14 +117,15 @@ function NextWork({ work, entries }: Props) {
             {a.name}
             <small>{a.critical ? 'Ruta crítica' : 'Actividad de hoy'}</small>
           </span>
-          Registrar →
+          {canEdit ? 'Registrar →' : 'Consultar →'}
         </Link>
       ))}
       {!issues.length && !alerts.length && !today.length ? (
         <Link href="/campo" className="ledger-row">
           <Icon name="site" />
           <span>
-            Registrar la jornada<small>No hay alertas ni actividades previstas para hoy.</small>
+            {canEdit ? 'Registrar la jornada' : 'Consultar la bitácora'}
+            <small>No hay alertas ni actividades previstas para hoy.</small>
           </span>
           →
         </Link>
@@ -128,7 +133,7 @@ function NextWork({ work, entries }: Props) {
     </section>
   );
 }
-function Recent({ entries }: { entries: RecordEntry[] }) {
+function Recent({ entries, canEdit }: { entries: RecordEntry[]; canEdit: boolean }) {
   return (
     <section className="ledger">
       <div className="ledger-title">
@@ -138,7 +143,11 @@ function Recent({ entries }: { entries: RecordEntry[] }) {
       {entries.slice(0, 4).map((e) => (
         <Link
           className="ledger-row"
-          href={(e.type === 'campo' ? '/campo#' : '/alertas#') + e.id}
+          href={
+            e.control
+              ? '/resumen?vista=control#' + e.id
+              : (e.type === 'campo' ? '/campo#' : '/alertas#') + e.id
+          }
           key={e.id}
         >
           <span>
@@ -150,8 +159,8 @@ function Recent({ entries }: { entries: RecordEntry[] }) {
       ))}
       {!entries.length ? (
         <Link className="ledger-row" href="/campo">
-          <Icon name="plus" />
-          Añadir registro de campo
+          <Icon name={canEdit ? 'plus' : 'site'} />
+          {canEdit ? 'Añadir registro de campo' : 'Consultar registros de campo'}
         </Link>
       ) : null}
     </section>
@@ -184,6 +193,31 @@ function Context({ work }: { work: Workspace }) {
 function hasContext(work: Workspace | null, entries: RecordEntry[]) {
   return Boolean(work?.activities.length || work?.issues.length || entries.length || work?.plan);
 }
+function FirstSteps({ canEdit }: { canEdit: boolean }) {
+  return (
+    <section className="ledger">
+      <h2>Primeros pasos</h2>
+      <Link href="/programa" className="ledger-row">
+        <Icon name="gantt" />
+        <span>
+          {canEdit ? 'Preparar el programa' : 'Consultar programa'}
+          <small>{canEdit ? 'Desde Excel o por actividad' : 'Actividades y fechas'}</small>
+        </span>
+        →
+      </Link>
+      <Link href="/campo" className="ledger-row">
+        <Icon name="site" />
+        <span>
+          {canEdit ? 'Empezar en campo' : 'Consultar bitácora'}
+          <small>
+            {canEdit ? 'Registrar avances o importar del móvil' : 'Registros de la jornada'}
+          </small>
+        </span>
+        →
+      </Link>
+    </section>
+  );
+}
 export function Briefing({
   work,
   entries,
@@ -194,6 +228,7 @@ export function Briefing({
   children: ReactNode;
 }) {
   const active = hasContext(work, entries);
+  const { canEdit } = useTeam(work?.id ?? '');
   return (
     <div className="daily">
       <div className="daily-main">
@@ -221,30 +256,14 @@ export function Briefing({
         {work && active ? (
           <>
             <Schedule work={work} />
-            <Recent entries={entries} />
+            <Recent entries={entries} canEdit={canEdit} />
           </>
         ) : (
           <>
             <div className="daily-art">
               <Drawing />
             </div>
-            <section className="ledger">
-              <h2>Primeros pasos</h2>
-              <Link href="/programa" className="ledger-row">
-                <Icon name="gantt" />
-                <span>
-                  Preparar el programa<small>Desde Excel o por actividad</small>
-                </span>
-                →
-              </Link>
-              <Link href="/campo" className="ledger-row">
-                <Icon name="site" />
-                <span>
-                  Empezar en campo<small>Registrar avances o importar del móvil</small>
-                </span>
-                →
-              </Link>
-            </section>
+            <FirstSteps canEdit={canEdit} />
           </>
         )}
       </aside>

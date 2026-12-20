@@ -50,6 +50,12 @@ export type Incoming = {
   body: string;
   activity?: string;
 };
+function recordLabel(kind: Kind, r: Obj) {
+  if (kind !== 'Reporte' || r.quantity !== '1') return kind;
+  if (r.unit === 'incidencia') return 'Incidencia';
+  if (r.unit === 'evidencia') return 'Evidencia';
+  return kind;
+}
 type Kind = 'Tarea' | 'Reporte' | 'Visita';
 function row(v: unknown, project: string, kind: Kind, i: number): Incoming {
   try {
@@ -60,7 +66,7 @@ function row(v: unknown, project: string, kind: Kind, i: number): Incoming {
       kind === 'Tarea' ? task(record) : kind === 'Reporte' ? report(record) : string(record.note);
     return {
       sourceKey: JSON.stringify([project, kind, title, at]),
-      title: kind + ' móvil · ' + title,
+      title: recordLabel(kind, record) + ' móvil · ' + title,
       task: title,
       at,
       body: content + '\nOrigen: ' + project,

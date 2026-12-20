@@ -239,6 +239,24 @@ function Row({ record, id }: { record: RecordEntry; id: string }) {
     </li>
   );
 }
+function FieldNav({ work, field, canEdit }: { work: Workspace; field: boolean; canEdit: boolean }) {
+  return (
+    <nav className="flex gap-x-5 gap-y-2 flex-wrap text-sm text-primary font-medium">
+      <Link className="py-2" href={field ? '/evidencia' : '/campo'}>
+        {field ? (canEdit ? 'Documentar incidencia' : 'Consultar incidencias') : 'Abrir campo'}
+      </Link>
+      <Link className="py-2" href="/resumen?vista=control">
+        Inspecciones y acuerdos
+      </Link>
+      {field && canEdit && (
+        <details className="py-2">
+          <summary className="cursor-pointer">Importar del móvil</summary>
+          <Transfer work={work} />
+        </details>
+      )}
+    </nav>
+  );
+}
 function FieldTools({
   work,
   field,
@@ -254,7 +272,6 @@ function FieldTools({
 }) {
   return (
     <>
-      {' '}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-semibold">
           {field ? 'Bitácora de campo' : 'Alertas'} · {work.name}
@@ -269,26 +286,26 @@ function FieldTools({
           </button>
         )}
       </div>
-      <nav className="flex gap-x-5 gap-y-2 flex-wrap text-sm text-primary font-medium">
-        <Link className="py-2" href={field ? '/evidencia' : '/campo'}>
-          {field ? 'Documentar incidencia' : 'Abrir campo'}
-        </Link>
-        <Link className="py-2" href="/resumen?vista=control">
-          Inspecciones y acuerdos
-        </Link>
-        {field && (
-          <details className="py-2">
-            <summary className="cursor-pointer">Importar del móvil</summary>
-            <Transfer work={work} />
-          </details>
-        )}
-      </nav>
+      {!canEdit && (
+        <p className="text-sm text-muted">
+          Solo lectura · Tu rol de Consulta permite revisar registros, pero no crearlos ni importar
+          archivos.
+        </p>
+      )}
+      <FieldNav work={work} field={field} canEdit={canEdit} />
     </>
   );
 }
+function useJournalSearch(work: Workspace, target: string | undefined, canEdit: boolean) {
+  const targetName = work.activities.find((row) => activityId(row) === target)?.name;
+  const [search, setFilter] = useState<string>();
+  const filter = search ?? ((!canEdit && targetName) || '');
+  return { filter, setFilter };
+}
 export function Journal({ work: source, type, target }: Props) {
   const work = useLocalPlan(source);
-  const [filter, setFilter] = useState('');
+  const { canEdit } = useTeam(work.id);
+  const { filter, setFilter } = useJournalSearch(work, target, canEdit);
   const [pending, onlyPending] = useState(false);
   const records = useEntries(work.id).filter((r) => r.type === type);
   const shown = records.filter(
@@ -297,7 +314,6 @@ export function Journal({ work: source, type, target }: Props) {
       (r.title + ' ' + r.body).toLowerCase().includes(filter.trim().toLowerCase()),
   );
   const field = type === 'campo';
-  const { canEdit } = useTeam(work.id);
   const [active, toggle] = useState<boolean>();
   const editing = canEdit && (active ?? (!!target || !records.length));
   return (

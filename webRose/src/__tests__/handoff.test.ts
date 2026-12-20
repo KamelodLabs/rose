@@ -38,6 +38,20 @@ it('keeps quantities and visits without inventing progress or duplicating a reim
     'Conflicto',
   );
 });
+it.each(['incidencia', 'evidencia'])(
+  'keeps %s totals separate from progress and preserves field notes',
+  (unit) => {
+    const record = { ...data.reports[0], quantity: '1', unit, note: 'Losa sin protección' };
+    const raw = JSON.stringify({ ...data, reports: [record] });
+    const batch = inspect(raw, []);
+    commitBatch(unit, batch.rows);
+    const saved = readEntries(unit).find((r) => r.body.includes('Losa sin protección'));
+    expect(saved?.title.toLowerCase()).toBe(unit + ' móvil · losa');
+    expect(saved?.body).toContain('1 ' + unit);
+    expect(saved?.progress).toBeUndefined();
+    expect(inspect(raw, readEntries(unit)).rows).toHaveLength(0);
+  },
+);
 it('rejects malformed mobile data instead of importing a partial batch', () => {
   expect(() => inspect(JSON.stringify({ ...data, reports: [{}] }), [])).toThrow(/Reporte/);
   expect(() => inspect(JSON.stringify({ ...data, version: 2 }), [])).toThrow();

@@ -1,5 +1,7 @@
 import { it, expect } from 'vitest';
 import { render, fireEvent, screen } from '@testing-library/react';
+import { Journal } from '../app/field-journal';
+import { Briefing } from '../app/briefing';
 import { Desk } from '../app/desk';
 import { Planner } from '../app/operations/planner';
 import { Documents } from '../app/operations/documents';
@@ -38,6 +40,25 @@ it('allows a private report to be downloaded, cancelled and discarded without ap
   expect(loadThread(work.id).goals[0]?.stage).toBe('cancelled');
   fireEvent.click(screen.getByText('Descartar borrador'));
   expect(loadThread(work.id).goals).toHaveLength(0);
+});
+it('replaces capture links with journal inspection for readers', () => {
+  consult();
+  const active = {
+    ...work,
+    activities: [{ name: 'Corte', program: 'Base', underWay: true, critical: false }],
+  };
+  const home = render(
+    <Briefing work={active} entries={[]}>
+      {null}
+    </Briefing>,
+  );
+  expect(screen.queryByText(/Registrar|Añadir registro/)).toBeNull();
+  expect(screen.getByRole('link', { name: /Corte .*Consultar/ })).toBeDefined();
+  home.unmount();
+  render(<Journal work={active} type="campo" target={JSON.stringify(['Base', 'Corte'])} />);
+  expect(screen.getByText(/Solo lectura · Tu rol de Consulta/)).toBeDefined();
+  expect(screen.queryByText('Importar del móvil')).toBeNull();
+  expect(screen.getByDisplayValue('Corte')).toBeDefined();
 });
 it('exposes no upload affordance to viewers', () => {
   consult();

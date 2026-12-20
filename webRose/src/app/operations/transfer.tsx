@@ -84,8 +84,8 @@ function Review({ batch, work, finish, cancel }: Props) {
         <p role="alert">Las obras tienen nombres diferentes. Verifica el destino.</p>
       )}
       <p>
-        Los adjuntos solo incluyen nombres. No se importan originales ni se calcula avance
-        porcentual.
+        Cada incidencia o evidencia cuenta como un registro, no como avance porcentual. Solo se
+        importan los nombres de los adjuntos.
       </p>
       <Mapping items={items} work={work} select={select} />
       <strong>Registros nuevos · {batch.rows.length}</strong>

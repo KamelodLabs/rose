@@ -92,3 +92,5 @@ Programa → Plan de trabajo → Enviar fechas al móvil exports filtered activi
 Duspine Section extends the Kamelod product layer with a deep ink index and sea-glass signal. Dosp opens on actual priorities and working dates; the creation form replaces conversation until a project exists. The ledger retains source links instead of estimating progress from missing records.
 
 The project directory separates device-local access previews from profile preferences. Active members and project fronts feed contextual suggestions; custom values remain valid.
+
+Read-only Dosp priorities open the corresponding field search instead of a capture form. Control links select and focus their follow-up after hydration. Mobile incident and evidence counts are journal records, not percentages; their source key, note and attachment names stay intact on import.

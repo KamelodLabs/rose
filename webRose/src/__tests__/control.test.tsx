@@ -1,6 +1,34 @@
 import { it, expect } from 'vitest';
-import { screen, render, fireEvent } from '@testing-library/react';
+import { screen, render, fireEvent, waitFor } from '@testing-library/react';
 import { Control } from '../app/operations/control';
+it('opens and focuses a deep-linked ticket after hydration and on hash navigation', async () => {
+  const rows = ['uno', 'dos'].map((id) => ({
+    id,
+    subject: id,
+    kind: 'Acuerdo',
+    checks: [],
+    done: [],
+    closed: false,
+    history: [],
+  }));
+  localStorage.setItem('duspine/ops/v1/control/links', JSON.stringify(rows));
+  const original = location.href;
+  try {
+    history.replaceState(null, '', '#dos');
+    render(<Control work={{ id: 'links', name: 'Sitio', activities: [], issues: [] }} />);
+    const focused = (id: string) => {
+      const node = document.getElementById(id);
+      expect(node?.hasAttribute('open')).toBe(true);
+      expect(document.activeElement).toBe(node?.querySelector('summary'));
+    };
+    await waitFor(() => focused('dos'));
+    history.replaceState(null, '', '#uno');
+    fireEvent(window, new HashChangeEvent('hashchange'));
+    await waitFor(() => focused('uno'));
+  } finally {
+    history.replaceState(null, '', original);
+  }
+});
 it('prevents approval before completing the inspection and preserves a trace', () => {
   render(<Control work={{ id: 'ctrl', name: 'Patio', activities: [], issues: [] }} />);
   fireEvent.click(screen.getByText('Nuevo seguimiento'));

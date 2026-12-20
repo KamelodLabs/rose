@@ -1,6 +1,6 @@
 'use client';
 import { useLocalPlan } from './local-plan';
-import { useState } from 'react';
+import { useState, useEffect, useEffectEvent } from 'react';
 import type { Workspace, RecordEntry } from '../journal';
 import { Crew, PersonPicker } from '@/shared/ui/person-picker';
 import { Checklist } from './checklist';
@@ -137,7 +137,7 @@ function Ticket({ row, team, save }: { row: Case; team: Team; save: (row: Case) 
   }
   const ready = row.checks.length === row.done.length;
   return (
-    <article id={row.id} className="scroll-mt-16">
+    <article>
       <p>
         {row.kind} · {row.closed ? 'Aprobado' : 'Pendiente'} · {row.due || 'Sin fecha'}
       </p>
@@ -201,6 +201,38 @@ function Ticket({ row, team, save }: { row: Case; team: Team; save: (row: Case) 
     </article>
   );
 }
+function useTicketNavigation(
+  data: Case[],
+  select: (id: string) => void,
+  choose: (filter: string) => void,
+) {
+  const ready = data.length > 0;
+  const exists = useEffectEvent((id: string) => data.some((item) => item.id === id));
+  useEffect(() => {
+    if (!ready) return;
+    let frame: number;
+    function reveal() {
+      const id = window.location.hash.slice(1);
+      if (!id || !exists(id)) return;
+      choose('Todos');
+      select(id);
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const target = document.getElementById(id);
+        target?.querySelector('summary')?.focus({ preventScroll: true });
+        target?.scrollIntoView?.({ block: 'start' });
+      });
+    }
+    reveal();
+    window.addEventListener('hashchange', reveal);
+    window.addEventListener('popstate', reveal);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('hashchange', reveal);
+      window.removeEventListener('popstate', reveal);
+    };
+  }, [ready, select, choose]);
+}
 export function Control({ work: source }: { work: Workspace }) {
   const work = useLocalPlan(source);
   const team = useTeam(work.id);
@@ -208,6 +240,7 @@ export function Control({ work: source }: { work: Workspace }) {
   const [filter, choose] = useState('Todos');
   const [creating, open] = useState(false);
   const [selected, select] = useState('');
+  useTicketNavigation(data, select, choose);
   const email = team.current?.email;
   const shown = data.filter((r) => {
     if (filter === 'Pendientes') return !r.closed;
@@ -264,8 +297,9 @@ export function Control({ work: source }: { work: Workspace }) {
         )}
         {shown.map((row) => (
           <details
-            className="station-panel border-t border-line"
+            className="station-panel border-t border-line scroll-mt-16"
             key={row.id}
+            id={row.id}
             open={selected === row.id}
             onToggle={(e) => {
               if (e.currentTarget.open) select(row.id);
