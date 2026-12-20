@@ -1,4 +1,5 @@
 import type { Coordination } from './coordination';
+import { decisions } from './decisions';
 import { earliest, shift, type Planning, type PlanFields } from './planning';
 import { holds, impact, type Digest, type Issue } from './workday';
 import type { Decision } from './operations';
@@ -55,6 +56,7 @@ export type Project = Coordination & {
   documents: Attachment[];
 };
 export type Workspace = {
+  profiles?: Record<number, string>;
   actor?: number;
   role?: 'reader' | 'reviewer' | 'field';
   version: 1;
@@ -269,6 +271,14 @@ function impactTask(p: Project, query: string) {
   );
 }
 export function answer(p: Project, query: string) {
+  const decision = decisions(
+    p,
+    query,
+    /\bobra\b/i.test(query) ? undefined : impactTask(p, query).activityId,
+  );
+  return decision ?? fieldAnswer(p, query);
+}
+function fieldAnswer(p: Project, query: string) {
   if (/impacto|consecuencia|retrasar|incidencia/i.test(query))
     return impact(p.tasks, impactTask(p, query), query);
   const broader = worksiteAnswer(p, query);

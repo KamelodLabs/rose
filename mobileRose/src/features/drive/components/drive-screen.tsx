@@ -1,3 +1,4 @@
+import { Discussion } from '@/shared/ui/discussion';
 import { Sheet } from '@/shared/ui/picker';
 import { visits } from '@/shared/workspace/handoff';
 import { Row, Choices, Mast, dateLabel } from '@/shared/ui/section';
@@ -43,6 +44,7 @@ function ReportDetail({ report }: { report: Report }) {
       {report.files.map((file) => (
         <Document key={file.uri} file={file} />
       ))}
+      <Discussion taskId={report.activityId} report={report} />
       {report.mode === 'Incidencia' ? <Incident report={report} /> : <ReviewLog report={report} />}
       <Button label="Compartir solo texto" onPress={share} />
       {error && <AppText tone="danger">No se pudo abrir el menú para compartir.</AppText>}

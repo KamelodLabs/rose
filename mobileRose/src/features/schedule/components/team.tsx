@@ -48,7 +48,12 @@ export function Team({ close, settings = false }: { close: () => void; settings?
         <Button
           label="Volver al perfil personal"
           onPress={() => {
-            commit((s) => ({ ...s, actor: undefined, role: undefined }));
+            commit((s) => ({
+              ...s,
+              profiles: { ...s.profiles, [s.active]: '' },
+              actor: undefined,
+              role: undefined,
+            }));
             close();
           }}
         />
@@ -84,7 +89,13 @@ export function Team({ close, settings = false }: { close: () => void; settings?
         <Row
           key={i}
           label={e.body}
-          detail={settings ? profile(e.body) : undefined}
+          detail={
+            settings
+              ? [profile(e.body), project.members?.find((m) => m.name === e.body)?.company]
+                  .filter(Boolean)
+                  .join(' · ')
+              : undefined
+          }
           selected={!settings && task.owner === e.body}
           onPress={() => choose(i)}
         />

@@ -1,6 +1,25 @@
 import type { SharedProject } from './project';
-export type Member = { id?: string; name: string; role: 'reader' | 'reviewer' | 'field' };
-export type Rate = { taskId: string; quantity: number; unit: string; price: number };
+export type Member = {
+  company?: string;
+  trade?: 'Contratista' | 'Subcontratista' | 'Interno';
+  id?: string;
+  name: string;
+  role: 'reader' | 'reviewer' | 'field';
+};
+export type Movement = {
+  date: string;
+  kind: 'Cambio' | 'Compromiso';
+  amount: number;
+  reason: string;
+};
+export type Rate = {
+  original?: number;
+  entries?: Movement[];
+  taskId: string;
+  quantity: number;
+  unit: string;
+  price: number;
+};
 type Message = { author: string; note: string };
 export type Claim = Rate & {
   id: string;
@@ -13,7 +32,17 @@ export type Thread = {
   taskId: string;
   owner: string;
   due?: string;
-  kind: 'Consulta' | 'Inspección' | 'Cambio';
+  reportId?: string;
+  fileIndex?: number;
+  activity?: string;
+  kind:
+    | 'Consulta'
+    | 'Inspección'
+    | 'Cambio'
+    | 'Acuerdo'
+    | 'No conformidad'
+    | 'Solicitud de información'
+    | 'Aprobación';
   events: (Message & { date: string; action: 'Abrir' | Action })[];
 };
 export type Coordination = {
@@ -23,6 +52,17 @@ export type Coordination = {
   threads?: Thread[];
 };
 export type Action =
+  | 'Cumplir'
+  | 'Verificar cumplimiento'
+  | 'Corregir'
+  | 'Inspeccionar'
+  | 'Cerrar'
+  | 'Responder'
+  | 'Aceptar'
+  | 'Solicitar aclaración'
+  | 'Revisar'
+  | 'Aprobar solicitud'
+  | 'Rechazar solicitud'
   | 'Comentar'
   | 'Resolver'
   | 'Reabrir'
@@ -35,10 +75,68 @@ export type Action =
 export function stage(t: Thread) {
   return t.events.filter((e) => e.action !== 'Comentar').at(-1)?.action ?? 'Abrir';
 }
+const final = [
+  'Resolver',
+  'Conforme',
+  'Aceptar cambio',
+  'Rechazar cambio',
+  'Verificar cumplimiento',
+  'Cerrar',
+  'Aceptar',
+  'Aprobar solicitud',
+  'Rechazar solicitud',
+];
+function steps(kind: Thread['kind'], last: string): Action[] | undefined {
+  switch (kind) {
+    case 'Acuerdo':
+      return last === 'Cumplir' ? ['Verificar cumplimiento'] : ['Cumplir'];
+    case 'No conformidad':
+      if (last === 'Inspeccionar') return ['Cerrar', 'No conforme'];
+      return last === 'Corregir' ? ['Inspeccionar', 'No conforme'] : ['Corregir'];
+    case 'Solicitud de información':
+      return last === 'Responder' ? ['Aceptar', 'Solicitar aclaración'] : ['Responder'];
+    case 'Aprobación':
+      return last === 'Revisar' ? ['Aprobar solicitud', 'Rechazar solicitud'] : ['Revisar'];
+  }
+}
+export function permitted(t: Thread, m?: Member) {
+  const actions = transitions(t);
+  if (m?.role === 'reader') return [];
+  if (m?.role !== 'field') return actions;
+  return actions.filter(
+    (a) =>
+      a === 'Comentar' || (t.owner === m.name && ['Cumplir', 'Corregir', 'Responder'].includes(a)),
+  );
+}
+export function decisions(p: Coordination, query: string, taskId?: string) {
+  if (!/decisi|acuerdo|conversaci|menci[oó]n|propo[nr]|prop[oó]n|tareas? pendientes/i.test(query))
+    return;
+  const propose = /prop[oó]n|propon|tareas? pendientes/i.test(query);
+  const pending = propose || /pendient/i.test(query);
+  const list = (p.threads ?? []).filter(
+    (t) => (!taskId || t.taskId === taskId) && (!pending || !final.includes(stage(t))),
+  );
+  if (!list.length) return 'Sin conversaciones para este alcance.';
+  return list
+    .map((t) => {
+      const last = t.events.at(-1)!;
+      const title = t.events[0]!.note;
+      const summary = [title, last.note !== title ? last.note : ''].filter(Boolean).join(' → ');
+      return [
+        propose ? 'Tarea propuesta: ' + title : t.kind + ': ' + summary,
+        t.owner,
+        t.due || 'Sin fecha',
+        stage(t),
+        last.author,
+      ].join(' · ');
+    })
+    .join('\n');
+}
 export function transitions(t: Thread): Action[] {
   const last = stage(t);
-  if (['Resolver', 'Conforme', 'Aceptar cambio', 'Rechazar cambio'].includes(last))
-    return ['Reabrir'];
+  if (final.includes(last)) return ['Reabrir'];
+  const next = steps(t.kind, last);
+  if (next) return ['Comentar', ...next];
   if (t.kind === 'Consulta') return ['Comentar', 'Resolver'];
   if (t.kind === 'Inspección')
     return last === 'No conforme'
@@ -126,7 +224,15 @@ function validThread(t: Thread, tasks: Set<string>) {
     tasks.has(t?.taskId) &&
     typeof t.id === 'string' &&
     typeof t.owner === 'string' &&
-    ['Consulta', 'Inspección', 'Cambio'].includes(t.kind) &&
+    [
+      'Consulta',
+      'Inspección',
+      'Cambio',
+      'Acuerdo',
+      'No conformidad',
+      'Solicitud de información',
+      'Aprobación',
+    ].includes(t.kind) &&
     Array.isArray(t.events) &&
     t.events.length > 0 &&
     t.events.every(
@@ -134,6 +240,17 @@ function validThread(t: Thread, tasks: Set<string>) {
         validMessage(e) &&
         [
           'Abrir',
+          'Cumplir',
+          'Verificar cumplimiento',
+          'Corregir',
+          'Inspeccionar',
+          'Cerrar',
+          'Responder',
+          'Aceptar',
+          'Solicitar aclaración',
+          'Revisar',
+          'Aprobar solicitud',
+          'Rechazar solicitud',
           'Comentar',
           'Resolver',
           'Reabrir',

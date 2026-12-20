@@ -1,7 +1,26 @@
-import { applyPatch, type Workspace, type Project } from './model';
+import { fieldMember, applyPatch, type Workspace, type Project } from './model';
 import type { Entry } from './agent';
-export type Member = { id?: string; name: string; role: 'reader' | 'reviewer' | 'field' };
-export type Rate = { taskId: string; quantity: number; unit: string; price: number };
+export type Member = {
+  company?: string;
+  trade?: 'Contratista' | 'Subcontratista' | 'Interno';
+  id?: string;
+  name: string;
+  role: 'reader' | 'reviewer' | 'field';
+};
+export type Movement = {
+  date: string;
+  kind: 'Cambio' | 'Compromiso';
+  amount: number;
+  reason: string;
+};
+export type Rate = {
+  original?: number;
+  entries?: Movement[];
+  taskId: string;
+  quantity: number;
+  unit: string;
+  price: number;
+};
 type Message = { author: string; note: string };
 export type Claim = Rate & {
   id: string;
@@ -14,7 +33,17 @@ export type Thread = {
   taskId: string;
   owner: string;
   due?: string;
-  kind: 'Consulta' | 'Inspección' | 'Cambio';
+  reportId?: string;
+  fileIndex?: number;
+  activity?: string;
+  kind:
+    | 'Consulta'
+    | 'Inspección'
+    | 'Cambio'
+    | 'Acuerdo'
+    | 'No conformidad'
+    | 'Solicitud de información'
+    | 'Aprobación';
   events: (Message & { date: string; action: 'Abrir' | Action })[];
 };
 export type Coordination = {
@@ -56,6 +85,17 @@ export function includeTeam(history: Entry[], members?: Member[]) {
   return history;
 }
 export type Action =
+  | 'Cumplir'
+  | 'Verificar cumplimiento'
+  | 'Corregir'
+  | 'Inspeccionar'
+  | 'Cerrar'
+  | 'Responder'
+  | 'Aceptar'
+  | 'Solicitar aclaración'
+  | 'Revisar'
+  | 'Aprobar solicitud'
+  | 'Rechazar solicitud'
   | 'Comentar'
   | 'Resolver'
   | 'Reabrir'
@@ -68,10 +108,44 @@ export type Action =
 export function stage(t: Thread) {
   return t.events.filter((e) => e.action !== 'Comentar').at(-1)?.action ?? 'Abrir';
 }
+const final = [
+  'Resolver',
+  'Conforme',
+  'Aceptar cambio',
+  'Rechazar cambio',
+  'Verificar cumplimiento',
+  'Cerrar',
+  'Aceptar',
+  'Aprobar solicitud',
+  'Rechazar solicitud',
+];
+function steps(kind: Thread['kind'], last: string): Action[] | undefined {
+  switch (kind) {
+    case 'Acuerdo':
+      return last === 'Cumplir' ? ['Verificar cumplimiento'] : ['Cumplir'];
+    case 'No conformidad':
+      if (last === 'Inspeccionar') return ['Cerrar', 'No conforme'];
+      return last === 'Corregir' ? ['Inspeccionar', 'No conforme'] : ['Corregir'];
+    case 'Solicitud de información':
+      return last === 'Responder' ? ['Aceptar', 'Solicitar aclaración'] : ['Responder'];
+    case 'Aprobación':
+      return last === 'Revisar' ? ['Aprobar solicitud', 'Rechazar solicitud'] : ['Revisar'];
+  }
+}
+export function permitted(t: Thread, m?: Member) {
+  const actions = transitions(t);
+  if (m?.role === 'reader') return [];
+  if (m?.role !== 'field') return actions;
+  return actions.filter(
+    (a) =>
+      a === 'Comentar' || (t.owner === m.name && ['Cumplir', 'Corregir', 'Responder'].includes(a)),
+  );
+}
 export function transitions(t: Thread): Action[] {
   const last = stage(t);
-  if (['Resolver', 'Conforme', 'Aceptar cambio', 'Rechazar cambio'].includes(last))
-    return ['Reabrir'];
+  if (final.includes(last)) return ['Reabrir'];
+  const next = steps(t.kind, last);
+  if (next) return ['Comentar', ...next];
   if (t.kind === 'Consulta') return ['Comentar', 'Resolver'];
   if (t.kind === 'Inspección')
     return last === 'No conforme'
@@ -91,7 +165,22 @@ export function selectProfile(s: Workspace, index: number, role: Member['role'])
   const members = team(p)!.map((m) =>
     m.name === entry.body ? { ...m, id: m.id ?? 'mobile-' + entry.created, role } : m,
   );
-  return { ...applyPatch(s, { members }), actor: index, role };
+  return {
+    ...applyPatch(s, { members }),
+    profiles: { ...s.profiles, [s.active]: entry.body },
+    actor: index,
+    role,
+  };
+}
+export function restoreProfile(s: Workspace): Workspace {
+  const p = s.projects[s.active]!;
+  const name = s.profiles?.[s.active];
+  const actor =
+    p.history?.findIndex((e) => e.kind === 'equipo' && e.status === 'done' && e.body === name) ??
+    -1;
+  const member = p.members?.find((m) => m.name === name);
+  if (actor < 0 || !member) return { ...s, actor: undefined, role: undefined };
+  return { ...s, actor, role: member.role };
 }
 export function canReview(s: Workspace) {
   if (s.actor === undefined || s.role !== 'reviewer') return false;
@@ -129,8 +218,14 @@ function reviewer(s: Workspace) {
   if (!member || !canReview(s)) return;
   return member.body;
 }
+function responseAuthor(s: Workspace, id: string, action: Response) {
+  if (s.role !== 'field') return reviewer(s);
+  const member = fieldMember(s);
+  const t = s.projects[s.active]!.threads?.find((t) => t.id === id);
+  if (t && member && permitted(t, member).some((a) => a === action)) return member.name;
+}
 export function respondToItem(s: Workspace, id: string, action: Response, note: string) {
-  const author = reviewer(s);
+  const author = responseAuthor(s, id, action);
   if (!author || !note.trim()) return s;
   const p = s.projects[s.active]!;
   const message = {

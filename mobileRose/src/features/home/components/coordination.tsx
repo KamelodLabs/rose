@@ -1,3 +1,5 @@
+import { valued, percentage } from '@/shared/workspace/ledger';
+import { fieldMember } from '@/shared/workspace/model';
 import { useState } from 'react';
 import { Sheet } from '@/shared/ui/picker';
 import { Stack } from '@/shared/ui/screen';
@@ -7,7 +9,7 @@ import { Input } from '@/shared/ui/input';
 import { AppText } from '@/shared/ui/text';
 import { useWorkspace } from '@/shared/workspace/provider';
 import {
-  transitions,
+  permitted,
   stage,
   canReview,
   supported,
@@ -21,8 +23,18 @@ const money = (value: number) =>
 function actionable(item: Claim | Thread) {
   return !('status' in item) || item.status === 'En revisión';
 }
+function useActions(item: Claim | Thread) {
+  const { state } = useWorkspace();
+  const actor = fieldMember(state);
+  const canAct =
+    state.actor === undefined ||
+    canReview(state) ||
+    !!(actor && 'events' in item && permitted(item, actor).length);
+  return { actor, canAct };
+}
 function Item({ item }: { item: Claim | Thread }) {
-  const { commit, project, state } = useWorkspace();
+  const { commit, project } = useWorkspace();
+  const { actor, canAct } = useActions(item);
   const [note, set] = useState('');
   const task = project.tasks.find((t) => t.activityId === item.taskId);
   function action(label: Parameters<typeof respondToItem>[2]) {
@@ -69,11 +81,11 @@ function Item({ item }: { item: Claim | Thread }) {
           )}
         </>
       )}
-      {(state.actor === undefined || canReview(state)) && actionable(item) && (
+      {canAct && actionable(item) && (
         <>
           <Input label="Comentario o motivo" value={note} onChangeText={set} multiline />
           {'events' in item ? (
-            transitions(item).map(action)
+            permitted(item, actor).map(action)
           ) : (
             <>
               {supported(project, item) ? (
@@ -134,13 +146,18 @@ export function Coordination() {
                   onPress={() => select(t.id)}
                 />
               ))}
-              {project.rates?.map((r) => (
-                <AppText key={r.taskId}>
-                  Presupuesto · {project.tasks.find((a) => a.activityId === r.taskId)?.title}
-                  {'\n'}
-                  {r.quantity} {r.unit} × {money(r.price)} = {money(r.quantity * r.price)}
-                </AppText>
-              ))}
+              {project.rates?.map((r) => {
+                const v = valued(project, r);
+                return (
+                  <AppText key={r.taskId}>
+                    Presupuesto · {project.tasks.find((a) => a.activityId === r.taskId)?.title}
+                    {'\n'}
+                    {r.quantity} {r.unit} × {money(r.price)} = {money(r.quantity * r.price)}
+                    {'\n'}Original {money(v.base)} · Comprometido {money(v.committed)}
+                    {'\n'}Físico {percentage(v.physical)} · Financiero {percentage(v.financial)}
+                  </AppText>
+                );
+              })}
             </>
           )}
         </Sheet>

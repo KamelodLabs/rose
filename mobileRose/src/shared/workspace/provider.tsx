@@ -1,3 +1,4 @@
+import { restoreProfile } from './coordination';
 import { Mast, Row } from '@/shared/ui/section';
 import { Rescue } from './rescue';
 import {
@@ -145,7 +146,7 @@ function LocalWorkspace({ children }: { children: ReactNode }) {
     Keyboard.dismiss();
     focus(null);
     openRecord('');
-    commit(() => ({ ...next, actor: undefined, role: undefined }));
+    commit(() => restoreProfile(next));
     setSwitching(false);
   }
   if (!project || switching) return <ProjectEntry state={state} choose={choose} />;

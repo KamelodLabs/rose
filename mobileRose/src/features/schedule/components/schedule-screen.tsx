@@ -1,3 +1,4 @@
+import { Discussion } from '@/shared/ui/discussion';
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
@@ -52,6 +53,7 @@ function Detail({ close }: { close: () => void }) {
     <Sheet title={task.title} close={close}>
       <AppText tone={task.blocked ? 'danger' : 'primary'}>{status(task)}</AppText>
       <PlanningInfo />
+      <Discussion taskId={task.activityId} />
       {last && (
         <AppText>
           {dateLabel(last.date)} · {last.quantity} {last.unit} · {last.note}
