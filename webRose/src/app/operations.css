@@ -93,3 +93,16 @@
     }
   }
 }
+
+@media (max-width: 639px) {
+  /* Keep the activity frozen and reveal the timeline before the numeric columns. */
+  .section-timeline {
+    grid-template-columns: 7rem minmax(40rem, 5fr) 2.75rem 4rem 8rem;
+  }
+  .section-timeline > .col-span-3:first-child {
+    grid-column: 1;
+  }
+  .section-timeline:not(:has(> .col-span-3)) > :is(:nth-child(2), :nth-child(3)) {
+    order: 1;
+  }
+}

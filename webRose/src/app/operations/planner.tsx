@@ -1,6 +1,7 @@
 'use client';
 import { csv } from './handoff';
-import { useTeam } from './team';
+import { Crew, PersonPicker } from '@/shared/ui/person-picker';
+import { crew, useTeam } from './team';
 import { useState } from 'react';
 import type { Workspace } from '../journal';
 import { calendar, end, revise, changeRequest, type Plan, type Task } from './planning';
@@ -9,6 +10,50 @@ import { date, stamp, text, uuid } from './shelf';
 type Publish = (plan: Plan, label: string) => void;
 type EditorProps = { plan: Plan; task: Task; publish: Publish; close: () => void };
 
+function Dates({ plan, task }: Pick<EditorProps, 'plan' | 'task'>) {
+  const [start, change] = useState(plan.start);
+  const [offset, set] = useState(task.startDay);
+  return (
+    <>
+      <label>
+        Inicio del programa
+        <input type="date" name="start" value={start} onChange={(e) => change(e.target.value)} />
+      </label>
+      {start ? (
+        <label>
+          Inicio de actividad
+          <input
+            type="date"
+            min={start}
+            max={calendar(start, 36500)}
+            required
+            value={calendar(start, offset)}
+            onChange={(e) => {
+              if (e.target.value)
+                set(1 + (Date.parse(e.target.value) - Date.parse(start)) / 86400000);
+            }}
+          />
+          <input type="hidden" name="day" value={offset} />
+        </label>
+      ) : (
+        <label>
+          Día inicial
+          <input
+            type="number"
+            name="day"
+            min={1}
+            max={36500}
+            required
+            defaultValue={offset}
+            onChange={(e) => {
+              if (e.target.validity.valid) set(Number(e.target.value));
+            }}
+          />
+        </label>
+      )}
+    </>
+  );
+}
 function Draft({ plan, task, publish, close }: EditorProps) {
   const [error, warn] = useState('');
   const [preview, review] = useState<Plan>();
@@ -48,22 +93,8 @@ function Draft({ plan, task, publish, close }: EditorProps) {
           readOnly={plan.tasks.some((t) => t.id === task.id)}
         />
       </label>
-      <label>
-        Inicio del programa
-        <input type="date" name="start" defaultValue={plan.start} />
-      </label>
-      <div className="grid grid-cols-2 gap-2">
-        <label>
-          Día inicial
-          <input
-            type="number"
-            name="day"
-            min={1}
-            max={36500}
-            required
-            defaultValue={task.startDay}
-          />
-        </label>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Dates plan={plan} task={task} />
         <label>
           Duración en días
           <input
@@ -81,10 +112,7 @@ function Draft({ plan, task, publish, close }: EditorProps) {
         <input name="milestone" type="checkbox" defaultChecked={task.milestone} />
         Hito de un día
       </label>
-      <label>
-        Responsable
-        <input name="owner" defaultValue={task.owner} />
-      </label>
+      <PersonPicker label="Responsable" name="owner" initial={task.owner} />
       <details>
         <summary>Predecesoras · fin a inicio</summary>
         <div className="studio-list">
@@ -116,8 +144,8 @@ function Draft({ plan, task, publish, close }: EditorProps) {
               if (t.id !== task.id && previous?.startDay === t.startDay) return null;
               return (
                 <li key={t.id}>
-                  {t.name} · {previous ? 'Día ' + previous.startDay : 'Nueva'} → día {t.startDay} ·{' '}
-                  {t.durationDays} d
+                  {t.name} · {previous ? calendar(plan.start, previous.startDay) : 'Nueva'} →{' '}
+                  {calendar(preview.start, t.startDay)} · {t.durationDays} d
                 </li>
               );
             })}
@@ -215,19 +243,21 @@ function Board({ plan, edit }: { plan: Plan; edit?: (t: Task) => void }) {
   if (mode === 'Calendario') rows.sort((a, b) => a.startDay - b.startDay);
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label>
-          Vista
-          <select value={mode} onChange={(e) => view(e.target.value)}>
-            <option>Gantt</option>
-            <option>Calendario</option>
-            <option>Lista</option>
-          </select>
-        </label>
-        <label>
-          Actividad o responsable
-          <input type="search" value={query} onChange={(e) => search(e.target.value)} />
-        </label>
+      <div className="station-tools">
+        <div role="group" aria-label="Vista" className="flex gap-1 flex-wrap">
+          {['Gantt', 'Calendario', 'Lista'].map((label) => (
+            <button key={label} aria-pressed={label === mode} onClick={() => view(label)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <input
+          type="search"
+          aria-label="Actividad o responsable"
+          placeholder="Filtrar por actividad o responsable"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
       </div>
       <div className="plan-meta">
         <span role="status">
@@ -239,8 +269,13 @@ function Board({ plan, edit }: { plan: Plan; edit?: (t: Task) => void }) {
       </div>
       <MobileCsv rows={rows} start={plan.start} />
       <ul className="plan-rows" key={mode}>
-        {rows.slice(0, limit).map((t) => (
+        {rows.slice(0, limit).map((t, i) => (
           <li key={t.id}>
+            {mode === 'Calendario' && rows[i - 1]?.startDay !== t.startDay && (
+              <div className="bg-context p-2 mb-2 text-on-context font-semibold">
+                {calendar(plan.start, t.startDay)}
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <strong>{t.name}</strong>
@@ -282,7 +317,7 @@ function sourceName(work: Workspace) {
   return work.plan?.title ?? 'Programa local';
 }
 export function Planner({ work, prompt = '' }: { work: Workspace; prompt?: string }) {
-  const { canEdit } = useTeam(work.id);
+  const { canEdit, data: group } = useTeam(work.id);
   const initial = baseline(work);
   const { data, write, feedback } = useEditions(work);
   const plan = data[0]?.plan ?? initial;
@@ -296,13 +331,12 @@ export function Planner({ work, prompt = '' }: { work: Workspace; prompt?: strin
         <h2>
           Plan de trabajo <span className="plan-version">V{data.length}</span>
         </h2>
-        <p>
-          {sourceName(work)} · Edición local con dependencias fin a inicio sin desfase. No se
-          modifica el archivo original.
-        </p>
+        <p>{sourceName(work)} · Los cambios se guardan en versiones sin modificar el original.</p>
         {!canEdit ? <p>Solo lectura · Puedes consultar fechas y buscar actividades.</p> : null}
         {editing && canEdit ? (
-          <Draft plan={plan} task={editing} publish={publish} close={() => edit(undefined)} />
+          <Crew.Provider value={crew(group)}>
+            <Draft plan={plan} task={editing} publish={publish} close={() => edit(undefined)} />
+          </Crew.Provider>
         ) : (
           <>
             {canEdit ? (

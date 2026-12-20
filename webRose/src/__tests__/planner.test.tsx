@@ -24,3 +24,22 @@ it('keeps long plans readable and makes each subsequent page available', () => {
   expect(screen.getByText('Trabajo 14')).toBeDefined();
   expect(screen.getByText('Descargar vista')).toBeDefined();
 });
+
+it('uses calendar dates when the work has a start and keeps the schedule relative otherwise', () => {
+  render(
+    <Planner
+      work={{
+        ...work,
+        id: 'dates',
+        plan: { start: '2026-04-01', days: 10, title: 'Proyecto', rows: [] },
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByText('Nueva actividad'));
+  fireEvent.change(screen.getByLabelText('Nombre de actividad'), { target: { value: 'Pintura' } });
+  fireEvent.change(screen.getByLabelText('Inicio de actividad'), {
+    target: { value: '2026-04-05' },
+  });
+  fireEvent.click(screen.getByText('Revisar cambios'));
+  expect(screen.getByText(/Pintura · Nueva → 2026-04-05/)).toBeDefined();
+});
