@@ -186,7 +186,7 @@ function useView(projects: { project: SharedProject }[], active: string) {
   const params = useSearchParams();
   const section = params.get('vista') ?? path.slice(1);
   const current = projects.find((s) => s.project.id === active)?.project ?? projects[0]?.project;
-  const project = withIds(current);
+  const project = active === 'new' ? undefined : withIds(current);
   return {
     section,
     taskId: params.get('tarea') ?? undefined,
@@ -285,7 +285,7 @@ export function Connected({
       <option value="local">Obras locales anteriores</option>
     </select>
   );
-  const creating = !project || active === 'new';
+  const creating = !project;
   return (
     <SharedSession
       key={sessionKey(project, section, member)}
@@ -296,7 +296,7 @@ export function Connected({
     >
       <AppShell
         projectSwitcher={choose}
-        notifications={<WorkspaceTools project={creating ? undefined : project} status={status} />}
+        notifications={<WorkspaceTools project={project} status={status} />}
         agent={
           project && !creating ? <DospNotch key={project.id} replies={answers(project)} /> : null
         }

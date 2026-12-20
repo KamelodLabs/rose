@@ -29,6 +29,7 @@ function* index(p: SharedProject): Generator<Result> {
     };
   }
   yield* directory(p);
+  yield* documents(p);
 }
 
 function* directory(p: SharedProject): Generator<Result> {
@@ -46,6 +47,9 @@ function* directory(p: SharedProject): Generator<Result> {
       detail: m.company || 'Equipo',
     };
   }
+}
+
+function* documents(p: SharedProject): Generator<Result> {
   for (const [i, f] of p.documents.entries()) {
     const meta = f.filing?.[0];
     yield {
