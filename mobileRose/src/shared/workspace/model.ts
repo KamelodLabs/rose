@@ -1,3 +1,4 @@
+import type { Entry } from './agent';
 export type Attachment = { name: string; uri: string; image: boolean };
 export type Task = {
   title: string;
@@ -10,6 +11,7 @@ export type Task = {
 };
 export type Report = Task & { date: string };
 export type Project = {
+  history?: Entry[];
   name: string;
   selected: number;
   tasks: Task[];
@@ -119,9 +121,33 @@ function validTask(t: Task) {
     list(t.files, attachment)
   );
 }
+function validEntry(e: Entry) {
+  return (
+    [
+      'consulta',
+      'meta',
+      'aviso',
+      'memoria',
+      'visita',
+      'informe',
+      'fecha',
+      'equipo',
+      'asignar',
+      'control',
+    ].includes(e.kind) &&
+    ['review', 'paused', 'confirmed', 'canceled', 'undone', 'done'].includes(e.status) &&
+    Number.isInteger(e.task) &&
+    [e.body, e.prompt, e.created, e.date, e.original, e.reference].every(
+      (v) => typeof v === 'string',
+    ) &&
+    [0, 1, 7].includes(e.interval)
+  );
+}
 function validProject(p: Project) {
   return (
     typeof p.name === 'string' &&
+    (p.history === undefined ||
+      list(p.history, (e: Entry) => validEntry(e) && !!p.tasks[e.task])) &&
     list(p.tasks, validTask) &&
     Number.isInteger(p.selected) &&
     !!p.tasks[p.selected]! &&

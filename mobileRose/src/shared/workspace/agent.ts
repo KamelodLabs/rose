@@ -1,0 +1,140 @@
+import { answer, update, type Project, type Workspace } from './model';
+
+export const kinds = {
+  consulta: 'Consulta',
+  meta: 'Objetivo',
+  fecha: 'Reprogramar',
+  aviso: 'Recordatorio',
+  memoria: 'Memoria',
+  visita: 'Visita',
+  informe: 'Informe',
+  equipo: 'Invitación',
+  asignar: 'Responsable',
+  control: 'Revisión',
+};
+export type Kind = keyof typeof kinds;
+type Status = 'review' | 'paused' | 'confirmed' | 'canceled' | 'undone' | 'done';
+export type Entry = {
+  kind: Kind;
+  status: Status;
+  task: number;
+  prompt: string;
+  body: string;
+  created: string;
+  original: string;
+  date: string;
+  interval: number;
+  reference: string;
+};
+export const entries = (p: Project) => p.history ?? [];
+export const today = () => {
+  const date = new Date();
+  return new Date(date.valueOf() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+export function nextDate(date: string, days: number) {
+  const d = new Date(date);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+export function isDate(date: string) {
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+    Number.isFinite(Date.parse(date)) &&
+    nextDate(date, 0) === date
+  );
+}
+export function draft(p: Project, kind: Kind, prompt: string) {
+  const task = p.tasks[p.selected]!;
+  if (kind === 'consulta') return answer(p, prompt);
+  if (kind === 'fecha') return prompt.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? task.due;
+  if (kind === 'informe') {
+    const recent = p.reports.filter((r) => r.title === task.title).slice(0, 5);
+    const evidence = recent.map(
+      (r) => r.date.slice(0, 10) + ' · ' + r.quantity + ' ' + r.unit + ' · ' + r.note,
+    );
+    return [
+      p.name + ' / ' + task.title,
+      task.blocked ? 'Bloqueada' : 'En seguimiento',
+      task.due ? 'Objetivo: ' + task.due : 'Sin fecha',
+      ...evidence,
+      recent.length ? '' : 'Sin reportes registrados.',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+  return prompt;
+}
+export function propose(state: Workspace, kind: Kind, prompt: string, body?: string) {
+  const p = state.projects[state.active]!;
+  const t = p.tasks[p.selected]!;
+  const item: Entry = {
+    kind,
+    prompt,
+    body: body ?? draft(p, kind, prompt),
+    status: kind === 'consulta' ? 'done' : 'review',
+    task: p.selected,
+    created: new Date().toISOString(),
+    original: t.due,
+    date: today(),
+    interval: 0,
+    reference: '',
+  };
+  return update(state, { history: [...entries(p), item] });
+}
+const allowed: Record<Status, Status[]> = {
+  review: ['review', 'paused', 'canceled', 'confirmed'],
+  paused: ['review', 'canceled'],
+  confirmed: ['undone', 'done'],
+  canceled: [],
+  undone: [],
+  done: [],
+};
+function allowedChange(p: Project, e: Entry, status: Status) {
+  if (!allowed[e.status].includes(status)) return false;
+  if (status === 'done') return ['meta', 'aviso', 'equipo'].includes(e.kind);
+  if (!['confirmed', 'undone'].includes(status)) return true;
+  if (!e.body.trim()) return false;
+  if (e.kind === 'aviso') return isDate(e.date);
+  if (e.kind === 'fecha')
+    return (
+      isDate(e.body) && p.tasks[e.task]!.due === (status === 'confirmed' ? e.original : e.body)
+    );
+  return true;
+}
+function recurring(e: Entry, status: Status) {
+  return e.kind === 'aviso' && status === 'done' && e.interval > 0;
+}
+export function transition(
+  state: Workspace,
+  index: number,
+  status: Status,
+  edit?: string | Partial<Pick<Entry, 'body' | 'interval' | 'date'>>,
+) {
+  const p = state.projects[state.active]!;
+  const history = [...entries(p)];
+  const old = history[index];
+  if (!old) return state;
+  const patch = typeof edit === 'string' ? { body: edit } : edit;
+  const e = { ...old, ...(old.status === 'review' ? patch : {}) };
+  if (!allowedChange(p, e, status)) return state;
+  const tasks = [...p.tasks];
+  if (e.kind === 'fecha' && ['confirmed', 'undone'].includes(status)) {
+    tasks[e.task] = { ...tasks[e.task]!, due: status === 'confirmed' ? e.body : e.original };
+  }
+  if (recurring(e, status)) {
+    history[index] = { ...e, date: nextDate(e.date, e.interval) };
+  } else history[index] = { ...e, status };
+  return update(state, { history, tasks });
+}
+export function intent(value: string): Kind {
+  const options: [RegExp, Kind][] = [
+    [/^reprogram|cambia la fecha/i, 'fecha'],
+    [/^recuerda que|^memoriza/i, 'memoria'],
+    [/recordar|recuérdame|recordatorio/i, 'aviso'],
+    [/informe|prepara.*reporte/i, 'informe'],
+    [/^meta|objetivo/i, 'meta'],
+    [/visita/i, 'visita'],
+    [/invita/i, 'equipo'],
+  ];
+  return options.find(([re]) => re.test(value))?.[1] ?? 'consulta';
+}

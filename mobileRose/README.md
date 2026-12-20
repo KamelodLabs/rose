@@ -18,3 +18,5 @@ Use Plan to create tasks, edit target dates and select the task used by Dosp and
 Expo Web keeps journal snapshots in browser local storage and documents in IndexedDB on the current origin. Each attachment is limited to 10 MiB. Browser and native stores are separate. If saving fails, keep the app open and check storage and other tabs before retrying. If both snapshots are unreadable, recovery can preserve their contents before starting a fresh journal. Clearing site data or removing the app can erase local copies.
 
 Dosp reads the current task and project. Open the linked source or continue to Campo. Suggestions and tab changes are immediate, with no movement animation.
+
+Dosp records proposals and their status within each project. Original journals remain readable. Date changes refuse to replace a newer date on confirmation or undo. Reminder dates use the local calendar; reminders are in-app only.
