@@ -123,11 +123,21 @@ function Entry({ project, update, task, mode, member }: Selection & { mode: Mode
         ))}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Upload
-          loading={busy}
-          label="Adjuntar foto o PDF"
-          select={(file) => set((current) => [...current, file])}
-        />
+        <fieldset disabled={reading} className="flex flex-wrap gap-2">
+          <div className="sm:hidden">
+            <Upload
+              camera
+              loading={busy}
+              label="Fotografía"
+              select={(file) => set((current) => [...current, file])}
+            />
+          </div>
+          <Upload
+            loading={busy}
+            label="Adjuntar foto o PDF"
+            select={(file) => set((current) => [...current, file])}
+          />
+        </fieldset>
         <Button type="submit" disabled={reading || (mode === 'Evidencia' && !files.length)}>
           Guardar {mode.toLowerCase()}
         </Button>

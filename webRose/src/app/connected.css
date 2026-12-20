@@ -366,3 +366,36 @@
     }
   }
 }
+.document-library :is(input:not([type='file']), select, textarea) {
+  border: 1px solid var(--line);
+  padding: 0.625rem 0.8rem;
+  border-radius: 0.6rem;
+  background: var(--canvas);
+  font-size: 0.9rem;
+}
+.document-library form label {
+  display: grid;
+  gap: 0.375rem;
+}
+.document-library summary {
+  cursor: pointer;
+  padding-block: 0.375rem;
+}
+.document-library article > button:first-child {
+  max-width: 100%;
+  width: 100%;
+}
+.document-library article > button:first-child img {
+  height: 11rem;
+}
+.document-library article > button:first-child:not(:has(img)) {
+  padding: 1.25rem;
+  background: var(--raised);
+  border-radius: 0.75rem;
+}
+.document-library article > button:first-child:not(:has(img))::before {
+  content: 'PDF';
+  font-size: 1.4rem;
+  letter-spacing: -0.04em;
+  color: var(--chart-financial);
+}

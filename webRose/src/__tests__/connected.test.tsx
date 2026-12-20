@@ -224,3 +224,48 @@ it('renders exactly one work surface in the active route segment', () => {
   expect(screen.getByText('Local')).toBeTruthy();
   expect(screen.queryByText('Compartida')).toBeNull();
 });
+it('indexes field photos without copying and filters their tracked metadata', () => {
+  const update = vi.fn();
+  const v = render(<Workday project={project} update={update} section="archivos" />);
+  expect(screen.getByText(/Ver registro/).closest('a')?.hash).toBe('#report-001');
+  fireEvent.click(screen.getByText('Organizar'));
+  fireEvent.change(screen.getByLabelText('Etiquetas'), { target: { value: 'losa, revisión' } });
+  fireEvent.change(screen.getByLabelText('Anotación'), { target: { value: 'Junta oeste' } });
+  fireEvent.click(screen.getByText('Guardar ficha'));
+  const p = update.mock.calls[0]![0];
+  expect(p.documents).toHaveLength(0);
+  expect(p.reports[0].files[0].filing[0]).toMatchObject({
+    tags: 'losa, revisión',
+    note: 'Junta oeste',
+  });
+  v.rerender(
+    <Workday
+      project={p}
+      update={update}
+      section="archivos"
+      member={{ name: 'Ana', role: 'reader' }}
+    />,
+  );
+  expect(screen.queryByText('Organizar')).toBeNull();
+  const search = screen.getByLabelText('Buscar archivos');
+  fireEvent.change(search, { target: { value: 'junta' } });
+  expect(screen.getByAltText('a.png')).toBeTruthy();
+  fireEvent.change(search, { target: { value: 'ausente' } });
+  expect(screen.queryByAltText('a.png')).toBeNull();
+});
+it('compares only revisions belonging to the same folder and task', () => {
+  const file = project.reports[0]!.files[0]!;
+  const p = {
+    ...project,
+    reports: [],
+    documents: [
+      { ...file, version: 2 },
+      { ...file, version: 1, data: 'Yg==' },
+      { ...file, version: 1, folder: 'Otro' },
+    ],
+  };
+  render(<Workday project={p} update={vi.fn()} section="archivos" />);
+  expect(screen.getAllByText('Comparar con v1')).toHaveLength(1);
+  fireEvent.click(screen.getByText('Comparar con v1'));
+  expect(screen.getByText('Contenido distinto')).toBeTruthy();
+});

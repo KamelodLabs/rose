@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { Capture } from './capture';
 import { Incident, Reports } from './workday-actions';
 import { open } from '@/shared/continuity/workday';
-import { Preview, Library } from './files';
+import { Library } from './library';
+import { Preview } from './files';
 import type { FieldReport, SharedProject } from '@/shared/continuity/project';
 import { Button } from '@/shared/ui/button';
 

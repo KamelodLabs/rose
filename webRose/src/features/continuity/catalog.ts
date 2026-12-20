@@ -1,0 +1,99 @@
+import type { FileRef, SharedProject, FieldReport, Filing } from '@/shared/continuity/project';
+
+type Source = { file: FileRef; report?: FieldReport; date: string; task?: string };
+function cited(p: SharedProject, r?: FieldReport) {
+  if (!r) return [];
+  return p.turns?.filter((t) => t.reportId === r.id) ?? [];
+}
+export function catalog(p: SharedProject) {
+  const docs: Source[] = p.documents.map((file) => ({
+    file,
+    date: file.added ?? '',
+    task: file.taskId,
+  }));
+  for (const report of p.reports) {
+    for (const file of report.files)
+      docs.push({ file, report, date: report.date, task: report.taskId });
+  }
+  return docs
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map((item) => {
+      const activity = p.tasks.find((t) => t.id === item.task);
+      const authors = [activity?.owner, item.report?.authorName].filter((s): s is string => !!s);
+      const turns = cited(p, item.report);
+      const entry = item.file.filing?.[0];
+      const terms = [
+        item.file.name,
+        item.file.folder,
+        activity?.title,
+        item.report?.note,
+        item.report?.mode,
+        ...authors,
+        ...turns.map((t) => t.prompt),
+        entry?.title,
+        entry?.note,
+        entry?.tags,
+      ];
+      return { ...item, activity, authors, turns, terms: terms.join(' ').toLowerCase() };
+    });
+}
+export type Item = ReturnType<typeof catalog>[number];
+export type Filters = {
+  text: string;
+  folder: string;
+  kind: string;
+  owner: string;
+  date: string;
+  task: string;
+};
+export const reset: Filters = { text: '', folder: '', kind: '', owner: '', date: '', task: '' };
+
+function matchesFile(item: Item, f: Filters) {
+  if (f.folder && (item.file.folder || '') !== f.folder) return false;
+  return !f.kind || f.kind === (item.file.image ? 'Imagen' : 'PDF');
+}
+export function filterFiles(all: Item[], f: Filters) {
+  return all.filter((item) => {
+    if (!matchesFile(item, f)) return false;
+    if (f.task && f.task !== item.task) return false;
+    if (f.owner && !item.authors.includes(f.owner)) return false;
+    if (f.date && new Date(item.date).toLocaleDateString('sv-SE') !== f.date) return false;
+    return item.terms.includes(f.text.trim().toLowerCase());
+  });
+}
+function sameFolder(a: FileRef, b: FileRef) {
+  return a.name === b.name && (a.folder ?? '') === (b.folder ?? '') && a.taskId === b.taskId;
+}
+export function revisions(p: SharedProject, file: FileRef) {
+  return p.documents
+    .filter((d) => sameFolder(file, d))
+    .sort((a, b) => (b.version ?? 1) - (a.version ?? 1));
+}
+export function applyFiling(p: SharedProject, item: Item, edit: Filing) {
+  const update = (f: FileRef) =>
+    f === item.file ? { ...f, folder: edit.folder, filing: [edit, ...(f.filing ?? [])] } : f;
+  if (item.report)
+    return {
+      ...p,
+      reports: p.reports.map((r) => (r === item.report ? { ...r, files: r.files.map(update) } : r)),
+    };
+  const target = { ...item.file, folder: edit.folder };
+  if (!sameFolder(target, item.file) && revisions(p, target).length) return null;
+  return {
+    ...p,
+    documents: p.documents.map((d) => {
+      if (!sameFolder(item.file, d)) return d;
+      if (d === item.file) return update(d);
+      if ((d.folder ?? '') === edit.folder) return d;
+      const move = {
+        title: d.name,
+        tags: '',
+        note: '',
+        ...d.filing?.[0],
+        date: edit.date,
+        folder: edit.folder,
+      };
+      return { ...d, folder: edit.folder, filing: [move, ...(d.filing ?? [])] };
+    }),
+  };
+}

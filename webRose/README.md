@@ -114,3 +114,10 @@ The project directory separates device-local access previews from profile prefer
 Read-only Dosp priorities open the corresponding field search instead of a capture form. Control links select and focus their follow-up after hydration. Mobile incident and evidence counts are journal records, not percentages; their source key, note and attachment names stay intact on import.
 
 Dosp uses the original Glacial grain assets in a bounded workspace. Native placeholder text remains crisp. File-operation signs follow IndexedDB open, read and write work; no minimum delay is added. History search is scoped to visible project messages. Counts open their exact source rows without navigating away; switching schedule views retains search and filters.
+
+In a paired workspace, Archivos indexes document versions and field attachments in place.
+Search spans the original name, display name, annotation, tags, source report, activity,
+responsible person and Dosp references. Metadata changes do not rename the original file.
+A document series uses its original filename, folder and activity; moving the series preserves
+its earlier revisions. Comparison checks encoded content and exposes the two previews, not a
+semantic diff. IndexedDB holds the last saved replica; this is not an offline app-shell guarantee.

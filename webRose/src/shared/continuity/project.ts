@@ -1,6 +1,8 @@
 import type { Digest, Issue } from './workday';
 import type { Planning, PlanFields } from './calendar';
+export type Filing = { date: string; title: string; tags: string; note: string; folder: string };
 export type FileRef = {
+  filing?: Filing[];
   name: string;
   image: boolean;
   data: string;
@@ -78,9 +80,24 @@ function validId(id: unknown) {
   return typeof id === 'string' && /^[a-zA-Z0-9_-]{6,100}$/.test(id);
 }
 
+function validFiling(values?: Filing[]) {
+  if (values === undefined) return true;
+  return (
+    Array.isArray(values) &&
+    values.every(
+      (v) =>
+        Number.isFinite(Date.parse(v?.date)) &&
+        [v.folder, v.tags, v.note, v.title].every((text) => typeof text === 'string'),
+    )
+  );
+}
 function attachment(file: FileRef) {
   return (
     typeof file?.name === 'string' &&
+    validFiling(file.filing) &&
+    [file.folder, file.added, file.taskId].every(
+      (value) => value === undefined || typeof value === 'string',
+    ) &&
     typeof file.image === 'boolean' &&
     typeof file.data === 'string' &&
     /^[A-Za-z0-9+/]+={0,2}$/.test(file.data)
