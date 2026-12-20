@@ -138,3 +138,15 @@ export function intent(value: string): Kind {
   ];
   return options.find(([re]) => re.test(value))?.[1] ?? 'consulta';
 }
+
+export function agenda(project: Project, date = today()) {
+  return entries(project)
+    .map((entry, index) => ({ entry, index }))
+    .filter(({ entry }) => {
+      if (['review', 'paused'].includes(entry.status)) return true;
+      if (entry.status !== 'confirmed') return false;
+      if (entry.kind === 'aviso') return entry.date <= date;
+      return ['meta', 'memoria', 'equipo'].includes(entry.kind);
+    })
+    .reverse();
+}

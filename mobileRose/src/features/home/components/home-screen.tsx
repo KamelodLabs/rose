@@ -1,3 +1,4 @@
+import { Agenda } from './agenda';
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { Screen, Stack } from '@/shared/ui/screen';
@@ -54,6 +55,7 @@ export function HomeScreen() {
         variant="secondary"
         onPress={() => router.push('/asistente')}
       />
+      <Agenda />
       <SectionTitle title="Actividad reciente" />
       {!project.reports.length && (
         <AppText tone="muted">Aquí aparecerán tus reportes de campo.</AppText>

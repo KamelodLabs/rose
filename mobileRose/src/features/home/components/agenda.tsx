@@ -1,0 +1,58 @@
+import { useRouter } from 'expo-router';
+import { Pressable, View } from 'react-native';
+import { agenda, kinds } from '@/shared/workspace/agent';
+import { update } from '@/shared/workspace/model';
+import { useWorkspace } from '@/shared/workspace/provider';
+import { useTheme } from '@/shared/theme/theme-provider';
+import { AppText } from '@/shared/ui/text';
+import { Icon } from '@/shared/ui/icon';
+import { SectionTitle } from '@/shared/ui/section-title';
+import { Stack } from '@/shared/ui/screen';
+
+export function Agenda() {
+  const { project, commit, focus } = useWorkspace();
+  const router = useRouter();
+  const { colors, spacing } = useTheme();
+  const rows = agenda(project);
+  if (!rows.length) return null;
+  return (
+    <Stack>
+      <SectionTitle title="En tu agenda" />
+      {rows.map(({ entry, index }) => (
+        <Pressable
+          key={entry.created}
+          accessibilityRole="button"
+          onPress={() => {
+            commit((s) => update(s, { selected: entry.task }));
+            focus(index);
+            router.push('/asistente');
+          }}
+          style={({ pressed }) => ({
+            backgroundColor: pressed ? colors.context : colors.surface,
+            flexDirection: 'row',
+            alignItems: 'center',
+            borderLeftWidth: 3,
+            borderLeftColor: entry.kind === 'aviso' ? colors.warning : colors.focus,
+            padding: spacing.md,
+            gap: 12,
+          })}
+        >
+          <View style={{ gap: 4, flex: 1 }}>
+            <AppText variant="label" tone="accent">
+              {kinds[entry.kind]} · {project.tasks[entry.task]?.title}
+            </AppText>
+            <AppText numberOfLines={2}>{entry.body || 'Continuar propuesta'}</AppText>
+            <AppText variant="small" tone="muted">
+              {entry.status === 'confirmed'
+                ? entry.kind === 'aviso'
+                  ? entry.date
+                  : 'Activo'
+                : 'Por revisar'}
+            </AppText>
+          </View>
+          <Icon name="arrow-right" color={colors.focus} />
+        </Pressable>
+      ))}
+    </Stack>
+  );
+}

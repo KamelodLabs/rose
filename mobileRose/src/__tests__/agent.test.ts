@@ -1,3 +1,4 @@
+import { agenda, propose, transition, entries, nextDate } from '@/shared/workspace/agent';
 import { reviewReport, assign, organize } from '@/shared/workspace/operations';
 import {
   finish,
@@ -7,7 +8,6 @@ import {
   decode,
   changeTask,
 } from '@/shared/workspace/model';
-import { propose, transition, entries, nextDate } from '@/shared/workspace/agent';
 const start = createProject(initial, 'Aurora', 'Losa');
 const log = (s: typeof start) => entries(s.projects[s.active]!);
 it('supports review, pause, edit, confirm and undo across reloads', () => {
@@ -48,4 +48,17 @@ it('gates assignments on local acceptance, preserves report decisions and file o
   const uploaded = attach(approved, file, 'project')(approved);
   const restored = decode(JSON.stringify(organize(uploaded, file.uri, 'Nivel 8')));
   expect(restored.projects[0]!.documents[0]!.folder).toBe('Nivel 8');
+});
+
+it('shows confirmed memory, pending reviews and due reminders without canceled drafts', () => {
+  const plan = transition(propose(start, 'memoria', 'Entrada sur'), 0, 'confirmed');
+  const reminder = transition(propose(plan, 'aviso', 'Control'), 1, 'confirmed', {
+    date: '2027-02-01',
+    interval: 7,
+  });
+  expect(agenda(reminder.projects[0]!, '2027-01-25')).toHaveLength(1);
+  expect(agenda(reminder.projects[0]!, '2027-02-01')).toHaveLength(2);
+  const later = transition(reminder, 1, 'done');
+  expect(log(later)[1]?.date).toBe('2027-02-08');
+  expect(agenda(later.projects[0]!, '2027-02-01')).toHaveLength(1);
 });

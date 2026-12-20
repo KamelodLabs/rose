@@ -1,3 +1,4 @@
+import { Reveal } from '@/shared/ui/reveal';
 import { History, Review } from './review';
 import { entries, propose, kinds, intent, type Kind } from '@/shared/workspace/agent';
 import { useState } from 'react';
@@ -15,8 +16,8 @@ import { Screen, Stack } from '@/shared/ui/screen';
 import { Input } from '@/shared/ui/input';
 
 export function AssistantScreen() {
-  const { task } = useWorkspace();
-  return <LocalAgent key={task.title} />;
+  const { task, focused } = useWorkspace();
+  return <LocalAgent key={task.title + ':' + focused} />;
 }
 
 function Sources({ query }: { query: string }) {
@@ -76,12 +77,14 @@ function Sources({ query }: { query: string }) {
 }
 
 function LocalAgent() {
-  const { project, task, commit } = useWorkspace();
+  const { project, task, commit, focused, focus } = useWorkspace();
   const { colors, spacing, radii } = useTheme();
   const [prompt, setPrompt] = useState('');
   const [query, setQuery] = useState('Resumen');
   const log = entries(project);
-  const [selected, select] = useState<number | null>(null);
+  const [selected, select] = useState<number | null>(() =>
+    focused !== null && log[focused]?.task === project.selected ? focused : null,
+  );
   const current =
     selected === null
       ? log.findIndex((e) => e.task === project.selected && e.status === 'review')
@@ -90,6 +93,7 @@ function LocalAgent() {
   function start(kind: Kind, value: string) {
     Keyboard.dismiss();
     commit((s) => propose(s, kind, value));
+    focus(log.length);
     select(log.length);
     setPrompt('');
   }
@@ -168,14 +172,21 @@ function LocalAgent() {
           ),
         )}
       </View>
-      {item && item.kind !== 'consulta' ? (
-        <Review key={item.created} index={current} entry={item} />
-      ) : item && item.task !== project.selected ? (
-        <Review entry={item} index={current} />
-      ) : (
-        <Sources query={item?.prompt || query} />
-      )}
-      <History select={select} />
+      <Reveal key={current}>
+        {item && item.kind !== 'consulta' ? (
+          <Review key={item.created} index={current} entry={item} />
+        ) : item && item.task !== project.selected ? (
+          <Review entry={item} index={current} />
+        ) : (
+          <Sources query={item?.prompt || query} />
+        )}
+      </Reveal>
+      <History
+        select={(index) => {
+          focus(index);
+          select(index);
+        }}
+      />
     </Screen>
   );
 }

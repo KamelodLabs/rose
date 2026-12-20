@@ -24,3 +24,5 @@ Dosp records proposals and their status within each project. Original journals r
 Select a Dosp action to edit a draft before confirming it. History lets you resume, cancel or undo eligible actions. Recurrence advances when you mark the reminder complete. Invitations remain local and do not grant external access.
 
 Plan switches between fronts, target-date order and blocked tasks. Accept a local Dosp invitation before assigning a member. Drive supports folder labels and filename search. Each report decision includes a reason and remains in the local review log.
+
+Inicio links to active goals, local memory, open proposals and due reminders. Select a row to return to its task. Dosp result transitions respect the system reduced motion setting.

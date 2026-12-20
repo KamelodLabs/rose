@@ -17,6 +17,8 @@ import { initial, createProject, type Project, type Task, type Workspace } from 
 import { load, save, preserve } from './storage';
 
 type Session = {
+  focused: number | null;
+  focus: (index: number | null) => void;
   state: Workspace;
   project: Project;
   task: Task;
@@ -85,6 +87,7 @@ function Recovery({ restoreState }: { restoreState: (state: ReturnType<typeof lo
 function LocalWorkspace({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState(restore);
   const current = useRef(snapshot?.state);
+  const [focused, focus] = useState<number | null>(null);
   const [switching, setSwitching] = useState(false);
   const [dirty, setDirty] = useState(false);
   const { colors } = useTheme();
@@ -116,11 +119,14 @@ function LocalWorkspace({ children }: { children: ReactNode }) {
   }
   function choose(next: Workspace) {
     Keyboard.dismiss();
+    focus(null);
     commit(() => next);
     setSwitching(false);
   }
   if (!project || switching) return <ProjectEntry state={state} choose={choose} />;
   const value = {
+    focused,
+    focus,
     state,
     project,
     task: project.tasks[project.selected]!,
