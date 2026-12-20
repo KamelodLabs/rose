@@ -126,3 +126,10 @@
 .report-fields .crew-picker :is(input, select) {
   font-size: 1rem;
 }
+.operations input[type='file'].vault-file {
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
