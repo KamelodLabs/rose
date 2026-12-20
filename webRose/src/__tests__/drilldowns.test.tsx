@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { it, expect } from 'vitest';
+import { Desk } from '../app/desk';
 import { Overview } from '../app/resumen/overview';
 import { Planner } from '../app/operations/planner';
 
@@ -12,6 +13,24 @@ const work = {
     { name: 'Cubierta', program: 'Obra', underWay: false, critical: true },
   ],
 };
+it.each(['Dosp', 'Resumen'])(
+  'owns native Escape and restores focus before removing the %s modal',
+  (page) => {
+    render(page === 'Dosp' ? <Desk work={work} /> : <Overview work={work} />);
+    const trigger = screen.getByRole('button', {
+      name: page === 'Dosp' ? /2 actividades vigentes/ : /Programadas hoy/,
+    });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole('dialog');
+    within(dialog).getByRole('button', { name: 'Cerrar' }).focus();
+    const escape = new Event('cancel', { cancelable: true });
+    fireEvent(dialog, escape);
+    expect(escape.defaultPrevented).toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  },
+);
 it('opens the exact metric scope and restores focus to its origin', () => {
   render(<Overview work={work} />);
   const trigger = screen.getByRole('button', { name: /Programadas hoy/ });

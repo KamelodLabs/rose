@@ -529,31 +529,60 @@
   .daily .daily-intro h1 {
     margin: 0.5rem 0;
   }
-  .daily .daily-facts {
-    margin-top: 0.65rem;
-  }
   .daily [data-conversation='opening'] > .sticky {
     margin-top: 1rem;
   }
   .daily [aria-label='Consultas sugeridas'] {
-    justify-content: start;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    margin-top: 0.65rem;
-    padding: 0.15rem;
-    scroll-snap-type: x proximity;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.375rem;
+    overflow: visible;
+    margin-top: 0.5rem;
   }
   .daily [aria-label='Consultas sugeridas'] button {
-    flex: none;
+    min-width: 0;
     min-height: 40px;
-    scroll-snap-align: start;
+    justify-content: center;
+    white-space: normal;
+    padding-inline: 0.375rem;
+    gap: 0.35rem;
+    line-height: 1.25;
+    font-size: 0.8125rem;
+  }
+  .daily [aria-label='Consultas sugeridas'] button:only-child {
+    grid-column: 1/-1;
+  }
+  .daily-main > .ledger .ledger-row {
+    padding-block: 0.625rem;
+  }
+  .daily-main > .ledger .ledger-title {
+    margin-bottom: 0.5rem;
+  }
+  .daily .daily-deck {
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+  .daily .daily-facts button {
+    font-size: 0.8125rem;
+    min-height: 1.65rem;
+  }
+  .daily .daily-facts {
+    margin-top: 0.35rem;
+  }
+  .daily-main .daily-intro {
+    padding-top: 0.2rem;
   }
   .daily-main:has(.dosp-skyline) > .ledger {
     margin-top: 0.75rem;
   }
   .dosp-skyline {
-    margin-top: 0.45rem;
-    height: 3.75rem;
+    height: 3.2rem;
+    margin-top: 0.2rem;
+  }
+}
+@media (max-width: 23rem) {
+  .daily [aria-label='Consultas sugeridas'] svg {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

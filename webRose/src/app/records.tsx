@@ -70,7 +70,16 @@ function Reader({ label, rows, href, close }: Props & { close: () => void }) {
     (r.title + ' ' + r.detail).toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (
-    <dialog ref={ref} aria-label={label} className="record-reader" onCancel={close}>
+    <dialog
+      ref={ref}
+      aria-label={label}
+      className="record-reader"
+      onCancel={(event) => {
+        // Dismiss natively before focusing the opener: it is inert while the modal is open.
+        event.preventDefault();
+        dismiss();
+      }}
+    >
       <div className="station-tools">
         <h2 className="font-display font-semibold text-lg">
           {label} · {rows.length}
