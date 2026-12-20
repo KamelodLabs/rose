@@ -12,3 +12,15 @@ it('requires a preview before adding a local task and restores a baseline', () =
   fireEvent.click(screen.getByText('Restaurar línea base'));
   expect(screen.queryByText('Colado')).toBeNull();
 });
+it('keeps long plans readable and makes each subsequent page available', () => {
+  const rows = Array.from({ length: 14 }, (_, i) => ({
+    name: 'Trabajo ' + (i + 1),
+    startDay: i + 1,
+    durationDays: 1,
+  }));
+  render(<Planner work={{ ...work, id: 'long', plan: { title: 'Etapa', days: 14, rows } }} />);
+  expect(screen.queryByText('Trabajo 14')).toBeNull();
+  fireEvent.click(screen.getByText(/Mostrar más/));
+  expect(screen.getByText('Trabajo 14')).toBeDefined();
+  expect(screen.getByText('Descargar vista')).toBeDefined();
+});

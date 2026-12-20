@@ -30,7 +30,10 @@ const single = (value: string | string[] | undefined) =>
  * the form to create one, since programs are saved under an obra.
  */
 async function ProgramSection({ searchParams }: ProgramSectionProps) {
-  const [project, { programa, revision }] = await Promise.all([getActiveProject(), searchParams]);
+  const [project, { programa, revision, plan }] = await Promise.all([
+    getActiveProject(),
+    searchParams,
+  ]);
   if (!project) return <FirstProject save={saveProject} />;
   const view = await getProgramView(project.id, {
     program: single(programa),
@@ -44,7 +47,8 @@ async function ProgramSection({ searchParams }: ProgramSectionProps) {
         <details
           key={work.id + work.plan?.scope}
           id="plan-local"
-          className="mb-5 rounded-container border border-line bg-surface p-4"
+          open={plan === 'local'}
+          className="plan-disclosure mb-5 rounded-container border border-line bg-surface p-4"
         >
           <summary className="cursor-pointer py-1 font-display text-lg font-semibold text-primary">
             Plan de trabajo · Calendario y dependencias

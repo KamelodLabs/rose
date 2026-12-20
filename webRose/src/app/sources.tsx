@@ -92,6 +92,13 @@ function Risks({ work, goal }: { work: Workspace; goal: Goal }) {
     </>
   );
 }
+function PlanLink({ work, goal }: { work: Workspace; goal: Goal }) {
+  return goal.kind === 'schedule' ? (
+    <Link href="/programa?plan=local#plan-local">Abrir plan de trabajo</Link>
+  ) : (
+    <Link href="/programa">{work.plan?.title ?? 'Subir el primer programa'}</Link>
+  );
+}
 export function Sources({ work, goal }: { work: Workspace; goal: Goal }) {
   if (goal.stage === 'cancelled') return null;
   if (goal.kind === 'risk') return <Risks work={work} goal={goal} />;
@@ -106,7 +113,7 @@ export function Sources({ work, goal }: { work: Workspace; goal: Goal }) {
   const plan = work.plan;
   return (
     <>
-      <Link href="/programa">{plan?.title ?? 'Subir el primer programa'}</Link>
+      <PlanLink work={work} goal={goal} />
       {goal.kind === 'schedule' ? (
         <Planner work={work} prompt={goal.prompt} />
       ) : (

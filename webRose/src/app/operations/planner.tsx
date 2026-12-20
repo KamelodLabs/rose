@@ -141,15 +141,34 @@ function Draft({ plan, task, publish, close }: EditorProps) {
 function textLabel(plan: Plan, id: string) {
   return plan.tasks.find((t) => t.id === id)!.name;
 }
+function exportView(start: string, rows: Task[]) {
+  const lines = rows.map((row) =>
+    [
+      row.name,
+      calendar(start, row.startDay),
+      calendar(start, end(row)),
+      row.owner || 'Sin asignar',
+    ].join(' · '),
+  );
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(
+    new Blob([['Actividad · Inicio · Fin · Responsable', ...lines].join('\n')], {
+      type: 'text/plain;charset=utf-8',
+    }),
+  );
+  a.download = 'Plan de trabajo.txt';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 function Board({ plan, edit }: { plan: Plan; edit?: (t: Task) => void }) {
+  const [limit, show] = useState(8);
   const [query, search] = useState('');
   const [mode, view] = useState('Gantt');
   const rows = plan.tasks.filter((t) =>
     (t.name + ' ' + t.owner).toLowerCase().includes(query.toLowerCase()),
   );
   const length = plan.tasks.reduce((n, t) => Math.max(n, end(t)), 1);
-  if (!plan.tasks.length)
-    return <p>Agrega la primera actividad o importa una línea base en Programa.</p>;
+  if (!plan.tasks.length) return <p>Sin actividades en este programa.</p>;
   if (mode === 'Calendario') rows.sort((a, b) => a.startDay - b.startDay);
   return (
     <>
@@ -167,8 +186,16 @@ function Board({ plan, edit }: { plan: Plan; edit?: (t: Task) => void }) {
           <input type="search" value={query} onChange={(e) => search(e.target.value)} />
         </label>
       </div>
-      <ul className="studio-list">
-        {rows.map((t) => (
+      <div className="plan-meta">
+        <span role="status">
+          Resultados · {rows.length} / {plan.tasks.length}
+        </span>
+        <button disabled={!rows.length} onClick={() => exportView(plan.start, rows)}>
+          Descargar vista
+        </button>
+      </div>
+      <ul className="plan-rows" key={mode}>
+        {rows.slice(0, limit).map((t) => (
           <li key={t.id}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -199,6 +226,11 @@ function Board({ plan, edit }: { plan: Plan; edit?: (t: Task) => void }) {
           </li>
         ))}
       </ul>
+      {rows.length > limit ? (
+        <button onClick={() => show(limit + 8)}>
+          Mostrar más · {rows.length - limit} restantes
+        </button>
+      ) : null}
     </>
   );
 }
@@ -216,8 +248,10 @@ export function Planner({ work, prompt = '' }: { work: Workspace; prompt?: strin
   }
   return (
     <div className="operations">
-      <article>
-        <h2>Plan de trabajo · V{data.length}</h2>
+      <article className="work-plan">
+        <h2>
+          Plan de trabajo <span className="plan-version">V{data.length}</span>
+        </h2>
         <p>
           {sourceName(work)} · Edición local con dependencias fin a inicio sin desfase. No se
           modifica el archivo original.
@@ -238,7 +272,7 @@ export function Planner({ work, prompt = '' }: { work: Workspace; prompt?: strin
               </button>
             ) : null}
             <Board plan={plan} edit={canEdit ? edit : undefined} />
-            <Versions data={data} initial={initial} canEdit={canEdit} publish={publish} />{' '}
+            <Versions data={data} initial={initial} canEdit={canEdit} publish={publish} />
           </>
         )}
 

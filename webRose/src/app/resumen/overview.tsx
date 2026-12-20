@@ -60,8 +60,10 @@ export function Overview({ work: source }: { work: Workspace }) {
     <section className="work-report space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-sm text-muted">Resumen de obra</p>
-          <h1 className="text-3xl font-semibold break-words">{work.name}</h1>
+          <p className="text-sm font-medium text-primary">Resumen de obra</p>
+          <h1 className="font-display text-[clamp(1.6rem,3vw,2.4rem)] leading-tight tracking-tight font-semibold break-words">
+            {work.name}
+          </h1>
         </div>
         <div className="flex flex-wrap gap-2 print:hidden">
           <button
@@ -78,15 +80,15 @@ export function Overview({ work: source }: { work: Workspace }) {
           </button>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="work-readings">
         {metrics.map(([href, label, n]) => (
-          <Link href={href} key={href} className={surface + ' hover:border-primary'}>
+          <Link href={href} key={href} className="hover:bg-context">
             <span className="block text-sm text-muted">{label}</span>
             <strong className="mt-2 block font-display text-3xl tabular-nums">{n}</strong>
           </Link>
         ))}
       </div>
-      <div className="grid gap-4 xl:grid-cols-[3fr_2fr]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section className={surface}>
           <h2 className="font-display text-xl font-semibold">Programa vigente</h2>
           <p className="my-2 text-sm text-muted">
@@ -128,7 +130,10 @@ export function Overview({ work: source }: { work: Workspace }) {
               );
             })}
           </ul>
-          <Link className="text-sm font-semibold text-primary underline" href="/programa">
+          <Link
+            className="text-sm font-semibold text-primary underline"
+            href={work.activities.length ? '/programa?plan=local#plan-local' : '/programa'}
+          >
             {work.activities.length ? 'Abrir programa' : 'Cargar programa'}
           </Link>
         </section>
