@@ -7,10 +7,10 @@
     "icon": "./assets/images/placeholder-icon.png",
     "scheme": "duspine",
     "userInterfaceStyle": "automatic",
-    "primaryColor": "#E4002B",
+    "primaryColor": "#005678",
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#F1F3F4",
+        "backgroundColor": "#F4F7FA",
         "foregroundImage": "./assets/images/placeholder-mark.png",
         "monochromeImage": "./assets/images/placeholder-mark.png"
       },
@@ -25,7 +25,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F1F3F4",
+          "backgroundColor": "#F4F7FA",
           "image": "./assets/images/placeholder-mark.png",
           "imageWidth": 104,
           "dark": {

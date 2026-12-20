@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <style>
-    rect { fill: #E3F3FF; }
+    rect { fill: #DDF1FA; }
     path { stroke: #001E2C; }
     @media (prefers-color-scheme: dark) {
       rect { fill: #003549; }
-      path { stroke: #E3F3FF; }
+      path { stroke: #DDF1FA; }
     }
   </style>
   <rect width="32" height="32" rx="8"/>
