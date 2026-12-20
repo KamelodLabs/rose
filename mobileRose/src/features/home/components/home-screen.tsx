@@ -15,14 +15,16 @@ import { update } from '@/shared/workspace/model';
 import { Coordination } from './coordination';
 function Brief() {
   const { colors } = useTheme();
-  const { project, task, projects, focus } = useWorkspace();
+  const { project, task, projects, focus, commit } = useWorkspace();
   const router = useRouter();
   const blocked = project.tasks.find((t) => t.blocked);
-  const overdue = project.tasks.filter((t) => !t.done && t.due && t.due < today()).length;
+  const overdue = project.tasks
+    .filter((t) => !t.done && t.due && t.due < today())
+    .sort((a, b) => a.due.localeCompare(b.due));
   const brief = blocked
     ? 'Revisa el bloqueo de ' + blocked.title
-    : overdue
-      ? 'Plazos vencidos: ' + overdue
+    : overdue.length
+      ? 'Plazos vencidos: ' + overdue.length
       : 'Continúa con ' + task.title;
   return (
     <Mast
@@ -46,7 +48,9 @@ function Brief() {
         accessibilityRole="button"
         accessibilityLabel="Consultar a Dosp"
         onPress={() => {
-          focus(null);
+          const target = blocked ?? overdue[0] ?? task;
+          commit((s) => update(s, { selected: project.tasks.indexOf(target) }));
+          focus(-1);
           router.push('/asistente');
         }}
         style={({ pressed }) => ({

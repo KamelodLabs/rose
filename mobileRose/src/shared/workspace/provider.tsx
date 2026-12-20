@@ -93,7 +93,7 @@ function Recovery({ restoreState }: { restoreState: (state: ReturnType<typeof lo
 function BridgeNotice({ status }: { status: string }) {
   const { commit, project } = useWorkspace();
   const [failed, setFailed] = useState(false);
-  if (!status || status === 'Al día') return null;
+  if (!status) return null;
   return (
     <View style={{ paddingTop: 32, paddingHorizontal: 16 }}>
       <AppText tone="muted">{status}</AppText>

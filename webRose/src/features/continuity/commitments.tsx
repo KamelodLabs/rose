@@ -1,3 +1,4 @@
+import { measured } from '@/shared/continuity/display';
 import type { FormEvent } from 'react';
 import { Button } from '@/shared/ui/button';
 import type { Rate, Movement } from '@/shared/continuity/coordination';
@@ -35,7 +36,7 @@ export function Commitments({ project, update, member, rate }: Access & { rate: 
       <details>
         <summary className="cursor-pointer">Soportes y movimientos</summary>
         {project.reports
-          .filter((r) => r.taskId === rate.taskId)
+          .filter((r) => r.taskId === rate.taskId && measured(r))
           .map((r) => (
             <Link key={r.id} href={'/evidencia#' + r.id} className="block underline">
               {r.quantity} {r.unit} · {r.note} · {r.reviews?.[0]?.status ?? 'Pendiente'}

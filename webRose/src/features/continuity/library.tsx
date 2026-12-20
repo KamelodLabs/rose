@@ -89,13 +89,20 @@ function Compare({ item: { report, file }, project }: Props) {
     </>
   );
 }
+function documentAnchor({ project, item }: Props) {
+  return item.report ? undefined : 'document-' + project.documents.indexOf(item.file);
+}
 function Details(props: Props) {
   const { item, readOnly } = props;
   const { file, activity, authors, turns, report, date } = item;
   const edits = file.filing ?? [];
 
   return (
-    <article className="grid min-w-0 content-start gap-2 border-t border-line pt-4 text-sm">
+    <article
+      tabIndex={-1}
+      id={documentAnchor(props)}
+      className="grid min-w-0 content-start gap-2 border-t border-line pt-4 text-sm"
+    >
       <Preview file={file} />
       <Caption file={file} />{' '}
       <p>

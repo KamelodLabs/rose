@@ -121,6 +121,11 @@ function Reply({ entry, current }: { entry: Entry | undefined; current: number }
     </Reveal>
   );
 }
+function activeReply(project: Project, focused: number | null, fallback: number) {
+  if (focused === -1) return -1;
+  if (focused !== null && entries(project)[focused]?.task === project.selected) return focused;
+  return fallback;
+}
 function LocalAgent() {
   const { project, task, commit, focus, focused } = useWorkspace();
   const { colors } = useTheme();
@@ -129,10 +134,7 @@ function LocalAgent() {
   const thread = log
     .map((item, index) => ({ item, index }))
     .filter(({ item }) => item.task === project.selected || item.scope === 'project');
-  const current =
-    focused !== null && log[focused]?.task === project.selected
-      ? focused
-      : (thread.at(-1)?.index ?? -1);
+  const current = activeReply(project, focused, thread.at(-1)?.index ?? -1);
   const entry = log[current];
   function send(kind: Kind, value: string) {
     Keyboard.dismiss();

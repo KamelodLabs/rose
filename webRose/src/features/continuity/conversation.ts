@@ -1,6 +1,6 @@
 import { decisions } from '@/shared/continuity/coordination';
 import type { SharedProject, Turn, Activity, FieldReport } from '@/shared/continuity/project';
-import { measure, latest } from '@/shared/continuity/display';
+import { measure, latest, measured } from '@/shared/continuity/display';
 import { reviseDates } from './plan';
 import { holds, impact } from '@/shared/continuity/workday';
 
@@ -34,19 +34,29 @@ function reportSummary(scope: string, last?: FieldReport) {
 }
 function context(p: SharedProject, prompt: string, selected: string) {
   if (/\bobra\b/i.test(prompt)) return;
-  const name = prompt.toLowerCase();
+  const name = words(prompt);
   return (
-    p.tasks.find((t) => name.includes(t.title.toLowerCase())) ??
-    p.tasks.find((t) => t.id === selected)
+    p.tasks
+      .filter((t) => name.includes(words(t.title)))
+      .sort((a, b) => b.title.length - a.title.length)[0] ?? p.tasks.find((t) => t.id === selected)
+  );
+}
+function words(value: string) {
+  return (
+    ' ' +
+    value
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim() +
+    ' '
   );
 }
 function source(p: SharedProject, prompt: string, task?: Activity) {
   if (!/avance|reporte|resumen|evidencia|foto|estado/i.test(prompt)) return;
+  const reports = task ? p.reports.filter((r) => r.taskId === task.id) : p.reports;
+  const eligible = /avance/i.test(prompt) ? reports.filter(measured) : reports;
   return latest(
-    p.reports.filter(
-      (r) =>
-        (!task || r.taskId === task.id) && (!/foto|evidencia/i.test(prompt) || r.files.length > 0),
-    ),
+    /foto|evidencia/i.test(prompt) ? eligible.filter((r) => r.files.length > 0) : eligible,
   );
 }
 function plan(task: Activity | undefined, prompt: string, base: Turn): Turn {

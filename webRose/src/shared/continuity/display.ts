@@ -1,4 +1,13 @@
 import type { FieldReport } from './project';
+import { open } from './workday';
+
+export function reviewState(r: FieldReport) {
+  if (r.mode === 'Incidencia') return open(r) ? 'Abierta' : 'Cerrada';
+  return r.reviews?.[0]?.status ?? 'Pendiente';
+}
+export function measured(r: FieldReport) {
+  return r.mode ? r.mode === 'Avance' : !/^(incidencia|evidencia|resolución)$/i.test(r.unit);
+}
 
 export function displayDate(value?: string) {
   if (!value) return 'Sin fecha';

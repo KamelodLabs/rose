@@ -1,10 +1,9 @@
 'use client';
-import { displayDate, measure } from '@/shared/continuity/display';
+import { displayDate, measure, reviewState } from '@/shared/continuity/display';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Capture } from './capture';
 import { Incident, Reports } from './workday-actions';
-import { open } from '@/shared/continuity/workday';
 import { Library } from './library';
 import { Preview } from './files';
 import type { FieldReport, SharedProject } from '@/shared/continuity/project';
@@ -64,10 +63,6 @@ function Review({
       )}
     </>
   );
-}
-function reviewState(r: FieldReport) {
-  if (r.mode === 'Incidencia') return open(r) ? 'Abierta' : 'Cerrada';
-  return r.reviews?.[0]?.status ?? 'Pendiente';
 }
 function State({ report }: { report: FieldReport }) {
   if (report.mode === 'Incidencia') return <strong>{reviewState(report)}</strong>;

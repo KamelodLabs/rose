@@ -4,7 +4,7 @@ import { Session } from '@/features/assistant';
 import { SharedSession, Scope } from '@/app/shared-session';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { Workday } from '@/features/continuity';
+import { Workday, respond, findWork } from '@/features/continuity';
 import type { SharedProject } from '@/shared/continuity/project';
 
 const project: SharedProject = {
@@ -29,6 +29,42 @@ const project: SharedProject = {
     },
   ],
 };
+it('keeps closed incidents distinct from measured progress in overview and Dosp', () => {
+  const issue = {
+    ...project.reports[0]!,
+    id: 'closed-001',
+    date: '2026-12-21',
+    mode: 'Incidencia' as const,
+    quantity: '1',
+    unit: 'incidencia',
+    note: 'Sin acceso',
+    files: [],
+    issue: {
+      blocks: true,
+      events: [
+        {
+          step: 'Cerrar' as const,
+          date: '2026-12-22',
+          author: 'Ana',
+          authorId: 'ana',
+          reason: 'Acceso liberado',
+        },
+      ],
+    },
+  };
+  const site = { ...project, reports: [issue, ...project.reports] };
+  render(<Workday project={site} update={vi.fn()} section="resumen" />);
+  expect(screen.getByRole('link', { name: 'Incidencia · Cerrada' })).toBeTruthy();
+  expect(respond(site, 'Último avance de Colado', '').reportId).toBe('report-001');
+});
+
+it('finds records by note, document name or assignee within the current site', () => {
+  expect(findWork(project, 'tárde')[0]?.href).toBe('/evidencia#report-001');
+  expect(findWork(project, 'a.png')[0]?.href).toBe('/evidencia#report-001');
+  expect(findWork(project, 'Acero Ana')[0]?.href).toBe('/programa#task-002');
+  expect(findWork({ ...project, reports: [] }, 'tarde')).toEqual([]);
+});
+
 it('shows readers the actual review history without exposing writes', () => {
   render(
     <Workday

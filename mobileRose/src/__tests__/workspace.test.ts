@@ -8,6 +8,19 @@ import {
   answer,
 } from '@/shared/workspace/model';
 
+it('answers progress for the named activity even after an incident or selection change', () => {
+  const p = createProject(initial, 'Torre', 'Colado').projects[0]!;
+  const row = { ...p.tasks[0]!, date: '2026-12-20', quantity: '45', unit: 'm²' };
+  p.tasks.push({ ...p.tasks[0]!, title: 'Acero' });
+  p.selected = 1;
+  p.reports = [
+    { ...row, date: '2026-12-21', mode: 'Incidencia', quantity: '1', unit: 'incidencia' },
+    row,
+  ];
+  expect(answer(p, 'Último avance de Colado')).toContain('45 m²');
+  expect(answer(p, 'Avance de la obra')).toContain('45 m²');
+});
+
 it('isolates drafts and rejects an empty, invalid or duplicate report', () => {
   const one = createProject(initial, ' Obra 1 ', 'Colado');
   const edit = changeTask(one, { note: 'Turno tarde', quantity: '3,5', unit: 'm³' });

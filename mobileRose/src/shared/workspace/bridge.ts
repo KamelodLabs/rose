@@ -165,7 +165,7 @@ export function useBridge(
 ) {
   const state = source?.state;
   const paused = dirty || !!source?.recovered;
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(enabled ? 'Conectando…' : '');
   const latest = useRef({ state, commit, paused });
   useEffect(() => {
     latest.current = { state, commit, paused };

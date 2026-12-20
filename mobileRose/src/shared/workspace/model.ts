@@ -243,7 +243,9 @@ export function sourceReports(p: Project, query: string) {
     return p.reports.filter((r) => sameTask(r, task) && holds(r));
   }
   const all = /\bobra\b/i.test(query);
-  const related = p.reports.filter((r) => all || sameTask(r, p.tasks[p.selected]!));
+  const target = impactTask(p, query);
+  const rows = all ? p.reports : p.reports.filter((r) => sameTask(r, target));
+  const related = /avance/i.test(query) ? rows.filter(measured) : rows;
   return /evidencia|foto|documento/i.test(query)
     ? related.filter((r) => r.files.length > 0)
     : related;
@@ -251,7 +253,7 @@ export function sourceReports(p: Project, query: string) {
 function worksiteAnswer(p: Project, query: string) {
   const reports = sourceReports(p, query);
   const last = reports[0];
-  const scope = /\bobra\b/i.test(query) ? p.name : p.tasks[p.selected]!.title;
+  const scope = /\bobra\b/i.test(query) ? p.name : impactTask(p, query).title;
   if (/responsable|cargo/i.test(query))
     return p.tasks.map((t) => t.title + ' · ' + (t.owner || 'Sin responsable')).join('\n');
   if (/recordatorio|alerta/i.test(query))
@@ -265,9 +267,17 @@ function worksiteAnswer(p: Project, query: string) {
   if (!last) return p.name + ' · Sin reportes para esta consulta.';
   return p.name + ' · ' + last.title + ' · ' + last.quantity + ' ' + last.unit + ' · ' + last.note;
 }
+function measured(r: Report) {
+  return r.mode ? r.mode === 'Avance' : !/^(incidencia|evidencia|resolución)$/i.test(r.unit);
+}
 function impactTask(p: Project, query: string) {
+  const words = ' ' + query.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ') + ' ';
   return (
-    p.tasks.find((t) => query.toLowerCase().includes(t.title.toLowerCase())) ?? p.tasks[p.selected]!
+    p.tasks
+      .filter((t) =>
+        words.includes(' ' + t.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ') + ' '),
+      )
+      .sort((a, b) => b.title.length - a.title.length)[0] ?? p.tasks[p.selected]!
   );
 }
 export function answer(p: Project, query: string) {
@@ -278,38 +288,37 @@ export function answer(p: Project, query: string) {
   );
   return decision ?? fieldAnswer(p, query);
 }
+function fileCount(p: Project, t: Task) {
+  const files = p.reports.filter((r) => sameTask(r, t)).flatMap((r) => r.files);
+  const label = files.length === 1 ? ' archivo en reportes y ' : ' archivos en reportes y ';
+  return files.length + label + t.files.length + ' en borrador.';
+}
 function fieldAnswer(p: Project, query: string) {
   if (/impacto|consecuencia|retrasar|incidencia/i.test(query))
     return impact(p.tasks, impactTask(p, query), query);
   const broader = worksiteAnswer(p, query);
   if (broader) return broader;
-  const t = p.tasks[p.selected]!;
+  const t = impactTask(p, query);
   const last = sourceReports(p, query)[0];
   const context = t.title + ' · ' + (t.blocked ? 'Bloqueada' : 'En seguimiento');
   const summary = last
     ? 'Último reporte: ' + last.quantity + ' ' + last.unit + '. ' + last.note
     : 'Sin reportes registrados.';
-  if (/evidencia|foto|documento/i.test(query)) {
-    const files = p.reports.filter((r) => sameTask(r, t)).flatMap((r) => r.files);
-    return (
-      context +
-      '\n' +
-      files.length +
-      (files.length === 1 ? ' archivo en reportes y ' : ' archivos en reportes y ') +
-      t.files.length +
-      ' en borrador.'
-    );
-  }
+  if (/avance/i.test(query)) return context + '\n' + summary;
+  if (/evidencia|foto|documento/i.test(query)) return context + '\n' + fileCount(p, t);
   if (/bloque|riesgo/i.test(query)) {
-    const blocked = p.tasks.filter((item) => item.blocked);
-    return blocked.length
-      ? 'Bloqueos: ' + blocked.map((item) => blockingNote(p, item)).join('\n')
-      : 'No hay bloqueos registrados en ' + p.name + '.';
+    return blockingSummary(p);
   }
-  if (/resumen|avance|reporte|estado|plan|tarea/i.test(query)) return context + '\n' + summary;
+  if (/resumen|reporte|estado|plan|tarea/i.test(query)) return context + '\n' + summary;
   return 'Solo puedo consultar avances, bloqueos y evidencias de esta obra. Prueba con «Resumen».';
 }
 
+function blockingSummary(p: Project) {
+  const blocked = p.tasks.filter((item) => item.blocked);
+  return blocked.length
+    ? 'Bloqueos: ' + blocked.map((item) => blockingNote(p, item)).join('\n')
+    : 'No hay bloqueos registrados en ' + p.name + '.';
+}
 function list<T>(value: unknown, valid: (item: T) => boolean) {
   return Array.isArray(value) && value.every(valid);
 }

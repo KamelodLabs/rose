@@ -1,7 +1,7 @@
 import { Brief, DigestRow } from './brief';
 import { Followup } from './followup';
 import type { FieldReport } from '@/shared/continuity/project';
-import { displayDate, measure } from '@/shared/continuity/display';
+import { displayDate, measure, reviewState } from '@/shared/continuity/display';
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { open } from '@/shared/continuity/workday';
@@ -68,7 +68,12 @@ export function Team({ project, update, member, switchTo }: Access) {
         {member && <Button onClick={() => switchTo?.('')}>Volver al perfil personal</Button>}
       </div>
       {members.map((m) => (
-        <div className={line} key={m.name}>
+        <div
+          className={line}
+          key={m.name}
+          id={'person-' + encodeURIComponent(m.name)}
+          tabIndex={-1}
+        >
           <span className="profile-glyph" aria-hidden>
             {m.name.slice(0, 1).toUpperCase()}
           </span>
@@ -432,7 +437,9 @@ export function Inbox({ project: p, member, update }: Access) {
       .map((r) => [
         review + '#' + r.id,
         r.title,
-        r.reviews?.[0]?.status ?? 'Pendiente de revisión',
+        r.mode === 'Incidencia'
+          ? reviewState(r)
+          : (r.reviews?.[0]?.status ?? 'Pendiente de revisión'),
       ]),
   ];
   return (
@@ -505,7 +512,7 @@ export function Overview({ project: p }: ProgramProps) {
             .filter((r) => r.taskId === t.id)
             .map((r) => (
               <Link className="text-sm underline" key={r.id} href={'/evidencia#' + r.id}>
-                {measure(r)} · {r.reviews?.[0]?.status ?? 'Pendiente'}
+                {measure(r)} · {reviewState(r)}
               </Link>
             ))}
         </div>

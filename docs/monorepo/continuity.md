@@ -120,3 +120,20 @@ an estimate is outstanding or approved; the historical estimate retains its own 
 The mobile outbox persists an immutable pending snapshot and operation ID before transmission.
 After a lost reply, the client replays the same operation. Acknowledging that version does not
 discard newer local edits. Concurrent changes from another writer still require conflict recovery.
+
+## Finding and verifying work
+
+In the paired web shell, open **Buscar en la obra** or press Ctrl+K (Cmd+K on macOS).
+The results are scoped to the active project and include actions, assignments, report notes,
+attachments, decisions, team members and documents. Use arrows and Enter to navigate, or
+Escape to return. Refine the query when more than 30 matches are available.
+
+The latest measured advance is distinct from the latest journal entry. A later incident or
+photograph does not replace an earlier measured quantity in an advance query. In Resumen,
+incident state comes from its transition history, not from the separate progress approval.
+On mobile, the home priority opens the affected task in Dosp instead of a previous conversation.
+
+To exercise offline recovery without changing a real site, use a separate QA project. Disconnect
+only the paired web origin while keeping Metro available. Save a uniquely identifiable quantity
+as an execution profile, check the web list is unchanged, restore the connection, and reload
+twice. Check the source ID, author and quantity, not just the report count.

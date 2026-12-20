@@ -4,17 +4,17 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { PairedSurface } from './route-outlet';
 import { AgentChat, DospNotch } from '@/features/assistant';
 import type { Member } from '@/shared/continuity/coordination';
-import { Workday, useProjects } from '@/features/continuity';
+import { Workday, useProjects, FindWork } from '@/features/continuity';
 import { readLinkedPlan } from './read-linked-plan';
 import type { SharedProject } from '@/shared/continuity/project';
 import { AppShell } from '@/shared/ui/app-shell';
 import { Button } from '@/shared/ui/button';
 import Link from 'next/link';
-import { displayDate, measure, latest } from '@/shared/continuity/display';
+import { displayDate, measure, latest, measured } from '@/shared/continuity/display';
 import { SharedSession, Scope, useScope } from './shared-session';
 
 function answers(p: SharedProject) {
-  const last = latest(p.reports);
+  const last = latest(p.reports.filter(measured));
   const blocked = p.tasks.filter((t) => t.blocked);
   const reminders = p.reminders?.filter((r) => !r.done) ?? [];
   const report = last
@@ -200,6 +200,16 @@ function activeMember(project: SharedProject | undefined, actors: Record<string,
 function sessionKey(project: SharedProject | undefined, section: string, member?: Member) {
   return [project?.id, section, member?.name].join(':');
 }
+function WorkspaceTools({ project, status }: { project?: SharedProject; status: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      {project && <FindWork key={project.id} project={project} />}
+      <span role="status" className="max-w-24 text-xs text-muted">
+        {status}
+      </span>
+    </div>
+  );
+}
 export function Connected({
   children,
   localShell,
@@ -286,11 +296,7 @@ export function Connected({
     >
       <AppShell
         projectSwitcher={choose}
-        notifications={
-          <span role="status" className="text-xs text-muted">
-            {status}
-          </span>
-        }
+        notifications={<WorkspaceTools project={creating ? undefined : project} status={status} />}
         agent={
           project && !creating ? <DospNotch key={project.id} replies={answers(project)} /> : null
         }
