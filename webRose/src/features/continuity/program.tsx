@@ -1,6 +1,9 @@
 'use client';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { start } from '@/shared/continuity/calendar';
+import { Settings, Predecessors, Progress, groups, Views, useHistory } from './planning';
+import { Batch } from './batch';
 import { Button } from '@/shared/ui/button';
 import type { Activity, SharedProject } from '@/shared/continuity/project';
 import { calculate, iso, startOf, ordinal, lengthOf, reviseDates, importRows } from './plan';
@@ -136,8 +139,9 @@ function Editor({
   }, []);
   const patch = (change: Partial<Activity>) => set({ ...draft, ...change });
   const { error, next } = draftRows(tasks, draft, task);
-  const shifted = next?.filter((t, i) => t.id !== draft.id && t.due !== tasks[i]?.due) ?? [];
-  const existing = tasks.some((t) => t.id === task.id);
+  const shifted =
+    next?.filter((t, i) => t.due !== (t.id === draft.id ? draft.due : tasks[i]?.due)) ?? [];
+
   function submit(e: FormEvent) {
     e.preventDefault();
     if (next) {
@@ -159,7 +163,6 @@ function Editor({
         Actividad
         <input
           required
-          readOnly={existing}
           value={draft.title}
           className={control}
           onChange={(e) => patch({ title: e.target.value })}
@@ -194,27 +197,8 @@ function Editor({
           onChange={(e) => patch({ owner: e.target.value })}
         />
       </label>
-      <fieldset className="max-h-32 overflow-auto text-sm">
-        <legend className="mb-2 text-xs text-muted">Depende de</legend>
-        {tasks
-          .filter((t) => t.id !== draft.id)
-          .map((t) => (
-            <label key={t.id} className="flex gap-2">
-              <input
-                type="checkbox"
-                checked={draft.after?.includes(t.id) ?? false}
-                onChange={(e) =>
-                  patch({
-                    after: e.target.checked
-                      ? [...(draft.after ?? []), t.id]
-                      : draft.after?.filter((id) => id !== t.id),
-                  })
-                }
-              />
-              {t.title}
-            </label>
-          ))}
-      </fieldset>
+      <Settings draft={draft} patch={patch} />
+      <Predecessors tasks={tasks} draft={draft} patch={patch} />
       <div className="space-y-2 text-sm">
         <label className="flex gap-2">
           <input
@@ -252,7 +236,7 @@ type Axis = ReturnType<typeof calculate>;
 function Bar({ task, axis }: { task: Activity; axis: Axis }) {
   if (!task.due) return <span className="text-xs text-muted">Asignar fechas</span>;
   const left = ((startOf(task) - axis.start) / axis.span) * 100;
-  const width = (Math.max(1, lengthOf(task)) / axis.span) * 100;
+  const width = ((ordinal(task.due) - startOf(task) + 1) / axis.span) * 100;
   const base = task.baseline ? ((ordinal(task.baseline) - axis.start + 1) / axis.span) * 100 : null;
   return (
     <span className="relative block h-8 overflow-hidden rounded bg-raised">
@@ -294,6 +278,9 @@ function status(task: Activity) {
   return task.milestone ? 'Hito' : 'En curso';
 }
 function Grid({
+  project,
+  today,
+  selection,
   readOnly,
   rows,
   axis,
@@ -302,6 +289,9 @@ function Grid({
   gantt,
 }: {
   readOnly?: boolean;
+  project: SharedProject;
+  today: string;
+  selection: { ids: string[]; toggle: (id: string) => void };
   rows: Activity[];
   axis: Axis;
   edit: (t: Activity) => void;
@@ -326,57 +316,82 @@ function Grid({
             <th className="p-3">Campo</th>
           </tr>
         </thead>
-        <tbody>
-          {rows.map((t) => (
-            <tr id={t.id} tabIndex={-1} className="border-t border-line hover:bg-raised" key={t.id}>
-              <td>
-                <button className="grid min-w-40 gap-1 p-4 text-left" onClick={() => edit(t)}>
-                  <strong>{t.title}</strong>
-                  <span className="text-xs text-muted">
-                    {status(t)}
-                    {axis.critical.has(t.id) ? ' · Crítica' : ''}
-                  </span>
-                </button>
-              </td>
-              <td>
-                <input
-                  readOnly={readOnly}
-                  key={t.owner}
-                  aria-label={'Responsable de ' + t.title}
-                  className="w-32 rounded bg-transparent py-2 hover:bg-canvas"
-                  placeholder="Sin responsable"
-                  defaultValue={t.owner}
-                  onBlur={(e) => owner(t, e.target.value.trim())}
-                />
-              </td>
-              <td>
-                <button className="min-w-20 text-left tabular-nums" onClick={() => edit(t)}>
-                  {date(t.due)}
-                </button>
-              </td>
-              {gantt && (
-                <td className="plan-bar px-3">
-                  <button
-                    className="w-full"
-                    aria-label={'Editar fechas de ' + t.title}
-                    onClick={() => edit(t)}
-                  >
-                    <Bar task={t} axis={axis} />
+        {groups(rows).map(([front, items]) => (
+          <tbody key={front}>
+            {front && (
+              <tr className="border-t border-line bg-raised">
+                <th className="px-4 py-2 text-left" scope="rowgroup" colSpan={gantt ? 5 : 4}>
+                  {front} · {items.length}
+                </th>
+              </tr>
+            )}
+            {items.map((t) => (
+              <tr
+                id={t.id}
+                tabIndex={-1}
+                className="border-t border-line hover:bg-raised"
+                key={t.id}
+              >
+                <td>
+                  <div className="flex items-center gap-1 pl-2">
+                    {!readOnly && (
+                      <input
+                        type="checkbox"
+                        aria-label={'Seleccionar ' + t.title}
+                        checked={selection.ids.includes(t.id)}
+                        onChange={() => selection.toggle(t.id)}
+                      />
+                    )}
+                    <button className="grid min-w-40 gap-1 p-4 text-left" onClick={() => edit(t)}>
+                      <strong>{t.title}</strong>
+                      <span className="text-xs text-muted">
+                        {status(t)}
+                        {axis.critical.has(t.id) ? ' · Crítica' : ''}
+                      </span>
+                      <Progress task={t} project={project} today={today} />
+                    </button>
+                  </div>
+                </td>
+                <td>
+                  <input
+                    readOnly={readOnly}
+                    key={t.owner}
+                    aria-label={'Responsable de ' + t.title}
+                    className="w-32 rounded bg-transparent py-2 hover:bg-canvas"
+                    placeholder="Sin responsable"
+                    defaultValue={t.owner}
+                    onBlur={(e) => owner(t, e.target.value.trim())}
+                  />
+                </td>
+                <td>
+                  <button className="min-w-20 text-left tabular-nums" onClick={() => edit(t)}>
+                    {date(t.due)}
                   </button>
                 </td>
-              )}
-              <td className="plan-action px-3">
-                <Link
-                  href={'/campo?tarea=' + t.id}
-                  aria-label={(readOnly ? 'Ver bitácora de ' : 'Registrar avance de ') + t.title}
-                  className="text-xs font-medium underline underline-offset-4"
-                >
-                  {readOnly ? 'Ver' : 'Registrar'}
-                </Link>
-              </td>
-            </tr>
-          ))}
-        </tbody>
+                {gantt && (
+                  <td className="plan-bar px-3">
+                    <button
+                      className="w-full"
+                      aria-label={'Editar fechas de ' + t.title}
+                      onClick={() => edit(t)}
+                    >
+                      <Bar task={t} axis={axis} />
+                    </button>
+                  </td>
+                )}
+                <td className="plan-action px-3">
+                  <Link
+                    href={'/campo?tarea=' + t.id}
+                    aria-label={(readOnly ? 'Ver bitácora de ' : 'Registrar avance de ') + t.title}
+                    className="text-xs font-medium underline underline-offset-4"
+                  >
+                    {readOnly ? 'Ver' : 'Registrar'}
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
       </table>
       {!rows.length && (
         <p className="p-6 text-sm text-muted">Sin coincidencias. Prueba otro filtro.</p>
@@ -392,17 +407,20 @@ function detail(task: Activity) {
     </p>
   );
 }
-function canUndo(tasks: Activity[], undo?: { before: Activity[]; after: string }) {
-  return !!undo && undo.before.length === tasks.length && undo.after === JSON.stringify(tasks);
-}
+
 export function Program(props: ProgramProps) {
-  const { project, update } = props;
+  const { project } = props;
   const { tasks } = project;
   const [query, search] = useState('');
   const [filter, choose] = useState('Todas');
   const [gantt, toggle] = useState(true);
   const [task, edit] = useState<Activity>();
-  const [undo, remember] = useState<{ before: Activity[]; after: string }>();
+  const { save, undo, redo } = useHistory(props);
+  const [selected, select] = useState<string[]>([]);
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  function check(id: string) {
+    select((s) => (s.includes(id) ? s.filter((v) => v !== id) : [...s, id]));
+  }
   const opener = useRef<HTMLElement | null>(null);
   function open(t: Activity) {
     opener.current = document.activeElement as HTMLElement;
@@ -416,12 +434,9 @@ export function Program(props: ProgramProps) {
   const rows = tasks.filter(
     (t) =>
       matches(t, filter, axis.critical) &&
-      [t.title, t.owner].join(' ').toLowerCase().includes(query.toLowerCase()),
+      [t.title, t.owner, t.plan?.front].join(' ').toLowerCase().includes(query.toLowerCase()),
   );
-  function save(next: Activity[]) {
-    remember({ before: tasks, after: JSON.stringify(next) });
-    update({ ...project, tasks: next });
-  }
+
   function owner(t: Activity, value: string) {
     if ((t.owner ?? '') !== value) save(tasks.map((a) => (a === t ? { ...a, owner: value } : a)));
   }
@@ -433,13 +448,19 @@ export function Program(props: ProgramProps) {
           placeholder="Buscar actividad o responsable"
           aria-label="Buscar actividades"
           value={query}
-          onChange={(e) => search(e.target.value)}
+          onChange={(e) => {
+            search(e.target.value);
+            select([]);
+          }}
         />
         <select
           className={control}
           value={filter}
           aria-label="Filtrar programa"
-          onChange={(e) => choose(e.target.value)}
+          onChange={(e) => {
+            choose(e.target.value);
+            select([]);
+          }}
         >
           {['Todas', 'Ruta crítica', 'Bloqueadas', 'Sin fecha', 'Terminadas'].map((f) => (
             <option key={f}>{f}</option>
@@ -460,6 +481,21 @@ export function Program(props: ProgramProps) {
           </>
         )}
       </div>
+      <div className="grid gap-2 sm:grid-cols-[auto_1fr] sm:gap-5">
+        <Views
+          {...props}
+          view={{ query, filter, gantt }}
+          restore={(v) => {
+            search(v.query);
+            choose(v.filter);
+            toggle(v.gantt);
+            select([]);
+          }}
+        />
+        {!props.readOnly && (
+          <Batch {...props} save={save} selected={selected} clear={() => select([])} />
+        )}
+      </div>
       {task &&
         (props.readOnly ? (
           detail(project.tasks.find((t) => t.id === task.id)!)
@@ -467,6 +503,9 @@ export function Program(props: ProgramProps) {
           <Editor key={task.id} task={task} tasks={tasks} save={save} close={dismiss} />
         ))}
       <Grid
+        project={project}
+        today={today}
+        selection={{ ids: selected, toggle: check }}
         readOnly={props.readOnly}
         rows={rows}
         axis={axis}
@@ -480,16 +519,14 @@ export function Program(props: ProgramProps) {
             ? axis.critical.size + ' en ruta crítica · ' + axis.span + ' días'
             : 'Selecciona una actividad para asignar fechas o dependencias.'}
         </span>
-        {!props.readOnly && canUndo(tasks, undo) && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              update({ ...project, tasks: undo!.before });
-              remember(undefined);
-            }}
-          >
+        {undo && (
+          <Button size="sm" variant="ghost" onClick={undo}>
             Deshacer
+          </Button>
+        )}
+        {redo && (
+          <Button size="sm" variant="ghost" onClick={redo}>
+            Rehacer
           </Button>
         )}
         {!props.readOnly && (
@@ -497,7 +534,15 @@ export function Program(props: ProgramProps) {
             disabled={!axis.critical.size}
             variant="secondary"
             size="sm"
-            onClick={() => save(tasks.map((t) => ({ ...t, baseline: t.due })))}
+            onClick={() =>
+              save(
+                tasks.map((t) => ({
+                  ...t,
+                  baseline: t.due,
+                  plan: { ...t.plan, baselineStart: start(t) },
+                })),
+              )
+            }
           >
             Fijar línea base
           </Button>

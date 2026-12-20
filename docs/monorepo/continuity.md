@@ -47,9 +47,17 @@ detail sheet or reopen it. Field incidents can be informational or block work. R
 blocker requires a note and appends a separate dated record without replacing the original.
 
 In Programa choose a row to edit dates, duration, predecessor links and milestones. The preview
-shows dependent dates that would move. The schedule uses calendar days and finish-to-start links
-without lag. The critical chain follows binding predecessors from the latest scheduled finish.
-Save a baseline before rescheduling. Undo applies to the most recent edit while the plan is unchanged.
+shows dependent dates that would move. Finish-to-start links use successor working days
+(Monday to Friday, Saturday or Sunday inclusive) and optional working-day waits; no holidays.
+The critical chain follows binding predecessors from the latest scheduled finish.
+Group activities by slash-delimited work front. Filter by front, assignee or status on mobile.
+Set a baseline before rescheduling. Planned progress uses baseline dates if available and
+the current calendar; actual progress counts approved matching-unit advances against a
+planned quantity or budget target. Missing quantities are not treated as zero progress.
+Web views retain the search, status and chart mode. Select rows to preview bulk edits.
+Named date scenarios compare matching activities under current links and calendars, not historical
+copies of budgets, assignments or structures. Undo/redo covers up to 30 same-size edits in the
+current program view and resets on external task changes or activity creation.
 Import accepts a two-column Tarea,Fecha CSV with ISO dates or a supported painted-bar Excel sheet.
 Review the rows before appending them. Imports are not a replacement for existing activities.
 

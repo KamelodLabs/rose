@@ -10,6 +10,8 @@ import { Screen } from '@/shared/ui/screen';
 import { today } from '@/shared/workspace/agent';
 import { useWorkspace } from '@/shared/workspace/provider';
 import { addTask, sameTask, changeTask, update, type Task } from '@/shared/workspace/model';
+import { frontOf, visible } from '@/shared/workspace/planning';
+import { Filters, PlanningInfo, reset } from './filters';
 import { Owner, Team } from './team';
 import { ImportSchedule } from './import';
 
@@ -49,6 +51,7 @@ function Detail({ close }: { close: () => void }) {
   return (
     <Sheet title={task.title} close={close}>
       <AppText tone={task.blocked ? 'danger' : 'primary'}>{status(task)}</AppText>
+      <PlanningInfo />
       {last && (
         <AppText>
           {dateLabel(last.date)} · {last.quantity} {last.unit} · {last.note}
@@ -71,7 +74,11 @@ function Detail({ close }: { close: () => void }) {
             value={task.due}
             onChange={(due) => warn(!commit((s) => changeTask(s, { due })))}
           />
-          {invalid && <AppText tone="danger">Revisa las fechas vinculadas en el programa.</AppText>}
+          {invalid && (
+            <AppText tone="danger">
+              Elige un día laborable que respete las dependencias y esperas.
+            </AppText>
+          )}
           <Owner />
           <Button
             label={task.done ? 'Reabrir actividad' : 'Marcar como terminada'}
@@ -112,13 +119,17 @@ function Activities({
 }: {
   open: () => void;
   agenda: boolean;
-  filter: string;
+  filter: typeof reset;
 }) {
   const { project, commit } = useWorkspace();
   const rows = project.tasks
     .map((t, i) => ({ t, i }))
-    .filter(({ t }) => filter === 'Todas' || status(t) === filter);
+    .filter(
+      ({ t }) => visible(t, filter) && (filter.status === 'Todas' || status(t) === filter.status),
+    );
   if (agenda) rows.sort((a, b) => group(a.t) - group(b.t) || a.t.due.localeCompare(b.t.due));
+  else rows.sort((a, b) => frontOf(a.t).localeCompare(frontOf(b.t), 'es', { numeric: true }));
+  const header = agenda ? status : frontOf;
   return (
     <View>
       {!rows.length && <AppText tone="muted">No hay actividades con este filtro.</AppText>}
@@ -129,9 +140,9 @@ function Activities({
           .join(' · ');
         return (
           <View key={t.activityId ?? i}>
-            {agenda && (!index || status(rows[index - 1]!.t) !== status(t)) && (
+            {(!index || header(rows[index - 1]!.t) !== header(t)) && (
               <AppText variant="label" tone="muted" style={{ marginTop: 16 }}>
-                {status(t)}
+                {header(t)}
               </AppText>
             )}
             <Row
@@ -152,11 +163,15 @@ function Activities({
     </View>
   );
 }
+function activeLabel(filter: typeof reset) {
+  if (filter.owner || filter.front || filter.query) return 'Filtros activos';
+  return filter.status === 'Todas' ? 'Filtrar' : filter.status;
+}
 export function ScheduleScreen() {
   const { project, state } = useWorkspace();
   const [view, set] = useState('Frentes');
   const [panel, show] = useState('');
-  const [filter, select] = useState('Todas');
+  const [filter, select] = useState(reset);
   function close() {
     show('');
   }
@@ -179,31 +194,10 @@ export function ScheduleScreen() {
         <AppText variant="heading">
           {project.tasks.length === 1 ? '1 actividad' : project.tasks.length + ' actividades'}
         </AppText>
-        <Button
-          variant="quiet"
-          label={filter === 'Todas' ? 'Filtrar' : filter}
-          onPress={() => show('filters')}
-        />
+        <Button variant="quiet" label={activeLabel(filter)} onPress={() => show('filters')} />
       </View>
       <Activities agenda={view === 'Agenda'} filter={filter} open={() => show('detail')} />
-      {panel === 'filters' && (
-        <Sheet title="Filtrar actividades" close={close}>
-          {['Todas', 'Bloqueada', 'Vencida', 'Hoy', 'Próxima', 'Sin fecha', 'Terminada'].map(
-            (label) => (
-              <Row
-                key={label}
-                label={label}
-                selected={filter === label}
-                icon="layers"
-                onPress={() => {
-                  select(label);
-                  close();
-                }}
-              />
-            ),
-          )}
-        </Sheet>
-      )}
+      {panel === 'filters' && <Filters filter={filter} select={select} close={close} />}
       {state.actor === undefined && (
         <Button variant="quiet" icon="plus" label="Crear tarea" onPress={() => show('new')} />
       )}
