@@ -220,20 +220,18 @@ export function AppShell({
               aria-hidden="true"
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-ink/10 bg-ink/5 text-xs font-semibold text-ink"
             >
-              MQ
+              D
             </span>
             <span className={railText}>
-              <span className="block truncate text-[13px] font-medium text-ink">
-                Mariana Quiroz
-              </span>
-              <span className="block truncate text-[11px] text-muted">Gerencia de obra</span>
+              <span className="block truncate text-[13px] font-medium text-ink">Duspine</span>
+              <span className="block truncate text-[11px] text-muted">Espacio personal</span>
             </span>
           </div>
         </div>
       </aside>
 
       {/* The rail's 64px plus 12px of canvas on each side, so it never touches the top bar. */}
-      <div className="lg:pl-[232px] lg:pr-6">
+      <div className="lg:pl-[232px] lg:pr-10">
         {/*
          * The top bar has no bar: its controls float over the ground, without border or blur, and
          * scroll away with the page, so the content gets the whole screen.
@@ -261,9 +259,9 @@ export function AppShell({
                   aria-hidden="true"
                   className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-ink/10 bg-ink/5 text-xs font-semibold text-ink"
                 >
-                  MQ
+                  D
                 </span>
-                <span className="sr-only">Sesión de Mariana Quiroz, gerencia de obra</span>
+                <span className="sr-only">Espacio personal</span>
               </span>
             </div>
           </div>

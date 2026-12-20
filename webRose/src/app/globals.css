@@ -123,7 +123,7 @@
   --color-chart-physical: var(--chart-physical);
   --color-chart-financial: var(--chart-financial);
   /* KDL Racing (racing-500) on both canvases: the critical path, never a status. */
-  --color-chart-critical: #005678;
+  --color-chart-critical: var(--warning);
   --color-danger: var(--danger);
   --color-danger-bg: var(--danger-bg);
   --color-warning: var(--warning);
@@ -6856,5 +6856,73 @@ main h1 {
     transition-duration: 0s !important;
     animation-duration: 0s !important;
     scroll-behavior: auto !important;
+  }
+}
+
+.work-report progress {
+  appearance: none;
+  overflow: hidden;
+  border: none;
+  border-radius: 6px;
+  background: var(--inset);
+}
+.work-report progress::-webkit-progress-bar {
+  background: var(--inset);
+}
+.work-report progress::-webkit-progress-value {
+  background: var(--primary);
+  border-radius: 6px;
+}
+.work-report progress::-moz-progress-bar {
+  background: var(--primary);
+  border-radius: 6px;
+}
+.work-report li,
+main li[id] {
+  scroll-margin-top: 4rem;
+}
+main li[id]:target {
+  background: var(--context);
+  padding-inline: 1rem;
+  border-radius: 10px;
+}
+.dosp-notch:not([data-open]) .dosp-notch__body {
+  background: #003a54;
+}
+.dosp-notch:not([data-open]) .dosp-notch__flare {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .work-report a,
+  main li[id] {
+    transition:
+      background-color 180ms ease,
+      border-color 180ms ease,
+      color 180ms ease;
+  }
+  .work-report progress::-webkit-progress-value {
+    transition: width 280ms ease;
+  }
+  main details[open] > form {
+    animation: arrive 180ms ease;
+  }
+}
+@media print {
+  body:has(.work-report) :is(.rail, nav, header, .dosp-notch, button) {
+    display: none !important;
+  }
+  body:has(.work-report) main {
+    padding: 0;
+  }
+  .work-report li,
+  .work-report section {
+    break-inside: avoid;
+  }
+  .work-report {
+    color-scheme: light;
+    --ink: #122337;
+    --surface: white;
+    --muted: #46596b;
+    color: var(--ink);
   }
 }

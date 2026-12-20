@@ -194,6 +194,6 @@ function Notch({ pathname, replies, conversation }: NotchProps) {
 export function DospNotch({ replies }: { replies: AgentReply[] }) {
   const pathname = usePathname();
   const conversation = useAgentConversation(replies);
-  if (pathname === '/') return null;
+  if (pathname === '/' || pathname === '/asistente') return null;
   return <Notch pathname={pathname} replies={replies} conversation={conversation} />;
 }

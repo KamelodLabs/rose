@@ -64,3 +64,5 @@ Review relative finish-day differences below a saved timeline. Crew assignments 
 Campo records cumulative progress (0–100) for an activity, or a named entry without a program. Alertas supports local resolution and reopening. Drafts survive reload in the same browser and are isolated by project. No outgoing delivery is implied.
 
 Ask Dosp by incident number (INC-001), activity name, or request a report. Actions link directly to the selected incident or a field form; updates require explicit confirmation in that destination.
+
+Use the print action in Resumen for a paper or PDF summary, or download the full text ledger. Select an activity to open Campo or a folio to open its evidence.

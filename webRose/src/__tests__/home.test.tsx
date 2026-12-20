@@ -56,6 +56,7 @@ describe('Duspine overview', () => {
     );
     expect(screen.getByRole('heading', { level: 1, name: 'Norte' })).toBeDefined();
     expect(screen.getByText('Losa')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Imprimir o guardar PDF' })).toBeDefined();
     expect(screen.queryByText('63.7%')).toBeNull();
     expect(screen.getByRole('button', { name: /Descargar reporte/ })).toBeDefined();
   });

@@ -44,6 +44,13 @@ function clean(text?: string) {
 function draftKey(work: Workspace, type: string, target?: string) {
   return 'duspine/draft/' + work.id + '/' + type + (target ? '/' + target : '');
 }
+function SelectedActivity({ row }: { row?: Workspace['activities'][number] }) {
+  return (
+    <p className="break-words text-sm text-muted" id="active-front">
+      {row ? row.name + ' · ' + row.program : ''}
+    </p>
+  );
+}
 function Editor({ work, type, target }: Props) {
   const field = type === 'campo';
   const { values, write } = useDraft(draftKey(work, type, target));
@@ -100,7 +107,12 @@ function Editor({ work, type, target }: Props) {
       {field && work.activities.length > 0 ? (
         <label className="block">
           Actividad
-          <select className={control} required {...input('activity', activityId(selected))}>
+          <select
+            aria-describedby="active-front"
+            className={control}
+            required
+            {...input('activity', activityId(selected))}
+          >
             {!selected ? (
               <option value={values.activity} disabled>
                 Selecciona otra actividad
@@ -119,6 +131,7 @@ function Editor({ work, type, target }: Props) {
           <input required maxLength={120} className={control} {...input('title')} />
         </label>
       )}
+      {field ? <SelectedActivity row={selected} /> : null}
       {field ? (
         <label className="block">
           Avance acumulado (%)

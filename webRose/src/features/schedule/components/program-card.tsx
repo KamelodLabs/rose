@@ -109,7 +109,12 @@ export function ProgramCard({ view, upload, change, today }: ProgramCardProps) {
         {revision && view.currentId ? (
           <>
             <Legend revision={revision} />
-            <div className="overflow-x-auto border-t border-line">
+            <div
+              role="region"
+              aria-label="Cronograma desplazable"
+              tabIndex={0}
+              className="overflow-x-auto border-t border-line focus-visible:outline-focus"
+            >
               <div className="min-w-[67rem] px-4">
                 <ProgramGantt program={revision.program} today={today} />
               </div>

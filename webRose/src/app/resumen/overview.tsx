@@ -56,18 +56,26 @@ export function Overview({ work }: { work: Workspace }) {
     ['/alertas', 'Alertas activas', alerts.length],
   ] as const;
   return (
-    <section className="space-y-5">
+    <section className="work-report space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-sm text-muted">Resumen de obra</p>
           <h1 className="text-3xl font-semibold break-words">{work.name}</h1>
         </div>
-        <button
-          onClick={() => download(work, records)}
-          className="rounded-control bg-primary px-5 py-3 text-sm font-semibold text-on-primary hover:bg-primary-hover"
-        >
-          Descargar reporte
-        </button>
+        <div className="flex flex-wrap gap-2 print:hidden">
+          <button
+            onClick={() => window.print()}
+            className="rounded-control border border-line bg-surface px-4 py-3 text-sm font-semibold hover:border-primary"
+          >
+            Imprimir o guardar PDF
+          </button>
+          <button
+            onClick={() => download(work, records)}
+            className="rounded-control bg-primary px-5 py-3 text-sm font-semibold text-on-primary hover:bg-primary-hover"
+          >
+            Descargar reporte
+          </button>
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {metrics.map(([href, label, n]) => (
@@ -81,7 +89,7 @@ export function Overview({ work }: { work: Workspace }) {
         <section className={surface}>
           <h2 className="font-display text-xl font-semibold">Programa vigente</h2>
           <p className="my-2 text-sm text-muted">
-            Último avance informado por actividad. Sin registro no equivale a 0 %.
+            Último avance informado por actividad. La raya indica que aún no hay registros.
           </p>
           <ul className="divide-y divide-line">
             {work.activities.map(({ name, program, underWay }, index) => {
@@ -89,13 +97,22 @@ export function Overview({ work }: { work: Workspace }) {
               return (
                 <li key={index} className="py-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">{name}</span>
+                    <span className="font-medium">
+                      <Link
+                        className="hover:text-primary hover:underline"
+                        href={
+                          '/campo?actividad=' + encodeURIComponent(JSON.stringify([program, name]))
+                        }
+                      >
+                        {name}
+                      </Link>
+                    </span>
                     <span className="font-mono text-sm">
                       {record ? record.progress + '%' : '—'}
                     </span>
                   </div>
                   <p className="text-xs text-muted">
-                    {program}
+                    {work.activities[index - 1]?.program !== program ? program : null}
                     {underWay ? ' · Hoy' : ''}
                   </p>
                   {record ? (
@@ -124,7 +141,7 @@ export function Overview({ work }: { work: Workspace }) {
               <Link
                 key={i.number}
                 className="mt-4 block border-t border-line pt-3 hover:text-primary"
-                href="/evidencia"
+                href={'/evidencia?incidencia=' + i.number}
               >
                 <span className="block text-xs text-muted">
                   INC-{i.number} · {status(i.status)}
@@ -137,7 +154,7 @@ export function Overview({ work }: { work: Workspace }) {
             <h2 className="font-display text-xl font-semibold">Bitácora reciente</h2>
             {records.slice(0, 5).map((r) => (
               <Link
-                href={'/' + (r.type === 'campo' ? 'campo' : 'alertas')}
+                href={'/' + (r.type === 'campo' ? 'campo' : 'alertas') + '#' + r.id}
                 className="my-4 block break-words hover:text-primary"
                 key={r.id}
               >
