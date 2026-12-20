@@ -1,3 +1,4 @@
+import { AssistantScreen } from '@/features/assistant';
 import { ScheduleScreen } from '@/features/schedule';
 import { DriveScreen } from '@/features/drive';
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -77,4 +78,20 @@ it('adds a task, selects it and attaches a local document to Drive', async () =>
   expect(screen.getByText('Columnas')).toBeTruthy();
   await press('Agregar archivo');
   expect(await screen.findByText('losa.pdf')).toBeTruthy();
+});
+
+it('ties Dosp suggestions and next actions to the selected task', async () => {
+  await render(
+    <WorkspaceProvider>
+      <AssistantScreen />
+    </WorkspaceProvider>,
+  );
+  await fireEvent.changeText(screen.getByLabelText('Nombre de la obra'), 'Torre');
+  await fireEvent.changeText(screen.getByLabelText('Primera tarea'), 'Losa');
+  await fireEvent.press(screen.getByRole('button', { name: 'Crear obra' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Bloqueos' }));
+  expect(screen.getByText('No hay bloqueos registrados en Torre.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Abrir plan de obra' })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Evidencias' }));
+  expect(screen.getByRole('button', { name: 'Adjuntar evidencia en campo' })).toBeTruthy();
 });
