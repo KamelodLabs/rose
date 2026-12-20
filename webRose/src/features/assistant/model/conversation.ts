@@ -10,6 +10,7 @@ export type ChatLink = {
 
 /** A hand-written answer the demo assistant gives to a known prompt. */
 export type AgentReply = {
+  resolve?: (prompt: string) => { text: string; link: ChatLink } | undefined;
   prompt: string;
   /** Short name on the suggestion chip; the chip still asks the full `prompt`. */
   label: string;
@@ -56,6 +57,8 @@ export function findReply(
   replies: AgentReply[],
 ): Pick<AgentReply, 'text' | 'link' | 'steps'> {
   const query = normalize(prompt);
+  const resolved = replies[0]?.resolve?.(prompt);
+  if (resolved) return resolved;
   const match =
     replies.find((reply) => normalize(reply.prompt) === query) ??
     replies.find((reply) => reply.keywords.some((keyword) => query.includes(keyword)));

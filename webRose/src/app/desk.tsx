@@ -1,5 +1,6 @@
 'use client';
 import { useSyncExternalStore } from 'react';
+import { answer } from './answer';
 import { AgentChat, DospNotch } from '@/features/assistant';
 import { brief, snapshot, parseEntries, type Workspace } from './journal';
 
@@ -26,7 +27,10 @@ export function useEntries(id: string) {
 export function Desk({ work, panel = false }: { work: Workspace | null; panel?: boolean }) {
   const id = work?.id;
   const entries = useEntries(id ?? '');
-  const replies = brief(work, entries);
+  const replies = brief(work, entries).map((reply) => ({
+    ...reply,
+    resolve: (text: string) => (work ? answer(text, work, entries) : undefined),
+  }));
   if (panel) return <DospNotch key={id} replies={replies} />;
   const active = work?.issues.filter((issue) => issue.status !== 'closed').length;
   return (

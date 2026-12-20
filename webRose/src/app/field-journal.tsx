@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useEntries } from './desk';
 import { appendEntry, toggleAlert, type Entry, type Workspace, type RecordEntry } from './journal';
 
-type Props = { work: Workspace; type: Entry['type'] };
+type Props = { target?: string; work: Workspace; type: Entry['type'] };
 const control =
   'block mt-1.5 w-full rounded-control border border-control-line bg-surface p-3 text-base text-ink focus:outline-focus';
 const panel = 'rounded-container border border-line bg-surface p-5';
@@ -41,15 +41,19 @@ function activityId(row?: Workspace['activities'][number]) {
 function clean(text?: string) {
   return String(text ?? '').trim();
 }
-function Editor({ work, type }: Props) {
+function draftKey(work: Workspace, type: string, target?: string) {
+  return 'duspine/draft/' + work.id + '/' + type + (target ? '/' + target : '');
+}
+function Editor({ work, type, target }: Props) {
   const field = type === 'campo';
-  const { values, write } = useDraft('duspine/draft/' + work.id + '/' + type);
+  const { values, write } = useDraft(draftKey(work, type, target));
   const [message, notify] = useState('');
-  const selected = pick(work, values.activity);
-  function pick(work: Workspace, requested?: string) {
+  const selected = pick(work, values.activity, target);
+  function pick(work: Workspace, requested?: string, preferred?: string) {
     return (
-      work.activities.find((row) => JSON.stringify([row.program, row.name]) === requested) ??
-      (requested ? undefined : work.activities[0])
+      work.activities.find(
+        (row) => JSON.stringify([row.program, row.name]) === (requested || preferred),
+      ) ?? (requested ? undefined : work.activities[0])
     );
   }
   function input(name: string, fallback = '') {
@@ -104,7 +108,7 @@ function Editor({ work, type }: Props) {
             ) : null}
             {work.activities.map(({ program, name }, i) => (
               <option key={i} value={JSON.stringify([program, name])}>
-                {program} · {name}
+                {name} · {program}
               </option>
             ))}
           </select>
@@ -156,7 +160,7 @@ function Row({ record, id }: { record: RecordEntry; id: string }) {
   const [error, notify] = useState('');
   const alert = record.type === 'alerta';
   return (
-    <li className="space-y-2 border-b border-line py-5 last:border-0">
+    <li id={record.id} className="space-y-2 border-b border-line py-5 last:border-0">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
         <time dateTime={record.at}>{new Date(record.at).toLocaleString('es-MX')}</time>
         <strong className="rounded-control bg-context px-2 py-1 text-on-context">
@@ -186,7 +190,7 @@ function Row({ record, id }: { record: RecordEntry; id: string }) {
     </li>
   );
 }
-export function Journal({ work, type }: Props) {
+export function Journal({ work, type, target }: Props) {
   const [filter, setFilter] = useState('');
   const [pending, onlyPending] = useState(false);
   const records = useEntries(work.id).filter((r) => r.type === type);
@@ -208,7 +212,7 @@ export function Journal({ work, type }: Props) {
       </div>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="xl:order-last">
-          <Editor work={work} type={type} />
+          <Editor target={target} work={work} type={type} />
         </div>
         <section className={panel}>
           <h2 className="font-display text-xl font-semibold">Historial · {shown.length}</h2>
@@ -257,7 +261,7 @@ export function AlertLink({ id, badge = false }: { id: string; badge?: boolean }
       <span className="rounded-full bg-primary px-1 text-xs text-on-primary">{count}</span>
     ) : null;
   return (
-    <Link className="p-2 text-sm font-medium text-primary" href="/alertas">
+    <Link className="whitespace-nowrap p-2 text-sm font-medium text-primary" href="/alertas">
       Alertas · {count}
     </Link>
   );

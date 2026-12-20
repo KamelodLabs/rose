@@ -11,7 +11,7 @@ export const metadata: Metadata = {
  * The incidencias of the obra in view (DEC-031), read at request time with the activities of its
  * programs in force, for a report to point at; with no obra, the form to create one.
  */
-export default async function EvidenciaPage() {
+export default async function EvidenciaPage({ searchParams }: PageProps<'/evidencia'>) {
   const project = await getActiveProject();
   if (!project) {
     return (
@@ -26,10 +26,13 @@ export default async function EvidenciaPage() {
     getIssues(project.id),
     getActivityOptions(project.id, today),
   ]);
+  const { incidencia } = await searchParams;
+  const selected = issues.find((i) => i.number === Number(incidencia))?.id;
   // Keyed by obra: a report open in one obra never carries over to another.
   return (
     <EvidenceBoard
-      key={project.id}
+      key={project.id + (selected ?? '')}
+      initialId={selected}
       projectName={project.name}
       issues={issues}
       activities={activities}
