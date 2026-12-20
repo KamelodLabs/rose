@@ -1,0 +1,108 @@
+export type Workspace = {
+  id: string;
+  name: string;
+  activities: { name: string; program: string; critical: boolean; underWay: boolean }[];
+  issues: { number: number; title: string; place: string; status: string }[];
+};
+export type Entry = {
+  type: 'campo' | 'alerta';
+  title: string;
+  body: string;
+  progress?: number;
+  activity?: string;
+  level?: string;
+  closed?: boolean;
+};
+export type RecordEntry = Entry & { id: string; at: string };
+const key = (id: string) => 'duspine/journal/v1/' + id;
+export function snapshot(id: string) {
+  try {
+    return localStorage.getItem(key(id));
+  } catch {
+    return null;
+  }
+}
+export function parseEntries(raw: string | null): RecordEntry[] {
+  const data = JSON.parse(raw ?? '[]');
+  if (
+    !Array.isArray(data) ||
+    data.some((row) => !row?.id || typeof row.title !== 'string' || typeof row.body !== 'string')
+  )
+    throw new Error('Registro no válido');
+  return data;
+}
+export function readEntries(id: string) {
+  return parseEntries(snapshot(id));
+}
+function persist(id: string, entries: RecordEntry[]) {
+  localStorage.setItem(key(id), JSON.stringify(entries));
+  window.dispatchEvent(new Event('journal'));
+}
+export function appendEntry(id: string, value: Entry) {
+  persist(id, [
+    { ...value, id: crypto.randomUUID(), at: new Date().toISOString() },
+    ...readEntries(id),
+  ]);
+}
+export function toggleAlert(id: string, record: string) {
+  persist(
+    id,
+    readEntries(id).map((row) =>
+      row.id === record && row.type === 'alerta' ? { ...row, closed: !row.closed } : row,
+    ),
+  );
+}
+function list(labels: string[]) {
+  return labels.slice(0, 4).join(' · ');
+}
+export function brief(work: Workspace | null, entries: RecordEntry[]) {
+  if (!work)
+    return [
+      {
+        label: 'Primera obra',
+        prompt: '¿Cómo comienzo?',
+        keywords: ['obra', 'comenzar', 'programa', 'crear'],
+        text: 'Crea una obra con su nombre. Después podrás cargar el programa o documentar la primera incidencia.',
+        link: { href: '/programa', label: 'Crear obra' },
+      },
+    ];
+  const { activities, issues, name } = work;
+  const open = issues.filter((issue) => issue.status !== 'closed');
+  const ongoing = activities.filter((a) => a.underWay);
+  const notes = entries.filter((e) => e.type === 'campo');
+  const alerts = entries.filter((e) => e.type === 'alerta' && !e.closed);
+  return [
+    {
+      label: 'Plan de hoy',
+      prompt: '¿Qué actividades están en curso?',
+      keywords: ['programa', 'hoy', 'actividad', 'tarea', 'plan'],
+      text: activities.length
+        ? `${name} · ${ongoing.length} de ${activities.length} actividades programadas para hoy. ${list(ongoing.map((a) => a.name))}`
+        : 'No hay actividades vigentes. Importa un programa para consultar fechas.',
+      link: { href: '/programa', label: 'Ver programa' },
+    },
+    {
+      label: 'Incidencias',
+      prompt: '¿Qué incidencias siguen abiertas?',
+      keywords: ['inciden', 'foto', 'evidencia', 'problema'],
+      text: `${name} · ${open.length} incidencias sin cerrar. ${list(open.map((i) => i.title + ' · ' + i.place))}`,
+      link: { href: '/evidencia', label: 'Revisar evidencia' },
+    },
+    {
+      label: 'Bitácora',
+      prompt: '¿Cuál es el último avance?',
+      keywords: ['avance', 'campo', 'bitacora', 'reporte'],
+      text: notes[0]
+        ? `${name} · Último registro de campo: ${notes[0].title} · ${notes[0].progress}% — ${notes[0].body}`
+        : 'Todavía no hay registros de campo en este navegador.',
+      link: { href: '/campo', label: 'Registrar avance' },
+    },
+    {
+      label: 'Alertas',
+      prompt: '¿Qué alertas requieren atención?',
+      keywords: ['alerta', 'riesgo', 'atencion'],
+      text: `${name} · ${alerts.length} alertas pendientes. ${list(alerts.map((a) => a.title))}`,
+      link: { href: '/alertas', label: 'Gestionar alertas' },
+    },
+  ];
+}

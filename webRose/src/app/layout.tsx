@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
 import './globals.css';
 import { AlertCount, AlertNotifications, getAlerts } from '@/features/alerts';
-import { DospNotch, getBriefing } from '@/features/assistant';
+import { Desk } from './desk';
+import { workspace } from './workspace';
 import {
   chooseProject,
   getActiveProject,
@@ -52,8 +53,7 @@ async function ShellNotifications() {
 }
 
 async function ShellDosp() {
-  const briefing = await getBriefing();
-  return <DospNotch replies={briefing.agentReplies} />;
+  return <Desk panel work={await workspace()} />;
 }
 
 async function ShellAlertCount() {

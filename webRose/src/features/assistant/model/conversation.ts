@@ -42,8 +42,8 @@ export type ChatMessage = {
 };
 
 export const fallbackReply: Pick<ChatMessage, 'text' | 'link'> = {
-  text: 'Estoy en modo demostración y no hay un modelo conectado, así que todavía no puedo responder preguntas abiertas. Prueba una de las lecturas preparadas o abre la bitácora completa.',
-  link: { href: '/asistente', label: 'Abrir bitácora y patrones' },
+  text: 'No encuentro una respuesta en los registros locales. Consulta el programa, las incidencias, los avances o las alertas.',
+  link: { href: '/resumen', label: 'Revisar resumen' },
 };
 
 function normalize(value: string): string {

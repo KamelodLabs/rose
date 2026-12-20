@@ -52,3 +52,7 @@ from it and are not in the main navigation.
   `globals.css`. Draw new ones with the `svg-animations` skill, see DESIGN.md §4.6.
 - Data flow, structure and tests: [docs/monorepo/04-web.md](../docs/monorepo/04-web.md). Design rules:
   [docs/design-system/DESIGN.md](../docs/design-system/DESIGN.md).
+
+## Project workspace
+
+Dosp reads the selected project, activities in force and issue status. It routes local queries by intent, without calling a model. Field and alert records are scoped by project in this browser. They are not synchronized or sent externally.

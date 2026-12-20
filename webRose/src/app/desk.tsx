@@ -1,0 +1,49 @@
+'use client';
+import { useSyncExternalStore } from 'react';
+import { AgentChat, DospNotch } from '@/features/assistant';
+import { brief, snapshot, parseEntries, type Workspace } from './journal';
+
+function subscribe(refresh: () => void) {
+  window.addEventListener('storage', refresh);
+  window.addEventListener('journal', refresh);
+  return () => {
+    window.removeEventListener('storage', refresh);
+    window.removeEventListener('journal', refresh);
+  };
+}
+export function useEntries(id: string) {
+  const raw = useSyncExternalStore(
+    subscribe,
+    () => snapshot(id),
+    () => null,
+  );
+  try {
+    return parseEntries(raw);
+  } catch {
+    return [];
+  }
+}
+export function Desk({ work, panel = false }: { work: Workspace | null; panel?: boolean }) {
+  const id = work?.id;
+  const entries = useEntries(id ?? '');
+  const replies = brief(work, entries);
+  if (panel) return <DospNotch key={id} replies={replies} />;
+  const active = work?.issues.filter((issue) => issue.status !== 'closed').length;
+  return (
+    <AgentChat
+      key={id}
+      greeting={work?.name ?? 'Soy Dosp.'}
+      intro={
+        work
+          ? `${work.activities.length} actividades vigentes · **${active} incidencias pendientes**.`
+          : 'Organiza tu primera obra y registra lo que ocurre en campo.'
+      }
+      introLink={
+        work
+          ? { href: '/resumen', label: 'Ver resumen' }
+          : { href: '/programa', label: 'Crear obra' }
+      }
+      replies={replies}
+    />
+  );
+}

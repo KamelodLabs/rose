@@ -20,25 +20,18 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-import HomePage from '@/app/page';
+import { Desk } from '@/app/desk';
 import ResumenPage from '@/app/resumen/page';
 import { AppShell } from '@/shared/ui/app-shell';
 
 describe('Duspine home', () => {
   it('opens on a one-line reading, without a dashboard in the conversation', async () => {
-    render(await HomePage());
+    render(<Desk work={null} />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Hola, Uziel.' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Soy Dosp.' })).toBeDefined();
     expect(screen.getByRole('img', { name: /Asistente de obra/ })).toBeDefined();
-    expect(screen.getByText(/Revisé el corte de las 09:42/)).toBeDefined();
-    expect(screen.getByText('2 hitos en riesgo').tagName).toBe('STRONG');
-    expect(screen.queryByText('63.7%')).toBeNull();
-    // Resumen left the navigation: the summary is Dosp's, so Dosp opens it from its reading.
-    expect(screen.getByRole('link', { name: /Ver resumen/ }).getAttribute('href')).toBe('/resumen');
-    const colado = screen.getByRole('button', { name: 'Colado N-04' });
-    expect(colado.getAttribute('title')).toBe('Explica qué falta en el colado N-04');
-    expect(screen.queryByRole('heading', { name: 'Indicadores del corte' })).toBeNull();
-    // The composer holds the question over its tools: attach and send (dictation only shows where
+    expect(screen.getByRole('link', { name: 'Crear obra' }).getAttribute('href')).toBe('/programa');
+    expect(screen.queryByText('Colado N-04')).toBeNull(); // The composer holds the question over its tools: attach and send (dictation only shows where
     // the browser can recognise speech, which jsdom cannot).
     const composer = screen.getByRole('textbox', { name: 'Pregunta al asistente' }).closest('form');
     expect(
