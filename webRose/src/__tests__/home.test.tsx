@@ -25,11 +25,11 @@ import { Overview } from '@/app/resumen/overview';
 import { AppShell } from '@/shared/ui/app-shell';
 
 describe('Duspine home', () => {
-  it('opens on a one-line reading, without a dashboard in the conversation', async () => {
+  it('opens with an architectural drawing and a first project action', async () => {
     render(<Desk work={null} />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Soy Dosp.' })).toBeDefined();
-    expect(screen.getByRole('img', { name: /Asistente de obra/ })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Tu primera obra' })).toBeDefined();
+    expect(screen.getByRole('img', { name: /Estructura/ })).toBeDefined();
     expect(screen.getByRole('link', { name: 'Crear obra' }).getAttribute('href')).toBe('/programa');
     expect(screen.queryByText('Colado N-04')).toBeNull(); // The composer holds the question over its tools: attach and send (dictation only shows where
     // the browser can recognise speech, which jsdom cannot).
@@ -53,6 +53,10 @@ describe('Duspine overview', () => {
     render(<Desk work={work} />);
     expect(screen.getByText('1 incidencia pendiente')).toBeDefined();
     expect(screen.getByText(/1 actividad vigente/)).toBeDefined();
+    expect(screen.getByRole('link', { name: /INC-001/ }).getAttribute('href')).toBe(
+      '/evidencia?incidencia=1',
+    );
+    expect(screen.getByText('Losa')).toBeDefined();
     cleanup();
     render(<Overview work={work} />);
     expect(screen.getByRole('link', { name: /INC-001/ }).getAttribute('href')).toBe(

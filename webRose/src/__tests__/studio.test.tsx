@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { screen, fireEvent, render } from '@testing-library/react';
+import { within, screen, fireEvent, render } from '@testing-library/react';
 import { Desk } from '../app/desk';
 import { loadThread } from '../app/thread';
 import { readEntries } from '../app/journal';
@@ -55,9 +55,11 @@ it('links an open risk to its source and distinguishes changed dates', () => {
     fireEvent.submit(field.closest('form')!);
   };
   ask('¿Qué riesgos tenemos?');
-  expect(screen.getByRole('link', { name: /INC-003/ }).getAttribute('href')).toBe(
-    '/evidencia?incidencia=3',
-  );
+  expect(
+    within(screen.getByRole('log'))
+      .getByRole('link', { name: /INC-003/ })
+      .getAttribute('href'),
+  ).toBe('/evidencia?incidencia=3');
   ask('Compara las revisiones');
   expect(screen.getByText('+2 días')).toBeDefined();
 });

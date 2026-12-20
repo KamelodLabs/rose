@@ -2,7 +2,7 @@
 import { usePending } from './operations/control';
 import { useLocalPlan } from './operations/local-plan';
 import { Studio } from './studio';
-import { countLabel } from '@/shared/lib/record-labels';
+import { Briefing } from './briefing';
 import { decode, listen, rawThread, empty } from './thread';
 import { runDue } from './actions';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -76,9 +76,6 @@ function projectReplies(work: Workspace | null, entries: ReturnType<typeof useEn
     ? shortcuts.map((item) => ({ ...item, keywords: [], text: '' }))
     : brief(work, entries);
 }
-function issueCount(work: Workspace) {
-  return work.issues.filter((issue) => issue.status !== 'closed').length;
-}
 export function Desk({ work: source, panel }: { work: Workspace | null; panel?: boolean }) {
   const work = useLocalPlan(source);
   const id = work?.id ?? '';
@@ -91,21 +88,9 @@ export function Desk({ work: source, panel }: { work: Workspace | null; panel?: 
       <DospNotch key={id} replies={replies} />
     </>
   ) : (
-    <AgentChat
-      key={id}
-      greeting={work?.name ?? 'Soy Dosp.'}
-      intro={
-        work
-          ? `${countLabel(work.activities.length, 'actividad vigente', 'actividades vigentes')} · **${countLabel(issueCount(work), 'incidencia pendiente', 'incidencias pendientes')}**.`
-          : 'Organiza tu primera obra y registra lo que ocurre en campo.'
-      }
-      introLink={
-        work
-          ? { href: '/resumen', label: 'Ver resumen' }
-          : { href: '/programa', label: 'Crear obra' }
-      }
-      replies={replies}
-    />
+    <Briefing work={work} entries={entries}>
+      <AgentChat key={id} embedded greeting="Dosp" intro="" replies={replies} />
+    </Briefing>
   );
   return work ? (
     <Studio panel={panel} key={work.id} ctx={{ work, entries, thread }}>

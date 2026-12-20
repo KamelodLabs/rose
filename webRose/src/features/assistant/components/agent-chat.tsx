@@ -72,6 +72,7 @@ function Greeting({ orb, orbRef, greeting, intro, introLink }: GreetingProps) {
 }
 
 type AgentChatProps = {
+  embedded?: boolean;
   greeting: string;
   /** One-line opening reading; `**…**` marks what to read first. */
   intro: string;
@@ -86,7 +87,7 @@ type AgentChatProps = {
  * nods when a question is sent. Dosp thinks on a stage in the conversation itself, where the answer
  * will appear, because the top scrolls away as the conversation grows.
  */
-export function AgentChat({ greeting, intro, introLink, replies }: AgentChatProps) {
+export function AgentChat({ embedded, greeting, intro, introLink, replies }: AgentChatProps) {
   const { messages, phase, steps, busy, send } = useAgentConversation(replies);
   const [draft, setDraft] = useState('');
   const [dictating, setDictating] = useState(false);
@@ -131,8 +132,11 @@ export function AgentChat({ greeting, intro, introLink, replies }: AgentChatProp
   }, [messages.length, busy]);
 
   return (
-    <div className="relative mx-auto flex w-full max-w-[46rem] flex-col">
-      {messages.at(1)?.result ? (
+    <div
+      className="relative mx-auto flex w-full max-w-[46rem] flex-col"
+      data-conversation={embedded}
+    >
+      {embedded ? null : messages.at(1)?.result ? (
         <header className="flex items-center gap-4 pt-5">
           <AgentOrb ref={orbRef} size={44} halo={1.4} label="Dosp" state={orb} />
           <h1 className="min-w-0 truncate font-display text-xl font-semibold">{greeting}</h1>
