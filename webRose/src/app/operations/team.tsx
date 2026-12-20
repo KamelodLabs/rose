@@ -1,4 +1,5 @@
 'use client';
+import { Crew, Initials, PersonPicker } from '@/shared/ui/person-picker';
 import { ViewMode } from '@/shared/lib/view-mode';
 import { useState } from 'react';
 import { useShelf, text, stamp, date } from './shelf';
@@ -23,17 +24,27 @@ export function useTeam(id: string) {
   };
 }
 export function WriteScope({ id, children }: { id: string; children: React.ReactNode }) {
-  const { canEdit } = useTeam(id);
+  const { canEdit, data } = useTeam(id);
   return (
-    <fieldset disabled={!canEdit} className="grid min-w-0 gap-3">
-      {!canEdit && <p className="text-sm text-muted">Modo de consulta · edición desactivada</p>}
-      {children}
-    </fieldset>
+    <Crew.Provider value={crew(data)}>
+      <fieldset disabled={!canEdit} className="grid min-w-0 gap-3">
+        {!canEdit && <p className="text-sm text-muted">Modo de consulta · edición desactivada</p>}
+        {children}
+      </fieldset>
+    </Crew.Provider>
   );
 }
 export function ProgramScope({ id, children }: { id: string; children: React.ReactNode }) {
   const { canEdit } = useTeam(id);
   return <ViewMode.Provider value={!canEdit}>{children}</ViewMode.Provider>;
+}
+export function crew(data: Group) {
+  return {
+    people: [data.owner, ...data.members.filter((m) => m.active).map((m) => m.email)].filter(
+      Boolean,
+    ),
+    places: [data.front].filter(Boolean),
+  };
 }
 type Portfolio = {
   id: string;
@@ -42,58 +53,128 @@ type Portfolio = {
 };
 export function Team({ id, projects, choose }: Portfolio) {
   const { data, write, feedback, current } = useTeam(id);
-  const user = useShelf('profile', { name: '', units: 'Métrico' });
-  function change(person: Member, patch: Partial<Member>) {
-    write({ ...data, members: data.members.map((m) => (m === person ? { ...m, ...patch } : m)) });
-  }
+  const person = useShelf('profile', { name: '', units: 'Métrico' }).data.name || 'Administración';
+  const [search, filter] = useState('');
+  const [invite, toggle] = useState(false);
+  const rows = data.members.filter((m) =>
+    [m.email, m.team, m.role].join(' ').toLowerCase().includes(search.toLowerCase()),
+  );
   return (
-    <div className="grid gap-5 lg:grid-cols-[2fr_3fr]">
-      <div className="space-y-4">
+    <Crew.Provider value={crew(data)}>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <article>
-          <h2>Portafolio · {projects.length}</h2>
-          {projects.map((p) => (
-            <button
-              className="w-full text-left"
-              key={p.id}
-              disabled={p.id === id}
-              onClick={() => choose(p.id)}
-            >
-              {p.name} · {p.location || 'Sin ubicación'}
-            </button>
+          <div className="station-tools">
+            <h2>Directorio · {data.members.length + 1}</h2>
+            {!current && (
+              <button data-primary="" aria-expanded={invite} onClick={() => toggle(!invite)}>
+                {invite ? 'Cancelar' : 'Invitar persona'}
+              </button>
+            )}
+          </div>
+          {invite && !current && (
+            <Invite
+              data={data}
+              write={(value) => {
+                const ok = write(value);
+                if (ok) {
+                  toggle(false);
+                  filter('');
+                }
+                return ok;
+              }}
+            />
+          )}
+          {current && (
+            <button onClick={() => write({ ...data, as: '' })}>Volver a administración</button>
+          )}
+          <p role="status">{feedback}</p>
+
+          <input
+            type="search"
+            aria-label="Buscar en el directorio"
+            placeholder="Buscar correo, equipo o rol"
+            value={search}
+            onChange={(e) => filter(e.target.value)}
+          />
+          {!search && (
+            <div className="roster-row">
+              <Initials name={person} />
+              <div>
+                <strong>{person}</strong>
+                <p>{data.org}</p>
+              </div>
+            </div>
+          )}
+          {rows.map((m) => (
+            <MemberRow key={m.email} member={m} data={data} write={write} self={current === m} />
           ))}
+          {!rows.length && (
+            <p>
+              {search
+                ? 'No se encontraron coincidencias.'
+                : 'Invita a quienes supervisan, registran o consultan el avance.'}
+            </p>
+          )}
         </article>
-        <article>
-          <h2>Espacio personal</h2>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              user.write({ name: text(f, 'name'), units: text(f, 'units') });
-            }}
+        <Settings id={id} projects={projects} choose={choose} />
+      </div>
+    </Crew.Provider>
+  );
+}
+function Settings({ id, projects, choose }: Portfolio) {
+  const { data, write, current, feedback } = useTeam(id);
+  const user = useShelf('profile', { name: '', units: 'Métrico' });
+  return (
+    <aside>
+      <h2>{data.org || 'Espacio de trabajo'}</h2>
+      <p>{[data.stage, data.front, data.owner].filter(Boolean).join(' · ')}</p>
+      <details className="station-panel">
+        {' '}
+        <summary>Portafolio · {projects.length}</summary>
+        {projects.map((p) => (
+          <button
+            className="w-full text-left"
+            key={p.id}
+            disabled={p.id === id}
+            onClick={() => choose(p.id)}
           >
-            <label>
-              Nombre público
-              <input
-                key={user.data.name}
-                required
-                name="name"
-                defaultValue={user.data.name}
-                maxLength={80}
-              />
-            </label>
-            <label>
-              Sistema de unidades
-              <select name="units" key={user.data.units} defaultValue={user.data.units}>
-                <option>Métrico</option>
-                <option>Imperial</option>
-              </select>
-            </label>
-            <button>Guardar perfil</button>
-            <p role="status">{user.feedback}</p>
-          </form>
-        </article>
-        <article>
-          <h2>{data.org || 'Organización'}</h2>
+            {p.name} · {p.location || 'Sin ubicación'}
+          </button>
+        ))}
+      </details>
+      <details className="station-panel">
+        <summary>Espacio personal</summary>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            user.write({ name: text(f, 'name'), units: text(f, 'units') });
+          }}
+        >
+          <label>
+            Nombre público
+            <input
+              key={user.data.name}
+              required
+              name="name"
+              defaultValue={user.data.name}
+              maxLength={80}
+            />
+          </label>
+          <label>
+            Sistema de unidades
+            <select name="units" key={user.data.units} defaultValue={user.data.units}>
+              <option>Métrico</option>
+              <option>Imperial</option>
+            </select>
+          </label>
+          <button>Guardar perfil</button>
+          <p role="status">{user.feedback}</p>
+        </form>
+      </details>
+      {!current && (
+        <details className="station-panel">
+          <summary>Datos de obra</summary>
           <form
             key={JSON.stringify(data)}
             onSubmit={(e) => {
@@ -113,7 +194,6 @@ export function Team({ id, projects, choose }: Portfolio) {
                 ['org', 'Organización'],
                 ['stage', 'Etapa'],
                 ['front', 'Frente de trabajo'],
-                ['owner', 'Responsable'],
               ] as const
             ).map(([key, label]) => (
               <label key={key}>
@@ -121,58 +201,74 @@ export function Team({ id, projects, choose }: Portfolio) {
                 <input disabled={!!current} name={key} defaultValue={data[key]} maxLength={100} />
               </label>
             ))}
-            {!current && <button>Guardar obra</button>}
+            <PersonPicker name="owner" label="Responsable" initial={data.owner} />
+            <button>Guardar obra</button>
+            <p role="status">{feedback}</p>
           </form>
-        </article>
-      </div>
-      <article>
-        <h2>Equipo · {data.members.filter((m) => m.active).length}</h2>
-        <p>Sesión local · {current ? current.email + ' / ' + current.role : 'Administración'}</p>
+        </details>
+      )}
+      <details className="station-panel">
+        <summary>Permisos y acceso</summary>
         <p>
-          Consulta permite leer el trabajo sin publicar cambios. Campo puede registrar y comentar;
-          Supervisión también aprueba y gestiona costos. El perfil personal y el selector de obras
-          quedan disponibles. Simulación local, sin autenticación ni envío de correos.
+          Consulta solo permite leer. Campo habilita registros y comentarios. Supervisión también
+          aprueba y gestiona costos. Los perfiles solo se aplican a este dispositivo.
         </p>
-        {current ? (
-          <button onClick={() => write({ ...data, as: '' })}>Volver a administración</button>
-        ) : (
-          <Invite data={data} write={write} />
-        )}
-        <p role="status">{feedback}</p>
-        {data.members.map((m) => (
-          <section key={m.email} className="space-y-2 border-t border-line py-3">
-            <strong>{m.email}</strong>
-            <p>
-              {m.team} · {m.role} · {m.active ? 'Activo' : 'Invitación pendiente'} · {date(m.at)}
-            </p>
-            {!current && (
-              <>
-                <label>
-                  Rol de {m.email}
-                  <select value={m.role} onChange={(e) => change(m, { role: e.target.value })}>
-                    <Roles />
-                  </select>
-                </label>
-                {m.active ? (
-                  <button onClick={() => write({ ...data, as: m.email })}>
-                    Entrar como miembro
-                  </button>
-                ) : (
-                  <button onClick={() => change(m, { active: true })}>Simular aceptación</button>
-                )}
-                <button
-                  onClick={() =>
-                    write({ ...data, members: data.members.filter((row) => row !== m) })
-                  }
-                >
-                  {m.active ? 'Retirar del equipo' : 'Revocar invitación'}
-                </button>
-              </>
+      </details>
+    </aside>
+  );
+}
+function MemberRow({
+  member: m,
+  data,
+  write,
+  self,
+}: {
+  member: Member;
+  data: Group;
+  write: (value: Group) => boolean;
+  self: boolean;
+}) {
+  function change(patch: Partial<Member>) {
+    write({ ...data, members: data.members.map((row) => (row === m ? { ...m, ...patch } : row)) });
+  }
+  return (
+    <section>
+      <div className="roster-row">
+        <Initials name={m.email} />
+        <div>
+          <strong>{m.email}</strong>
+          <p>
+            {[m.team, m.role, self ? 'Tu perfil' : m.active ? 'Activo' : 'Invitación pendiente']
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </div>
+      </div>
+      {!data.as && (
+        <details className="station-panel">
+          <summary>Gestionar acceso</summary>
+          <p>{date(m.at)} · Solo en este dispositivo</p>
+          <label>
+            Rol de {m.email}
+            <select value={m.role} onChange={(e) => change({ role: e.target.value })}>
+              <Roles />
+            </select>
+          </label>
+          <div className="station-tools mt-3">
+            {m.active ? (
+              <button onClick={() => write({ ...data, as: m.email })}>Ver como miembro</button>
+            ) : (
+              <button onClick={() => change({ active: true })}>Activar en este dispositivo</button>
             )}
-          </section>
-        ))}
-      </article>
-    </div>
+            <button
+              onClick={() => write({ ...data, members: data.members.filter((row) => row !== m) })}
+            >
+              {m.active ? 'Retirar del equipo' : 'Revocar invitación'}
+            </button>
+          </div>
+        </details>
+      )}
+    </section>
   );
 }
 function Roles() {
@@ -209,6 +305,7 @@ function Invite({ data, write }: { data: Group; write: (value: Group) => boolean
         }
       }}
     >
+      <p>La invitación se guarda aquí. No se enviará ningún correo.</p>
       <label>
         Correo
         <input type="email" required name="email" />
