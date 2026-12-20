@@ -39,17 +39,17 @@ type GreetingProps = {
  */
 function Greeting({ orb, orbRef, greeting, intro, introLink }: GreetingProps) {
   return (
-    <header className="flex flex-col items-center overflow-x-clip pt-8 text-center sm:pt-[clamp(1.5rem,8vh,4.5rem)]">
+    <header className="flex flex-col items-center overflow-x-clip pt-8 text-center sm:pt-[clamp(1.5rem,6vh,4rem)]">
       <AgentOrb
         ref={orbRef}
         state={orb}
-        size={184}
-        halo={2.1}
+        size={128}
+        halo={1.6}
         label={`Asistente de obra, ${stateLabel[orb]}`}
         className="rise"
       />
       <h1
-        className="rise relative mt-10 text-[2.25rem] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[2.75rem]"
+        className="rise relative mt-7 break-words max-w-full text-[2.25rem] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[2.75rem]"
         style={riseAt(1)}
       >
         {greeting}
@@ -119,7 +119,7 @@ export function AgentChat({ greeting, intro, introLink, replies }: AgentChatProp
 
   useEffect(() => {
     if (messages.length === 0) return;
-    endRef.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' });
+    endRef.current?.scrollIntoView?.({ block: 'end', behavior: 'auto' });
   }, [messages.length, busy]);
 
   return (

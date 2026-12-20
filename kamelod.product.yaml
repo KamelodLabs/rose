@@ -6,7 +6,7 @@ kdl:
   version: 2.0.0-dev.1
   affinity: A2
 identity:
-  brand-theme: native
+  brand-theme: duspine
 experience:
   appearance: system
   density: standard
@@ -31,7 +31,7 @@ resources:
   code-name: Rose
   design-system: design-system/kamelod
   status: bootstrap
-  theme-status: interim-base-palette
-  custom-visual-identity: deferred
+  theme-status: product-palette
+  custom-visual-identity: duspine-steel
 quality:
   profile: QP1

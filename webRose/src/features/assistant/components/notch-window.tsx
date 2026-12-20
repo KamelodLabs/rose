@@ -122,6 +122,7 @@ export function NotchWindow({
       role="dialog"
       aria-labelledby={`${id}-title`}
       inert={!open}
+      aria-hidden={!open}
       onKeyDown={onKeyDown}
       className="dosp-notch__window"
     >

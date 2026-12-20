@@ -19,7 +19,7 @@ function isActive(pathname: string, href: string): boolean {
  * at once while a keyboard user is inside it. Its text fades in with it.
  */
 const railText =
-  'whitespace-nowrap opacity-0 transition-opacity delay-100 duration-200 group-hover/rail:opacity-100 group-hover/rail:delay-150 group-has-[:focus-visible]/rail:opacity-100 group-has-[:focus-visible]/rail:delay-0';
+  'whitespace-nowrap opacity-100 transition-opacity delay-100 duration-200 group-hover/rail:opacity-100 group-hover/rail:delay-150 group-has-[:focus-visible]/rail:opacity-100 group-has-[:focus-visible]/rail:delay-0';
 
 /**
  * The current route takes the text colour and boxes its mark (`.nav-box`, globals.css), with no
@@ -124,13 +124,13 @@ function Wordmark() {
 function DemoBadge() {
   return (
     <span
-      title="Datos locales, sin conexión con apiRose ni modelo de IA"
+      title="Este espacio utiliza datos locales."
       className="inline-flex h-7 items-center gap-1.5 rounded-full border border-line px-2.5 text-[11px] font-medium text-muted"
     >
       <Icon name="info" size={13} className="text-info" />
-      <span className="sm:hidden">Demo</span>
-      <span className="hidden sm:inline">Modo demo</span>
-      <span className="sr-only">: datos locales, sin conexión con apiRose ni modelo de IA</span>
+      <span className="sm:hidden">Local</span>
+      <span className="hidden sm:inline">Espacio local</span>
+      <span className="sr-only">: datos de este dispositivo</span>
     </span>
   );
 }
@@ -233,7 +233,7 @@ export function AppShell({
       </aside>
 
       {/* The rail's 64px plus 12px of canvas on each side, so it never touches the top bar. */}
-      <div className="lg:pl-[88px]">
+      <div className="lg:pl-[232px] lg:pr-6">
         {/*
          * The top bar has no bar: its controls float over the ground, without border or blur, and
          * scroll away with the page, so the content gets the whole screen.

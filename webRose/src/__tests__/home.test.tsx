@@ -86,8 +86,8 @@ describe('Duspine shell', () => {
     expect(homeLinks.some((link) => link.getAttribute('aria-current') === 'page')).toBe(true);
     const campoLinks = screen.getAllByRole('link', { name: 'Campo' });
     expect(campoLinks.every((link) => link.getAttribute('aria-current') === null)).toBe(true);
-    // The summary is Dosp's, so it has no link of its own; Drive is now Evidencia.
-    expect(screen.queryByRole('link', { name: 'Resumen' })).toBeNull();
+
+    expect(screen.getAllByRole('link', { name: 'Resumen' })).toHaveLength(2);
     expect(screen.queryByRole('link', { name: 'Drive' })).toBeNull();
     const evidencia = screen.getAllByRole('link', { name: 'Evidencia' });
     expect(evidencia.every((link) => link.getAttribute('href') === '/evidencia')).toBe(true);
@@ -158,7 +158,7 @@ describe('Duspine shell', () => {
       expect(banner.hasAttribute('data-floating')).toBe(true);
       expect(within(banner).getByText('Selector de prueba')).toBeDefined();
       expect(within(banner).getByText('Avisos de prueba')).toBeDefined();
-      expect(within(banner).getByText('Modo demo')).toBeDefined();
+      expect(within(banner).getByText('Espacio local')).toBeDefined();
       cleanup();
     }
   });
