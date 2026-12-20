@@ -25,8 +25,8 @@ function Sources({ query }: { query: string }) {
   const evidence = /evidencia|foto|documento/i.test(query);
   const reports = project.reports.filter((r) => r.title === task.title);
   const source = blocked
-    ? 'Plan de obra · ' + project.tasks.length + ' tareas'
-    : 'Bitácora · ' + reports.length + ' reportes';
+    ? 'Plan de obra · Tareas: ' + project.tasks.length
+    : 'Bitácora · Reportes: ' + reports.length;
   const action = evidence
     ? 'Adjuntar evidencia en campo'
     : task.blocked

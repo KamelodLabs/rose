@@ -90,6 +90,7 @@ it('ties Dosp suggestions and next actions to the selected task', async () => {
   await fireEvent.changeText(screen.getByLabelText('Primera tarea'), 'Losa');
   await fireEvent.press(screen.getByRole('button', { name: 'Crear obra' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Bloqueos' }));
+  expect(screen.getByText('Fuente: Plan de obra · Tareas: 1')).toBeTruthy();
   expect(screen.getByText('No hay bloqueos registrados en Torre.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Abrir plan de obra' })).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Evidencias' }));
