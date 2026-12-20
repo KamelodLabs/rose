@@ -1,4 +1,5 @@
 'use client';
+import { Studio } from './studio';
 import { countLabel } from '@/shared/lib/record-labels';
 import { decode, listen, rawThread, empty } from './thread';
 import { runDue } from './actions';
@@ -69,20 +70,19 @@ function issueCount(work: Workspace) {
   return work.issues.filter((issue) => issue.status !== 'closed').length;
 }
 export function Desk({ work, panel = false }: { work: Workspace | null; panel?: boolean }) {
-  const id = work?.id;
-  const entries = useEntries(id ?? '');
+  const id = work?.id ?? '';
+  const entries = useEntries(id);
   const replies = brief(work, entries).map((reply) => ({
     ...reply,
     resolve: (text: string) => (work ? answer(text, work, entries) : undefined),
   }));
-  if (panel)
-    return (
-      <>
-        {work ? <Clock work={work} /> : null}
-        <DospNotch key={id} replies={replies} />
-      </>
-    );
-  return (
+  const thread = useThread(id);
+  const content = panel ? (
+    <>
+      {work ? <Clock work={work} /> : null}
+      <DospNotch key={id} replies={replies} />
+    </>
+  ) : (
     <AgentChat
       key={id}
       greeting={work?.name ?? 'Soy Dosp.'}
@@ -98,5 +98,12 @@ export function Desk({ work, panel = false }: { work: Workspace | null; panel?: 
       }
       replies={replies}
     />
+  );
+  return work ? (
+    <Studio key={work.id} ctx={{ work, entries, thread }}>
+      {content}
+    </Studio>
+  ) : (
+    content
   );
 }

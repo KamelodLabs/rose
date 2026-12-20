@@ -1,0 +1,204 @@
+'use client';
+import Link from 'next/link';
+import { useState, type ReactNode } from 'react';
+import { Session, type ChatFile, type ChatMessage } from '@/features/assistant';
+import { createGoal, type Context, type Goal, type Kind } from './goals';
+import { patch, transition, update } from './actions';
+import { answer } from './answer';
+import { brief } from './journal';
+
+const titles: Record<Kind, string> = {
+  report: 'Reporte semanal',
+  tasks: 'Plan de trabajo',
+  memory: 'Preferencia de obra',
+  alert: 'Alerta',
+  risk: 'Revisión de riesgos',
+  schedule: 'Plan de obra',
+  connector: 'Paquete de integración',
+  reminder: 'Agenda',
+  answer: 'Lectura de obra',
+  safety: 'Revisión técnica necesaria',
+  comparison: 'Comparación de revisiones',
+};
+const approvals: Partial<Record<Kind, string>> = {
+  report: 'Guardar reporte',
+  tasks: 'Aprobar tareas',
+  memory: 'Recordar',
+  alert: 'Aprobar alerta',
+  connector: 'Preparar paquete local',
+  reminder: 'Programar',
+};
+type Execute = (action: () => void) => void;
+type Props = { goal: Goal; ctx: Context; execute: Execute };
+function exportFile(goal: Goal) {
+  const connector = goal.kind === 'connector';
+  const content = connector
+    ? JSON.stringify({ mode: 'local', at: goal.at, content: goal.body }, null, 2)
+    : goal.body;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
+  link.download = titles[goal.kind] + (connector ? '.json' : '.txt');
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function Review({ goal, ctx, execute }: Props) {
+  const edit = (values: Partial<Goal>) => execute(() => patch(ctx.work.id, goal.id, values));
+  const move = (stage: Goal['stage']) => execute(() => transition(ctx.work.id, goal.id, stage));
+  if (goal.stage === 'cancelled') return <button onClick={() => move('review')}>Reanudar</button>;
+  if (goal.stage !== 'review') return <Delivered goal={goal} onUndo={() => move('cancelled')} />;
+  return (
+    <>
+      <textarea
+        className="studio-input"
+        aria-label="Contenido de la propuesta"
+        maxLength={24000}
+        rows={goal.kind === 'report' ? 9 : 3}
+        value={goal.body}
+        onChange={(e) => edit({ body: e.target.value })}
+      />
+      {goal.kind === 'reminder' ? (
+        <div className="grid gap-2">
+          <label>
+            Hora local
+            <input
+              className="studio-input"
+              type="datetime-local"
+              value={goal.due}
+              onChange={(e) => edit({ due: e.target.value })}
+            />
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={goal.weekly}
+              onChange={(e) => edit({ weekly: e.target.checked })}
+            />{' '}
+            Repetir cada semana
+          </label>
+          <span>Se revisa al abrir la obra y mientras permanezca abierta.</span>
+        </div>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <button
+          data-primary=""
+          disabled={!goal.body.trim() || !goal.due}
+          onClick={() => move('approved')}
+        >
+          {approvals[goal.kind]}
+        </button>
+        <button onClick={() => move('cancelled')}>Cancelar</button>
+      </div>
+    </>
+  );
+}
+function Delivered({ goal, onUndo }: { goal: Goal; onUndo: () => void }) {
+  return (
+    <>
+      <p className="whitespace-pre-wrap">{goal.body}</p>
+      {goal.kind === 'reminder' ? (
+        <p>
+          {goal.stage === 'done' ? 'Recordatorio activado' : goal.due.replace('T', ' · ')}{' '}
+          {goal.weekly ? '· Semanal' : ''}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-3">
+        {['tasks', 'alert'].includes(goal.kind) ? (
+          <Link href={'/alertas#' + goal.id}>Ver en alertas</Link>
+        ) : null}
+        {['connector', 'report', 'tasks'].includes(goal.kind) ? (
+          <button data-primary="" onClick={() => exportFile(goal)}>
+            Descargar
+          </button>
+        ) : null}
+        <button onClick={onUndo}>Deshacer</button>
+      </div>
+    </>
+  );
+}
+const phase = {
+  review: 'En revisión',
+  approved: 'Guardado local',
+  cancelled: 'Cancelado',
+  done: 'Resultado',
+};
+function Result(props: Props) {
+  const { goal, ctx } = props;
+  return (
+    <article className="studio-result" id={'run-' + goal.id}>
+      <header className="flex flex-wrap items-center justify-between gap-1">
+        <h3 className="font-display text-base font-semibold">{titles[goal.kind]}</h3>
+        <span className="text-xs text-muted">{phase[goal.stage]}</span>
+      </header>
+      {approvals[goal.kind] ? <Review {...props} /> : <p>{goal.body}</p>}
+      {goal.link ? <Link href={goal.link.href}>{goal.link.label}</Link> : null}
+      <details>
+        <summary>Fuentes y alcance</summary>
+        <p className="mt-2">
+          {ctx.work.name} · {new Date(goal.at).toLocaleString('es-MX')}
+        </p>
+        <div className="mt-2 flex flex-wrap gap-3">
+          <Link href="/programa">Programa</Link>
+          <Link href="/evidencia">Evidencia</Link>
+          <Link href="/campo">Bitácora</Link>
+        </div>
+        <p className="mt-2 text-xs text-muted">
+          Lectura local. No se enviaron datos ni se consultaron servicios externos.
+        </p>
+      </details>
+    </article>
+  );
+}
+
+function prepare(text: string, ctx: Context, files?: ChatFile[]) {
+  const goal = createGoal(text, ctx);
+  const question = text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+  const match = brief(ctx.work, ctx.entries).find(
+    (r) => r.prompt === text || r.keywords.some((k) => question.includes(k)),
+  );
+  if (goal.kind === 'answer' && match && !answer(text, ctx.work, ctx.entries)) {
+    goal.body = match.text;
+    goal.link = match.link;
+  }
+  if (files?.length) goal.files = files;
+  return goal;
+}
+export function Studio({ ctx, children }: { ctx: Context; children: ReactNode }) {
+  const [error, notify] = useState('');
+  function execute(action: () => void) {
+    try {
+      action();
+      notify('');
+    } catch {
+      notify('No se pudo guardar. Revisa el espacio disponible y vuelve a intentarlo.');
+    }
+  }
+  function send(text: string, files?: ChatFile[]) {
+    if (text.trim())
+      execute(() =>
+        update(ctx.work.id, (thread) => ({
+          ...thread,
+          goals: [...thread.goals, prepare(text, { ...ctx, thread }, files)],
+        })),
+      );
+  }
+  const messages: ChatMessage[] = ctx.thread.goals.flatMap((goal) => [
+    { role: 'user', id: 'input-' + goal.id, text: goal.prompt, files: goal.files },
+    {
+      role: 'agent',
+      id: goal.id,
+      text: goal.body,
+      result: <Result ctx={ctx} goal={goal} execute={execute} />,
+    },
+  ]);
+  return (
+    <Session.Provider value={{ messages, send }}>
+      {error ? (
+        <p role="alert" className="bg-danger-bg p-3 text-danger">
+          {error}
+        </p>
+      ) : null}
+      {children}
+    </Session.Provider>
+  );
+}

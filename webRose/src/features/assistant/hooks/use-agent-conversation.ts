@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Session } from './session';
+import { useContext, useCallback, useEffect, useRef, useState } from 'react';
 import {
   findReply,
   type AgentReply,
@@ -30,6 +31,7 @@ export type AgentPhase = 'idle' | 'thinking' | AgentStep | 'landing' | 'speaking
  * Swap `findReply` for the assistant endpoint when apiRose exposes one.
  */
 export function useAgentConversation(replies: AgentReply[]) {
+  const session = useContext(Session);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [phase, setPhase] = useState<AgentPhase>('idle');
   /** The steps the current turn takes before it answers. */
@@ -79,5 +81,5 @@ export function useAgentConversation(replies: AgentReply[]) {
     [busy, later, replies],
   );
 
-  return { messages, phase, steps, busy, send };
+  return { messages, phase, steps, busy, send, ...session };
 }

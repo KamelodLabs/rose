@@ -34,6 +34,7 @@ export type ChatFile = {
 };
 
 export type ChatMessage = {
+  result?: import('react').ReactNode;
   id: string;
   role: 'agent' | 'user';
   text: string;

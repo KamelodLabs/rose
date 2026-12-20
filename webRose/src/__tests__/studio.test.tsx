@@ -1,0 +1,24 @@
+import { it, expect } from 'vitest';
+import { screen, fireEvent, render } from '@testing-library/react';
+import { Desk } from '../app/desk';
+import { loadThread } from '../app/thread';
+import { readEntries } from '../app/journal';
+const work = { id: 'studio', name: 'Centro', activities: [], issues: [] };
+it('persists review across reload, approves an alert, undoes and resumes', () => {
+  const view = render(<Desk work={work} />);
+  const field = screen.getByRole('textbox', { name: 'Pregunta al asistente' });
+  fireEvent.change(field, { target: { value: 'Crea una alerta de acceso' } });
+  fireEvent.submit(field.closest('form')!);
+  fireEvent.change(screen.getByLabelText('Contenido de la propuesta'), {
+    target: { value: 'Revisar puerta 2' },
+  });
+  view.unmount();
+  render(<Desk work={work} />);
+  expect(screen.getByDisplayValue('Revisar puerta 2')).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Aprobar alerta' }));
+  expect(readEntries(work.id)[0]?.body).toBe('Revisar puerta 2');
+  fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+  expect(readEntries(work.id)).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Reanudar' }));
+  expect(loadThread(work.id).goals[0]?.stage).toBe('review');
+});

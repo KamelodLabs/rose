@@ -70,3 +70,5 @@ Use the print action in Resumen for a paper or PDF summary, or download the full
 Dosp stores local project conversations separately from field entries. Reports cover the last seven calendar days and list current unresolved issues. Reminders use the browser's local clock.
 
 Approved reminders run locally while the selected workspace is open. Missed weekly reports coalesce on next visit. Approval projects alerts into the same journal; undo retracts that local projection.
+
+Dosp's side panel and home share the active project's timeline. Approvals are explicit. Cancelling preserves the draft, and undo does not retract a file already downloaded.
