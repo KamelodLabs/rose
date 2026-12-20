@@ -1,4 +1,5 @@
 'use client';
+import { useViewOnly } from '@/shared/lib/view-mode';
 import { useState, useSyncExternalStore } from 'react';
 import { compareRevisions, type ActivityChange } from '../model/program-changes';
 import type { WorkProgram } from '../model/program';
@@ -21,6 +22,8 @@ function Assignment({ id }: { id: string }) {
     () => '',
   );
   const [message, notify] = useState('');
+  const viewOnly = useViewOnly();
+  if (viewOnly) return <p>Responsable · {saved || 'Sin asignar'}</p>;
   return (
     <form
       className="my-3 flex flex-wrap items-end gap-2 text-sm"

@@ -1,5 +1,6 @@
 'use client';
 
+import { useViewOnly } from '@/shared/lib/view-mode';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -64,6 +65,28 @@ export function ProgramWorkspace({
 }: ProgramWorkspaceProps) {
   const work = useProgramWorkspace(head);
   const { shown, mode, target } = work;
+  const viewOnly = useViewOnly();
+  if (viewOnly)
+    return (
+      <>
+        <nav
+          className="flex flex-wrap items-center gap-3 p-4 text-sm text-muted"
+          aria-label="Programas de consulta"
+        >
+          Solo lectura
+          {head.programs.map((p) => (
+            <Link
+              href={'/programa?programa=' + encodeURIComponent(p.id)}
+              key={p.id}
+              className="font-semibold text-primary underline"
+            >
+              {p.name}
+            </Link>
+          ))}
+        </nav>
+        {children}
+      </>
+    );
   return (
     <div>
       {shown ? (

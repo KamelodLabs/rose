@@ -1,4 +1,5 @@
 'use client';
+import { ViewMode } from '@/shared/lib/view-mode';
 import { useState } from 'react';
 import { useShelf, text, stamp, date } from './shelf';
 type Member = { email: string; role: string; active: boolean; team: string; at: string };
@@ -29,6 +30,10 @@ export function WriteScope({ id, children }: { id: string; children: React.React
       {children}
     </fieldset>
   );
+}
+export function ProgramScope({ id, children }: { id: string; children: React.ReactNode }) {
+  const { canEdit } = useTeam(id);
+  return <ViewMode.Provider value={!canEdit}>{children}</ViewMode.Provider>;
 }
 type Portfolio = {
   id: string;

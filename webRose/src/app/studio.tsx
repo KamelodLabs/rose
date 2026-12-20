@@ -3,7 +3,7 @@ import { Command } from './command';
 import { Sources } from './sources';
 import { useFinance } from './operations/ledger';
 import { storeFiles } from './operations/vault';
-import { WriteScope, useTeam } from './operations/team';
+import { useTeam } from './operations/team';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { Session, type ChatFile, type ChatMessage } from '@/features/assistant';
@@ -94,6 +94,39 @@ function FieldInputs({
 function valid(goal: Goal) {
   return Boolean(
     goal.body.trim() && goal.due && (goal.kind !== 'field' || validProgress(goal.progress)),
+  );
+}
+function Decision(props: Props) {
+  const { goal, ctx, execute } = props;
+  const { canEdit } = useTeam(ctx.work.id);
+  if (canEdit) return <Review {...props} />;
+  function discard() {
+    execute(() =>
+      update(ctx.work.id, (t) => ({ ...t, goals: t.goals.filter((g) => g.id !== goal.id) })),
+    );
+  }
+  return (
+    <>
+      <p className="text-sm text-muted">
+        {goal.viewer ? 'Borrador personal · no modifica la obra' : 'Solo lectura'}
+      </p>
+      <p className="whitespace-pre-wrap">{goal.body}</p>
+      <div className="flex flex-wrap gap-2">
+        <button onClick={() => exportFile(goal)}>
+          {goal.stage === 'review' ? 'Descargar borrador' : 'Descargar'}
+        </button>
+        {goal.viewer && goal.stage === 'review' ? (
+          <button
+            onClick={() => execute(() => patch(ctx.work.id, goal.id, { stage: 'cancelled' }))}
+          >
+            Cancelar
+          </button>
+        ) : null}
+        {goal.viewer && goal.stage === 'cancelled' ? (
+          <button onClick={discard}>Descartar borrador</button>
+        ) : null}
+      </div>
+    </>
   );
 }
 function Review({ goal, ctx, execute }: Props) {
@@ -190,13 +223,7 @@ function Result(props: Props) {
         <h3 className="font-display text-base font-semibold">{titles[goal.kind]}</h3>
         <span className="text-xs text-muted">{phase[goal.stage]}</span>
       </header>
-      {approvals[goal.kind] ? (
-        <WriteScope id={ctx.work.id}>
-          <Review {...props} />
-        </WriteScope>
-      ) : (
-        <p>{goal.body}</p>
-      )}
+      {approvals[goal.kind] ? <Decision {...props} /> : <p>{goal.body}</p>}
       <Sources goal={goal} work={ctx.work} />
       {goal.files?.length ? (
         <p className="text-xs text-muted">
@@ -299,7 +326,12 @@ export function Studio({
   children: ReactNode;
   panel?: boolean;
 }) {
-  const { canEdit } = useTeam(ctx.work.id);
+  const { canEdit, current } = useTeam(ctx.work.id);
+  const viewer = canEdit ? undefined : current?.email;
+  const visible = {
+    ...ctx.thread,
+    goals: ctx.thread.goals.filter((g) => !g.viewer || g.viewer === viewer),
+  };
   const { money, total, data } = useFinance(ctx.work.id);
   const financial = data.lines.length
     ? 'Presupuesto: ' +
@@ -346,11 +378,14 @@ export function Studio({
       execute(() =>
         update(ctx.work.id, (thread) => ({
           ...thread,
-          goals: [...thread.goals, prepare(text, { ...ctx, thread, financial }, files)],
+          goals: [
+            ...thread.goals,
+            { ...prepare(text, { ...ctx, thread: visible, financial }, files), viewer },
+          ],
         })),
       );
   }
-  const messages: ChatMessage[] = ctx.thread.goals.flatMap((goal) => [
+  const messages: ChatMessage[] = visible.goals.flatMap((goal) => [
     { role: 'user', id: 'input-' + goal.id, text: goal.prompt, files: goal.files },
     {
       role: 'agent',
@@ -368,9 +403,13 @@ export function Studio({
       ) : null}
       {panel ? null : (
         <Command
-          thread={ctx.thread}
+          thread={visible}
           send={send}
-          setBrief={(brief) => execute(() => update(ctx.work.id, (t) => ({ ...t, brief })))}
+          setBrief={
+            !canEdit
+              ? undefined
+              : (brief) => execute(() => update(ctx.work.id, (t) => ({ ...t, brief })))
+          }
         />
       )}
       {children}

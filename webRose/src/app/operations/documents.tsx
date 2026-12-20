@@ -170,40 +170,46 @@ export function Documents({ work: source, target }: { work: Workspace; target?: 
     <div className="grid gap-4 lg:grid-cols-[2fr_3fr]">
       <article>
         <h2>Archivos · {files.length}</h2>
-        <label>
-          Carpeta de destino
-          <input
-            list="folders"
-            value={folder}
-            onChange={(e) => choose(e.target.value)}
-            maxLength={100}
-          />
-        </label>
-        <datalist id="folders">
-          {Array.from(new Set(files.map((d) => d.folder))).map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </datalist>
-        <label
-          className="block rounded-container border border-dashed border-control-line p-4"
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            void add(Array.from(e.dataTransfer.files));
-          }}
-        >
-          Arrastra o selecciona archivos
-          <input
-            disabled={!canEdit}
-            type="file"
-            multiple
-            onChange={(e) => {
-              void add(Array.from(e.target.files ?? []));
-              e.target.value = '';
-            }}
-          />
-        </label>
-        <p>El mismo nombre en la misma carpeta crea una versión. Solo en este navegador.</p>
+        {canEdit ? (
+          <>
+            <label>
+              Carpeta de destino
+              <input
+                list="folders"
+                value={folder}
+                onChange={(e) => choose(e.target.value)}
+                maxLength={100}
+              />
+            </label>
+            <datalist id="folders">
+              {Array.from(new Set(files.map((d) => d.folder))).map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </datalist>
+            <label
+              className="block rounded-container border border-dashed border-control-line p-4"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                void add(Array.from(e.dataTransfer.files));
+              }}
+            >
+              Arrastra o selecciona archivos
+              <input
+                disabled={!canEdit}
+                type="file"
+                multiple
+                onChange={(e) => {
+                  void add(Array.from(e.target.files ?? []));
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            <p>El mismo nombre en la misma carpeta crea una versión. Solo en este navegador.</p>
+          </>
+        ) : (
+          <p>Solo lectura · Busca archivos y descarga los originales disponibles.</p>
+        )}
         <p role="status">{message}</p>
         <input
           type="search"

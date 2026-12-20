@@ -1,4 +1,4 @@
-import { WriteScope } from '../operations/team';
+import { ProgramScope } from '../operations/team';
 import { Planner } from '../operations/planner';
 import { workspace } from '../workspace';
 import type { Metadata } from 'next';
@@ -47,12 +47,12 @@ async function ProgramSection({ searchParams }: ProgramSectionProps) {
           className="mb-5 rounded-container border border-line bg-surface p-4"
         >
           <summary className="cursor-pointer py-1 font-display text-lg font-semibold text-primary">
-            Planificar con Dosp · Editar calendario y dependencias
+            Plan de trabajo · Calendario y dependencias
           </summary>
           <Planner work={work} />
         </details>
       ) : null}
-      <WriteScope id={project.id}>
+      <ProgramScope id={project.id}>
         <ProgramCard
           projectId={project.id}
           key={project.id}
@@ -61,7 +61,7 @@ async function ProgramSection({ searchParams }: ProgramSectionProps) {
           change={changeProgram.bind(null, project.id)}
           today={todayIso()}
         />
-      </WriteScope>
+      </ProgramScope>
     </>
   );
 }

@@ -1,5 +1,5 @@
 'use client';
-import { WriteScope } from './team';
+import { useTeam } from './team';
 import { useState } from 'react';
 import type { Workspace } from '../journal';
 import { calendar, end, revise, changeRequest, type Plan, type Task } from './planning';
@@ -141,7 +141,7 @@ function Draft({ plan, task, publish, close }: EditorProps) {
 function textLabel(plan: Plan, id: string) {
   return plan.tasks.find((t) => t.id === id)!.name;
 }
-function Board({ plan, edit }: { plan: Plan; edit: (t: Task) => void }) {
+function Board({ plan, edit }: { plan: Plan; edit?: (t: Task) => void }) {
   const [query, search] = useState('');
   const [mode, view] = useState('Gantt');
   const rows = plan.tasks.filter((t) =>
@@ -179,9 +179,11 @@ function Board({ plan, edit }: { plan: Plan; edit: (t: Task) => void }) {
                 </p>
                 {mode === 'Lista' && <p>Predecesoras: {t.after.length}</p>}
               </div>
-              <button onClick={() => edit(t)} aria-label={'Editar ' + t.name}>
-                Editar
-              </button>
+              {edit ? (
+                <button onClick={() => edit(t)} aria-label={'Editar ' + t.name}>
+                  Editar
+                </button>
+              ) : null}
             </div>
             {mode === 'Gantt' && (
               <div className="my-2 h-2 overflow-hidden rounded-full bg-inset">
@@ -200,7 +202,11 @@ function Board({ plan, edit }: { plan: Plan; edit: (t: Task) => void }) {
     </>
   );
 }
+function sourceName(work: Workspace) {
+  return work.plan?.title ?? 'Programa local';
+}
 export function Planner({ work, prompt = '' }: { work: Workspace; prompt?: string }) {
+  const { canEdit } = useTeam(work.id);
   const initial = baseline(work);
   const { data, write, feedback } = useEditions(work);
   const plan = data[0]?.plan ?? initial;
@@ -213,14 +219,15 @@ export function Planner({ work, prompt = '' }: { work: Workspace; prompt?: strin
       <article>
         <h2>Plan de trabajo · V{data.length}</h2>
         <p>
-          {work.plan?.title ?? 'Programa local'} · Edición local con dependencias fin a inicio sin
-          desfase. No se modifica el archivo original.
+          {sourceName(work)} · Edición local con dependencias fin a inicio sin desfase. No se
+          modifica el archivo original.
         </p>
-        <WriteScope id={work.id}>
-          {editing ? (
-            <Draft plan={plan} task={editing} publish={publish} close={() => edit(undefined)} />
-          ) : (
-            <>
+        {!canEdit ? <p>Solo lectura · Puedes consultar fechas y buscar actividades.</p> : null}
+        {editing && canEdit ? (
+          <Draft plan={plan} task={editing} publish={publish} close={() => edit(undefined)} />
+        ) : (
+          <>
+            {canEdit ? (
               <button
                 data-primary=""
                 onClick={() =>
@@ -229,36 +236,54 @@ export function Planner({ work, prompt = '' }: { work: Workspace; prompt?: strin
               >
                 Nueva actividad
               </button>
-              <Board plan={plan} edit={edit} />
-              {!!data.length && (
-                <details>
-                  <summary>Versiones y línea base</summary>
-                  <button onClick={() => publish(initial, 'Línea base')}>
-                    Restaurar línea base
-                  </button>
-                  <ol className="studio-list">
-                    {data.map((version, i) => (
-                      <li key={version.at}>
-                        V{data.length - i} · {version.label} · {date(version.at)}{' '}
-                        {i > 0 && (
-                          <button
-                            onClick={() =>
-                              publish(version.plan, 'Restauración V' + (data.length - i))
-                            }
-                          >
-                            Restaurar
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                </details>
-              )}
-            </>
-          )}
-        </WriteScope>
+            ) : null}
+            <Board plan={plan} edit={canEdit ? edit : undefined} />
+            <Versions data={data} initial={initial} canEdit={canEdit} publish={publish} />{' '}
+          </>
+        )}
+
         <p role="status">{feedback}</p>
       </article>
     </div>
+  );
+}
+
+function Versions({
+  data,
+  initial,
+  canEdit,
+  publish,
+}: {
+  data: ReturnType<typeof useEditions>['data'];
+  initial: Plan;
+  canEdit: boolean;
+  publish: Publish;
+}) {
+  return (
+    <>
+      {' '}
+      {!!data.length && (
+        <details>
+          <summary>Versiones y línea base</summary>
+          {canEdit ? (
+            <button onClick={() => publish(initial, 'Línea base')}>Restaurar línea base</button>
+          ) : null}
+          <ol className="studio-list">
+            {data.map((version, i) => (
+              <li key={version.at}>
+                V{data.length - i} · {version.label} · {date(version.at)}{' '}
+                {canEdit && i > 0 && (
+                  <button
+                    onClick={() => publish(version.plan, 'Restauración V' + (data.length - i))}
+                  >
+                    Restaurar
+                  </button>
+                )}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </>
   );
 }

@@ -24,6 +24,7 @@ export type Kind =
   | 'comparison';
 export type Goal = {
   id: string;
+  viewer?: string;
   prompt: string;
   kind: Kind;
   body: string;

@@ -28,7 +28,7 @@ export const shortcuts = [
 type Commands = {
   thread: Thread;
   send: (text: string) => void;
-  setBrief: (brief: boolean) => void;
+  setBrief?: (brief: boolean) => void;
 };
 function History({ thread, close }: { thread: Thread; close: () => void }) {
   const [review, setReview] = useState(false);
@@ -130,8 +130,9 @@ export function Command({ thread, send, setBrief }: Commands) {
           <label className="flex items-center gap-2 py-2">
             <input
               type="checkbox"
+              disabled={!setBrief}
               checked={thread.brief}
-              onChange={(e) => setBrief(e.target.checked)}
+              onChange={(e) => setBrief?.(e.target.checked)}
             />
             Limitar informes a siete líneas
           </label>
