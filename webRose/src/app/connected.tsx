@@ -7,6 +7,7 @@ import type { SharedProject } from '@/shared/continuity/project';
 import { AppShell } from '@/shared/ui/app-shell';
 import { Button } from '@/shared/ui/button';
 import Link from 'next/link';
+import { SharedSession, Scope, useScope } from './shared-session';
 
 function answers(p: SharedProject) {
   const last = p.reports[0];
@@ -52,9 +53,21 @@ function answers(p: SharedProject) {
 }
 
 function Opening({ project }: { project: SharedProject }) {
-  const replies = answers(project);
+  const scope = useScope();
+  const task = project.tasks.find((t) => t.id === scope);
+  const replies = answers(
+    task
+      ? {
+          ...project,
+          name: task.title,
+          tasks: [task],
+          reports: project.reports.filter((r) => r.taskId === scope),
+        }
+      : project,
+  );
   return (
     <div className="mx-auto max-w-4xl px-5 py-10">
+      <Scope project={project} />
       <AgentChat
         key={project.id}
         greeting="Dosp"
@@ -92,8 +105,8 @@ function NewProject({ create }: { create: (p: SharedProject) => void }) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const name = String(data.get('name')).trim();
-    const title = String(data.get('activity')).trim();
-    if (!name || !title) return;
+    const title = String(data.get('activity')).trim() || 'General de obra';
+    if (!name) return;
     create({
       id: crypto.randomUUID(),
       name,
@@ -117,10 +130,9 @@ function NewProject({ create }: { create: (p: SharedProject) => void }) {
         className="rounded-control border border-line p-3"
       />
       <input
-        required
         name="activity"
         aria-label="Primera actividad"
-        placeholder="Primera actividad"
+        placeholder="Primera actividad (opcional)"
         className="rounded-control border border-line p-3"
       />
       <Button type="submit">Crear obra</Button>
@@ -141,7 +153,9 @@ function useView(projects: { project: SharedProject }[], active: string) {
 }
 export function Connected({ children }: { children: ReactNode }) {
   const { projects, update, status, conflict, preserveCopy, ready } = useProjects();
-  const [active, setActive] = useState('');
+  const [active, setActive] = useState(() =>
+    typeof window === 'undefined' ? '' : (sessionStorage.getItem('duspine-project') ?? ''),
+  );
   const [local, setLocal] = useState(false);
   const { section, taskId, project, choice } = useView(projects, active);
   if (!ready)
@@ -168,7 +182,14 @@ export function Connected({ children }: { children: ReactNode }) {
       aria-label="Obra activa"
       className="max-w-48 truncate bg-canvas font-semibold"
       value={choice}
-      onChange={(e) => (e.target.value === 'local' ? setLocal(true) : setActive(e.target.value))}
+      onChange={(e) => {
+        if (e.target.value === 'local') {
+          setLocal(true);
+          return;
+        }
+        sessionStorage.setItem('duspine-project', e.target.value);
+        setActive(e.target.value);
+      }}
     >
       {projects.map((s) => (
         <option key={s.project.id} value={s.project.id}>
@@ -181,42 +202,45 @@ export function Connected({ children }: { children: ReactNode }) {
   );
   const creating = !project || active === 'new';
   return (
-    <AppShell
-      projectSwitcher={choose}
-      notifications={
-        <span role="status" className="text-xs text-muted">
-          {status}
-        </span>
-      }
-      agent={
-        project && !creating ? <DospNotch key={project.id} replies={answers(project)} /> : null
-      }
-    >
-      {conflict && (
-        <div role="alert" className="p-4">
-          Otra persona actualizó la obra.{' '}
-          <Button variant="secondary" onClick={preserveCopy}>
-            Conservar mi versión como copia y recuperar la compartida
-          </Button>
-        </div>
-      )}
-      {creating ? (
-        <NewProject
-          create={(p) => {
-            update(p);
-            setActive(p.id);
-          }}
-        />
-      ) : (
-        <Surface
-          key={project.id}
-          project={project}
-          update={update}
-          section={section}
-          taskId={taskId}
-        />
-      )}
-    </AppShell>
+    <SharedSession project={project} update={update} taskId={taskId}>
+      <AppShell
+        projectSwitcher={choose}
+        notifications={
+          <span role="status" className="text-xs text-muted">
+            {status}
+          </span>
+        }
+        agent={
+          project && !creating ? <DospNotch key={project.id} replies={answers(project)} /> : null
+        }
+      >
+        {conflict && (
+          <div role="alert" className="p-4">
+            Otra persona actualizó la obra.{' '}
+            <Button variant="secondary" onClick={preserveCopy}>
+              Conservar mi versión como copia y recuperar la compartida
+            </Button>
+          </div>
+        )}
+        {creating ? (
+          <NewProject
+            create={(p) => {
+              update(p);
+              sessionStorage.setItem('duspine-project', p.id);
+              setActive(p.id);
+            }}
+          />
+        ) : (
+          <Surface
+            key={project.id}
+            project={project}
+            update={update}
+            section={section}
+            taskId={taskId}
+          />
+        )}
+      </AppShell>
+    </SharedSession>
   );
 }
 function Surface({

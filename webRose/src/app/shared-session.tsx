@@ -1,0 +1,162 @@
+'use client';
+import { useState, createContext, useContext, type ReactNode } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { Session, type ChatMessage } from '@/features/assistant';
+import { respond, confirmDate } from '@/features/continuity';
+import type { SharedProject, Turn } from '@/shared/continuity/project';
+import { Button } from '@/shared/ui/button';
+
+type Context = { p: SharedProject; update: (p: SharedProject) => void };
+const Selection = createContext<{ task: string; select: (id: string) => void }>({
+  task: '',
+  select: () => {},
+});
+export function useScope() {
+  return useContext(Selection).task;
+}
+export function Scope({ project }: { project: SharedProject }) {
+  const { task, select } = useContext(Selection);
+  return (
+    <label className="mx-auto mb-4 flex max-w-[46rem] items-center gap-2 text-sm text-muted">
+      Consultar
+      <select
+        className="rounded-control border border-line bg-canvas p-2 text-ink"
+        value={task}
+        onChange={(e) => select(e.target.value)}
+      >
+        <option value="">Toda la obra</option>
+        {project.tasks.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.title}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+function Proposal({ p, turn, update }: Context & { turn: Turn }) {
+  const [date, setDate] = useState(turn.body);
+  const task = p.tasks.find((t) => t.id === turn.taskId)!;
+  const stale = task.due !== turn.original;
+  function cancel() {
+    update({ ...p, turns: p.turns?.map((t) => (t === turn ? { ...t, status: 'canceled' } : t)) });
+  }
+  return (
+    <div className="studio-result space-y-3 border-l-2 border-primary pl-4">
+      <p>
+        Reprogramar <strong>{task.title}</strong> · {task.due || 'Sin fecha'}
+      </p>
+      {stale ? (
+        <p role="alert">La fecha cambió. Prepara otra propuesta.</p>
+      ) : (
+        <input
+          className="rounded-control border border-line p-2"
+          type="date"
+          aria-label="Nueva fecha"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
+      )}
+      <div className="flex gap-2">
+        <Button disabled={!date || stale} onClick={() => update(confirmDate(p, turn, date))}>
+          Confirmar fecha
+        </Button>
+        <Button variant="secondary" onClick={cancel}>
+          Descartar
+        </Button>
+      </div>
+    </div>
+  );
+}
+function Response({ p, turn, update }: Context & { turn: Turn }) {
+  const report = p.reports.find((r) => r.id === turn.reportId);
+  const image = report?.files.find((f) => f.image);
+  if (turn.kind === 'fecha' && turn.status === 'review')
+    return <Proposal p={p} turn={turn} update={update} />;
+  return (
+    <article className="studio-result space-y-2">
+      <p className="whitespace-pre-wrap">{turn.kind === 'fecha' ? dateStatus(turn) : turn.body}</p>
+      {report && (
+        <Link
+          className="flex items-center gap-2 text-sm underline"
+          href={'/evidencia#' + report.id}
+        >
+          {image && (
+            <Image
+              unoptimized
+              src={
+                'data:image/' +
+                (image.name.split('.').pop() === 'png' ? 'png' : 'jpeg') +
+                ';base64,' +
+                image.data
+              }
+              width={64}
+              height={48}
+              alt={image.name}
+              className="rounded-control object-cover"
+            />
+          )}
+          {report.title} · {new Date(report.date).toLocaleString('es-MX')} · Ver fuente
+        </Link>
+      )}
+    </article>
+  );
+}
+function dateStatus(turn: Turn) {
+  const labels = {
+    confirmed: 'Fecha confirmada',
+    undone: 'Cambio deshecho',
+    paused: 'En pausa',
+    canceled: 'Propuesta descartada',
+    done: 'Completado',
+    review: 'En revisión',
+  };
+  return labels[turn.status] + ' · ' + turn.body;
+}
+function messages(ctx: Context, selected: string): ChatMessage[] {
+  return (ctx.p.turns ?? [])
+    .filter((t) => !selected || t.taskId === selected || t.scope === 'project')
+    .flatMap((turn) => [
+      { role: 'user', text: turn.prompt, id: 'q' + turn.created },
+      {
+        role: 'agent',
+        text: turn.body,
+        id: 'a' + turn.created,
+        result: <Response {...ctx} turn={turn} />,
+      },
+    ]);
+}
+export function SharedSession({
+  project,
+  update,
+  taskId,
+  children,
+}: {
+  project?: SharedProject;
+  taskId?: string;
+  update: Context['update'];
+  children: ReactNode;
+}) {
+  const [selections, set] = useState<Record<string, string>>({});
+  if (!project) return children;
+  const task =
+    taskId ?? selections[project.id] ?? sessionStorage.getItem('task:' + project.id) ?? '';
+  function select(id: string) {
+    sessionStorage.setItem('task:' + project!.id, id);
+    set({ ...selections, [project!.id]: id });
+  }
+  const ctx = { p: project, update };
+  function send(text: string) {
+    const turn = respond(ctx.p, text, task);
+    if (turn.scope === 'task' && task && turn.taskId !== task) select(turn.taskId);
+    update({ ...ctx.p, turns: [...(ctx.p.turns ?? []), turn] });
+  }
+  return (
+    <Selection.Provider value={{ task, select }}>
+      <Session.Provider value={{ send, messages: messages(ctx, task) }}>
+        {children}
+      </Session.Provider>
+    </Selection.Provider>
+  );
+}
