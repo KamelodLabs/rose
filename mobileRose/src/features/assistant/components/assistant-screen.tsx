@@ -1,5 +1,6 @@
+import { Orb } from '@/shared/ui/orb';
 import { Composer } from './composer';
-import { Mast, Wave, Row, dateLabel } from '@/shared/ui/section';
+import { Mast, Row, dateLabel } from '@/shared/ui/section';
 import { Sheet } from '@/shared/ui/picker';
 import { Reveal } from '@/shared/ui/reveal';
 import { History, Review } from './review';
@@ -143,7 +144,7 @@ function LocalAgent() {
   }
   return (
     <Screen footer={<Composer compact={entry?.status === 'review'} send={send} />}>
-      <Mast title="Dosp" subtitle={project.name + ' · ' + task.title} action={<Wave />} />
+      <Mast title="Dosp" subtitle={project.name + ' · ' + task.title} action={<Orb size={76} />} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <AppText variant="label" tone="muted">
           {entry

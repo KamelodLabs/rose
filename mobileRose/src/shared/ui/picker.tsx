@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, View, KeyboardAvoidingView, Platform } from 'react-native';
 import { useTheme } from '@/shared/theme/theme-provider';
 import { isDate, today, nextDate } from '@/shared/workspace/agent';
-import { Row, section, dateLabel } from './section';
+import { Row, dateLabel } from './section';
 import { AppText } from './text';
 import { Button } from './button';
 import { Reveal } from './reveal';
@@ -21,7 +21,7 @@ export function Sheet({
     <Modal transparent onRequestClose={close}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'web' ? undefined : 'padding'}
-        style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: section.index + '88' }}
+        style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000066' }}
       >
         <Pressable
           accessibilityLabel="Cerrar panel"

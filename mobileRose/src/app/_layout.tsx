@@ -1,4 +1,4 @@
-import { section, Wave } from '@/shared/ui/section';
+import { Orb } from '@/shared/ui/orb';
 import { WorkspaceProvider } from '@/shared/workspace/provider';
 import { useFonts } from 'expo-font';
 import { Tabs } from 'expo-router';
@@ -22,12 +22,12 @@ function TabsLayout() {
         headerShown: false,
         tabBarHideOnKeyboard: true,
         animation: 'none',
-        tabBarActiveTintColor: section.signal,
-        tabBarActiveBackgroundColor: section.divider,
-        tabBarInactiveTintColor: section.secondary,
+        tabBarActiveTintColor: theme.colors.focus,
+        tabBarActiveBackgroundColor: theme.colors.raised,
+        tabBarInactiveTintColor: theme.colors.muted,
         tabBarStyle: {
           ...(Platform.OS === 'web' ? { height: 68, paddingBottom: 8, paddingTop: 4 } : {}),
-          backgroundColor: section.index,
+          backgroundColor: theme.colors.surface,
           borderTopColor: theme.colors.line,
         },
         tabBarLabelStyle: {
@@ -78,7 +78,7 @@ function TabsLayout() {
         name="asistente"
         options={{
           title: 'Dosp',
-          tabBarIcon: ({ color }) => <Wave color={tabColor(color, section.signal)} />,
+          tabBarIcon: () => <Orb size={28} />,
         }}
       />
     </Tabs>

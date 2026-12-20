@@ -4,23 +4,6 @@ import { useTheme } from '@/shared/theme/theme-provider';
 import { AppText } from './text';
 import { Icon, type IconName } from './icon';
 
-export const section = {
-  index: '#102b35',
-  signal: '#76e7cb',
-  secondary: '#9ebac0',
-  divider: '#30505b',
-  paper: '#f3fbfc',
-} as const;
-
-export function Wave({ color = section.signal }: { color?: string }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-      {[6, 15, 23, 13, 7].map((h) => (
-        <View key={h} style={{ height: h, width: 3, borderRadius: 2, backgroundColor: color }} />
-      ))}
-    </View>
-  );
-}
 export function Mast({
   title,
   subtitle,
@@ -32,7 +15,7 @@ export function Mast({
   action?: ReactNode;
   children?: ReactNode;
 }) {
-  const { layout } = useTheme();
+  const { layout, colors } = useTheme();
   return (
     <View
       style={{
@@ -42,16 +25,18 @@ export function Mast({
         paddingBottom: 20,
         paddingTop: 14,
         gap: 16,
-        backgroundColor: section.index,
+        backgroundColor: colors.canvas,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.line,
       }}
     >
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-        <Icon name="slab" size={32} color={section.signal} />
+        {!action && <Icon name="slab" size={30} color={colors.focus} />}
         <View style={{ flex: 1, gap: 2 }}>
-          <AppText variant="label" style={{ color: section.secondary, letterSpacing: 1 }}>
+          <AppText variant="label" style={{ color: colors.muted, letterSpacing: 1 }}>
             {subtitle}
           </AppText>
-          <AppText accessibilityRole="header" variant="title" style={{ color: section.paper }}>
+          <AppText accessibilityRole="header" variant="display" style={{ color: colors.ink }}>
             {title}
           </AppText>
         </View>
@@ -125,7 +110,7 @@ export function Choices({
         flexWrap: 'wrap',
         gap: 4,
         padding: 3,
-        backgroundColor: colors.inset,
+        backgroundColor: colors.raised,
         borderRadius: radii.control,
       }}
     >
@@ -143,6 +128,9 @@ export function Choices({
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: o === value || pressed ? colors.surface : 'transparent',
+            borderWidth: 1,
+            borderColor: o === value ? colors.line : 'transparent',
+            boxShadow: o === value ? '0 1px 3px rgba(0,0,0,.10)' : undefined,
           })}
         >
           <AppText variant="label" tone={o === value ? 'primary' : 'muted'}>

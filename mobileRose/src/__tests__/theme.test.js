@@ -89,6 +89,8 @@ describe('Duspine mobile theme', () => {
       if (
         [
           'canvas',
+          'control-line',
+          'inset',
           'raised',
           'ink',
           'muted',
@@ -146,7 +148,7 @@ describe('Duspine mobile theme', () => {
     },
   );
 
-  it('keeps app chrome and configured assets on the Duspine Steel palette', () => {
+  it('keeps app chrome and configured assets on the Duspine Glacial palette', () => {
     const layout = read('webRose/src/app/layout.tsx');
     const icon = read('webRose/public/favicon.svg');
     const { expo } = JSON.parse(read('mobileRose/app.json'));

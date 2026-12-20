@@ -43,7 +43,7 @@ export function Button({
         : 'transparent';
   const border =
     variant === 'secondary'
-      ? theme.colors.controlLine
+      ? theme.colors.line
       : variant === 'danger'
         ? theme.colors.danger
         : 'transparent';
@@ -73,7 +73,7 @@ export function Button({
         },
         fullWidth && { alignSelf: 'stretch' },
         pressed && variant === 'primary' && { backgroundColor: theme.colors.primaryPressed },
-        pressed && variant !== 'primary' && { opacity: 0.78 },
+        pressed && variant !== 'primary' && { backgroundColor: theme.colors.inset },
         disabled && { opacity: 0.5 },
         style,
       ]}

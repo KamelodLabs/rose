@@ -1,9 +1,11 @@
+import { Orb } from '@/shared/ui/orb';
+import { useTheme } from '@/shared/theme/theme-provider';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { Agenda } from './agenda';
 import { Screen, Stack } from '@/shared/ui/screen';
 import { AppText } from '@/shared/ui/text';
-import { Mast, Row, section, Wave, dateLabel } from '@/shared/ui/section';
+import { Mast, Row, dateLabel } from '@/shared/ui/section';
 import { SectionTitle } from '@/shared/ui/section-title';
 import { Icon } from '@/shared/ui/icon';
 import { useWorkspace } from '@/shared/workspace/provider';
@@ -11,6 +13,7 @@ import { today } from '@/shared/workspace/agent';
 import { update } from '@/shared/workspace/model';
 
 function Brief() {
+  const { colors } = useTheme();
   const { project, task, projects, focus } = useWorkspace();
   const router = useRouter();
   const blocked = project.tasks.find((t) => t.blocked);
@@ -32,7 +35,7 @@ function Brief() {
           onPress={projects}
           style={{ minHeight: 44, justifyContent: 'center', padding: 8 }}
         >
-          <AppText variant="label" style={{ color: section.signal }}>
+          <AppText variant="label" style={{ color: colors.focus }}>
             Obras
           </AppText>
         </Pressable>
@@ -49,22 +52,22 @@ function Brief() {
           flexDirection: 'row',
           gap: 12,
           padding: 16,
-          backgroundColor: section.divider,
-          borderRadius: 10,
+          backgroundColor: colors.raised,
+          borderRadius: 18,
           alignItems: 'center',
           opacity: pressed ? 0.7 : 1,
         })}
       >
-        <Wave />
+        <Orb size={68} />
         <View style={{ flex: 1, gap: 4 }}>
-          <AppText variant="label" style={{ color: section.signal }}>
-            DOSP
+          <AppText variant="label" style={{ color: colors.focus }}>
+            Dosp
           </AppText>
-          <AppText variant="heading" style={{ color: section.paper }}>
+          <AppText variant="heading" style={{ color: colors.ink }}>
             {brief}
           </AppText>
         </View>
-        <Icon name="arrow-right" color={section.paper} />
+        <Icon name="arrow-right" color={colors.ink} />
       </Pressable>
     </Mast>
   );
