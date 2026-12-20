@@ -12,7 +12,7 @@ import {
 import { dayDate, formatDate } from '../model/program-format';
 import { ProgramGantt } from './program-gantt';
 import { ProgramHistory } from './program-history';
-import { ProgramToday } from './program-today';
+import { WorkingToday } from './working-today';
 import { ProgramWorkspace } from './program-workspace';
 
 /**
@@ -73,6 +73,7 @@ function summaryOf(revision: ProgramRevision): RevisionSummary {
 }
 
 type ProgramCardProps = {
+  projectId?: string;
   /** The obra's programs and the revision in view of one of them. */
   view: ProgramView;
   /** Reads and saves an upload (DEC-028). */
@@ -87,7 +88,7 @@ type ProgramCardProps = {
  * One of the obra's programs at one of its revisions, with the picker between programs, what the
  * revision allows, and the upload, which starts afresh for each revision in view.
  */
-export function ProgramCard({ view, upload, change, today }: ProgramCardProps) {
+export function ProgramCard({ view, upload, change, today, projectId }: ProgramCardProps) {
   const { revision } = view;
   return (
     <Card className="overflow-hidden" aria-labelledby="programa-maestro-title">
@@ -108,6 +109,9 @@ export function ProgramCard({ view, upload, change, today }: ProgramCardProps) {
       >
         {revision && view.currentId ? (
           <>
+            <p className="px-4 py-2 text-sm text-muted">
+              Línea base importada · R{revision.revision}
+            </p>
             <Legend revision={revision} />
             <div
               role="region"
@@ -125,7 +129,11 @@ export function ProgramCard({ view, upload, change, today }: ProgramCardProps) {
               current={revision.program}
               previous={view.previous}
             />
-            <ProgramToday program={revision.program} today={today} />
+            <WorkingToday
+              scope={projectId + '/' + view.currentId + ':' + revision.revision}
+              source={revision.program}
+              today={today}
+            />
             <ProgramHistory
               programId={view.currentId}
               revisions={view.revisions}
