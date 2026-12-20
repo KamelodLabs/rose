@@ -1,4 +1,5 @@
 import type { Coordination } from './coordination';
+import { earliest, shift, type Planning, type PlanFields } from './planning';
 import { holds, impact, type Digest, type Issue } from './workday';
 import type { Decision } from './operations';
 import type { Entry } from './agent';
@@ -14,6 +15,7 @@ export type Attachment = {
 type Mode = 'Avance' | 'Incidencia' | 'Evidencia';
 type Draft = { note: string; quantity: string; unit: string; files: Attachment[] };
 export type Task = Draft & {
+  plan?: PlanFields;
   duration?: number;
   milestone?: boolean;
   after?: string[];
@@ -39,6 +41,7 @@ export type Report = Task & {
 };
 
 export type Project = Coordination & {
+  planning?: Planning;
   digests?: Digest[];
   privateCopy?: boolean;
   outbox?: { operation: string; snapshot: Project };
@@ -108,13 +111,13 @@ function switchMode(task: Task, mode: Mode) {
 
 export function dateAllowed(tasks: Task[], index: number, due: string) {
   const selected = tasks[index]!;
+  if (due && (!Number.isFinite(Date.parse(due)) || shift(selected, due, 0) !== due)) return false;
   return tasks.every((t, i) =>
     (t.after ?? []).every((id) => {
       if (index !== i && id !== selected.activityId) return true;
       const before = index === i ? tasks.find((a) => a.activityId === id)?.due : due;
       const end = index === i ? due : t.due;
-      const days = t.milestone ? 0 : (t.duration ?? 1);
-      return !!before && Date.parse(end) - Date.parse(before) >= days * 86400000;
+      return !!before && end >= earliest(t, id, before);
     }),
   );
 }

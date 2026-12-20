@@ -1,10 +1,11 @@
 import type { Activity, SharedProject } from '@/shared/continuity/project';
+import { earliest, shift, start } from '@/shared/continuity/calendar';
 
 const day = 86400000;
 export const iso = (value: number) => new Date(value * day).toISOString().slice(0, 10);
 export const ordinal = (date: string) => Date.parse(date) / day;
 export const lengthOf = (task: Activity) => (task.milestone ? 0 : Math.max(1, task.duration ?? 1));
-export const startOf = (task: Activity) => ordinal(task.due) - Math.max(0, lengthOf(task) - 1);
+export const startOf = (task: Activity) => ordinal(start(task));
 export function reviseDates(tasks: Activity[], change: Activity) {
   const next = tasks.map((t) => (t.id === change.id ? change : t));
   const byId = new Map(next.map((t) => [t.id, t]));
@@ -15,14 +16,14 @@ export function reviseDates(tasks: Activity[], change: Activity) {
     if (previous) return previous;
     if (pending.has(task.id)) throw Error('Dependencia circular: este vínculo crea un ciclo.');
     pending.add(task.id);
-    let due = task.due;
+    let due = task.due ? shift(task, task.due, 0) : '';
     for (const id of task.after ?? []) {
       const parent = byId.get(id);
       if (!parent) throw Error('Falta la actividad anterior.');
       const end = visit(parent).due;
       if (!end) throw Error('Asigna fecha a ' + parent.title + ' antes de vincularla.');
-      const earliest = iso(ordinal(end) + lengthOf(task));
-      if (earliest > due) due = earliest;
+      const required = earliest(task, id, end);
+      if (required > due) due = required;
     }
     pending.delete(task.id);
     const row = due === task.due ? task : { ...task, due };
@@ -46,7 +47,7 @@ export function calculate(tasks: Activity[]) {
     critical.add(task.id);
     for (const id of task.after ?? []) {
       const parent = tasks.find((t) => t.id === id);
-      if (parent && ordinal(parent.due) + lengthOf(task) === ordinal(task.due)) queue.push(parent);
+      if (parent?.due && earliest(task, id, parent.due) === task.due) queue.push(parent);
     }
   }
   return { start, end, critical, span: end - start + 1 };

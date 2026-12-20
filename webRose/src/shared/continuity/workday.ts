@@ -1,3 +1,4 @@
+import { delayAtEnd, earliest } from './calendar';
 import type { SharedProject as Site, Activity as Task, FieldReport as RecordRow } from './project';
 const taskId = (t: Task) => t.id;
 const activityId = (r: RecordRow) => r.taskId;
@@ -91,6 +92,7 @@ export function reviewPeriod(
   const decision = { ...d, status, date: new Date().toISOString() };
   return { ...p, digests: p.digests!.map((row) => (row === digest ? { ...row, decision } : row)) };
 }
+
 const day = (a: Task) => Date.parse(a.due) / 86400000;
 function slack(tasks: Task[], source: Task) {
   const finish = Math.max(...tasks.filter((t) => t.due).map(day));
@@ -102,7 +104,8 @@ function slack(tasks: Task[], source: Task) {
     visiting.add(t);
     let result = finish - day(t);
     for (const next of tasks.filter((n) => n.after?.includes(taskId(t)))) {
-      const gap = day(next) - day(t) - (next.milestone ? 0 : (next.duration ?? 1));
+      if (!t.due) return NaN;
+      const gap = day(next) - Date.parse(earliest(next, taskId(t), t.due)) / 86400000;
       result = Math.min(result, gap + visit(next));
     }
     visiting.delete(t);
@@ -117,7 +120,7 @@ export function impact(tasks: Task[], source: Task, query: string) {
   if (!Number.isFinite(free) || free < 0)
     return source.title + ' · No puedo calcular la holgura. Revisa fechas y dependencias.';
   const delay = Number(query.match(/(\d{1,3})\s*d[ií]as?/i)?.[1] ?? 1);
-  const slip = Math.max(0, delay - free);
+  const slip = delayAtEnd(tasks, source, delay);
   const downstream = affected.length
     ? 'Sucesoras: ' + affected.map((a) => a.title).join(', ') + '.'
     : 'Sin sucesoras vinculadas.';
@@ -132,6 +135,6 @@ export function impact(tasks: Task[], source: Task, query: string) {
     ' d, el fin previsto se desplazaría ' +
     slip +
     (slip === 1 ? ' día.' : ' días.') +
-    ' Escenario en días naturales, no una fecha confirmada.'
+    ' Escenario en días naturales con el calendario de cada actividad, no una fecha confirmada.'
   );
 }

@@ -1,4 +1,5 @@
 import type { Digest, Issue } from './workday';
+import type { Planning, PlanFields } from './calendar';
 export type FileRef = {
   name: string;
   image: boolean;
@@ -9,6 +10,7 @@ export type FileRef = {
   added?: string;
 };
 export type Activity = {
+  plan?: PlanFields;
   duration?: number;
   milestone?: boolean;
   after?: string[];
@@ -51,6 +53,7 @@ export type Turn = {
 import { validCoordination, type Coordination } from './coordination';
 export { available, reply, decide } from './coordination';
 export type SharedProject = Coordination & {
+  planning?: Planning;
   digests?: Digest[];
   turns?: Turn[];
   reminders?: {

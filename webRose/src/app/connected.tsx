@@ -173,15 +173,20 @@ function NewProject({ create }: { create: (p: SharedProject) => void }) {
     </form>
   );
 }
+function withIds(current?: SharedProject) {
+  return (
+    current && {
+      ...current,
+      members: current.members?.map((m) => (m.id ? m : { ...m, id: 'legacy:' + m.name })),
+    }
+  );
+}
 function useView(projects: { project: SharedProject }[], active: string) {
   const path = usePathname();
   const params = useSearchParams();
   const section = params.get('vista') ?? path.slice(1);
   const current = projects.find((s) => s.project.id === active)?.project ?? projects[0]?.project;
-  const project = current && {
-    ...current,
-    members: current.members?.map((m) => (m.id ? m : { ...m, id: 'legacy:' + m.name })),
-  };
+  const project = withIds(current);
   return {
     section,
     taskId: params.get('tarea') ?? undefined,
