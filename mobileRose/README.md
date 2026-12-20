@@ -29,7 +29,7 @@ Inicio links to active goals, local memory, open proposals and due reminders. Se
 
 Drive exports project JSON (version 1, source duspine-mobile), including visits and filenames but no attachment contents. Plan accepts up to 100 pasted two-column Tarea,Fecha CSV rows with ISO dates. Use accepted invitations to simulate a reader or independent reviewer in Plan. These local role checks are not authentication. If another tab saves, download your unsaved snapshot before confirming reload.
 Dosp interprets local dates and times in Spanish for review before confirmation. History opens the original task and saved response; confirmed project memory informs new answers.
-The Section masthead and Dosp waveform use the Kamelod section palette. Jornada surfaces active, blocked and due work before recent records.
+Glacial uses product aliases for both schemes. The halftone Dosp avatar is stationary at tab size and respects reduced motion. Search conversation history by task, status or message within the current project. Jornada surfaces active, blocked and due work before recent records.
 
 Open the Dosp composer plus menu for task actions, or review a saved exchange in Historial. The date picker uses local calendar days. Time controls support minute-level changes without using the keyboard. Extra proposal actions live in Opciones de propuesta.
 

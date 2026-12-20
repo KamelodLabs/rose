@@ -151,6 +151,12 @@ it('routes Dosp actions to their own draft and historical answers to the cited r
     await press('Guardar reporte');
     if (note === 'Primero') await press('Resumen');
   }
+  await press('Historial');
+  await write('Buscar en el historial', 'ausente');
+  expect(screen.getByText('Sin coincidencias')).toBeTruthy();
+  await write('Buscar en el historial', 'acero');
+  expect(screen.getByText('Consulta · Resumen')).toBeTruthy();
+  await press('Listo');
   await press('Abrir bitácora');
   expect(screen.getByText('Primero')).toBeTruthy();
   expect(screen.queryByText('Segundo')).toBeNull();

@@ -1,3 +1,4 @@
+import { themes } from '@/shared/theme/theme';
 import { useState } from 'react';
 import { View, Pressable, TextInput } from 'react-native';
 import { useTheme } from '@/shared/theme/theme-provider';
@@ -7,6 +8,7 @@ import { Row } from '@/shared/ui/section';
 import { Sheet } from '@/shared/ui/picker';
 import { intent, kinds, type Kind } from '@/shared/workspace/agent';
 
+const charcoal = themes.dark.colors;
 const tools: Kind[] = ['aviso', 'informe', 'meta', 'fecha', 'visita', 'memoria', 'equipo'];
 export function Composer({
   send,
@@ -44,8 +46,8 @@ export function Composer({
                 paddingHorizontal: 10,
                 minHeight: 44,
                 justifyContent: 'center',
-                backgroundColor: pressed ? colors.context : colors.inset,
-                borderRadius: 8,
+                backgroundColor: pressed ? colors.context : colors.raised,
+                borderRadius: 18,
               })}
             >
               <AppText variant="label" tone="primary">
@@ -61,7 +63,9 @@ export function Composer({
           alignItems: 'center',
           gap: 4,
           borderWidth: 1,
-          borderColor: colors.controlLine,
+          backgroundColor: charcoal.raised,
+          borderColor: charcoal.line,
+          boxShadow: '0 3px 10px rgba(0,0,0,.12)',
           borderRadius: 16,
           padding: 5,
         }}
@@ -72,13 +76,13 @@ export function Composer({
           onPress={() => set(true)}
           style={{ padding: 12 }}
         >
-          <Icon name="plus" color={colors.onContext} />
+          <Icon name="plus" color={charcoal.muted} />
         </Pressable>
         <TextInput
           accessibilityLabel="Consulta"
           value={text}
           placeholder="Pregunta o pide una acción"
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={charcoal.muted}
           returnKeyType="send"
           onSubmitEditing={() => {
             if (text.trim()) submit(intent(text.trim()), text);
@@ -89,7 +93,7 @@ export function Composer({
             minHeight: 44,
             fontFamily: fonts.sans,
             fontSize: 16,
-            color: colors.ink,
+            color: charcoal.ink,
           }}
         />
         <Pressable
@@ -98,13 +102,15 @@ export function Composer({
           disabled={!text.trim()}
           onPress={() => submit(intent(text.trim()), text)}
           style={{
-            backgroundColor: colors.primary,
+            backgroundColor: charcoal.primary,
             opacity: text.trim() ? 1 : 0.55,
-            borderRadius: 12,
+            borderRadius: 24,
             padding: 12,
           }}
         >
-          <Icon name="arrow-right" color={colors.onPrimary} />
+          <View style={{ transform: [{ rotate: '-90deg' }] }}>
+            <Icon name="arrow-right" color={charcoal.onPrimary} />
+          </View>
         </Pressable>
       </View>
       {open && (

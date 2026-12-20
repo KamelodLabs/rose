@@ -168,15 +168,38 @@ export function Review({ entry, index }: Item) {
 export function History({ select }: { select: (index: number) => void }) {
   const { project } = useWorkspace();
   const [expanded, setExpanded] = useState(false);
-  const log = entries(project);
-  if (!log.length) return null;
+  const [query, search] = useState('');
+  const term = query.trim().toLocaleLowerCase();
+  const log = entries(project)
+    .map((item, index) => ({ item, index }))
+    .filter(({ item }) =>
+      [
+        project.tasks[item.task]!.title,
+        item.prompt,
+        item.body,
+        kinds[item.kind],
+        labels[item.status],
+      ]
+        .join(' ')
+        .toLocaleLowerCase()
+        .includes(term),
+    );
+
   return (
     <Stack>
-      <AppText variant="heading">Historial · {log.length}</AppText>
+      <Input
+        label="Buscar en el historial"
+        value={query}
+        onChangeText={search}
+        placeholder="Tarea, mensaje o estado"
+      />
+      <AppText variant="label" tone="muted">
+        {log.length ? 'Resultados · ' + log.length : 'Sin coincidencias'}
+      </AppText>
       {[...log]
         .reverse()
         .slice(0, expanded ? undefined : 4)
-        .map((item, i) => (
+        .map(({ item, index }) => (
           <Row
             key={item.created}
             label={
@@ -190,7 +213,7 @@ export function History({ select }: { select: (index: number) => void }) {
               labels[item.status],
               dateLabel(item.created),
             ].join(' · ')}
-            onPress={() => select(log.length - 1 - i)}
+            onPress={() => select(index)}
           />
         ))}
       {log.length > 4 && (
