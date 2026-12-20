@@ -72,3 +72,5 @@ Dosp stores local project conversations separately from field entries. Reports c
 Approved reminders run locally while the selected workspace is open. Missed weekly reports coalesce on next visit. Approval projects alerts into the same journal; undo retracts that local projection.
 
 Dosp's side panel and home share the active project's timeline. Approvals are explicit. Cancelling preserves the draft, and undo does not retract a file already downloaded.
+
+Dosp tools open in the conversation. A field draft needs a note and cumulative progress before entering Campo. The history menu links to unfinished reviews. Current evidence and schedule comparisons reflect the latest loaded workspace, while report text remains an editable snapshot. Connector previews export a local JSON payload only. No transmission, background worker or model is involved.

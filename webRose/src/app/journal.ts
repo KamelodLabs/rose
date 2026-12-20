@@ -51,10 +51,25 @@ function title(kind: string) {
   if (kind === 'reminder') return 'Recordatorio';
   return kind === 'alert' ? 'Aviso de Dosp' : 'Plan de trabajo';
 }
+function fieldEntry(g: Thread['goals'][number]): RecordEntry {
+  return {
+    id: g.id,
+    title: g.activity ? JSON.parse(g.activity)[1] : 'Nota de Dosp',
+    type: 'campo',
+    activity: g.activity,
+    progress: g.progress,
+    body: g.body,
+    at: g.confirmedAt ?? g.at,
+  };
+}
 export function withActions(records: RecordEntry[], thread: Thread) {
   const result = [...records];
   for (const g of thread.goals) {
     if (g.stage === 'cancelled' || g.stage === 'review') continue;
+    if (g.kind === 'field') {
+      result.push(fieldEntry(g));
+      continue;
+    }
     const due = g.kind === 'reminder' && g.delivered;
     const planned = ['tasks', 'alert'].includes(g.kind);
     if (!due && !planned) continue;

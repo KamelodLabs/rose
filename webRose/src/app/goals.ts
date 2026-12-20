@@ -5,6 +5,7 @@ import { answer } from './answer';
 
 export type Context = { work: Workspace; entries: RecordEntry[]; thread: Thread };
 export type Kind =
+  | 'field'
   | 'report'
   | 'schedule'
   | 'reminder'
@@ -21,6 +22,8 @@ export type Goal = {
   prompt: string;
   kind: Kind;
   body: string;
+  progress?: number;
+  activity?: string;
   at: string;
   stage: 'review' | 'approved' | 'cancelled' | 'done';
   due: string;
@@ -102,20 +105,21 @@ export function buildReport(work: Workspace, entries: RecordEntry[], now: Date) 
 const intents: [RegExp, Kind][] = [
   [/retirar.*cimbra|descimbr|segur[oa].*estructura|autoriza|resistencia del concreto/, 'safety'],
   [
-    /todos los|cada (semana|viernes)|recuerdame|recordatorio|avisame|programa (un|el) (resumen|reporte)/,
+    /todos los|cada (semana|domingo|lunes|martes|miercoles|jueves|viernes|sabado)|recuerdame|recordatorio|avisame|programa (un|el) (resumen|reporte)/,
     'reminder',
   ],
   [/preferencia|ten en cuenta|recuerda que/, 'memory'],
+  [/conector|integra|drive|mcp|enviar.*correo/, 'connector'],
+  [/(registr|anot|crear?|convier|guarda|organiza).*(bitacora|avance|campo)|^bitacora:/, 'field'],
   [/compara|cambio.*version|revision anterior/, 'comparison'],
   [
     /informe|reporte semanal|resumen ejecutivo|genera.*reporte|prepara.*reporte|bitacora organizada/,
     'report',
   ],
   [/crea.*alerta|registr.*alerta|avisa al/, 'alert'],
-  [/retras|riesgo|bloque|contratista|critica|demora/, 'risk'],
-  [/prepara.*tarea|asigna|pendientes de la semana/, 'tasks'],
+  [/prepara.*tarea|convier.*tarea|asigna\b|pendientes de la semana/, 'tasks'],
+  [/sin asignar|sin responsable|retras|riesgo|bloque|contratista|critica|demora/, 'risk'],
 
-  [/conector|integra|drive|mcp|enviar.*correo/, 'connector'],
   [/gantt|cronograma|curva s|calendario|actividades de|programa de obra/, 'schedule'],
 ];
 function classify(q: string, prior?: Goal): Kind {
@@ -125,23 +129,37 @@ function classify(q: string, prior?: Goal): Kind {
     return prior.kind;
   return 'answer';
 }
+function proposedTasks(work: Workspace) {
+  const issues = work.issues
+    .filter((i) => i.status !== 'closed')
+    .map(
+      (i) => issueCode(i.number) + ' · ' + i.title + ' · ' + (i.assignee || 'Asignar responsable'),
+    );
+  const rows = work.activities
+    .filter((a) => a.underWay || a.critical)
+    .map((a) => a.name + ' — revisar en campo');
+  return [...issues, ...rows].join('\n') || 'Revisar prioridades de ' + work.name;
+}
 function content(kind: Kind, prompt: string, ctx: Context, now: Date) {
   const { work, entries } = ctx;
 
-  const plan = work.activities.filter((a) => a.underWay || a.critical);
+  const prior = ctx.thread.goals.findLast((g) => g.stage !== 'cancelled');
   const choices: Record<Kind, () => string> = {
-    report: () => buildReport(work, entries, now),
+    report: () => {
+      if (prior?.kind === 'report' && /breve|conciso/.test(simplify(prompt))) return prior.body;
+      const report = buildReport(work, entries, now);
+      return ctx.thread.memory ? 'Preferencia · ' + ctx.thread.memory + '\n' + report : report;
+    },
     safety: () =>
       'Esta decisión requiere revisión y autorización del responsable técnico. Puedo organizar evidencia, no certificar condiciones de seguridad.',
-    tasks: () =>
-      plan.map((a) => a.name + ' — revisar en campo').join('\n') ||
-      'Revisar prioridades de ' + work.name,
+    tasks: () => proposedTasks(work),
+    field: () => prompt.replace(/^[^:]+:\s*/, '').trim(),
     risk: () =>
       'Señales para revisar, no atrasos confirmados: actividades marcadas como críticas e incidencias sin cerrar.',
-    alert: () => prompt,
+    alert: () => (prior && /esto|eso|anterior/i.test(prompt) ? proposedTasks(work) : prompt),
     memory: () => prompt.replace(/^recuerda que\s*/i, ''),
     reminder: () => prompt.replace(/^recuérdame\s*/i, ''),
-    connector: () => 'Vista previa local · No se transmitirá información.',
+    connector: () => (prior?.kind === 'report' ? prior.body : buildReport(work, entries, now)),
     comparison: () => 'Cambios entre las dos revisiones consultadas del programa principal.',
     schedule: () => 'Duración prevista por actividad, en días desde el inicio del programa.',
     answer: () =>
@@ -150,21 +168,27 @@ function content(kind: Kind, prompt: string, ctx: Context, now: Date) {
   };
   return choices[kind]();
 }
-const actionable: Kind[] = ['report', 'tasks', 'alert', 'reminder', 'memory', 'connector'];
+function percent(prompt: string) {
+  const match = prompt.match(/\b(\d{1,3})\s*%/);
+  return match && Number(match[1]) <= 100 ? Number(match[1]) : undefined;
+}
+const actionable: Kind[] = ['field', 'report', 'tasks', 'alert', 'reminder', 'memory', 'connector'];
 export function createGoal(prompt: string, ctx: Context, now = new Date()): Goal {
   const q = simplify(prompt);
-  const kind = classify(q, ctx.thread.goals.at(-1));
+  const prior = ctx.thread.goals.findLast((g) => g.stage !== 'cancelled');
+  const kind = classify(q, prior);
   const body = content(kind, prompt, ctx, now);
   const short = ctx.thread.brief || /breve|conciso/i.test(ctx.thread.memory) || q.includes('breve');
   return {
     id: crypto.randomUUID(),
     at: now.toISOString(),
     prompt,
+    progress: kind === 'field' ? percent(prompt) : undefined,
     kind,
     body: short && kind === 'report' ? body.split('\n').slice(0, 7).join('\n') : body,
     stage: actionable.includes(kind) ? 'review' : 'done',
     due: dueAt(prompt, now),
-    weekly: /todos los|cada semana|cada viernes/.test(q),
+    weekly: /todos los|cada (semana|domingo|lunes|martes|miercoles|jueves|viernes|sabado)/.test(q),
     link: kind === 'answer' ? answer(prompt, ctx.work, ctx.entries)?.link : undefined,
   };
 }

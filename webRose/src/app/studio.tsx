@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { Session, type ChatFile, type ChatMessage } from '@/features/assistant';
 import { createGoal, type Context, type Goal, type Kind } from './goals';
-import { patch, transition, update } from './actions';
+import { validProgress, patch, transition, update } from './actions';
 import { answer } from './answer';
 import { brief } from './journal';
 
 const titles: Record<Kind, string> = {
+  field: 'Registro de campo',
   report: 'Reporte semanal',
   tasks: 'Plan de trabajo',
   memory: 'Preferencia de obra',
@@ -23,6 +24,7 @@ const titles: Record<Kind, string> = {
   comparison: 'Comparación de revisiones',
 };
 const approvals: Partial<Record<Kind, string>> = {
+  field: 'Guardar en bitácora',
   report: 'Guardar reporte',
   tasks: 'Aprobar tareas',
   memory: 'Recordar',
@@ -44,6 +46,53 @@ function exportFile(goal: Goal) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
+function FieldInputs({
+  goal,
+  work,
+  edit,
+}: {
+  goal: Goal;
+  work: Context['work'];
+  edit: (values: Partial<Goal>) => void;
+}) {
+  return (
+    <>
+      <label>
+        Actividad
+        <select
+          className="studio-input"
+          value={goal.activity ?? ''}
+          onChange={(e) => edit({ activity: e.target.value })}
+        >
+          <option value="">Nota general</option>
+          {work.activities.map((a, i) => (
+            <option key={i} value={JSON.stringify([a.program, a.name])}>
+              {a.name} · {a.program}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Avance acumulado (%)
+        <input
+          className="studio-input"
+          type="number"
+          min="0"
+          max="100"
+          value={goal.progress ?? ''}
+          onChange={(e) =>
+            edit({ progress: e.target.value === '' ? undefined : Number(e.target.value) })
+          }
+        />
+      </label>
+    </>
+  );
+}
+function valid(goal: Goal) {
+  return Boolean(
+    goal.body.trim() && goal.due && (goal.kind !== 'field' || validProgress(goal.progress)),
+  );
+}
 function Review({ goal, ctx, execute }: Props) {
   const edit = (values: Partial<Goal>) => execute(() => patch(ctx.work.id, goal.id, values));
   const move = (stage: Goal['stage']) => execute(() => transition(ctx.work.id, goal.id, stage));
@@ -51,6 +100,13 @@ function Review({ goal, ctx, execute }: Props) {
   if (goal.stage !== 'review') return <Delivered goal={goal} onUndo={() => move('cancelled')} />;
   return (
     <>
+      {goal.kind === 'field' ? <FieldInputs goal={goal} work={ctx.work} edit={edit} /> : null}
+      {goal.kind === 'connector' ? (
+        <p>
+          Vista previa sin conexión. Solo se prepara un archivo JSON para descargar. No se enviarán
+          datos.
+        </p>
+      ) : null}
       <textarea
         className="studio-input"
         aria-label="Contenido de la propuesta"
@@ -82,11 +138,7 @@ function Review({ goal, ctx, execute }: Props) {
         </div>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <button
-          data-primary=""
-          disabled={!goal.body.trim() || !goal.due}
-          onClick={() => move('approved')}
-        >
+        <button data-primary="" disabled={!valid(goal)} onClick={() => move('approved')}>
           {approvals[goal.kind]}
         </button>
         <button onClick={() => move('cancelled')}>Cancelar</button>
@@ -105,6 +157,9 @@ function Delivered({ goal, onUndo }: { goal: Goal; onUndo: () => void }) {
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
+        {goal.kind === 'field' ? (
+          <Link href={'/campo#' + goal.id}>Ver en campo · {goal.progress}%</Link>
+        ) : null}
         {['tasks', 'alert'].includes(goal.kind) ? (
           <Link href={'/alertas#' + goal.id}>Ver en alertas</Link>
         ) : null}
@@ -134,6 +189,12 @@ function Result(props: Props) {
       </header>
       {approvals[goal.kind] ? <Review {...props} /> : <p>{goal.body}</p>}
       <Sources goal={goal} work={ctx.work} />
+      {goal.files?.length ? (
+        <p className="text-xs text-muted">
+          Se conservaron los nombres de los adjuntos, no su contenido. Para asociar originales, abre{' '}
+          <Link href="/evidencia">Evidencia</Link>.
+        </p>
+      ) : null}
       {goal.link ? <Link href={goal.link.href}>{goal.link.label}</Link> : null}
       <details>
         <summary>Fuentes y alcance</summary>

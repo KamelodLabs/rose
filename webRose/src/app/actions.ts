@@ -14,12 +14,17 @@ export function patch(id: string, goalId: string, change: Partial<Goal>) {
   }));
 }
 
+export function validProgress(value?: number) {
+  return value !== undefined && Number.isFinite(value) && value >= 0 && value <= 100;
+}
 export function transition(id: string, goalId: string, stage: Goal['stage']) {
   update(id, (thread) => {
     const goals = thread.goals.map((g) => {
       if (g.id !== goalId || g.stage === stage) return g;
       if (stage === 'approved' && !g.body.trim())
         throw Error('Escribe el contenido antes de confirmar.');
+      if (stage === 'approved' && g.kind === 'field' && !validProgress(g.progress))
+        throw Error('Falta el avance.');
       return {
         ...g,
         stage,

@@ -3,6 +3,7 @@ import { Icon } from '@/shared/ui/icon';
 import type { Thread } from './thread';
 
 const tools = [
+  ['site', 'Registrar avance', 'Anota en bitácora: '],
   ['report', 'Preparar informe', 'Prepara un informe de la semana con incidencias abiertas'],
   ['calendar', 'Programar resumen', 'Cada viernes a las 17 prepara un resumen ejecutivo'],
   ['workflow', 'Proponer tareas', 'Prepara las tareas de la semana'],

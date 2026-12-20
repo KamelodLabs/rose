@@ -28,3 +28,24 @@ it('does not treat a safety claim as approval', () => {
     createGoal('¿Puedo retirar la cimbra?', { work, entries: [], thread: loadThread('beta') }).kind,
   ).toBe('safety');
 });
+it('uses unresolved records in downstream tasks and transfers only a preview', () => {
+  const ctx = { work, entries: [], thread: loadThread('beta') };
+  const risk = createGoal('¿Qué bloquea la obra?', ctx);
+  const follow = { ...ctx, thread: { ...ctx.thread, goals: [risk] } };
+  const tasks = createGoal('Convierte esto en tareas', follow);
+  expect(tasks.kind).toBe('tasks');
+  expect(tasks.body).toContain('Sara');
+  const packet = createGoal('Envía el reporte a Drive', follow);
+  expect(packet.kind).toBe('connector');
+  expect(packet.body).toContain('INC-002');
+  expect(packet.stage).toBe('review');
+  expect(createGoal('Solo sin asignar', follow).kind).toBe('risk');
+});
+it('converts a field observation into a review rather than guessing progress', () => {
+  const ctx = { work, entries: [], thread: loadThread('beta') };
+  const note = createGoal('Anota en bitácora: se recibe grava', ctx);
+  expect(note.kind).toBe('field');
+  expect(note.body).toBe('se recibe grava');
+  expect(note.progress).toBeUndefined();
+  expect(note.stage).toBe('review');
+});
