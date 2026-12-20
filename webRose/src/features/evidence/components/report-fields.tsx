@@ -1,8 +1,8 @@
 'use client';
 
-import { useId, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { useId, type CSSProperties } from 'react';
 import { Chip } from '@/shared/ui/chip';
-import { Icon, type IconName } from '@/shared/ui/icon';
+
 import { SearchSelect } from '@/shared/ui/search-select';
 import { NOTE_MAX, TITLE_MAX, type ActivityChoice, type IssueActivity } from '../model/issue';
 
@@ -54,125 +54,37 @@ export function TitleField({ value, onChange, onNext }: TitleFieldProps) {
   );
 }
 
-type TextFieldProps = {
+type ChoiceProps<T extends string> = {
   label: string;
-  name: string;
-  value: string;
-  max: number;
-  placeholder: string;
-  /** What the obra used before, most recent first: a click fills the box. */
-  recent: readonly string[];
-  onChange: (value: string) => void;
-  required?: boolean;
-  /** A glyph before what is typed, such as the pin of where. */
-  icon?: IconName;
-  inputRef?: Ref<HTMLInputElement>;
-  /** Hears when the box takes and leaves the focus. */
-  onFocusChange?: (focused: boolean) => void;
-};
-
-/** A short text, such as where or who, with what the obra used before a click away. */
-export function TextField({
-  label,
-  name,
-  value,
-  max,
-  placeholder,
-  recent,
-  onChange,
-  required,
-  icon,
-  inputRef,
-  onFocusChange,
-}: TextFieldProps) {
-  const id = useId();
-  return (
-    <div className="space-y-2">
-      <div className="field">
-        <label htmlFor={id} className="field__label">
-          {label}
-        </label>
-        <div className="field__row">
-          {icon ? <Icon name={icon} size={16} className="field__icon" /> : null}
-          <input
-            ref={inputRef}
-            id={id}
-            name={name}
-            type="text"
-            required={required}
-            maxLength={max}
-            value={value}
-            autoComplete="off"
-            placeholder={placeholder}
-            onChange={(event) => onChange(event.target.value)}
-            onFocus={() => onFocusChange?.(true)}
-            onBlur={() => onFocusChange?.(false)}
-            className="field__input"
-          />
-        </div>
-      </div>
-      {recent.length > 0 ? (
-        <div role="group" aria-label={`${label}: usados antes`} className="flex flex-wrap gap-1.5">
-          {recent.map((option, index) => (
-            <Chip
-              key={option}
-              order={index}
-              pressed={value.trim().toLowerCase() === option.toLowerCase()}
-              onClick={() => onChange(option)}
-            >
-              {option}
-            </Chip>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-export type ChoiceOption<T extends string> = { value: T; label: string; critical?: boolean };
-
-type ChoiceFieldProps<T extends string> = {
-  label: string;
-  options: readonly ChoiceOption<T>[];
+  options: readonly { value: T; label: string }[];
   value: T | null;
   onChange: (value: T | null) => void;
-  /** Whether a click on the option picked lets it go, leaving none. */
   clearable?: boolean;
-  /** Said after the chips, such as the day a due chip stands for. */
-  after?: ReactNode;
 };
-
-/** One choice among a few, as a row of chips under its name. */
 export function ChoiceField<T extends string>({
   label,
   options,
   value,
   onChange,
   clearable = true,
-  after,
-}: ChoiceFieldProps<T>) {
-  const pick = (option: T) => onChange(clearable && value === option ? null : option);
+}: ChoiceProps<T>) {
   return (
-    <fieldset className="space-y-2">
-      <legend className="choice__label">{label}</legend>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {options.map((option, index) => (
-          <Chip
-            key={option.value}
-            order={index}
-            pressed={value === option.value}
-            tone={option.critical ? 'critical' : undefined}
-            onClick={() => pick(option.value)}
-          >
-            {option.label}
-          </Chip>
+    <label className="crew-picker">
+      <span>{label}</span>
+      <select
+        value={value ?? ''}
+        onChange={(e) => onChange(options.find((o) => o.value === e.target.value)?.value ?? null)}
+      >
+        {clearable && <option value="">Seleccionar tipo</option>}
+        {options.map((o) => (
+          <option value={o.value} key={o.value}>
+            {o.label}
+          </option>
         ))}
-        {after}
-      </div>
-    </fieldset>
+      </select>
+    </label>
   );
 }
-
 function sameActivity(a: IssueActivity | null, b: IssueActivity): boolean {
   return a?.program === b.program && a.name === b.name;
 }

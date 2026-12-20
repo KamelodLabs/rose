@@ -106,3 +106,23 @@
     order: 1;
   }
 }
+.crew-picker select {
+  width: 100%;
+  min-height: 44px;
+  display: block;
+  border-radius: 0.625rem;
+  border: 1px solid var(--control-line);
+  background: var(--raised);
+  padding: 0.625rem;
+}
+.report-head .crew-picker,
+.report-fields .crew-picker {
+  display: grid;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  color: var(--ink);
+}
+.report-head .crew-picker input,
+.report-fields .crew-picker :is(input, select) {
+  font-size: 1rem;
+}
