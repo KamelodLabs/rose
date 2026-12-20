@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Animated, AccessibilityInfo, Platform } from 'react-native';
+import { useTheme } from '@/shared/theme/theme-provider';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { View, Animated, AccessibilityInfo, Platform } from 'react-native';
 import { Image } from 'expo-image';
 
 // Sample a lit sphere on a staggered lattice. Bundle one path per intensity,
@@ -37,34 +39,39 @@ function grains() {
 const source = { uri: grains() };
 export function Orb({ size = 64 }: { size?: number }) {
   const [scale] = useState(() => new Animated.Value(1));
-  useEffect(() => {
-    if (size < 48) return;
-    let active = true;
-    const stop = () => {
-      scale.stopAnimation();
-      scale.setValue(1);
-    };
-    function animate(reduced: boolean) {
-      if (!active) return;
-      stop();
-      if (reduced) return;
-      const step = (toValue: number) =>
-        Animated.timing(scale, {
-          toValue,
-          duration: 1800,
-          useNativeDriver: Platform.OS !== 'web',
-          isInteraction: false,
-        });
-      Animated.loop(Animated.sequence([step(1.045), step(1)])).start();
-    }
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', animate);
-    void AccessibilityInfo.isReduceMotionEnabled().then(animate).catch(stop);
-    return () => {
-      active = false;
-      sub.remove();
-      stop();
-    };
-  }, [size, scale]);
+  useFocusEffect(
+    useCallback(() => {
+      if (size < 48) return;
+      let active = true;
+      let loop: Animated.CompositeAnimation | undefined;
+      const stop = () => {
+        loop?.stop();
+        scale.stopAnimation();
+        scale.setValue(1);
+      };
+      function animate(reduced: boolean) {
+        if (!active) return;
+        stop();
+        if (reduced) return;
+        const step = (toValue: number) =>
+          Animated.timing(scale, {
+            toValue,
+            duration: 1800,
+            useNativeDriver: Platform.OS !== 'web',
+            isInteraction: false,
+          });
+        loop = Animated.loop(Animated.sequence([step(1.045), step(1)]));
+        loop.start();
+      }
+      const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', animate);
+      void AccessibilityInfo.isReduceMotionEnabled().then(animate).catch(stop);
+      return () => {
+        active = false;
+        sub.remove();
+        stop();
+      };
+    }, [size, scale]),
+  );
   return (
     <Animated.View
       accessibilityElementsHidden
@@ -73,5 +80,58 @@ export function Orb({ size = 64 }: { size?: number }) {
     >
       <Image source={source} style={{ width: size, height: size }} />
     </Animated.View>
+  );
+}
+
+export function TabOrb({ focused }: { focused: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ width: 26, height: 26, alignItems: 'center' }}
+    >
+      <View
+        style={{
+          width: 20,
+          height: 20,
+          borderRadius: 10,
+          overflow: 'hidden',
+          backgroundColor: colors.ink,
+        }}
+      >
+        {[3, 7, 11].map((top, i) => (
+          <View
+            key={top}
+            style={{
+              position: 'absolute',
+              top,
+              left: i === 0 ? 5 : 3,
+              flexDirection: 'row',
+              gap: 2,
+            }}
+          >
+            {Array.from({ length: 3 - i }, (_, j) => (
+              <View
+                key={j}
+                style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: colors.surface }}
+              />
+            ))}
+          </View>
+        ))}
+      </View>
+      {focused && (
+        <View
+          testID="current-tab"
+          style={{
+            marginTop: 2,
+            width: 16,
+            height: 3,
+            borderRadius: 2,
+            backgroundColor: colors.focus,
+          }}
+        />
+      )}
+    </View>
   );
 }

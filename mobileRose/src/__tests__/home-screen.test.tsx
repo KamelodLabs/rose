@@ -1,3 +1,4 @@
+import { TabOrb } from '@/shared/ui/orb';
 import { AssistantScreen } from '@/features/assistant';
 import { ScheduleScreen } from '@/features/schedule';
 import { DriveScreen } from '@/features/drive';
@@ -9,6 +10,7 @@ import { FieldScreen } from '@/features/field';
 import { HomeScreen } from '@/features/home';
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: jest.fn(),
   useRouter: () => ({ push: jest.fn() }),
   Link: ({ children }: { children: ReactNode }) => children,
 }));
@@ -160,4 +162,11 @@ it('routes Dosp actions to their own draft and historical answers to the cited r
   await press('Abrir bitácora');
   expect(screen.getByText('Primero')).toBeTruthy();
   expect(screen.queryByText('Segundo')).toBeNull();
+});
+
+it('marks the current Dosp tab with a physical indicator', async () => {
+  await render(<TabOrb focused={false} />);
+  expect(screen.queryByTestId('current-tab', { includeHiddenElements: true })).toBeNull();
+  await screen.rerender(<TabOrb focused />);
+  expect(screen.getByTestId('current-tab', { includeHiddenElements: true })).toBeTruthy();
 });

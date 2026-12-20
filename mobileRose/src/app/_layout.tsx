@@ -1,4 +1,4 @@
-import { Orb } from '@/shared/ui/orb';
+import { TabOrb } from '@/shared/ui/orb';
 import { WorkspaceProvider } from '@/shared/workspace/provider';
 import { useFonts } from 'expo-font';
 import { Tabs } from 'expo-router';
@@ -78,7 +78,7 @@ function TabsLayout() {
         name="asistente"
         options={{
           title: 'Dosp',
-          tabBarIcon: () => <Orb size={28} />,
+          tabBarIcon: ({ focused }) => <TabOrb focused={focused} />,
         }}
       />
     </Tabs>

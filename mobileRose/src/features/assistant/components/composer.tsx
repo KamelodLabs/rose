@@ -19,6 +19,7 @@ export function Composer({
 }) {
   const { colors, fonts } = useTheme();
   const [open, set] = useState(false);
+  const [focused, focus] = useState(false);
   const [text, write] = useState('');
   function submit(kind: Kind, value: string) {
     set(false);
@@ -64,8 +65,8 @@ export function Composer({
           gap: 4,
           borderWidth: 1,
           backgroundColor: charcoal.raised,
-          borderColor: charcoal.line,
-          boxShadow: '0 3px 10px rgba(0,0,0,.12)',
+          borderColor: focused ? charcoal.focus : charcoal.controlLine,
+          boxShadow: focused ? '0 0 0 3px ' + colors.focus : '0 3px 10px rgba(0,0,0,.12)',
           borderRadius: 16,
           padding: 5,
         }}
@@ -79,6 +80,8 @@ export function Composer({
           <Icon name="plus" color={charcoal.muted} />
         </Pressable>
         <TextInput
+          onFocus={() => focus(true)}
+          onBlur={() => focus(false)}
           accessibilityLabel="Consulta"
           value={text}
           placeholder="Pregunta o pide una acción"
