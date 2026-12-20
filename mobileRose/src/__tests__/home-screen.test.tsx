@@ -1,9 +1,12 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import type { ReactNode } from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, fireEvent } from '@testing-library/react-native';
+import { WorkspaceProvider } from '@/shared/workspace/provider';
+import { FieldScreen } from '@/features/field';
 import { HomeScreen } from '@/features/home';
 
 jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn() }),
   Link: ({ children }: { children: ReactNode }) => children,
 }));
 
@@ -21,15 +24,32 @@ jest.mock('react-native-safe-area-context', () => {
   };
 });
 
-describe('Duspine mobile shell', () => {
-  it('renders the field greeting, project summary and critical alert', async () => {
-    await render(<HomeScreen />);
+jest.mock('@/shared/workspace/storage', () => ({
+  load: () => ({ state: { version: 1, active: 0, projects: [] }, recovered: false }),
+  save: jest.fn(),
+  pick: async () => ({ name: 'losa.pdf', uri: 'file:///losa.pdf', image: false }),
+}));
 
-    expect(screen.getByRole('header', { name: 'Buenos días, Uzi' })).toBeTruthy();
-    expect(screen.getByText('Torre Alba Norte')).toBeTruthy();
-    expect(screen.getByText('Sin conexión')).toBeTruthy();
-    expect(screen.getByText('Colado N-04 sin evidencia completa')).toBeTruthy();
-    expect(screen.getByText('Reportar avance')).toBeTruthy();
-    expect(screen.getByText('Bitácora reciente')).toBeTruthy();
-  });
+it('creates a standalone workspace, adds evidence and saves a field report', async () => {
+  await render(
+    <WorkspaceProvider>
+      <HomeScreen />
+      <FieldScreen />
+    </WorkspaceProvider>,
+  );
+  const type = async (label: string, v: string) =>
+    fireEvent.changeText(screen.getByLabelText(label), v);
+  const press = async (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+  await type('Nombre de la obra', 'Torre');
+  await type('Primera tarea', 'Losa');
+  await press('Crear obra');
+  expect(screen.getByText('Torre')).toBeTruthy();
+  await type('Cantidad', '5');
+  await type('Unidad', 'm²');
+  await type('Nota de campo', 'Turno completo');
+  await press('Adjuntar foto o PDF');
+  expect(await screen.findByText('losa.pdf')).toBeTruthy();
+  await press('Guardar reporte');
+  expect(screen.getByText('Reporte guardado en este dispositivo.')).toBeTruthy();
+  expect(screen.getByLabelText('Nota de campo').props.value).toBe('');
 });

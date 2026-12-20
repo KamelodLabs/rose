@@ -1,3 +1,4 @@
+import { WorkspaceProvider } from '@/shared/workspace/provider';
 import { useFonts } from 'expo-font';
 import { Tabs } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -18,6 +19,8 @@ function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarHideOnKeyboard: true,
+        animation: 'none',
         tabBarActiveTintColor: theme.colors.onContext,
         tabBarActiveBackgroundColor: theme.colors.context,
         tabBarInactiveTintColor: theme.colors.muted,
@@ -45,7 +48,7 @@ function TabsLayout() {
       <Tabs.Screen
         name="programa"
         options={{
-          title: 'Programa',
+          title: 'Plan',
           tabBarIcon: ({ color }) => (
             <Icon name="layers" size={22} color={tabColor(color, theme.colors.onContext)} />
           ),
@@ -72,7 +75,7 @@ function TabsLayout() {
       <Tabs.Screen
         name="asistente"
         options={{
-          title: 'Asistente',
+          title: 'Dosp',
           tabBarIcon: ({ color }) => (
             <Icon name="chart-line" size={22} color={tabColor(color, theme.colors.onContext)} />
           ),
@@ -105,7 +108,9 @@ export default function RootLayout() {
   return (
     <ThemeProvider>
       <SystemStatusBar />
-      <TabsLayout />
+      <WorkspaceProvider>
+        <TabsLayout />
+      </WorkspaceProvider>
     </ThemeProvider>
   );
 }

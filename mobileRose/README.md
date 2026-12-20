@@ -10,3 +10,5 @@ it does not operate the camera. Files are copied before their references are per
 Uninstalling the app may remove local data. No cloud synchronization is implied.
 
 Run `pnpm --filter @rose/mobileRose test --runInBand` from the repository root.
+
+Create an initial task on the first screen. Use Obras on Inicio to switch projects. Campo saves draft edits as you type. A zero quantity is allowed only for a blocked task. An unsaved-change warning means data is still in memory: retry before closing.
