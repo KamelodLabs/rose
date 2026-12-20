@@ -6,7 +6,7 @@ appearances:
   - amoled
 status: product-palette
 brand: duspine
-custom-visual-identity: duspine-steel
+custom-visual-identity: duspine-glacial
 product-manifest: ../../kamelod.product.yaml
 palette-source: ../kamelod/dist/css/native.css
-note: Local A2 mapping using KDL semantic roles and Duspine Steel colors. Not resolver-certified.
+note: Local A2 mapping using KDL semantic roles and Duspine Glacial colors. Not resolver-certified.

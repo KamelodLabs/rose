@@ -1,33 +1,7 @@
 /* Section — open spreads for decisions, technical rows for the underlying records. */
 :root {
-  --canvas: #f8faf9;
-  --ink: #132e38;
-  --muted: #526771;
-  --line: #d7e3e3;
-  --primary: #00685f;
-  --primary-hover: #00554f;
-  --primary-pressed: #06463e;
-  --context: #dff3ed;
-  --on-context: #10453e;
-  --raised: #f2f7f6;
-  --focus: #057c70;
   --section-gap: clamp(1.6rem, 3vw, 3.25rem);
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --canvas: #0e1c22;
-    --surface: #14262e;
-    --raised: #1a3039;
-    --ink: #ebf6f5;
-    --line: #324951;
-    --muted: #adbec4;
-    --primary: var(--site-accent);
-    --primary-hover: #a7f7df;
-    --on-primary: #0c302c;
-    --context: #153e3f;
-    --on-context: #ccf9eb;
-    --focus: var(--site-accent);
-  }
+  scrollbar-gutter: stable;
 }
 .site-main:has(.daily) {
   padding-top: 1rem;
@@ -150,7 +124,7 @@
 .daily-art {
   overflow: hidden;
   border-radius: 14px;
-  background: var(--site-ink);
+  background: #16191b;
 }
 .drawing {
   display: block;
@@ -173,8 +147,8 @@
   border-radius: 17px;
   border: 1px solid var(--control-line);
   box-shadow:
-    0 6px 20px #12333e0a,
-    0 2px 3px #12333e0a;
+    0 6px 20px #0000000a,
+    0 2px 3px #0000000a;
 }
 .daily .composer:focus-within {
   border-color: var(--primary);
@@ -420,7 +394,8 @@
 .work-report .work-readings a span {
   color: var(--site-white);
 }
-.work-report .work-readings strong {
+.work-report .work-readings strong,
+.daily .ledger-title a {
   color: var(--site-accent);
 }
 @media (min-width: 64rem) {
@@ -454,4 +429,26 @@
 }
 .site-index .site-profile[aria-current] {
   background: var(--site-rule);
+}
+.site-bar {
+  background: var(--canvas);
+}
+@media (hover: hover) {
+  .site-index nav a:hover:not([aria-current]),
+  .site-profile:hover {
+    background: color-mix(in srgb, var(--line) 60%, transparent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.operations, .studio-command, .daily, .site-index) :is(button, a):not(:disabled) {
+    transition:
+      background-color 160ms cubic-bezier(0.2, 0, 0, 1),
+      color 160ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 160ms cubic-bezier(0.2, 0, 0, 1),
+      scale 160ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  :is(.operations, .studio-command, .daily, .site-index) :is(button, a):not(:disabled):active {
+    scale: 0.985;
+    transition-duration: 70ms;
+  }
 }

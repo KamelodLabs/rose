@@ -89,7 +89,7 @@ Campo → Importar del móvil and Dosp → Herramientas → Importar del móvil 
 
 Programa → Plan de trabajo → Enviar fechas al móvil exports filtered activity names and due dates, not the entire schedule. Copy the compatible CSV into Importar CSV in the mobile schedule. Use 1–100 distinct task names that do not already exist on the receiving device.
 
-Duspine Section extends the Kamelod product layer with a deep ink index and sea-glass signal. Dosp opens on actual priorities and working dates; the creation form replaces conversation until a project exists. The ledger retains source links instead of estimating progress from missing records.
+Duspine Section extends the Kamelod product layer with a neutral graphite index and the Glacial signal (#1F4B61 / #9CC6E0). Dosp opens on actual priorities and working dates; the creation form replaces conversation until a project exists. The ledger retains source links instead of estimating progress from missing records.
 
 The project directory separates device-local access previews from profile preferences. Active members and project fronts feed contextual suggestions; custom values remain valid.
 

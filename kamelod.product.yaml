@@ -32,6 +32,6 @@ resources:
   design-system: design-system/kamelod
   status: bootstrap
   theme-status: product-palette
-  custom-visual-identity: duspine-steel
+  custom-visual-identity: duspine-glacial
 quality:
   profile: QP1

@@ -27,22 +27,22 @@
 /* Duspine Steel: local KDL A2 semantic mapping in design-system/duspine/tokens.yaml. */
 :root {
   color-scheme: light;
-  --canvas: #f4f7fa;
+  --canvas: #ffffff;
   --surface: #ffffff;
-  --raised: #fbfcfd;
-  --inset: #e1e3e4;
-  --ink: #122337;
-  --muted: #46596b;
-  --line: #d4dfe7;
-  --control-line: #747879;
-  --primary: #005678;
-  --primary-hover: #004361;
-  --primary-pressed: #003a54;
+  --raised: #f6f6f7;
+  --inset: #eeeef0;
+  --ink: #1c1c1e;
+  --muted: #616167;
+  --line: #dfdfe3;
+  --control-line: #89898f;
+  --primary: #1c1c1e;
+  --primary-hover: #353537;
+  --primary-pressed: #080809;
   --on-primary: #ffffff;
-  --context: #ddf1fa;
-  --on-context: #001e2c;
+  --context: #eaf1f6;
+  --on-context: #162f3c;
   --focus: #1f4b61;
-  --chart-physical: #003a54;
+  --chart-physical: #404046;
   --chart-financial: #1f4b61;
   --danger: #ba1a1a;
   --danger-bg: #fce8e6;
@@ -50,8 +50,8 @@
   --warning-bg: #fff1d6;
   --success: #146c2e;
   --success-bg: #e5f4e8;
-  --info: #001e2c;
-  --info-bg: #ddf1fa;
+  --info: #162f3c;
+  --info-bg: #eaf1f6;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -61,18 +61,18 @@
     --surface: #0b0d0e;
     --raised: #16191b;
     --inset: #000000;
-    --ink: #f4f7fa;
-    --muted: #d4dfe7;
-    --line: #46596b;
+    --ink: #f5f5f7;
+    --muted: #b7b7bc;
+    --line: #333336;
     --control-line: #9ea2a3;
-    --primary: #83d7ff;
-    --primary-hover: #b9e7ff;
-    --primary-pressed: #ddf1fa;
-    --on-primary: #002b40;
-    --context: #003549;
-    --on-context: #ddf1fa;
+    --primary: #f5f5f7;
+    --primary-hover: #dfdfe3;
+    --primary-pressed: #c7c7cc;
+    --on-primary: #16191b;
+    --context: #1c2b34;
+    --on-context: #eaf1f6;
     --focus: #9cc6e0;
-    --chart-physical: #b9e7ff;
+    --chart-physical: #dfdfe3;
     --chart-financial: #9cc6e0;
     --danger: #ffb4ab;
     --danger-bg: #410e0b;
@@ -80,8 +80,8 @@
     --warning-bg: #442a00;
     --success: #8dd99b;
     --success-bg: #123c22;
-    --info: #ddf1fa;
-    --info-bg: #003549;
+    --info: #eaf1f6;
+    --info-bg: #1c2b34;
   }
 }
 
@@ -272,7 +272,7 @@
   .grain-gantt,
   .grain-evidence {
     --grain-polar: var(--ink);
-    --grain-racing: #005678;
+    --grain-racing: #1c1c1e;
     opacity: 0;
     transition: opacity 900ms cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -300,7 +300,7 @@
   }
 
   .rail {
-    --grain-steel: #747879;
+    --grain-steel: #89898f;
   }
 
   @media (prefers-color-scheme: light) {
@@ -978,12 +978,12 @@
 
   @media (prefers-color-scheme: dark) {
     .module-ground {
-      --ground: #122337;
+      --ground: #1c1c1e;
     }
 
     .module-ground,
     body:has(.module-ground) {
-      background-color: #122337;
+      background-color: #1c1c1e;
     }
   }
 
@@ -993,14 +993,14 @@
     --surface: #0b0d0e;
     --raised: #16191b;
     --inset: #000000;
-    --ink: #f4f7fa;
-    --muted: #d4dfe7;
-    --line: #46596b;
+    --ink: #f5f5f7;
+    --muted: #b7b7bc;
+    --line: #333336;
     --control-line: #9ea2a3;
-    --context: #003549;
-    --on-context: #ddf1fa;
+    --context: #1c2b34;
+    --on-context: #eaf1f6;
     --focus: #9cc6e0;
-    --chart-physical: #b9e7ff;
+    --chart-physical: #dfdfe3;
     --chart-financial: #9cc6e0;
     --notch-unfold: linear(
       0,
@@ -4307,7 +4307,7 @@
     border-radius: 999px;
     padding: 0.125rem 0.4375rem 0.125rem 0.375rem;
     background-color: rgb(0 0 0 / 0.6);
-    color: #f4f7fa;
+    color: #f5f5f7;
     font-size: 11px;
     font-weight: 500;
     backdrop-filter: blur(6px);
@@ -4555,7 +4555,7 @@
   }
 
   .photo-tile__frame {
-    --c: #f4f7fa;
+    --c: #f5f5f7;
     --l: 0.875rem;
     position: absolute;
     inset: 0.5rem;
@@ -5210,7 +5210,7 @@
   }
 
   .inspector {
-    --ink: #f4f7fa;
+    --ink: #f5f5f7;
     --muted: #a3a7a8;
     --line: rgb(255 255 255 / 0.12);
     --control-line: rgb(255 255 255 / 0.3);
@@ -5692,7 +5692,7 @@
   /* Over the list, its rim of light sits on the ground's colour, so nothing shows through it. */
   @media (prefers-color-scheme: dark) {
     .module-ground .issue-panel {
-      background-color: var(--ground, #122337);
+      background-color: var(--ground, #1c1c1e);
       box-shadow:
         inset 0 1px 0 color-mix(in oklab, var(--ink) 8%, transparent),
         0 0 0 1px #000000,
@@ -5885,7 +5885,7 @@
     border-radius: var(--radius-control);
     padding: 0 0.875rem 0 0.75rem;
     background-color: rgb(0 0 0 / 0.55);
-    color: #f4f7fa;
+    color: #f5f5f7;
     font-size: 13px;
     font-weight: 500;
     box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
@@ -5981,17 +5981,17 @@
    * strokes are drawn.
    */
   :is(.mark, .mark-pin, .mark-surface, .note, .inks__ink) {
-    --mark-ink: #005678;
+    --mark-ink: #1c1c1e;
     --on-ink: #ffffff;
   }
 
   :is(.mark, .mark-pin, .mark-surface, .note, .inks__ink)[data-ink='glacial'] {
     --mark-ink: #9cc6e0;
-    --on-ink: #001e2c;
+    --on-ink: #162f3c;
   }
 
   :is(.mark, .mark-pin, .mark-surface, .note, .inks__ink)[data-ink='polar'] {
-    --mark-ink: #f4f7fa;
+    --mark-ink: #f5f5f7;
     --on-ink: #0b0d0e;
   }
 
@@ -6180,7 +6180,7 @@
     border-radius: 12px;
     padding: 0.625rem 0.75rem 0.75rem;
     background-color: rgb(11 13 14 / 0.88);
-    color: #f4f7fa;
+    color: #f5f5f7;
     box-shadow:
       inset 0 0 0 1px rgb(255 255 255 / 0.12),
       0 18px 40px -18px rgb(0 0 0 / 0.9);
@@ -6887,7 +6887,7 @@ main li[id]:target {
   border-radius: 10px;
 }
 .dosp-notch:not([data-open]) .dosp-notch__body {
-  background: #003a54;
+  background: #404046;
 }
 .dosp-notch:not([data-open]) .dosp-notch__flare {
   display: none;
@@ -6920,9 +6920,9 @@ main li[id]:target {
   }
   .work-report {
     color-scheme: light;
-    --ink: #122337;
+    --ink: #1c1c1e;
     --surface: white;
-    --muted: #46596b;
+    --muted: #616167;
     color: var(--ink);
   }
 }
@@ -7307,13 +7307,13 @@ main li[id]:target {
   }
 }
 
-/* Duspine / Section: dark survey index, bright drafting surface. */
+/* Duspine / Section: neutral index, Glacial signal. */
 :root {
-  --site-ink: #102b35;
-  --site-rule: #30505b;
-  --site-accent: #76e7cb;
-  --site-label: #9ebac0;
-  --site-white: #f3fbfc;
+  --site-ink: var(--raised);
+  --site-rule: var(--line);
+  --site-accent: var(--chart-financial);
+  --site-label: var(--muted);
+  --site-white: var(--ink);
   --site-width: 218px;
 }
 .site-index {
@@ -7324,6 +7324,7 @@ main li[id]:target {
   flex-direction: column;
   z-index: 32;
   background: var(--site-ink);
+  border-right: 1px solid var(--line);
   color: var(--site-white);
 }
 .site-logo,
@@ -7353,9 +7354,9 @@ main li[id]:target {
 .site-index nav p {
   margin: 30px 12px 10px;
   text-transform: uppercase;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.08em;
   color: var(--site-label);
 }
 .site-index nav a {
@@ -7367,15 +7368,18 @@ main li[id]:target {
   margin-block: 3px;
 }
 .site-index nav a svg {
-  color: var(--site-label);
+  color: var(--ink);
 }
 .site-index nav a:hover,
 .site-profile:hover {
   background: var(--site-rule);
 }
 .site-index nav a[aria-current] {
-  background: color-mix(in srgb, var(--site-accent) 13%, var(--site-ink));
-  box-shadow: inset 3px 0 var(--site-accent);
+  background: var(--surface);
+  font-weight: 600;
+  box-shadow:
+    0 1px 3px #0000000a,
+    0 0 0 1px var(--line);
 }
 .site-count {
   margin-left: auto;
@@ -7437,6 +7441,7 @@ main li[id]:target {
   top: calc(var(--rest-mid) - 22px);
   border-radius: 24px;
   background: var(--site-ink);
+  border-right: 1px solid var(--line);
   color: var(--site-white);
   box-shadow: 0 3px 15px #081b2428;
 }
