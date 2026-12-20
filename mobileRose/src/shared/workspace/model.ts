@@ -1,0 +1,138 @@
+export type Attachment = { name: string; uri: string; image: boolean };
+export type Task = {
+  title: string;
+  due: string;
+  note: string;
+  quantity: string;
+  unit: string;
+  blocked: boolean;
+  files: Attachment[];
+};
+export type Report = Task & { date: string };
+export type Project = {
+  name: string;
+  selected: number;
+  tasks: Task[];
+  reports: Report[];
+  documents: Attachment[];
+};
+export type Workspace = { version: 1; active: number; projects: Project[] };
+export const initial: Workspace = { version: 1, active: 0, projects: [] };
+
+const blank = { note: '', quantity: '', unit: '', files: [] };
+function task(title: string, due = ''): Task {
+  return { ...blank, title: title.trim(), due, blocked: false };
+}
+
+export function createProject(state: Workspace, name: string, first: string): Workspace {
+  const duplicate = state.projects.some((p) => p.name.toLowerCase() === name.trim().toLowerCase());
+  if (!name.trim() || !first.trim() || duplicate) return state;
+  const project: Project = {
+    name: name.trim(),
+    selected: 0,
+    tasks: [task(first)],
+    reports: [],
+    documents: [],
+  };
+  return { ...state, active: state.projects.length, projects: [...state.projects, project] };
+}
+
+export function update(state: Workspace, patch: Partial<Project>): Workspace {
+  return {
+    ...state,
+    projects: state.projects.map((p, i) => (i === state.active ? { ...p, ...patch } : p)),
+  };
+}
+
+export function addTask(state: Workspace, title: string, due: string) {
+  const { tasks } = state.projects[state.active]!;
+  if (!title.trim() || tasks.some((t) => t.title.toLowerCase() === title.trim().toLowerCase()))
+    return state;
+  return update(state, { tasks: [...tasks, task(title, due.trim())], selected: tasks.length });
+}
+
+export function changeTask(state: Workspace, patch: Partial<Task>) {
+  const { tasks, selected } = state.projects[state.active]!;
+  return update(state, { tasks: tasks.map((t, i) => (i === selected ? { ...t, ...patch } : t)) });
+}
+
+export function canSubmit(t: Task) {
+  return Boolean(
+    t.note.trim() &&
+    t.unit.trim() &&
+    /^\d{1,9}([.,]\d{1,3})?$/.test(t.quantity) &&
+    (t.blocked || Number(t.quantity.replace(',', '.')) > 0),
+  );
+}
+
+export function finish(state: Workspace, date = new Date().toISOString()) {
+  const p = state.projects[state.active]!;
+  const current = p.tasks[p.selected]!;
+  if (!canSubmit(current)) return state;
+  const report = { ...current, date };
+  return update(changeTask(state, blank), { reports: [report, ...p.reports] });
+}
+
+export function answer(p: Project, query: string) {
+  const t = p.tasks[p.selected]!;
+  const last = p.reports.find((r) => r.title === t.title);
+  const context = t.title + ' · ' + (t.blocked ? 'Bloqueada' : 'En seguimiento');
+  const summary = last
+    ? 'Último reporte: ' + last.quantity + ' ' + last.unit + '. ' + last.note
+    : 'Sin reportes registrados.';
+  if (/evidencia|foto|documento/i.test(query)) {
+    const files = p.reports.filter((r) => r.title === t.title).flatMap((r) => r.files);
+    return (
+      context + '\n' + files.length + ' archivos en reportes y ' + t.files.length + ' en borrador.'
+    );
+  }
+  if (/bloque|riesgo/i.test(query)) {
+    const blocked = p.tasks.filter((item) => item.blocked);
+    return blocked.length
+      ? 'Bloqueos: ' + blocked.map((item) => item.title).join(' · ')
+      : 'No hay bloqueos registrados en ' + p.name + '.';
+  }
+  if (/resumen|avance|reporte|estado|plan|tarea/i.test(query)) return context + '\n' + summary;
+  return 'Solo puedo consultar avances, bloqueos y evidencias de esta obra. Prueba con «Resumen».';
+}
+
+function list<T>(value: unknown, valid: (item: T) => boolean) {
+  return Array.isArray(value) && value.every(valid);
+}
+function attachment(f: Attachment) {
+  return (
+    typeof f.uri === 'string' &&
+    f.uri.startsWith('file:') &&
+    typeof f.name === 'string' &&
+    typeof f.image === 'boolean'
+  );
+}
+function validTask(t: Task) {
+  return (
+    [t.title, t.due, t.note, t.quantity, t.unit].every((v) => typeof v === 'string') &&
+    typeof t.blocked === 'boolean' &&
+    list(t.files, attachment)
+  );
+}
+function validProject(p: Project) {
+  return (
+    typeof p.name === 'string' &&
+    list(p.tasks, validTask) &&
+    Number.isInteger(p.selected) &&
+    !!p.tasks[p.selected]! &&
+    list(p.documents, attachment) &&
+    list(p.reports, (r: Report) => validTask(r) && Number.isFinite(Date.parse(r.date)))
+  );
+}
+
+export function decode(source: string): Workspace {
+  const parsed: Workspace = JSON.parse(source);
+  if (
+    parsed.version !== 1 ||
+    !list(parsed.projects, validProject) ||
+    !Number.isInteger(parsed.active) ||
+    !parsed.projects[parsed.active]
+  )
+    throw new Error('Invalid workspace');
+  return parsed;
+}

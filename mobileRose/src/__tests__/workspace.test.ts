@@ -1,0 +1,25 @@
+import {
+  createProject,
+  finish,
+  changeTask,
+  decode,
+  initial,
+  answer,
+} from '@/shared/workspace/model';
+
+it('isolates drafts and rejects an empty, invalid or duplicate report', () => {
+  const one = createProject(initial, ' Obra 1 ', 'Colado');
+  const edit = changeTask(one, { note: 'Turno tarde', quantity: '3,5', unit: 'm³' });
+  expect(finish(one)).toBe(one);
+  const invalid = changeTask(edit, { quantity: '-1' });
+  expect(finish(invalid)).toBe(invalid);
+  const other = createProject(edit, 'Obra 2', 'Acero');
+  expect(other.projects[1]!.tasks[0]!.note).toBe('');
+  const saved = finish({ ...other, active: 0 });
+  expect(saved.projects[0]!.reports[0]!.quantity).toBe('3,5');
+  expect(finish(saved)).toBe(saved);
+  expect(decode(JSON.stringify(saved))).toEqual(saved);
+  expect(() => decode('{"projects":[{}]}')).toThrow();
+  expect(answer(saved.projects[0]!, 'resumen')).toContain('Colado');
+  expect(answer(saved.projects[1]!, 'resumen')).not.toContain('Colado');
+});
