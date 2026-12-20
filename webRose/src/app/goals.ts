@@ -3,7 +3,12 @@ import type { Thread } from './thread';
 import type { RecordEntry, Workspace } from './journal';
 import { answer } from './answer';
 
-export type Context = { work: Workspace; entries: RecordEntry[]; thread: Thread };
+export type Context = {
+  financial?: string;
+  work: Workspace;
+  entries: RecordEntry[];
+  thread: Thread;
+};
 export type Kind =
   | 'field'
   | 'report'
@@ -147,7 +152,7 @@ function content(kind: Kind, prompt: string, ctx: Context, now: Date) {
   const choices: Record<Kind, () => string> = {
     report: () => {
       if (prior?.kind === 'report' && /breve|conciso/.test(simplify(prompt))) return prior.body;
-      const report = buildReport(work, entries, now);
+      const report = [buildReport(work, entries, now), ctx.financial].filter(Boolean).join('\n');
       return ctx.thread.memory ? 'Preferencia · ' + ctx.thread.memory + '\n' + report : report;
     },
     safety: () =>

@@ -1,6 +1,7 @@
 'use client';
 import { Command } from './command';
 import { Sources } from './sources';
+import { useFinance } from './operations/ledger';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { Session, type ChatFile, type ChatMessage } from '@/features/assistant';
@@ -224,6 +225,14 @@ function prepare(text: string, ctx: Context, files?: ChatFile[]) {
     goal.body = match.text;
     goal.link = match.link;
   }
+  if (
+    goal.kind === 'answer' &&
+    ctx.financial &&
+    /costos?|presupuesto|financier|estimaciones/.test(question)
+  ) {
+    goal.body = ctx.financial;
+    goal.link = { href: '/resumen?vista=costos', label: 'Revisar costos' };
+  }
   if (files?.length) goal.files = files;
   return goal;
 }
@@ -236,6 +245,15 @@ export function Studio({
   children: ReactNode;
   panel?: boolean;
 }) {
+  const { money, total, data } = useFinance(ctx.work.id);
+  const financial = data.lines.length
+    ? 'Presupuesto: ' +
+      money(total.budget) +
+      ' · Estimado aprobado: ' +
+      money(total.earned) +
+      ' · Costo real aprobado: ' +
+      money(total.cost)
+    : 'Todavía no hay conceptos presupuestados.';
   const [error, notify] = useState('');
   function execute(action: () => void) {
     try {
@@ -250,7 +268,7 @@ export function Studio({
       execute(() =>
         update(ctx.work.id, (thread) => ({
           ...thread,
-          goals: [...thread.goals, prepare(text, { ...ctx, thread }, files)],
+          goals: [...thread.goals, prepare(text, { ...ctx, thread, financial }, files)],
         })),
       );
   }
