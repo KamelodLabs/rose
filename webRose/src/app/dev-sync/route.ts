@@ -8,7 +8,7 @@ function allowed(request: Request) {
     process.env.NODE_ENV !== 'production' &&
     !!origin &&
     /^http:\/\/127\.0\.0\.1:\d+$/.test(origin) &&
-    new URL(request.url).origin === origin &&
+    request.headers.get('host') === new URL(origin).host &&
     (!sender || sender === origin) &&
     request.headers.get('x-duspine') === 'continuity-v1'
   );

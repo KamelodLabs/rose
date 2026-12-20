@@ -294,6 +294,10 @@ async function start(flags) {
     await refreshStatuses(existing);
     writeRegistry(existing);
     output(existing, flags.json);
+    if (process.env.DUSPINE_EMULATOR && process.env.DUSPINE_EMULATOR !== existing.emulator) {
+      process.stderr.write('Stop the existing services before selecting a different emulator.\n');
+      return 1;
+    }
     return 0;
   }
 
@@ -381,6 +385,15 @@ async function start(flags) {
   ]);
 
   const results = { api: apiResult, web: webResult, mobile: mobileResult };
+  if (emulator && mobileResult.ok) {
+    const { port } = mobileResult.metadata;
+    try {
+      if (connectEmulator(emulator, port)) reversePorts.push(port);
+    } catch (error) {
+      results.mobile = { ok: false, detail: 'Expo port forwarding: ' + error.message };
+      markMobileMetadataStopped();
+    }
+  }
   const failed = serviceNames.find((name) => !results[name].ok);
 
   if (failed) {
@@ -407,7 +420,6 @@ async function start(flags) {
   }
 
   const metadata = mobileResult.metadata;
-  if (emulator && connectEmulator(emulator, metadata.port)) reversePorts.push(metadata.port);
   registry.services.api.status = 'ready';
   registry.services.web.status = 'ready';
   registry.services.mobile.status = 'ready';

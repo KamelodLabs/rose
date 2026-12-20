@@ -1,6 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GET, POST } from '@/app/dev-sync/route';
 
@@ -15,8 +16,13 @@ const project = {
 const first = { project, base: 0, operation: 'publish-001' };
 
 function request(body?: unknown, source = origin) {
-  return new Request(origin + '/dev-sync', {
-    headers: { origin: source, 'x-duspine': 'continuity-v1', 'content-type': 'application/json' },
+  return new NextRequest(origin + '/dev-sync', {
+    headers: {
+      host: new URL(origin).host,
+      origin: source,
+      'x-duspine': 'continuity-v1',
+      'content-type': 'application/json',
+    },
     method: body ? 'POST' : 'GET',
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -46,6 +52,9 @@ it('keeps a durable revision and rejects stale writes without clobbering other d
 });
 
 it('refuses foreign origins, absent enablement, production and invalid identities', async () => {
+  const wrong = request();
+  wrong.headers.set('host', 'localhost:42158');
+  expect((await GET(wrong)).status).toBe(404);
   expect((await POST(request(first, 'https://other.test'))).status).toBe(404);
   expect((await POST(request({ ...first, project: { ...project, id: '' } }))).status).toBe(400);
   expect((await GET(new Request(origin + '/dev-sync'))).status).toBe(404);
