@@ -4,7 +4,7 @@ import { countLabel } from '@/shared/lib/record-labels';
 import { decode, listen, rawThread, empty } from './thread';
 import { runDue } from './actions';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { answer } from './answer';
+import { shortcuts } from './command';
 import { AgentChat, DospNotch } from '@/features/assistant';
 import { withActions, brief, snapshot, parseEntries, type Workspace } from './journal';
 
@@ -66,16 +66,18 @@ export function useEntries(id: string) {
     return [];
   }
 }
+function projectReplies(work: Workspace | null, entries: ReturnType<typeof useEntries>) {
+  return work
+    ? shortcuts.map((item) => ({ ...item, keywords: [], text: '' }))
+    : brief(work, entries);
+}
 function issueCount(work: Workspace) {
   return work.issues.filter((issue) => issue.status !== 'closed').length;
 }
 export function Desk({ work, panel }: { work: Workspace | null; panel?: boolean }) {
   const id = work?.id ?? '';
   const entries = useEntries(id);
-  const replies = brief(work, entries).map((reply) => ({
-    ...reply,
-    resolve: (text: string) => (work ? answer(text, work, entries) : undefined),
-  }));
+  const replies = projectReplies(work, entries);
   const thread = useThread(id);
   const content = panel ? (
     <>
@@ -100,7 +102,7 @@ export function Desk({ work, panel }: { work: Workspace | null; panel?: boolean 
     />
   );
   return work ? (
-    <Studio key={work.id} ctx={{ work, entries, thread }}>
+    <Studio panel={panel} key={work.id} ctx={{ work, entries, thread }}>
       {content}
     </Studio>
   ) : (

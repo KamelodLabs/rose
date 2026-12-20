@@ -109,7 +109,15 @@ export function NotchWindow({
   useEffect(() => {
     const log = logRef.current;
     if (!log || messages.length === 0) return;
-    log.scrollTo?.({ top: log.scrollHeight, behavior: 'smooth' });
+    const result = log
+      .querySelectorAll<HTMLElement>('.studio-result')
+      .item(messages.length / 2 - 1);
+    log.scrollTo?.({
+      top: result
+        ? log.scrollTop + result.getBoundingClientRect().top - log.getBoundingClientRect().top - 12
+        : log.scrollHeight,
+      behavior: 'auto',
+    });
   }, [messages.length, busy]);
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {

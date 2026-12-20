@@ -61,3 +61,14 @@ it('links an open risk to its source and distinguishes changed dates', () => {
   ask('Compara las revisiones');
   expect(screen.getByText('+2 días')).toBeDefined();
 });
+it('discovers tools without entering a prompt and reopens pending work', () => {
+  render(<Desk work={{ ...work, id: 'menu' }} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Herramientas' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Programar resumen' }));
+  expect(screen.getByRole('checkbox', { name: /Repetir cada semana/ })).toHaveProperty(
+    'checked',
+    true,
+  );
+  fireEvent.click(screen.getByRole('button', { name: /Historial/ }));
+  expect(screen.getByRole('link', { name: /Cada viernes/ })).toBeDefined();
+});

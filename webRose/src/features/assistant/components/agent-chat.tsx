@@ -119,17 +119,37 @@ export function AgentChat({ greeting, intro, introLink, replies }: AgentChatProp
 
   useEffect(() => {
     if (messages.length === 0) return;
+    const latest = endRef.current?.parentElement
+      ?.querySelectorAll('.studio-result')
+      .item(messages.length / 2 - 1);
+    if (latest) {
+      latest.scrollIntoView?.({ block: 'start' });
+      return;
+    }
     endRef.current?.scrollIntoView?.({ block: 'end', behavior: 'auto' });
   }, [messages.length, busy]);
 
   return (
     <div className="relative mx-auto flex w-full max-w-[46rem] flex-col">
-      <Greeting orb={orb} orbRef={orbRef} greeting={greeting} intro={intro} introLink={introLink} />
+      {messages.at(1)?.result ? (
+        <header className="flex items-center gap-4 pt-5">
+          <AgentOrb ref={orbRef} size={44} halo={1.4} label="Dosp" state={orb} />
+          <h1 className="min-w-0 truncate font-display text-xl font-semibold">{greeting}</h1>
+        </header>
+      ) : (
+        <Greeting
+          orb={orb}
+          orbRef={orbRef}
+          greeting={greeting}
+          intro={intro}
+          introLink={introLink}
+        />
+      )}
 
       <section
         aria-label="Conversación"
         role="log"
-        className={cn('relative flex flex-col gap-7', started && 'mt-12')}
+        className={cn('relative flex flex-col gap-7', started && 'mt-6')}
       >
         <ChatTurns messages={messages} phase={phase} steps={steps} busy={busy} />
         {/* Once the conversation starts, the questions left follow the last reply once it is in. */}
@@ -156,7 +176,7 @@ export function AgentChat({ greeting, intro, introLink, replies }: AgentChatProp
           <SuggestionChips
             suggestions={suggestions}
             onSend={ask}
-            className="rise relative mt-4 sm:justify-center [--rise:3]"
+            className="rise relative mt-4 flex-wrap justify-center [mask-image:none] [--rise:3]"
           />
         )}
       </Composer>

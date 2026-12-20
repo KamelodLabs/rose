@@ -7034,3 +7034,42 @@ main li[id]:target {
     }
   }
 }
+.studio-command {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  margin: 0 auto;
+  width: min(100%, 46rem);
+  padding: 0.5rem 0;
+  background: var(--canvas);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.875rem;
+  max-height: 55svh;
+  overflow: auto;
+}
+.studio-command button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem;
+  min-height: 2.75rem;
+  border-radius: 0.725rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.studio-command button:hover,
+.studio-command button[aria-expanded='true'] {
+  background: var(--context);
+  color: var(--on-context);
+}
+@media (max-width: 30rem) {
+  .studio-command button {
+    font-size: 0.8125rem;
+    padding: 0.5rem;
+  }
+  .studio-command button:not([aria-label])[aria-expanded] svg {
+    display: none;
+  }
+}

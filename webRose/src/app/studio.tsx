@@ -1,4 +1,5 @@
 'use client';
+import { Command } from './command';
 import { Sources } from './sources';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
@@ -165,7 +166,15 @@ function prepare(text: string, ctx: Context, files?: ChatFile[]) {
   if (files?.length) goal.files = files;
   return goal;
 }
-export function Studio({ ctx, children }: { ctx: Context; children: ReactNode }) {
+export function Studio({
+  ctx,
+  children,
+  panel,
+}: {
+  ctx: Context;
+  children: ReactNode;
+  panel?: boolean;
+}) {
   const [error, notify] = useState('');
   function execute(action: () => void) {
     try {
@@ -200,6 +209,13 @@ export function Studio({ ctx, children }: { ctx: Context; children: ReactNode })
           {error}
         </p>
       ) : null}
+      {panel ? null : (
+        <Command
+          thread={ctx.thread}
+          send={send}
+          setBrief={(brief) => execute(() => update(ctx.work.id, (t) => ({ ...t, brief })))}
+        />
+      )}
       {children}
     </Session.Provider>
   );
