@@ -71,10 +71,10 @@ it('adds a task, selects it and attaches a local document to Drive', async () =>
   await type('Nombre de la obra', 'Obra B');
   await type('Primera tarea', 'Losa');
   await press('Crear obra');
+  await press('Crear tarea');
   await type('Nueva tarea', 'Columnas');
-  await type('Fecha objetivo', '2027-04-31');
-  expect(screen.getByRole('button', { name: 'Agregar tarea' })).toBeDisabled();
-  await type('Fecha objetivo', '2027-04-30');
+  await press('Fecha objetivo');
+  await press('Mañana');
   await press('Agregar tarea');
   expect(screen.getByText('Columnas')).toBeTruthy();
   await press('Agregar archivo');
