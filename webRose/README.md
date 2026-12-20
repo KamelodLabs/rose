@@ -58,3 +58,5 @@ from it and are not in the main navigation.
 Dosp reads the selected project, activities in force and issue status. It routes local queries by intent, without calling a model. Field and alert records are scoped by project in this browser. They are not synchronized or sent externally.
 
 Resumen shows reports per activity, not an inferred global percentage. Descargar reporte exports the selected local snapshot as plain text.
+
+Review relative finish-day differences below a saved timeline. Crew assignments are browser-local and scoped to the program revision.

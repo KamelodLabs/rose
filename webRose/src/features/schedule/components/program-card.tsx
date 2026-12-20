@@ -1,3 +1,4 @@
+import { RevisionReview } from './revision-review';
 import { Card } from '@/shared/ui/card';
 import type { ChangeAction } from '../model/change-state';
 import type { ImportAction } from '../model/import-state';
@@ -113,6 +114,12 @@ export function ProgramCard({ view, upload, change, today }: ProgramCardProps) {
                 <ProgramGantt program={revision.program} today={today} />
               </div>
             </div>
+            <RevisionReview
+              key={view.currentId + ':' + revision.revision}
+              scope={view.currentId + ':' + revision.revision}
+              current={revision.program}
+              previous={view.previous}
+            />
             <ProgramToday program={revision.program} today={today} />
             <ProgramHistory
               programId={view.currentId}
