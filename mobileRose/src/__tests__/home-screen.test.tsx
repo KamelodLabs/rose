@@ -47,6 +47,7 @@ it('creates a standalone workspace, adds evidence and saves a field report', asy
   await type('Primera tarea', 'Losa');
   await press('Crear obra');
   expect(screen.getByText('Torre')).toBeTruthy();
+  expect(screen.getByText('Jornada')).toBeTruthy();
   await type('Cantidad', '5');
   await type('Unidad', 'm²');
   await type('Nota de campo', 'Turno completo');

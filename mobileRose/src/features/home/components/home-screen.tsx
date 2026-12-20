@@ -1,80 +1,143 @@
-import { Agenda } from './agenda';
 import { useRouter } from 'expo-router';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Agenda } from './agenda';
 import { Screen, Stack } from '@/shared/ui/screen';
 import { AppText } from '@/shared/ui/text';
-import { Button } from '@/shared/ui/button';
-import { PageHeader } from '@/shared/ui/page-header';
+import { Mast, Row, section, Wave, dateLabel } from '@/shared/ui/section';
 import { SectionTitle } from '@/shared/ui/section-title';
+import { Icon } from '@/shared/ui/icon';
 import { useWorkspace } from '@/shared/workspace/provider';
-import { answer } from '@/shared/workspace/model';
-import { useTheme } from '@/shared/theme/theme-provider';
+import { today } from '@/shared/workspace/agent';
+import { update } from '@/shared/workspace/model';
+
+function Brief() {
+  const { project, task, projects, focus } = useWorkspace();
+  const router = useRouter();
+  const blocked = project.tasks.find((t) => t.blocked);
+  const overdue = project.tasks.filter((t) => t.due && t.due < today()).length;
+  const brief = blocked
+    ? 'Revisa el bloqueo de ' + blocked.title
+    : overdue
+      ? 'Plazos vencidos: ' + overdue
+      : 'Continúa con ' + task.title;
+  return (
+    <Mast
+      subtitle={new Date()
+        .toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })
+        .toUpperCase()}
+      title={project.name}
+      action={
+        <Pressable
+          accessibilityRole="button"
+          onPress={projects}
+          style={{ minHeight: 44, justifyContent: 'center', padding: 8 }}
+        >
+          <AppText variant="label" style={{ color: section.signal }}>
+            Obras
+          </AppText>
+        </Pressable>
+      }
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Consultar a Dosp"
+        onPress={() => {
+          focus(null);
+          router.push('/asistente');
+        }}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          gap: 12,
+          padding: 16,
+          backgroundColor: section.divider,
+          borderRadius: 10,
+          alignItems: 'center',
+          opacity: pressed ? 0.7 : 1,
+        })}
+      >
+        <Wave />
+        <View style={{ flex: 1, gap: 4 }}>
+          <AppText variant="label" style={{ color: section.signal }}>
+            DOSP
+          </AppText>
+          <AppText variant="heading" style={{ color: section.paper }}>
+            {brief}
+          </AppText>
+        </View>
+        <Icon name="arrow-right" color={section.paper} />
+      </Pressable>
+    </Mast>
+  );
+}
 
 export function HomeScreen() {
-  const { project, task, projects } = useWorkspace();
-  const { colors, radii } = useTheme();
+  const { project, task, commit } = useWorkspace();
   const router = useRouter();
-  const draft = !!(task.note || task.quantity || task.files.length || task.unit);
+  const work = project.tasks
+    .map((t, i) => ({ t, i }))
+    .filter(({ t }) => t === task || t.blocked || (t.due && t.due <= today()))
+    .sort(
+      (a, b) =>
+        Number(b.t.blocked) - Number(a.t.blocked) || (a.t.due || 'z').localeCompare(b.t.due || 'z'),
+    );
   return (
     <Screen>
-      <PageHeader
-        title={project.name}
-        meta="DUSPINE   /   BITÁCORA LOCAL"
-        trailing={<Button label="Obras" variant="secondary" onPress={projects} />}
-      />
-      <View
-        style={{
-          gap: 16,
-          padding: 20,
-          backgroundColor: colors.primary,
-          borderRadius: radii.overlay,
-        }}
-      >
-        <AppText tone="onPrimary" variant="mono">
-          DOSP / TAREA ACTIVA
-        </AppText>
-        <AppText tone="onPrimary" variant="title">
-          {task.title}
-        </AppText>
-        <AppText tone="onPrimary">
-          {task.blocked
-            ? 'Hay un bloqueo. Documenta la causa antes de continuar.'
-            : draft
-              ? 'Tu reporte quedó en borrador. Puedes retomarlo aquí.'
-              : answer(project, 'avance').split('\n')[1]}
-        </AppText>
-        <Button
-          label={draft ? 'Continuar borrador' : 'Registrar avance'}
-          variant="secondary"
-          onPress={() => router.push('/campo')}
-        />
+      <Brief />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <SectionTitle title="Jornada" />
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/programa')}
+          style={{ minHeight: 44, justifyContent: 'center' }}
+        >
+          <AppText tone="primary">Plan · {project.tasks.length}</AppText>
+        </Pressable>
       </View>
-      <Button
-        label="Consultar a Dosp"
-        icon="chart-line"
-        variant="secondary"
-        onPress={() => router.push('/asistente')}
-      />
+      <View>
+        {work.map(({ t, i }) => (
+          <Row
+            key={i}
+            icon={t.blocked ? 'alert-triangle' : 'layers'}
+            label={t.title}
+            detail={[t.blocked ? 'Bloqueada' : dateLabel(t.due), t.owner]
+              .filter(Boolean)
+              .join(' · ')}
+            alert={t.blocked || (!!t.due && t.due < today())}
+            end={
+              <AppText tone="primary" variant="label">
+                {t.note || t.files.length || t.quantity ? 'Retomar' : 'Registrar'}
+              </AppText>
+            }
+            onPress={() => {
+              commit((s) => update(s, { selected: i }));
+              router.push('/campo');
+            }}
+          />
+        ))}
+      </View>
       <Agenda />
-      <SectionTitle title="Actividad reciente" />
-      {!project.reports.length && (
-        <AppText tone="muted">Aquí aparecerán tus reportes de campo.</AppText>
-      )}
-      {project.reports.slice(0, 3).map((r) => (
-        <Stack key={r.date}>
-          <AppText variant="heading">
-            {r.title} · {r.quantity} {r.unit}
+      <Stack>
+        <SectionTitle title="Bitácora" />
+        {!project.reports.length && (
+          <AppText tone="muted">
+            Registra el primer avance de {task.title} para iniciar la bitácora.
           </AppText>
-          <AppText tone="muted" numberOfLines={2}>
-            {r.note}
-          </AppText>
-        </Stack>
-      ))}
-      <Button
-        label="Ver bitácora y archivos"
-        variant="quiet"
-        onPress={() => router.push('/drive')}
-      />
+        )}
+        {project.reports.slice(0, 3).map((r) => (
+          <Row
+            key={r.date}
+            icon="file-text"
+            label={r.title}
+            detail={dateLabel(r.date) + ' · ' + r.note}
+            end={
+              <AppText variant="mono" tone="primary">
+                {r.quantity ? r.quantity + ' ' + r.unit : 'Ver'}
+              </AppText>
+            }
+            onPress={() => router.push('/drive')}
+          />
+        ))}
+      </Stack>
     </Screen>
   );
 }

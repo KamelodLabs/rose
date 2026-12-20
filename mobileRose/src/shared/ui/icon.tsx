@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 
 const icons = {
+  slab: require('../assets/icons/slab.svg'),
   dashboard: require('../assets/icons/dashboard.svg'),
   layers: require('../assets/icons/layers.svg'),
   workflow: require('../assets/icons/workflow.svg'),

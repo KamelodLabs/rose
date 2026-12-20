@@ -1,3 +1,4 @@
+import { section, Wave } from '@/shared/ui/section';
 import { WorkspaceProvider } from '@/shared/workspace/provider';
 import { useFonts } from 'expo-font';
 import { Tabs } from 'expo-router';
@@ -21,16 +22,16 @@ function TabsLayout() {
         headerShown: false,
         tabBarHideOnKeyboard: true,
         animation: 'none',
-        tabBarActiveTintColor: theme.colors.onContext,
-        tabBarActiveBackgroundColor: theme.colors.context,
-        tabBarInactiveTintColor: theme.colors.muted,
+        tabBarActiveTintColor: section.signal,
+        tabBarActiveBackgroundColor: section.divider,
+        tabBarInactiveTintColor: section.secondary,
         tabBarStyle: {
-          backgroundColor: theme.colors.surface,
+          backgroundColor: section.index,
           borderTopColor: theme.colors.line,
         },
         tabBarLabelStyle: {
           fontFamily: theme.fonts.sans,
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: '600',
         },
         sceneStyle: { backgroundColor: theme.colors.canvas },
@@ -41,7 +42,7 @@ function TabsLayout() {
         options={{
           title: 'Inicio',
           tabBarIcon: ({ color }) => (
-            <Icon name="dashboard" size={22} color={tabColor(color, theme.colors.onContext)} />
+            <Icon name="slab" size={22} color={tabColor(color, theme.colors.onContext)} />
           ),
         }}
       />
@@ -76,9 +77,7 @@ function TabsLayout() {
         name="asistente"
         options={{
           title: 'Dosp',
-          tabBarIcon: ({ color }) => (
-            <Icon name="chart-line" size={22} color={tabColor(color, theme.colors.onContext)} />
-          ),
+          tabBarIcon: ({ color }) => <Wave color={tabColor(color, section.signal)} />,
         }}
       />
     </Tabs>

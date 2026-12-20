@@ -1,3 +1,4 @@
+import { Mast, Row } from '@/shared/ui/section';
 import { Rescue } from './rescue';
 import {
   useSyncExternalStore,
@@ -163,19 +164,16 @@ function ProjectEntry({ state, choose }: { state: Workspace; choose: (state: Wor
   const duplicate = !!name.trim() && !!first.trim() && next === state;
   return (
     <Screen>
-      <AppText variant="mono" tone="accent">
-        DUSPINE / CAMPO
+      <Mast subtitle="DUSPINE" title={state.projects.length ? 'Mis obras' : 'Tu jornada de obra'} />
+      <AppText tone="muted">
+        Trabaja sin conexión. Tus registros y archivos quedan en este dispositivo.
       </AppText>
-      <PageHeader
-        title={state.projects.length ? 'Mis obras' : 'Comienza tu obra'}
-        description="La bitácora y los archivos se guardan en este dispositivo. No necesitas una cuenta."
-      />
       {state.projects.map((p, i) => (
-        <Button
+        <Row
           key={p.name}
+          detail={p.tasks.length + ' tareas'}
           label={p.name}
           icon="layers"
-          variant="secondary"
           onPress={() => choose({ ...state, active: i })}
         />
       ))}
