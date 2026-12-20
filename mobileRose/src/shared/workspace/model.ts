@@ -1,4 +1,5 @@
 import type { Coordination } from './coordination';
+import { impact, type Digest, type Issue } from './workday';
 import type { Decision } from './operations';
 import type { Entry } from './agent';
 export type Attachment = {
@@ -28,6 +29,7 @@ export type Task = Draft & {
   blocked: boolean;
 };
 export type Report = Task & {
+  issue?: Issue;
   reportId?: string;
   authorId?: string;
   authorName?: string;
@@ -37,6 +39,7 @@ export type Report = Task & {
 };
 
 export type Project = Coordination & {
+  digests?: Digest[];
   privateCopy?: boolean;
   outbox?: { operation: string; snapshot: Project };
   link?: { id: string; version: number; signature: string };
@@ -154,7 +157,14 @@ export function canSubmit(t: Task) {
 
 function authorship(state: Workspace) {
   const member = fieldMember(state);
-  return { authorId: member?.id ?? 'personal-mobile', authorName: member?.name ?? 'Campo' };
+  return {
+    reportId: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2),
+    authorId: member?.id ?? 'personal-mobile',
+    authorName: member?.name ?? 'Campo',
+  };
+}
+function incident(task: Task) {
+  if (task.mode === 'Incidencia') return { blocks: task.stopsWork !== false, events: [] };
 }
 export function finish(state: Workspace, date = new Date().toISOString()) {
   const p = state.projects[state.active]!;
@@ -168,6 +178,7 @@ export function finish(state: Workspace, date = new Date().toISOString()) {
   const { drafts, ...submitted } = current;
   const report = {
     ...submitted,
+    issue: incident(current),
     ...authorship(state),
     date,
     author: state.actor,
@@ -189,6 +200,7 @@ export function resolveBlock(state: Workspace, note: string) {
   if (!task.blocked || !note.trim()) return state;
   const report: Report = {
     ...blank,
+    ...authorship(state),
     title: task.title,
     due: task.due,
     activityId: task.activityId,
@@ -212,6 +224,10 @@ function blockingNote(project: Project, task: Task) {
   return latest ? task.title + ': ' + latest.note : task.title;
 }
 export function sourceReports(p: Project, query: string) {
+  if (/impacto|consecuencia|retrasar|incidencia/i.test(query)) {
+    const task = impactTask(p, query);
+    return p.reports.filter((r) => sameTask(r, task) && r.mode === 'Incidencia');
+  }
   const all = /\bobra\b/i.test(query);
   const related = p.reports.filter((r) => all || sameTask(r, p.tasks[p.selected]!));
   return /evidencia|foto|documento/i.test(query)
@@ -235,7 +251,14 @@ function worksiteAnswer(p: Project, query: string) {
   if (!last) return p.name + ' · Sin reportes para esta consulta.';
   return p.name + ' · ' + last.title + ' · ' + last.quantity + ' ' + last.unit + ' · ' + last.note;
 }
+function impactTask(p: Project, query: string) {
+  return (
+    p.tasks.find((t) => query.toLowerCase().includes(t.title.toLowerCase())) ?? p.tasks[p.selected]!
+  );
+}
 export function answer(p: Project, query: string) {
+  if (/impacto|consecuencia|retrasar|incidencia/i.test(query))
+    return impact(p.tasks, impactTask(p, query), query);
   const broader = worksiteAnswer(p, query);
   if (broader) return broader;
   const t = p.tasks[p.selected]!;

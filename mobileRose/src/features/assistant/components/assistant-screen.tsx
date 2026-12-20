@@ -38,13 +38,13 @@ function citation(project: Project, entry: Entry | undefined, blocked: boolean) 
   const count = entry?.sourceCount ?? project.tasks.length;
   if (blocked) return { label: 'Plan de obra · Tareas: ' + count, date: '' };
   const date = entry ? entry.reference : reports[0]?.date;
-  const valid = project.reports.find((r) => r.date === date);
-  const unavailable = !valid;
+  const valid = project.reports.find((r) =>
+    entry?.sourceId ? r.reportId === entry.sourceId : r.date === date,
+  );
+  if (!valid) return { label: 'Bitácora · Sin reporte vinculado', date: 'journal' };
   return {
-    label: unavailable
-      ? 'Bitácora · Sin reporte vinculado'
-      : valid.title + ' · ' + valid.files.length + ' adjuntos · ' + dateLabel(valid.date),
-    date: valid ? valid.date : 'journal',
+    label: valid.title + ' · ' + valid.files.length + ' adjuntos · ' + dateLabel(valid.date),
+    date: valid.reportId ?? valid.date,
   };
 }
 function Sources({ query, saved }: { query: string; saved?: Entry }) {

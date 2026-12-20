@@ -19,6 +19,7 @@ import {
 } from '@/shared/workspace/model';
 import { useWorkspace } from '@/shared/workspace/provider';
 import { pick } from '@/shared/workspace/storage';
+import { holds } from '@/shared/workspace/workday';
 
 export function FieldScreen() {
   const { task, state } = useWorkspace();
@@ -52,9 +53,17 @@ const copy = {
   },
 };
 function Blocker() {
-  const { commit, state, task } = useWorkspace();
+  const { commit, state, task, project } = useWorkspace();
   const [note, set] = useState('');
   if (!task.blocked || state.actor !== undefined) return null;
+  if (
+    project.reports.some(
+      (r) => holds(r) && (r.activityId ? r.activityId === task.activityId : r.title === task.title),
+    )
+  )
+    return (
+      <AppText>Revisa y cierra la incidencia en la bitácora para liberar la actividad.</AppText>
+    );
   return (
     <View>
       <Input

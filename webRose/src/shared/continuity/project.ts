@@ -1,3 +1,4 @@
+import type { Digest, Issue } from './workday';
 export type FileRef = {
   name: string;
   image: boolean;
@@ -21,6 +22,7 @@ export type Activity = {
 };
 type Review = { reviewer?: string; date: string; status: 'Observado' | 'Aprobado'; note: string };
 export type FieldReport = {
+  issue?: Issue;
   authorId?: string;
   authorName?: string;
   mode?: 'Avance' | 'Incidencia' | 'Evidencia';
@@ -49,6 +51,7 @@ export type Turn = {
 import { validCoordination, type Coordination } from './coordination';
 export { available, reply, decide } from './coordination';
 export type SharedProject = Coordination & {
+  digests?: Digest[];
   turns?: Turn[];
   reminders?: {
     taskId: string;
@@ -97,16 +100,58 @@ function validReview(review: Review) {
     Number.isFinite(Date.parse(review.date))
   );
 }
+function validIssue(issue?: Issue) {
+  if (issue === undefined) return true;
+  return (
+    typeof issue?.blocks === 'boolean' &&
+    Array.isArray(issue.events) &&
+    issue.events.every(
+      (event) =>
+        ['Revisar', 'Atender', 'Verificar', 'Cerrar', 'Reabrir'].includes(event?.step) &&
+        [event.reason, event.author, event.authorId].every(
+          (v) => typeof v === 'string' && v.trim(),
+        ) &&
+        Number.isFinite(Date.parse(event.date)),
+    )
+  );
+}
+function validDigest(d: Digest, ids: Set<string>) {
+  return (
+    validId(d?.id) &&
+    Number.isInteger(d.version) &&
+    Number.isFinite(Date.parse(d.from)) &&
+    Number.isFinite(Date.parse(d.to)) &&
+    Array.isArray(d.lines) &&
+    d.lines.length > 0 &&
+    d.lines.every(
+      (l) =>
+        ids.has(l?.source) &&
+        typeof l.title === 'string' &&
+        typeof l.text === 'string' &&
+        Number.isFinite(Date.parse(l.date)),
+    )
+  );
+}
+function validDigests(p: SharedProject) {
+  if (p.digests === undefined) return true;
+  const ids = new Set(p.reports.map((r) => r.id));
+  return (
+    Array.isArray(p.digests) && p.digests.every((d) => validDigest(d, ids)) && unique(p.digests)
+  );
+}
+function validDecisions(reviews?: Review[]) {
+  return reviews === undefined || (Array.isArray(reviews) && reviews.every(validReview));
+}
 function validReport(report: FieldReport) {
   return (
     validId(report?.id) &&
+    validIssue(report.issue) &&
     Number.isFinite(Date.parse(report.date)) &&
     [report.title, report.note, report.quantity, report.unit].every((v) => typeof v === 'string') &&
     typeof report.blocked === 'boolean' &&
     Array.isArray(report.files) &&
     report.files.every(attachment) &&
-    (report.reviews === undefined ||
-      (Array.isArray(report.reviews) && report.reviews.every(validReview)))
+    validDecisions(report.reviews)
   );
 }
 function unique(rows: { id: string }[]) {
@@ -125,7 +170,12 @@ function validProjectsRows(p: SharedProject) {
       !p.reminders.every((r) => tasks.has(r?.taskId) && validReminder(r)))
   )
     return false;
-  return validReports(p, tasks) && Array.isArray(p.documents) && p.documents.every(attachment);
+  return (
+    validReports(p, tasks) &&
+    validDigests(p) &&
+    Array.isArray(p.documents) &&
+    p.documents.every(attachment)
+  );
 }
 function validReports(p: SharedProject, tasks: Set<string>) {
   return (

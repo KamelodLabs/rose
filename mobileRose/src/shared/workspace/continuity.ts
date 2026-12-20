@@ -37,7 +37,7 @@ function turns(p: Project) {
       status: e.status,
       original: e.original,
       scope: e.scope ?? (/\bobra\b/i.test(e.prompt) ? 'project' : 'task'),
-      reportId: p.reports.find((r) => r.date === e.reference)?.reportId,
+      reportId: e.sourceId ?? p.reports.find((r) => r.date === e.reference)?.reportId,
     }));
 }
 export function publishable(p: Project, read: (uri: string) => string) {
@@ -54,6 +54,7 @@ export function publishable(p: Project, read: (uri: string) => string) {
     id: p.link!.id,
     members: team(p),
     rates: p.rates,
+    digests: p.digests,
     claims: p.claims,
     threads: p.threads,
     name: p.name,
@@ -74,6 +75,7 @@ export function publishable(p: Project, read: (uri: string) => string) {
     ),
     reports: p.reports.map((r) => ({
       mode: r.mode,
+      issue: r.issue,
       authorId: r.authorId,
       authorName: r.authorName,
       id: r.reportId!,
@@ -173,6 +175,7 @@ function conversations(old: Project | undefined, project: Payload, tasks: Task[]
     const index = history.findIndex((e) => e.created === turn.created && e.kind === turn.kind);
     const entry: Entry = {
       kind: turn.kind,
+      sourceId: turn.reportId,
       status: turn.status,
       task,
       body: turn.body,
@@ -240,6 +243,7 @@ export function receive(
     ),
     members: project.members,
     rates: project.rates,
+    digests: project.digests,
     threads: project.threads,
     claims: project.claims,
     history: includeTeam(reminders(old, project, tasks), project.members),

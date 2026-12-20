@@ -3,6 +3,8 @@ import { displayDate, measure } from '@/shared/continuity/display';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Capture } from './capture';
+import { Incident, Reports } from './workday-actions';
+import { open } from '@/shared/continuity/workday';
 import { Preview, Library } from './files';
 import type { FieldReport, SharedProject } from '@/shared/continuity/project';
 import { Button } from '@/shared/ui/button';
@@ -61,7 +63,12 @@ function Review({
     </>
   );
 }
+function reviewState(r: FieldReport) {
+  if (r.mode === 'Incidencia') return open(r) ? 'Abierta' : 'Cerrada';
+  return r.reviews?.[0]?.status ?? 'Pendiente';
+}
 function State({ report }: { report: FieldReport }) {
+  if (report.mode === 'Incidencia') return <strong>{reviewState(report)}</strong>;
   const status = report.reviews?.[0]?.status;
   return (
     <span className="review-state" data-stage={status}>
@@ -84,7 +91,7 @@ function Records({ project, update, section, member }: Access & { section: strin
         .toLowerCase()
         .includes(query.toLowerCase()),
     )
-    .filter((r) => status === 'Todos' || (r.reviews?.[0]?.status ?? 'Pendiente') === status)
+    .filter((r) => status === 'Todos' || reviewState(r) === status)
     .sort((a, b) => b.date.localeCompare(a.date));
   const gallery = section === 'evidencia';
   if (!project.reports.length)
@@ -121,7 +128,7 @@ function Records({ project, update, section, member }: Access & { section: strin
           value={status}
           onChange={(e) => select(e.target.value)}
         >
-          {['Todos', 'Pendiente', 'Observado', 'Aprobado'].map((value) => (
+          {['Todos', 'Pendiente', 'Observado', 'Aprobado', 'Abierta', 'Cerrada'].map((value) => (
             <option key={value}>{value}</option>
           ))}
         </select>
@@ -157,6 +164,8 @@ function Records({ project, update, section, member }: Access & { section: strin
               <Link className="text-sm underline" href={'/resumen?vista=control#' + r.id}>
                 Revisar en Control
               </Link>
+            ) : r.mode === 'Incidencia' ? (
+              <Incident report={r} member={member} project={project} update={update} />
             ) : (
               <details className="action-sheet">
                 <summary>{evaluateLabel(member, r)}</summary>
@@ -291,7 +300,12 @@ export function Workday({
         ))}
       </nav>
       <Header {...props} section={section} />
-      {section === 'resumen' && <Overview {...props} />}
+      {section === 'resumen' && (
+        <>
+          <Overview {...props} />
+          <Reports {...props} />
+        </>
+      )}
       {section === 'equipo' && <Team {...props} />}
       {section === 'control' && <Controls {...props} />}
       {activities && <Program {...props} readOnly={!!props.member} />}

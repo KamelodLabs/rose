@@ -1,0 +1,85 @@
+import { it, expect, vi } from 'vitest';
+import { screen, render, fireEvent } from '@testing-library/react';
+import { Workday, respond } from '@/features/continuity';
+import { advance, period, reviewPeriod } from '@/shared/continuity/workday';
+import type { SharedProject } from '@/shared/continuity/project';
+const p: SharedProject = {
+  name: 'Torre',
+  id: 'site-01',
+  documents: [],
+  tasks: [
+    { id: 'task-01', title: 'Acero', due: '2026-12-20', owner: 'Ana', blocked: true },
+    {
+      id: 'task-02',
+      title: 'Colado',
+      due: '2026-12-23',
+      duration: 2,
+      after: ['task-01'],
+      blocked: false,
+    },
+  ],
+  reports: [
+    {
+      id: 'note-01',
+      date: '2026-12-20T12:00:00Z',
+      mode: 'Incidencia',
+      title: 'Acero',
+      taskId: 'task-01',
+      files: [],
+      blocked: true,
+      note: 'Falta grúa',
+      quantity: '1',
+      unit: 'incidencia',
+      authorId: 'ana-001',
+      authorName: 'Ana',
+      issue: { blocks: true, events: [] },
+    },
+  ],
+};
+const ana = { name: 'Ana', id: 'ana-001', role: 'field' as const };
+const supervisor = {
+  author: 'Luis',
+  authorId: 'luis-001',
+  reason: 'Verificado',
+  owner: 'Ana',
+  due: '2026-12-21',
+  priority: 'Alta' as const,
+};
+it('records assignment, correction and independent verification; reopening restores blocking', () => {
+  const reviewed = advance(p, 'note-01', 'Revisar', supervisor);
+  expect(advance(reviewed, 'note-01', 'Cerrar', supervisor)).toBe(reviewed);
+  const action = advance(reviewed, 'note-01', 'Atender', {
+    ...supervisor,
+    author: 'Ana',
+    authorId: 'ana-001',
+    role: 'field',
+  });
+  const checked = advance(action, 'note-01', 'Verificar', supervisor);
+  expect(checked.tasks[0]!.blocked).toBe(true);
+  const closed = advance(checked, 'note-01', 'Cerrar', supervisor);
+  expect(closed.tasks[0]!.blocked).toBe(false);
+  const reopened = advance(closed, 'note-01', 'Reabrir', supervisor);
+  expect(reopened.tasks[0]!.blocked).toBe(true);
+  expect(reopened.reports[0]!.issue!.events).toHaveLength(5);
+});
+it('prevents field self-approval and quantifies schedule risk from the cited incident', () => {
+  render(<Workday section="control" project={p} member={ana} update={vi.fn()} />);
+  expect(screen.queryByText('Aprobar')).toBeNull();
+  const turn = respond(p, 'Impacto de retrasar Acero 3 días', '');
+  expect(turn.body).toContain('Colado');
+  expect(turn.body).toContain('Holgura: 1');
+  expect(turn.body).toContain('2 días');
+  expect(turn.reportId).toBe('note-01');
+});
+it('creates immutable period versions, reviews with a reason and links the actual record', () => {
+  const first = period(p, '2026-12-19', '2026-12-21');
+  const next = period(first, '2026-12-19', '2026-12-21');
+  expect(next.digests![0]!.version).toBe(2);
+  const reviewed = reviewPeriod(next, next.digests![0]!.id, 'Aprobado', supervisor);
+  expect(reviewed.digests![0]!.decision?.author).toBe('Luis');
+  render(<Workday section="resumen" project={reviewed} update={vi.fn()} />);
+  fireEvent.click(screen.getByText(/Informe · v2/));
+  expect(
+    screen.getAllByRole('link').some((l) => l.getAttribute('href') === '/evidencia#note-01'),
+  ).toBe(true);
+});

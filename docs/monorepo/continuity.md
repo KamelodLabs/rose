@@ -76,3 +76,21 @@ Costos uses one MXN rate per activity. Submitted quantities cannot exceed approv
 in the same unit or the budget quantity. Outstanding and approved estimates reserve that quantity.
 Returning an estimate requires a reason and releases it for resubmission. Rates are fixed while
 an estimate is outstanding or approved; the historical estimate retains its own price.
+
+## Field incident and report walkthrough
+
+1. Add Ana with Ejecución in Equipo. On the phone, select Plan → Equipo → Actual → Ana.
+   Select the activity, open Campo and save an Incidencia. Only choose Bloquea if it stops work.
+2. In web Control, enter a responsible person, priority, deadline and reason. Choose Revisar y
+   asignar. Dosp's impact preview models a delay against linked successors in calendar days;
+   it does not assert an actual delay or estimate a schedule with missing dates.
+3. Open the record in Drive → Bitácora as Ana, enter the remedy and submit it for verification.
+   Verify and close on web. Each decision is visible on both devices. Reopening a blocking
+   incident restores the hold; closing one never releases another outstanding linked hold.
+4. Choose an inclusive UTC date range in Resumen → Informes de obra or Drive → Informes.
+   Each generation snapshots all records in that period, retaining links to the originals.
+   Each revision can receive one reasoned decision. Generate a new version to revise it.
+
+The mobile outbox persists an immutable pending snapshot and operation ID before transmission.
+After a lost reply, the client replays the same operation. Acknowledging that version does not
+discard newer local edits. Concurrent changes from another writer still require conflict recovery.

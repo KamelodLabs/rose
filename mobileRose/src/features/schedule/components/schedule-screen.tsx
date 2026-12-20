@@ -9,7 +9,7 @@ import { AppText } from '@/shared/ui/text';
 import { Screen } from '@/shared/ui/screen';
 import { today } from '@/shared/workspace/agent';
 import { useWorkspace } from '@/shared/workspace/provider';
-import { addTask, changeTask, update, type Task } from '@/shared/workspace/model';
+import { addTask, sameTask, changeTask, update, type Task } from '@/shared/workspace/model';
 import { Owner, Team } from './team';
 import { ImportSchedule } from './import';
 
@@ -45,7 +45,7 @@ function Detail({ close }: { close: () => void }) {
   const [invalid, warn] = useState(false);
   const { task, project, commit, state } = useWorkspace();
   const router = useRouter();
-  const last = project.reports.find((r) => r.title === task.title);
+  const last = project.reports.find((r) => sameTask(r, task));
   return (
     <Sheet title={task.title} close={close}>
       <AppText tone={task.blocked ? 'danger' : 'primary'}>{status(task)}</AppText>
@@ -53,6 +53,15 @@ function Detail({ close }: { close: () => void }) {
         <AppText>
           {dateLabel(last.date)} · {last.quantity} {last.unit} · {last.note}
         </AppText>
+      )}
+      {state.role === 'field' && (
+        <Button
+          label="Abrir en campo"
+          onPress={() => {
+            close();
+            router.push('/campo');
+          }}
+        />
       )}
       {state.actor === undefined && (
         <>

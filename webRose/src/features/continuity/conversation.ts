@@ -1,6 +1,7 @@
 import type { SharedProject, Turn, Activity, FieldReport } from '@/shared/continuity/project';
 import { measure, latest } from '@/shared/continuity/display';
 import { reviseDates } from './plan';
+import { impact } from '@/shared/continuity/workday';
 
 function describe(p: SharedProject, task: Activity | undefined, query: string, last?: FieldReport) {
   const scope = task?.title ?? p.name;
@@ -54,6 +55,7 @@ function plan(task: Activity | undefined, prompt: string, base: Turn): Turn {
 }
 export function respond(p: SharedProject, prompt: string, selected: string): Turn {
   const task = context(p, prompt, selected);
+  if (/impacto|consecuencia|retrasar|incidencia/i.test(prompt)) return assess(p, prompt, task);
   const last = source(p, prompt, task);
   const turn: Turn = {
     created: new Date().toISOString(),
@@ -68,6 +70,25 @@ export function respond(p: SharedProject, prompt: string, selected: string): Tur
   };
   if (/reprogram|cambia la fecha/i.test(prompt)) return plan(task, prompt, turn);
   return turn;
+}
+function assess(p: SharedProject, prompt: string, task?: Activity): Turn {
+  const issue = latest(
+    p.reports.filter((r) => r.mode === 'Incidencia' && (!task || task.id === r.taskId)),
+  );
+  const subject = task ?? p.tasks.find((t) => t.id === issue?.taskId);
+  return {
+    created: new Date().toISOString(),
+    prompt,
+    kind: 'consulta',
+    status: 'done',
+    original: '',
+    scope: subject ? 'task' : 'project',
+    taskId: subject?.id ?? p.tasks[0]!.id,
+    reportId: issue?.id,
+    body: subject
+      ? impact(p.tasks, subject, prompt)
+      : 'Indica la actividad para calcular su impacto.',
+  };
 }
 export function confirmDate(p: SharedProject, turn: Turn, date: string): SharedProject {
   const task = p.tasks.find((t) => t.id === turn.taskId);

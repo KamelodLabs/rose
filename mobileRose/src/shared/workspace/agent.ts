@@ -24,6 +24,7 @@ export const kinds = {
 export type Kind = keyof typeof kinds;
 type Status = 'review' | 'paused' | 'confirmed' | 'canceled' | 'undone' | 'done';
 export type Entry = {
+  sourceId?: string;
   scope?: 'project' | 'task';
   kind: Kind;
   status: Status;
@@ -82,6 +83,15 @@ export function draft(p: Project, kind: Kind, prompt: string) {
   }
   return prompt;
 }
+function citations(p: Project, kind: Kind, prompt: string) {
+  const records = sourceReports(p, prompt);
+  const source = kind === 'consulta' ? records[0] : undefined;
+  return {
+    sourceId: source?.reportId,
+    reference: source?.date ?? '',
+    sourceCount: /bloque|riesgo/i.test(prompt) ? p.tasks.length : records.length,
+  };
+}
 export function propose(state: Workspace, kind: Kind, prompt: string, body?: string) {
   const p = state.projects[state.active]!;
   const t = p.tasks[p.selected]!;
@@ -95,8 +105,7 @@ export function propose(state: Workspace, kind: Kind, prompt: string, body?: str
     created: new Date().toISOString(),
     original: t.due,
     ...(kind === 'aviso' ? reminder(prompt, today()) : { date: today(), interval: 0 }),
-    reference: kind === 'consulta' ? (sourceReports(p, prompt)[0]?.date ?? '') : '',
-    sourceCount: /bloque|riesgo/i.test(prompt) ? p.tasks.length : sourceReports(p, prompt).length,
+    ...citations(p, kind, prompt),
   };
   return update(state, { history: [...entries(p), item] });
 }

@@ -3,6 +3,7 @@ import { visits } from '@/shared/workspace/handoff';
 import { Row, Choices, Mast, dateLabel } from '@/shared/ui/section';
 import { Handoff } from './handoff';
 import { Folder, ReviewLog } from './control';
+import { Incident, Reports } from './workday';
 import { Input } from '@/shared/ui/input';
 import { useEffect, useState } from 'react';
 import { Share, Image } from 'react-native';
@@ -83,7 +84,7 @@ function ReportDetail({ report }: { report: Report }) {
       {report.files.map((file) => (
         <Document key={file.uri} file={file} />
       ))}
-      <ReviewLog report={report} />
+      {report.mode === 'Incidencia' ? <Incident report={report} /> : <ReviewLog report={report} />}
       <Button label="Compartir solo texto" onPress={share} />
       {error && <AppText tone="danger">No se pudo abrir el menú para compartir.</AppText>}
     </Stack>
@@ -91,7 +92,11 @@ function ReportDetail({ report }: { report: Report }) {
 }
 
 function displayTab(record: string, selected: string) {
+  if (selected === 'Informes') return selected;
   return record ? 'Bitácora' : selected;
+}
+function showResults(selected: string, search: string, target: string) {
+  return selected !== 'Informes' && (!!search || selected === target);
 }
 export function DriveScreen() {
   const { state, project, commit, record, openRecord } = useWorkspace();
@@ -99,7 +104,7 @@ export function DriveScreen() {
   const tab = displayTab(record, selectedTab);
   const [folder, select] = useState('');
   const [file, inspect] = useState<Attachment>();
-  const active = project.reports.find((r) => r.date === record);
+  const active = project.reports.find((r) => r.reportId === record || r.date === record);
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -124,20 +129,24 @@ export function DriveScreen() {
     <Screen>
       <Mast title="Drive" subtitle={project.name} action={<Handoff />} />
       <Choices
-        options={['Archivos', 'Bitácora']}
+        options={['Archivos', 'Bitácora', 'Informes']}
         value={tab}
         select={(name) => {
           openRecord('');
           choose(name);
         }}
       />
-      <Input
-        label="Buscar en la obra"
-        value={search}
-        onChangeText={setSearch}
-        placeholder="Archivo, carpeta, tarea o nota"
-      />
-      {search || tab === 'Archivos' ? (
+      {selectedTab === 'Informes' ? (
+        <Reports />
+      ) : (
+        <Input
+          label="Buscar en la obra"
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Archivo, carpeta, tarea o nota"
+        />
+      )}
+      {showResults(tab, search, 'Archivos') ? (
         <>
           {state.actor === undefined && (
             <Button
@@ -152,7 +161,7 @@ export function DriveScreen() {
           <Documents search={search} folder={folder} select={select} inspect={inspect} />
         </>
       ) : null}
-      {search || tab === 'Bitácora' ? <Journal search={search} /> : null}
+      {showResults(tab, search, 'Bitácora') ? <Journal search={search} /> : null}
       {active && (
         <Sheet title="Reporte" close={() => openRecord('')}>
           <ReportDetail report={active} />
@@ -225,11 +234,11 @@ function Journal({ search }: { search: string }) {
       <AppText variant="heading">Registros · {logs.length + rounds.length}</AppText>
       {logs.map((r) => (
         <Row
-          key={r.date}
+          key={r.reportId ?? r.date}
           label={r.title + ' · ' + r.quantity + ' ' + r.unit}
           detail={dateLabel(r.date) + ' · ' + r.note}
           icon="file-text"
-          onPress={() => openRecord(r.date)}
+          onPress={() => openRecord(r.reportId ?? r.date)}
         />
       ))}
       {rounds.map((v) => (

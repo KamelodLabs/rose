@@ -140,7 +140,7 @@ export function HomeScreen() {
               </AppText>
             }
             onPress={() => {
-              openRecord(r.date);
+              openRecord(r.reportId ?? r.date);
               router.push('/drive');
             }}
           />

@@ -15,8 +15,28 @@ import {
   sourceReports,
 } from '@/shared/workspace/model';
 import { selectProfile } from '@/shared/workspace/coordination';
+import { advance, period, impact } from '@/shared/workspace/workday';
 import { reviewReport } from '@/shared/workspace/operations';
 const start = identify(createProject(initial, 'Torre Norte', 'Acero'));
+it('keeps decisions and source ids on mobile and exposes missing dates', () => {
+  const saved = identify(finish(changeTask(start, { mode: 'Incidencia', note: 'Falta grúa' })))
+    .projects[0]!;
+  const id = saved.reports[0]!.reportId!;
+  const reviewed = advance(saved, id, 'Revisar', {
+    author: 'Luis',
+    authorId: 'luis-001',
+    reason: 'Inspeccionar',
+    owner: 'Ana',
+    priority: 'Alta',
+    due: '2027-01-01',
+  });
+  const snapshot = period(reviewed, '2000-01-01', '2099-12-31');
+  const raw = publishable(snapshot, String);
+  const again = receive(undefined, { version: 2, project: raw }, String, String);
+  expect(again.reports[0]!.issue?.events[0]!.owner).toBe('Ana');
+  expect(again.digests![0]!.lines[0]!.source).toBe(id);
+  expect(impact(again.tasks, again.tasks[0]!, 'Impacto')).toContain('No puedo calcular');
+});
 it('replays the exact operation after losing its response and retains later work', () => {
   const flight = stageUpload(start.projects[0]!);
   const more = { ...flight, name: 'Renombrada' };

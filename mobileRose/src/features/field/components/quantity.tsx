@@ -5,7 +5,7 @@ import { Choices, Row } from '@/shared/ui/section';
 import { AppText } from '@/shared/ui/text';
 import { Button } from '@/shared/ui/button';
 import { Sheet } from '@/shared/ui/picker';
-import type { Task } from '@/shared/workspace/model';
+import { sameTask, type Task } from '@/shared/workspace/model';
 
 export function Quantity({ edit }: { edit: (change: Partial<Task>) => void }) {
   const { task, project } = useWorkspace();
@@ -13,7 +13,7 @@ export function Quantity({ edit }: { edit: (change: Partial<Task>) => void }) {
   const [custom, write] = useState('');
   const units = ['m²', 'm³', 'm', 'kg', 'pza'];
   const recent = project.reports.find(
-    (r) => r.title === task.title && (!r.mode || r.mode === 'Avance'),
+    (r) => sameTask(r, task) && (!r.mode || r.mode === 'Avance'),
   )?.unit;
   const list = [...new Set([recent, ...units, task.unit].filter((v): v is string => !!v))];
   function pick(unit: string) {

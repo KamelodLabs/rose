@@ -4,6 +4,7 @@ import { Button } from '@/shared/ui/button';
 import type { Activity, FieldReport, FileRef } from '@/shared/continuity/project';
 import { Preview, Upload } from './files';
 import { resolveBlock } from './plan';
+import { holds } from '@/shared/continuity/workday';
 import type { ProgramProps } from './program';
 import type { Member } from '@/shared/continuity/coordination';
 
@@ -13,6 +14,8 @@ type Mode = (typeof modes)[number];
 type Selection = ProgramProps & { task: Activity; member?: Member };
 function Resolution({ project, update, task }: Selection) {
   const [reason, set] = useState('');
+  if (project.reports.some((r) => r.taskId === task.id && holds(r)))
+    return <p>Revisa y cierra la incidencia en Control para liberar la actividad.</p>;
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-control bg-raised p-3">
       <strong className="text-sm">Actividad bloqueada</strong>
@@ -63,6 +66,7 @@ function record(task: Activity, mode: Mode, data: FormData, files: FileRef[]): F
     title: task.title,
     mode,
     blocked: task.blocked || data.has('blocked'),
+    issue: mode === 'Incidencia' ? { blocks: data.has('blocked'), events: [] } : undefined,
     quantity: progress ? String(data.get('quantity')) : '1',
     unit: progress ? String(data.get('unit')) : mode.toLowerCase(),
     note: String(data.get('note')).trim() || files.map((f) => f.name).join(', '),

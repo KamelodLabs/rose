@@ -1,6 +1,7 @@
 import { displayDate, measure } from '@/shared/continuity/display';
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { open } from '@/shared/continuity/workday';
 import { Button } from '@/shared/ui/button';
 import {
   transitions,
@@ -307,7 +308,7 @@ export function Inbox({ project: p }: ProgramProps) {
         p.tasks.find((t) => t.id === c.taskId)?.title,
       ]) ?? []),
     ...p.reports
-      .filter((r) => r.reviews?.[0]?.status !== 'Aprobado')
+      .filter((r) => (r.mode === 'Incidencia' ? open(r) : r.reviews?.[0]?.status !== 'Aprobado'))
       .map((r) => [
         review + '#' + r.id,
         r.title,
