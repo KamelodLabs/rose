@@ -72,6 +72,10 @@ it('discovers tools without entering a prompt and reopens pending work', () => {
     true,
   );
   fireEvent.click(screen.getByRole('button', { name: /Historial/ }));
+  const search = screen.getByLabelText('Buscar en el historial');
+  fireEvent.change(search, { target: { value: 'Sin coincidencias' } });
+  expect(screen.getByText('Sin resultados en esta obra.')).toBeDefined();
+  fireEvent.change(search, { target: { value: 'VIERNES' } });
   const result = screen.getByRole('link', { name: /Cada viernes/ });
   fireEvent.click(result);
   expect(document.activeElement?.classList.contains('studio-result')).toBe(true);
@@ -84,4 +88,16 @@ it('offers a direct way to inspect assigned controls instead of a generic answer
   expect(screen.getByRole('link', { name: 'Ver seguimientos' }).getAttribute('href')).toBe(
     '/resumen?vista=control',
   );
+});
+it('returns keyboard focus to the command on Escape or outside dismissal', () => {
+  render(<Desk work={{ ...work, id: 'focus' }} />);
+  const trigger = screen.getByRole('button', { name: 'Herramientas' });
+  fireEvent.click(trigger);
+  const action = screen.getByRole('button', { name: 'Proponer tareas' });
+  action.focus();
+  fireEvent.keyDown(action, { key: 'Escape' });
+  expect(document.activeElement).toBe(trigger);
+  fireEvent.click(trigger);
+  fireEvent.pointerDown(document.body);
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
 });

@@ -356,17 +356,21 @@ export function Studio({
       notify('No se pudo guardar. Revisa el espacio disponible y vuelve a intentarlo.');
     }
   }
+  const [activity, signal] = useState<'thinking' | 'reading' | 'building'>();
   async function send(text: string, files?: ChatFile[]) {
+    if (activity) return;
     if (files?.length) {
       if (!canEdit) {
         notify('Modo de consulta: no se pueden añadir adjuntos.');
         return;
       }
       try {
+        signal('thinking');
         const items = await storeFiles(
           ctx.work.id,
           files.flatMap((f) => (f.source ? [f.source] : [])),
           'Dosp',
+          signal,
         );
         files = items.map(({ file, id }) => ({
           doc: id,
@@ -378,6 +382,8 @@ export function Studio({
           'No se guardaron los adjuntos. Revisa el espacio disponible y vuelve a seleccionarlos.',
         );
         return;
+      } finally {
+        signal(undefined);
       }
     }
     if (text.trim())
@@ -401,7 +407,7 @@ export function Studio({
     },
   ]);
   return (
-    <Session.Provider value={{ messages, send }}>
+    <Session.Provider value={{ messages, send, activity }}>
       {error ? (
         <p role="alert" className="bg-danger-bg p-3 text-danger">
           {error}

@@ -81,5 +81,11 @@ export function useAgentConversation(replies: AgentReply[]) {
     [busy, later, replies],
   );
 
-  return { messages, phase, steps, busy, send, ...session };
+  if (session) {
+    const phase = session.activity ?? 'idle';
+    const steps: AgentStep[] =
+      phase === 'building' ? ['reading', 'building'] : phase === 'reading' ? ['reading'] : [];
+    return { ...session, phase: phase as AgentPhase, steps, busy: phase !== 'idle' };
+  }
+  return { messages, phase, steps, busy, send };
 }

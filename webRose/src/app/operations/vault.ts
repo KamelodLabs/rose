@@ -49,12 +49,18 @@ export function versions(
   }
   return incoming;
 }
-async function transaction(project: string, add?: (rows: DocumentRecord[]) => DocumentRecord[]) {
+type Activity = (step: 'reading' | 'building') => void;
+async function transaction(
+  project: string,
+  add?: (rows: DocumentRecord[]) => DocumentRecord[],
+  activity?: Activity,
+) {
   const db = await open();
   try {
     return await new Promise<DocumentRecord[]>((resolve, reject) => {
       const tx = db.transaction(store, add ? 'readwrite' : 'readonly');
       const table = tx.objectStore(store);
+      activity?.('reading');
       const req = table.index('project').getAll(project);
       let result: DocumentRecord[] = [];
       req.onsuccess = () => {
@@ -64,6 +70,7 @@ async function transaction(project: string, add?: (rows: DocumentRecord[]) => Do
           return;
         }
         try {
+          activity?.('building');
           result = add(rows);
           for (const row of result) table.put(row);
         } catch {
@@ -79,8 +86,8 @@ async function transaction(project: string, add?: (rows: DocumentRecord[]) => Do
   }
 }
 export const listDocuments = (project: string) => transaction(project);
-export const storeFiles = (project: string, files: File[], folder: string) =>
-  transaction(project, (rows) => versions(project, rows, files, folder));
+export const storeFiles = (project: string, files: File[], folder: string, activity?: Activity) =>
+  transaction(project, (rows) => versions(project, rows, files, folder), activity);
 export function annotate(doc: DocumentRecord, note: string, activity: string) {
   return transaction(doc.project, (rows) => {
     const row = rows.find((r) => r.id === doc.id);

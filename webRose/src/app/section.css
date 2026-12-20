@@ -469,3 +469,101 @@
     transition-duration: 70ms;
   }
 }
+/* Keep short commands close to their trigger, not in the document flow. */
+.site-main .studio-command {
+  overflow: visible;
+  max-height: none;
+}
+.studio-command .command-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: min(100%, 27rem);
+  padding: 0.85rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  box-shadow:
+    0 3px 6px #00000006,
+    0 18px 45px #00000017;
+  max-height: min(60dvh, 30rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  transform-origin: top right;
+}
+.command-panel a {
+  padding: 0.6rem 0.25rem;
+}
+.command-panel li + li {
+  border-top: 1px solid var(--line);
+}
+.command-panel button {
+  text-align: left;
+  color: var(--ink);
+}
+.dosp-notch__window [aria-label='Consultas sugeridas'] {
+  flex-wrap: wrap;
+  overflow: visible;
+  mask-image: none;
+}
+.dosp-notch__window [aria-label='Consultas sugeridas'] button {
+  max-width: 100%;
+  white-space: normal;
+}
+.dosp-notch [role='log'] > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.dosp-notch .studio-input {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 40rem) {
+  .site-main:has(.daily) {
+    padding-top: 0.25rem;
+  }
+  .site-main .studio-command {
+    margin-bottom: 0.85rem;
+    padding-block: 0.15rem;
+  }
+  .daily .daily-intro h1 {
+    margin: 0.5rem 0;
+  }
+  .daily .daily-facts {
+    margin-top: 0.65rem;
+  }
+  .daily [data-conversation='opening'] > .sticky {
+    margin-top: 1rem;
+  }
+  .daily [aria-label='Consultas sugeridas'] {
+    justify-content: start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-top: 0.65rem;
+    padding: 0.15rem;
+    scroll-snap-type: x proximity;
+  }
+  .daily [aria-label='Consultas sugeridas'] button {
+    flex: none;
+    min-height: 40px;
+    scroll-snap-align: start;
+  }
+  .daily-main:has(.dosp-skyline) > .ledger {
+    margin-top: 0.75rem;
+  }
+  .dosp-skyline {
+    margin-top: 0.45rem;
+    height: 3.75rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .command-panel {
+    animation: command-open 165ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes command-open {
+    from {
+      opacity: 0;
+      transform: translateY(-3px) scale(0.985);
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore, useRef, useEffect } from 'react';
 import { Icon } from '@/shared/ui/icon';
 import type { Thread } from './thread';
 
@@ -33,7 +33,15 @@ type Commands = {
 };
 function History({ thread, close }: { thread: Thread; close: () => void }) {
   const [review, setReview] = useState(false);
-  const list = thread.goals.filter((g) => !review || g.stage === 'review').reverse();
+  const [query, search] = useState('');
+  const term = query.trim().toLocaleLowerCase();
+  const list = thread.goals
+    .filter(
+      (g) =>
+        (!review || g.stage === 'review') &&
+        [g.prompt, g.body].some((text) => text.toLocaleLowerCase().includes(term)),
+    )
+    .reverse();
   const state = {
     review: 'Por revisar',
     cancelled: 'Cancelado',
@@ -42,6 +50,14 @@ function History({ thread, close }: { thread: Thread; close: () => void }) {
   };
   return (
     <>
+      <input
+        aria-label="Buscar en el historial"
+        placeholder="Buscar pregunta o respuesta"
+        type="search"
+        className="studio-input"
+        value={query}
+        onChange={(e) => search(e.target.value)}
+      />
       <label className="flex items-center gap-2 py-2">
         <input type="checkbox" checked={review} onChange={(e) => setReview(e.target.checked)} />
         Solo por revisar
@@ -90,14 +106,31 @@ function Today() {
 }
 export function Command({ thread, send, setBrief }: Commands) {
   const [open, show] = useState('');
+  const root = useRef<HTMLElement>(null);
   const close = () => show('');
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: Event) => {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) show('');
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+    };
+  }, [open]);
   const pending = thread.goals.filter((g) => g.stage === 'review').length;
   return (
     <aside
+      ref={root}
       className="studio-command"
       aria-label="Dosp"
       onKeyDown={(e) => {
-        if (e.key === 'Escape') close();
+        if (e.key === 'Escape' && open) {
+          root.current?.querySelector<HTMLButtonElement>('[aria-expanded=true]')?.focus();
+          close();
+        }
       }}
     >
       <div className="flex flex-wrap items-center gap-1">
@@ -122,44 +155,49 @@ export function Command({ thread, send, setBrief }: Commands) {
           <Icon name="settings" size={17} />
         </button>
       </div>
-      {open === 'runs' ? <History thread={thread} close={close} /> : null}
-      {open === 'tools' ? (
-        <div className="grid gap-1 pt-2 sm:grid-cols-2">
-          {tools.map(([icon, name, text]) => (
-            <button
-              key={name}
-              onClick={() => {
-                send(text);
-                close();
-              }}
-            >
-              <Icon name={icon} size={18} />
-              {name}
-            </button>
-          ))}
+      {open && (
+        <div className="command-panel">
+          {open === 'runs' ? <History thread={thread} close={close} /> : null}
+          {open === 'tools' ? (
+            <div className="grid gap-1 pt-2 sm:grid-cols-2">
+              {tools.map(([icon, name, text]) => (
+                <button
+                  key={name}
+                  onClick={() => {
+                    send(text);
+                    close();
+                  }}
+                >
+                  <Icon name={icon} size={18} />
+                  {name}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {open === 'settings' ? (
+            <section className="grid gap-2 py-3">
+              <h2 className="font-semibold">Memoria de obra</h2>
+              <p>
+                {thread.memory ||
+                  'Escribe «Recuerda que prefiero informes breves» y confirma para guardar una preferencia.'}
+              </p>
+
+              <label className="flex items-center gap-2 py-2">
+                <input
+                  type="checkbox"
+                  disabled={!setBrief}
+                  checked={thread.brief}
+                  onChange={(e) => setBrief?.(e.target.checked)}
+                />
+                Limitar informes a siete líneas
+              </label>
+              <p className="text-muted">
+                La conversación y las preferencias se guardan en este navegador para esta obra.
+              </p>
+            </section>
+          ) : null}
         </div>
-      ) : null}
-      {open === 'settings' ? (
-        <section className="grid gap-2 py-3">
-          <h2 className="font-semibold">Memoria de obra</h2>
-          <p>
-            {thread.memory ||
-              'Escribe «Recuerda que prefiero informes breves» y confirma para guardar una preferencia.'}
-          </p>
-          <label className="flex items-center gap-2 py-2">
-            <input
-              type="checkbox"
-              disabled={!setBrief}
-              checked={thread.brief}
-              onChange={(e) => setBrief?.(e.target.checked)}
-            />
-            Limitar informes a siete líneas
-          </label>
-          <p className="text-muted">
-            La conversación y las preferencias se guardan en este navegador para esta obra.
-          </p>
-        </section>
-      ) : null}
+      )}
     </aside>
   );
 }
