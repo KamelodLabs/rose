@@ -79,6 +79,13 @@ it('adds a task, selects it and attaches a local document to Drive', async () =>
   expect(screen.getByText('Columnas')).toBeTruthy();
   await press('Agregar archivo');
   expect(await screen.findByText('losa.pdf')).toBeTruthy();
+  await press('losa.pdf');
+  await press('Mover a carpeta');
+  await press('Planos');
+  await press('Planos');
+  expect(screen.getByText('losa.pdf')).toBeTruthy();
+  await type('Buscar en la obra', 'ausente');
+  expect(screen.queryByText('losa.pdf')).toBeNull();
 });
 
 it('ties Dosp suggestions and next actions to the selected task', async () => {

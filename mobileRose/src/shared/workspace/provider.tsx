@@ -19,6 +19,8 @@ import { initial, createProject, type Project, type Task, type Workspace } from 
 import { load, save, preserve } from './storage';
 
 type Session = {
+  record: string;
+  openRecord: (date: string) => void;
   focused: number | null;
   focus: (index: number | null) => void;
   state: Workspace;
@@ -90,6 +92,7 @@ function LocalWorkspace({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState(restore);
   const current = useRef(snapshot?.state);
   const [focused, focus] = useState<number | null>(null);
+  const [record, openRecord] = useState('');
   const [switching, setSwitching] = useState(false);
   const [dirty, setDirty] = useState(false);
   const { colors } = useTheme();
@@ -122,11 +125,14 @@ function LocalWorkspace({ children }: { children: ReactNode }) {
   function choose(next: Workspace) {
     Keyboard.dismiss();
     focus(null);
+    openRecord('');
     commit(() => ({ ...next, actor: undefined, role: undefined }));
     setSwitching(false);
   }
   if (!project || switching) return <ProjectEntry state={state} choose={choose} />;
   const value = {
+    record,
+    openRecord,
     focused,
     focus,
     state,

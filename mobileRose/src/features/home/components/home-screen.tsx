@@ -71,7 +71,7 @@ function Brief() {
 }
 
 export function HomeScreen() {
-  const { project, task, commit } = useWorkspace();
+  const { project, task, commit, openRecord } = useWorkspace();
   const router = useRouter();
   const work = project.tasks
     .map((t, i) => ({ t, i }))
@@ -134,7 +134,10 @@ export function HomeScreen() {
                 {r.quantity ? r.quantity + ' ' + r.unit : 'Ver'}
               </AppText>
             }
-            onPress={() => router.push('/drive')}
+            onPress={() => {
+              openRecord(r.date);
+              router.push('/drive');
+            }}
           />
         ))}
       </Stack>

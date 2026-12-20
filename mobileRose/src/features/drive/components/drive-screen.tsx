@@ -1,3 +1,6 @@
+import { Sheet } from '@/shared/ui/picker';
+import { visits } from '@/shared/workspace/handoff';
+import { Row, Choices, Mast, dateLabel } from '@/shared/ui/section';
 import { Handoff } from './handoff';
 import { Folder, ReviewLog } from './control';
 import { Input } from '@/shared/ui/input';
@@ -6,12 +9,9 @@ import { Share, Image } from 'react-native';
 import { useWorkspace } from '@/shared/workspace/provider';
 import { pick, preview, release } from '@/shared/workspace/storage';
 import { attach, type Attachment, type Report } from '@/shared/workspace/model';
-import { PageHeader } from '@/shared/ui/page-header';
 import { AppText } from '@/shared/ui/text';
 import { Button } from '@/shared/ui/button';
-import { Card } from '@/shared/ui/card';
 import { Screen, Stack } from '@/shared/ui/screen';
-import { SectionTitle } from '@/shared/ui/section-title';
 
 function Document({ file }: { file: Attachment }) {
   const [error, setError] = useState(false);
@@ -59,7 +59,7 @@ function Document({ file }: { file: Attachment }) {
 function ReportDetail({ report }: { report: Report }) {
   const { project } = useWorkspace();
   const [error, setError] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+
   const date = new Date(report.date).toLocaleString('es-MX');
   const summary = report.title + ' · ' + report.quantity + ' ' + report.unit;
   async function share() {
@@ -73,38 +73,29 @@ function ReportDetail({ report }: { report: Report }) {
     }
   }
   return (
-    <Card>
-      <Stack>
-        <AppText variant="small" tone="muted">
-          {date}
-        </AppText>
-        <AppText variant="heading">{summary}</AppText>
-        <AppText numberOfLines={expanded ? undefined : 2}>{report.note}</AppText>
-        <Button
-          label={expanded ? 'Ocultar detalle' : 'Ver detalle · Archivos: ' + report.files.length}
-          variant="secondary"
-          onPress={() => setExpanded(!expanded)}
-        />
-        {expanded && (
-          <>
-            <AppText>
-              {report.blocked ? 'Bloqueada al registrar' : 'En seguimiento al registrar'}
-            </AppText>
-            {report.files.map((file) => (
-              <Document key={file.uri} file={file} />
-            ))}
-            <ReviewLog report={report} />
-            <Button label="Compartir solo texto" onPress={share} />
-            {error && <AppText tone="danger">No se pudo abrir el menú para compartir.</AppText>}
-          </>
-        )}
-      </Stack>
-    </Card>
+    <Stack>
+      <AppText variant="small" tone="muted">
+        {date}
+      </AppText>
+      <AppText variant="heading">{summary}</AppText>
+      <AppText>{report.note}</AppText>
+      <AppText>{report.blocked ? 'Bloqueada al registrar' : 'En seguimiento al registrar'}</AppText>
+      {report.files.map((file) => (
+        <Document key={file.uri} file={file} />
+      ))}
+      <ReviewLog report={report} />
+      <Button label="Compartir solo texto" onPress={share} />
+      {error && <AppText tone="danger">No se pudo abrir el menú para compartir.</AppText>}
+    </Stack>
   );
 }
 
 export function DriveScreen() {
-  const { state, project, commit } = useWorkspace();
+  const { state, project, commit, record, openRecord } = useWorkspace();
+  const [tab, choose] = useState('Archivos');
+  const [folder, select] = useState('');
+  const [file, inspect] = useState<Attachment>();
+  const active = project.reports.find((r) => r.date === record);
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -113,8 +104,10 @@ export function DriveScreen() {
     setMessage('');
     try {
       const file = await pick();
-      if (file) commit(attach(state, file, 'project'));
-      else setMessage('No se agregó ningún archivo.');
+      if (file) {
+        commit(attach(state, { ...file, folder }, 'project'));
+        setSearch('');
+      } else setMessage('No se agregó ningún archivo.');
     } catch {
       setMessage(
         'No se pudo copiar el archivo. Elige una imagen o PDF de hasta 10 MB y revisa el espacio disponible.',
@@ -125,37 +118,117 @@ export function DriveScreen() {
   }
   return (
     <Screen>
-      <PageHeader
-        title="Drive"
-        meta={project.name}
-        description="Archivos de obra y reportes guardados en este dispositivo."
+      <Mast title="Drive" subtitle={project.name} action={<Handoff />} />
+      <Choices options={['Archivos', 'Bitácora']} value={tab} select={choose} />
+      <Input
+        label="Buscar en la obra"
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Archivo, carpeta, tarea o nota"
       />
-      <Button
-        label="Agregar archivo"
-        icon="upload"
-        disabled={busy || state.actor !== undefined}
-        onPress={upload}
-      />
-      {!!message && <AppText accessibilityLiveRegion="polite">{message}</AppText>}
-      <Input label="Buscar por archivo o carpeta" value={search} onChangeText={setSearch} />
-      {project.documents
-        .filter((f) =>
-          (f.name + ' ' + (f.folder ?? '')).toLowerCase().includes(search.toLowerCase()),
-        )
-        .map((file) => (
-          <Stack key={file.uri}>
-            <Document file={file} />
-            {state.actor === undefined && <Folder file={file} />}
-          </Stack>
-        ))}
-      <Handoff />
-      <SectionTitle title={'Bitácora · ' + project.reports.length} />
-      {!project.reports.length && (
-        <AppText tone="muted">Guarda tu primer reporte en Campo para verlo aquí.</AppText>
+      {search || tab === 'Archivos' ? (
+        <>
+          {state.actor === undefined && (
+            <Button
+              label="Agregar archivo"
+              icon="upload"
+              variant="quiet"
+              disabled={busy}
+              onPress={upload}
+            />
+          )}
+          {!!message && <AppText accessibilityLiveRegion="polite">{message}</AppText>}
+          <Documents search={search} folder={folder} select={select} inspect={inspect} />
+        </>
+      ) : null}
+      {search || tab === 'Bitácora' ? <Journal search={search} /> : null}
+      {active && (
+        <Sheet title="Reporte" close={() => openRecord('')}>
+          <ReportDetail report={active} />
+        </Sheet>
       )}
-      {project.reports.map((report) => (
-        <ReportDetail key={report.date} report={report} />
-      ))}
+      {file && (
+        <Sheet title="Documento" close={() => inspect(undefined)}>
+          <Document file={file} />
+          {state.actor === undefined && <Folder file={file} close={() => inspect(undefined)} />}
+        </Sheet>
+      )}
     </Screen>
+  );
+}
+
+function Documents({
+  search,
+  folder,
+  select,
+  inspect,
+}: {
+  search: string;
+  folder: string;
+  select: (f: string) => void;
+  inspect: (f: Attachment) => void;
+}) {
+  const { project } = useWorkspace();
+  const folders = [
+    ...new Set(project.documents.map((d) => d.folder).filter((v): v is string => !!v)),
+  ];
+  const matches = project.documents.filter((f) =>
+    search
+      ? [f.name, f.folder].join(' ').toLowerCase().includes(search.toLowerCase())
+      : (f.folder || '') === folder,
+  );
+  return (
+    <Stack>
+      {!search && folder ? (
+        <Button label={'Volver · ' + folder} variant="quiet" onPress={() => select('')} />
+      ) : null}
+      {!search &&
+        !folder &&
+        folders.map((f) => <Row icon="folder" key={f} label={f} onPress={() => select(f)} />)}
+      {matches.map((f) => (
+        <Row
+          key={f.uri}
+          label={f.name}
+          name={f.name}
+          detail={search ? f.folder : undefined}
+          icon={f.image ? 'image' : 'file-text'}
+          onPress={() => inspect(f)}
+        />
+      ))}
+      {!matches.length && (!!folder || !!search || !folders.length) && (
+        <AppText tone="muted">Sin documentos en esta vista.</AppText>
+      )}
+    </Stack>
+  );
+}
+
+function Journal({ search }: { search: string }) {
+  const { project, openRecord } = useWorkspace();
+  const match = (text: string) => text.toLowerCase().includes(search.toLowerCase());
+  const logs = project.reports.filter((r) =>
+    match([r.title, r.note, ...r.files.map((f) => f.name)].join(' ')),
+  );
+  const rounds = visits(project).filter((v) => match(v.title + ' ' + v.note));
+  return (
+    <Stack>
+      <AppText variant="heading">Registros · {logs.length + rounds.length}</AppText>
+      {logs.map((r) => (
+        <Row
+          key={r.date}
+          label={r.title + ' · ' + r.quantity + ' ' + r.unit}
+          detail={dateLabel(r.date) + ' · ' + r.note}
+          icon="file-text"
+          onPress={() => openRecord(r.date)}
+        />
+      ))}
+      {rounds.map((v) => (
+        <Stack key={v.date}>
+          <AppText variant="heading">Visita · {v.title}</AppText>
+          <AppText tone="muted">
+            {dateLabel(v.date)} · {v.note}
+          </AppText>
+        </Stack>
+      ))}
+    </Stack>
   );
 }

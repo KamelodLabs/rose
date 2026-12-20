@@ -1,3 +1,4 @@
+import { Sheet } from '@/shared/ui/picker';
 import { useState } from 'react';
 import { Share, TextInput } from 'react-native';
 import { Button } from '@/shared/ui/button';
@@ -5,7 +6,7 @@ import { AppText } from '@/shared/ui/text';
 import { Stack } from '@/shared/ui/screen';
 import { useTheme } from '@/shared/theme/theme-provider';
 import { useWorkspace } from '@/shared/workspace/provider';
-import { handoff, visits } from '@/shared/workspace/handoff';
+import { handoff } from '@/shared/workspace/handoff';
 
 export function Handoff() {
   const { project } = useWorkspace();
@@ -15,15 +16,12 @@ export function Handoff() {
   const message = open ? handoff(project) : '';
   return (
     <Stack>
-      <Button
-        label={open ? 'Cerrar exportación' : 'Exportar obra para web'}
-        variant="secondary"
-        onPress={() => setOpen(!open)}
-      />
+      <Button label="Transferir obra" variant="secondary" onPress={() => setOpen(!open)} />
       {open && (
-        <>
+        <Sheet title="Transferir obra" close={() => setOpen(false)}>
           <AppText>
-            Selecciona y copia el JSON. Incluye reportes y visitas, pero no los archivos.
+            Comparte el paquete o copia su contenido para importarlo en Duspine web. Incluye tareas,
+            reportes y visitas, sin los archivos adjuntos.
           </AppText>
           <TextInput
             accessibilityLabel="Datos de la obra"
@@ -34,19 +32,12 @@ export function Handoff() {
             style={{ height: 155, color: colors.ink, backgroundColor: colors.surface, padding: 12 }}
           />
           <Button
-            label="Compartir JSON"
+            label="Compartir paquete"
             onPress={() => Share.share({ message }).catch(() => setError(true))}
           />
           {error && <AppText>Usa la selección de texto para copiar la obra.</AppText>}
-        </>
+        </Sheet>
       )}
-      {visits(project).map((v) => (
-        <Stack key={v.date}>
-          <AppText variant="heading">Visita · {v.title}</AppText>
-          <AppText tone="muted">{new Date(v.date).toLocaleString('es-MX')}</AppText>
-          <AppText>{v.note}</AppText>
-        </Stack>
-      ))}
     </Stack>
   );
 }

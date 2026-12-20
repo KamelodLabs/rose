@@ -1,3 +1,4 @@
+import { Row } from '@/shared/ui/section';
 import { useState } from 'react';
 import { useWorkspace } from '@/shared/workspace/provider';
 import { organize, reviewReport, type Decision } from '@/shared/workspace/operations';
@@ -45,18 +46,37 @@ export function ReviewLog({ report }: { report: Report }) {
     </Stack>
   );
 }
-export function Folder({ file }: { file: Attachment }) {
-  const { commit } = useWorkspace();
-  const [folder, setFolder] = useState(file.folder ?? '');
+export function Folder({ file, close }: { file: Attachment; close: () => void }) {
+  const { commit, project } = useWorkspace();
+  const [name, set] = useState('');
+  const [open, show] = useState(false);
+  const folders = [
+    ...new Set([
+      '',
+      'Planos',
+      'Contratos',
+      'Fotografías',
+      ...project.documents.map((d) => d.folder || ''),
+    ]),
+  ];
+  function move(folder: string) {
+    if (commit((s) => organize(s, file.uri, folder))) close();
+  }
+  if (!open)
+    return <Button label="Mover a carpeta" variant="secondary" onPress={() => show(true)} />;
   return (
     <Stack>
-      <Input label="Carpeta" value={folder} onChangeText={setFolder} placeholder="Ej. Nivel 8" />
-      <Button
-        label="Mover archivo"
-        variant="quiet"
-        disabled={folder.trim() === (file.folder ?? '')}
-        onPress={() => commit((s) => organize(s, file.uri, folder))}
-      />
+      {folders.map((f) => (
+        <Row
+          key={f}
+          icon="folder"
+          label={f || 'Sin carpeta'}
+          selected={f === (file.folder || '')}
+          onPress={() => move(f)}
+        />
+      ))}
+      <Input label="Carpeta nueva" value={name} onChangeText={set} />
+      <Button label="Crear y mover" disabled={!name.trim()} onPress={() => move(name.trim())} />
     </Stack>
   );
 }
