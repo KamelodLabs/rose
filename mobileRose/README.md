@@ -20,3 +20,5 @@ Expo Web keeps journal snapshots in browser local storage and documents in Index
 Dosp reads the current task and project. Open the linked source or continue to Campo. Suggestions and tab changes are immediate, with no movement animation.
 
 Dosp records proposals and their status within each project. Original journals remain readable. Date changes refuse to replace a newer date on confirmation or undo. Reminder dates use the local calendar; reminders are in-app only.
+
+Select a Dosp action to edit a draft before confirming it. History lets you resume, cancel or undo eligible actions. Recurrence advances when you mark the reminder complete. Invitations remain local and do not grant external access.

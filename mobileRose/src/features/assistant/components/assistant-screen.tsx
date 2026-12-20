@@ -1,3 +1,5 @@
+import { History, Review } from './review';
+import { entries, propose, kinds, intent, type Kind } from '@/shared/workspace/agent';
 import { useState } from 'react';
 import { Keyboard, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -74,13 +76,27 @@ function Sources({ query }: { query: string }) {
 }
 
 function LocalAgent() {
-  const { project, task } = useWorkspace();
+  const { project, task, commit } = useWorkspace();
   const { colors, spacing, radii } = useTheme();
   const [prompt, setPrompt] = useState('');
   const [query, setQuery] = useState('Resumen');
+  const log = entries(project);
+  const [selected, select] = useState<number | null>(null);
+  const current =
+    selected === null
+      ? log.findIndex((e) => e.task === project.selected && e.status === 'review')
+      : selected;
+  const item = log[current];
+  function start(kind: Kind, value: string) {
+    Keyboard.dismiss();
+    commit((s) => propose(s, kind, value));
+    select(log.length);
+    setPrompt('');
+  }
   function ask(value: string) {
     if (!value.trim()) return;
     Keyboard.dismiss();
+    start(intent(value), value.trim());
     setQuery(value.trim());
     setPrompt('');
   }
@@ -89,7 +105,7 @@ function LocalAgent() {
       <PageHeader
         title="Dosp"
         meta={project.name + '   /   ' + task.title}
-        description="Consulta el plan y la bitácora de este dispositivo."
+        description="Pregunta o prepara una acción. Tú confirmas los cambios."
       />
       <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-end' }}>
         <Input
@@ -140,7 +156,26 @@ function LocalAgent() {
           </Pressable>
         ))}
       </View>
-      <Sources query={query} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+        {(['meta', 'aviso', 'fecha', 'informe', 'memoria', 'visita', 'equipo'] as Kind[]).map(
+          (kind) => (
+            <Button
+              key={kind}
+              label={kinds[kind]}
+              variant="quiet"
+              onPress={() => start(kind, prompt)}
+            />
+          ),
+        )}
+      </View>
+      {item && item.kind !== 'consulta' ? (
+        <Review key={item.created} index={current} entry={item} />
+      ) : item && item.task !== project.selected ? (
+        <Review entry={item} index={current} />
+      ) : (
+        <Sources query={item?.prompt || query} />
+      )}
+      <History select={select} />
     </Screen>
   );
 }

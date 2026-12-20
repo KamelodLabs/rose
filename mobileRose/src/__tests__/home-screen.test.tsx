@@ -95,4 +95,13 @@ it('ties Dosp suggestions and next actions to the selected task', async () => {
   expect(screen.getByRole('button', { name: 'Abrir plan de obra' })).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Evidencias' }));
   expect(screen.getByRole('button', { name: 'Adjuntar evidencia en campo' })).toBeTruthy();
+  const press = async (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+  await press('Objetivo');
+  await fireEvent.changeText(screen.getByLabelText('Propuesta'), 'Completar el muro');
+  await press('Pausar');
+  await press('Retomar');
+  await press('Confirmar');
+  expect(screen.getByText('Completar el muro')).toBeTruthy();
+  await press('Deshacer');
+  expect(screen.getByText('Deshecho')).toBeTruthy();
 });
