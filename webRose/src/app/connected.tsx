@@ -140,10 +140,16 @@ function useView(projects: { project: SharedProject }[], active: string) {
   };
 }
 export function Connected({ children }: { children: ReactNode }) {
-  const { projects, update, status, conflict, preserveCopy } = useProjects();
+  const { projects, update, status, conflict, preserveCopy, ready } = useProjects();
   const [active, setActive] = useState('');
   const [local, setLocal] = useState(false);
   const { section, taskId, project, choice } = useView(projects, active);
+  if (!ready)
+    return (
+      <p role="status" className="p-6 text-muted">
+        Abriendo tus obras…
+      </p>
+    );
   if (local)
     return (
       <>

@@ -19,6 +19,7 @@ export type Report = Task & {
   date: string;
 };
 export type Project = {
+  privateCopy?: boolean;
   link?: { id: string; version: number; signature: string };
   history?: Entry[];
   name: string;

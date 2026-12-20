@@ -17,7 +17,7 @@ import { PageHeader } from '@/shared/ui/page-header';
 import { useTheme } from '@/shared/theme/theme-provider';
 import { initial, createProject, type Project, type Task, type Workspace } from './model';
 import { load, save, preserve } from './storage';
-import { useBridge } from './bridge';
+import { useBridge, preserveCopy } from './bridge';
 
 type Session = {
   record: string;
@@ -90,10 +90,19 @@ function Recovery({ restoreState }: { restoreState: (state: ReturnType<typeof lo
   );
 }
 function BridgeNotice({ status }: { status: string }) {
+  const { commit, project } = useWorkspace();
+  const [failed, setFailed] = useState(false);
   if (!status || status === 'Al día') return null;
   return (
     <View style={{ paddingTop: 32, paddingHorizontal: 16 }}>
       <AppText tone="muted">{status}</AppText>
+      {status.includes('simultáneos') && (
+        <Button
+          label="Guardar una copia local y abrir la versión compartida"
+          onPress={() => void preserveCopy(commit, project.link?.id).catch(() => setFailed(true))}
+        />
+      )}
+      {failed && <AppText tone="danger">No se pudo recuperar la versión compartida.</AppText>}
     </View>
   );
 }

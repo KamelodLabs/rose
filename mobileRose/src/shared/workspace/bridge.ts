@@ -51,7 +51,7 @@ async function send(p: Project) {
 async function exchange(p: Project, remote?: Remote) {
   const action = reconcile(p, remote?.version ?? 0);
   if (action === 'push') return send(p);
-  if (action === 'pull') return receive(p, remote!, write);
+  if (action === 'pull') return receive(p, remote!, write, read);
   if (action === 'idle') return p;
   // A previous upload may have succeeded even if the response was lost.
   if (remote && JSON.stringify(remote.project) === JSON.stringify(publishable(p, read))) {
@@ -69,24 +69,51 @@ async function sync(before: Workspace, commit: Commit) {
   const { projects }: { projects: Remote[] } = await request();
   const local = [...state.projects];
   let conflict = false;
-  for (const [i, p] of local.entries()) {
+  const p = local[state.active];
+  if (p && !p.privateCopy) {
     const next = await exchange(
       p,
       projects.find((r) => r.project.id === p.link!.id),
     );
-    if (next) local[i] = next;
+    if (next) local[state.active] = next;
     else conflict = true;
   }
   for (const remote of projects) {
     if (!local.some((p) => p.link?.id === remote.project.id))
-      local.push(receive(undefined, remote, write));
+      local.push(receive(undefined, remote, write, read));
   }
   if (local.some((p, i) => p !== state.projects[i])) {
     const next = { ...state, projects: local };
     decode(JSON.stringify(next));
     commit((s) => (s === state ? next : acknowledge(s, state, local)));
   }
+  return describe(p, conflict);
+}
+
+function describe(p: Project | undefined, conflict: boolean) {
+  if (p?.privateCopy) return 'Copia local · No se comparte';
   return conflict ? 'Hay cambios simultáneos. Tu versión sigue guardada aquí.' : 'Al día';
+}
+
+export async function preserveCopy(commit: Commit, id?: string) {
+  const { projects }: { projects: Remote[] } = await request();
+  const match = projects.find((r) => r.project.id === id);
+  if (!match) throw Error('Missing shared version');
+  const shared = receive(undefined, match, write, read);
+  commit((state) => {
+    const active = state.projects[state.active]!;
+    if (active.link?.id !== id) return state;
+    const copy = {
+      ...active,
+      name: active.name + ' · Copia local',
+      link: undefined,
+      privateCopy: true,
+    };
+    const items = state.projects.map((p, i) => (i === state.active ? shared : p));
+    const next = { ...state, projects: [...items, copy], actor: undefined, role: undefined };
+    decode(JSON.stringify(next));
+    return next;
+  });
 }
 
 function acknowledge(s: Workspace, before: Workspace, remote: Project[]) {

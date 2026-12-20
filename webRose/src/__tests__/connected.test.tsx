@@ -40,3 +40,19 @@ it('updates ownership without touching the other activity', () => {
   fireEvent.blur(screen.getByDisplayValue('Eva'));
   expect(update.mock.calls[0]![0].tasks[1].owner).toBe('Eva');
 });
+it('moves a weekly reminder to its next date instead of closing it', () => {
+  const update = vi.fn();
+  const reminder = {
+    taskId: 'task-001',
+    created: '2026-12-20T03:47:51.824Z',
+    date: '2026-12-20',
+    body: 'Revisar losa',
+    done: false,
+    interval: 7,
+  };
+  render(
+    <Workday project={{ ...project, reminders: [reminder] }} update={update} section="alertas" />,
+  );
+  fireEvent.click(screen.getByRole('checkbox'));
+  expect(update.mock.calls[0]![0].reminders[0]).toMatchObject({ done: false, date: '2026-12-27' });
+});

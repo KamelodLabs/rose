@@ -29,9 +29,14 @@ it('keeps existing work and drafts across identity migration and roundtrip', () 
     { status: 'Aprobado', note: 'Bien', date: new Date().toISOString() },
   ];
   const edited = changeTask(local, { note: 'draft' });
-  const next = receive(edited.projects[0], { version: 2, project }, () => {
-    throw Error('redundant download');
-  });
+  const next = receive(
+    edited.projects[0],
+    { version: 2, project },
+    () => {
+      throw Error('redundant download');
+    },
+    () => 'YQ==',
+  );
   expect(next.tasks[1]).toMatchObject({ owner: 'Ana', note: 'draft' });
   expect(next.reports[0]!.reviews![0]!.note).toBe('Bien');
   expect(next.reports[0]!.files[0]!.uri).toBe('file:a');
@@ -39,4 +44,20 @@ it('keeps existing work and drafts across identity migration and roundtrip', () 
   expect(reconcile({ ...next, name: 'New' }, 3)).toBe('conflict');
   expect(reconcile({ ...next, name: 'New' }, 2)).toBe('push');
   expect(reconcile(next, 3)).toBe('pull');
+});
+
+it('links only the active project and never substitutes a different photo with the same filename', () => {
+  const first = createProject(initial, 'Personal', 'Local');
+  const work = createProject(first, 'Torre Norte', 'Colado');
+  work.projects[1]!.documents = [{ name: 'a.png', uri: 'file:a', image: true }];
+  const state = identify(work);
+  expect(state.projects[0]!.link).toBeUndefined();
+  const project = publishable(state.projects[1]!, () => 'Yg==');
+  const next = receive(
+    state.projects[1],
+    { version: 2, project },
+    () => 'file:b',
+    () => 'YQ==',
+  );
+  expect(next.documents[0]!.uri).toBe('file:b');
 });

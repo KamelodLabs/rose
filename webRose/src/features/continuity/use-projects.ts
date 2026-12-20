@@ -46,11 +46,24 @@ async function exchange(state: Replica) {
     pending: state.pending.slice(1),
   };
 }
+function copyReplica({ projects, pending }: Replica): Replica {
+  const first = pending[0]!.project.id;
+  const latest = projects.find((s) => s.project.id === first)!.project;
+  const project = { ...latest, id: crypto.randomUUID(), name: latest.name + ' · Copia local' };
+  return {
+    projects: [...projects.filter((s) => s.project.id !== first), { version: 0, project }],
+    pending: [
+      ...pending.filter((c) => c.project.id !== first),
+      { base: 0, project, operation: crypto.randomUUID() },
+    ],
+  };
+}
 export function useProjects() {
   const [replica, setReplica] = useState<Replica>({ projects: [], pending: [] });
   const [status, setStatus] = useState('Conectando');
   const current = useRef(replica);
   const [conflict, setConflict] = useState(false);
+  const [ready, setReady] = useState(false);
   const replace = useCallback((next: Replica) => {
     current.current = next;
     setReplica(next);
@@ -86,7 +99,10 @@ export function useProjects() {
       })
       .catch(() => setStatus('Sin caché local'))
       .finally(() => {
-        if (!stopped) void tick();
+        if (!stopped) {
+          setReady(true);
+          void tick();
+        }
       });
     return () => {
       stopped = true;
@@ -108,15 +124,8 @@ export function useProjects() {
     setStatus('Guardando');
   }
   function preserveCopy() {
-    const { projects, pending } = current.current;
-    const first = pending[0]!.project.id;
-    const latest = projects.find((s) => s.project.id === first)!.project;
-    replace({
-      projects: projects.filter((s) => s.project.id !== first),
-      pending: pending.filter((c) => c.project.id !== first),
-    });
-    update({ ...latest, id: crypto.randomUUID(), name: latest.name + ' · Copia local' });
+    replace(copyReplica(current.current));
     setConflict(false);
   }
-  return { projects: replica.projects, update, status, conflict, preserveCopy };
+  return { projects: replica.projects, update, status, conflict, preserveCopy, ready };
 }

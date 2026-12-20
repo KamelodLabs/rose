@@ -29,3 +29,7 @@ return to the mobile workspace. The browser queues writes in IndexedDB for this 
 one editing tab; simultaneous changes are not silently merged. Preserve a conflicting web edit as
 a separate copy before recovering the shared version. Use the project selector to access previous
 local web work without matching by name. Those previous records remain separate and unmodified.
+
+Only the active project on the dedicated emulator publishes changes. A mobile conflict offers
+a private local copy before recovering the shared project. Private copies never publish. Attachments
+reuse an existing device file only when both the name and bytes match.

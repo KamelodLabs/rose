@@ -285,6 +285,12 @@ function Capture({ project, update, taskId }: Props & { taskId?: string }) {
     </form>
   );
 }
+function toggleReminder(r: NonNullable<SharedProject['reminders']>[number]) {
+  if (!r.interval || r.done) return { ...r, done: !r.done };
+  const next = new Date(r.date);
+  next.setUTCDate(next.getUTCDate() + r.interval);
+  return { ...r, date: next.toISOString().slice(0, 10) };
+}
 function Alerts({ project, update }: Props) {
   const reminders = project.reminders ?? [];
   return (
@@ -304,7 +310,7 @@ function Alerts({ project, update }: Props) {
             onChange={() =>
               update({
                 ...project,
-                reminders: reminders.map((item) => (item === r ? { ...r, done: !r.done } : item)),
+                reminders: reminders.map((item) => (item === r ? toggleReminder(r) : item)),
               })
             }
           />

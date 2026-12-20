@@ -17,7 +17,9 @@ function migrate(p: Project) {
   return { ...p, tasks, reports, link: p.link ?? { id: identity(), version: 0, signature: '' } };
 }
 export function identify(state: Workspace) {
-  const projects = state.projects.map(migrate);
+  const projects = state.projects.map((p, i) =>
+    i === state.active && !p.privateCopy ? migrate(p) : p,
+  );
   return projects.every((p, i) => p === state.projects[i]) ? state : { ...state, projects };
 }
 
@@ -87,14 +89,19 @@ function activity(data: Payload['tasks'][number], old?: Task): Task {
   };
 }
 type SaveFile = (data: string, name: string) => string;
-function importFiles(files: Payload['documents'], save: SaveFile, previous: Attachment[] = []) {
+type Files = { save: SaveFile; read: (uri: string) => string };
+function importFiles(
+  files: Payload['documents'],
+  { save, read }: Files,
+  previous: Attachment[] = [],
+) {
   return files.map(({ data, ...f }, i) => {
     const prev = previous[i];
-    const uri = prev?.name === f.name ? prev.uri : save(data, f.name);
+    const uri = prev?.name === f.name && read(prev.uri) === data ? prev.uri : save(data, f.name);
     return { ...f, uri };
   });
 }
-function report(r: Payload['reports'][number], save: SaveFile, old?: Report): Report {
+function report(r: Payload['reports'][number], save: Files, old?: Report): Report {
   const { id, taskId, files, ...data } = r;
   return {
     due: '',
@@ -131,8 +138,10 @@ function reminders(old: Project | undefined, project: Payload, tasks: Task[]) {
 export function receive(
   old: Project | undefined,
   { project, version }: Remote,
-  save: SaveFile,
+  write: SaveFile,
+  read: (uri: string) => string,
 ): Project {
+  const save = { save: write, read };
   const tasks = project.tasks.map((t) =>
     activity(
       t,
