@@ -26,3 +26,5 @@ Select a Dosp action to edit a draft before confirming it. History lets you resu
 Plan switches between fronts, target-date order and blocked tasks. Accept a local Dosp invitation before assigning a member. Drive supports folder labels and filename search. Each report decision includes a reason and remains in the local review log.
 
 Inicio links to active goals, local memory, open proposals and due reminders. Select a row to return to its task. Dosp result transitions respect the system reduced motion setting.
+
+Drive exports project JSON (version 1, source duspine-mobile), including visits and filenames but no attachment contents. Plan accepts up to 100 pasted two-column Tarea,Fecha CSV rows with ISO dates. Use accepted invitations to simulate a reader or independent reviewer in Plan. These local role checks are not authentication. If another tab saves, download your unsaved snapshot before confirming reload.

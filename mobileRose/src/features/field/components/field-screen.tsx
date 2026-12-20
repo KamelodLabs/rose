@@ -11,7 +11,16 @@ import { useWorkspace } from '@/shared/workspace/provider';
 import { pick } from '@/shared/workspace/storage';
 
 export function FieldScreen() {
-  const { task } = useWorkspace();
+  const { task, state } = useWorkspace();
+  if (state.actor !== undefined)
+    return (
+      <Screen>
+        <PageHeader
+          title={task.title}
+          description="Este perfil no captura reportes. Cambia al perfil personal en Plan."
+        />
+      </Screen>
+    );
   return <ReportEditor key={task.title} />;
 }
 

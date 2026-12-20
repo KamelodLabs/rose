@@ -11,7 +11,7 @@ export type Task = {
   blocked: boolean;
   files: Attachment[];
 };
-export type Report = Task & { reviews?: Decision[]; date: string };
+export type Report = Task & { author?: number; reviews?: Decision[]; date: string };
 export type Project = {
   history?: Entry[];
   name: string;
@@ -20,7 +20,13 @@ export type Project = {
   reports: Report[];
   documents: Attachment[];
 };
-export type Workspace = { version: 1; active: number; projects: Project[] };
+export type Workspace = {
+  actor?: number;
+  role?: 'reader' | 'reviewer';
+  version: 1;
+  active: number;
+  projects: Project[];
+};
 export const initial: Workspace = { version: 1, active: 0, projects: [] };
 
 const blank = { note: '', quantity: '', unit: '', files: [] };
@@ -42,6 +48,10 @@ export function createProject(state: Workspace, name: string, first: string): Wo
 }
 
 export function update(state: Workspace, patch: Partial<Project>): Workspace {
+  if (state.actor !== undefined && Object.keys(patch).some((k) => k !== 'selected')) return state;
+  return applyPatch(state, patch);
+}
+export function applyPatch(state: Workspace, patch: Partial<Project>): Workspace {
   return {
     ...state,
     projects: state.projects.map((p, i) => (i === state.active ? { ...p, ...patch } : p)),
@@ -73,7 +83,7 @@ export function finish(state: Workspace, date = new Date().toISOString()) {
   const p = state.projects[state.active]!;
   const current = p.tasks[p.selected]!;
   if (!canSubmit(current)) return state;
-  const report = { ...current, date };
+  const report = { ...current, date, author: state.actor };
   return update(changeTask(state, blank), { reports: [report, ...p.reports] });
 }
 

@@ -16,7 +16,17 @@ import { Screen, Stack } from '@/shared/ui/screen';
 import { Input } from '@/shared/ui/input';
 
 export function AssistantScreen() {
-  const { task, focused } = useWorkspace();
+  const { task, focused, state } = useWorkspace();
+  if (state.actor !== undefined)
+    return (
+      <Screen>
+        <PageHeader
+          title="Dosp"
+          description="Perfil de consulta. Cambia al perfil personal en Plan para preparar acciones."
+        />
+        <Sources query="Resumen" />
+      </Screen>
+    );
   return <LocalAgent key={task.title + ':' + focused} />;
 }
 

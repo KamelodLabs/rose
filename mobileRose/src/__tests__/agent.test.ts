@@ -41,11 +41,16 @@ it('gates assignments on local acceptance, preserves report decisions and file o
   const saved = finish(changeTask(accepted, { note: 'Concreto', unit: 'm3', quantity: '8' }));
   const date = saved.projects[0]!.reports[0]!.date;
   expect(reviewReport(saved, date, 'Observado', '')).toBe(saved);
-  const flagged = reviewReport(saved, date, 'Observado', 'Faltan fotos');
+  const flagged = reviewReport(
+    { ...saved, actor: 0, role: 'reviewer' },
+    date,
+    'Observado',
+    'Faltan fotos',
+  );
   const approved = reviewReport(flagged, date, 'Aprobado', 'Revisado');
   expect(approved.projects[0]!.reports[0]!.reviews?.length).toBe(2);
   const file = { name: 'losa.png', uri: 'file:///losa.png', image: true };
-  const uploaded = attach(approved, file, 'project')(approved);
+  const uploaded = attach(approved, file, 'project')({ ...approved, actor: undefined });
   const restored = decode(JSON.stringify(organize(uploaded, file.uri, 'Nivel 8')));
   expect(restored.projects[0]!.documents[0]!.folder).toBe('Nivel 8');
 });

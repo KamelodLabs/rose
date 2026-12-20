@@ -1,3 +1,4 @@
+import { ImportSchedule } from './import';
 import { ScheduleList, Team } from './team';
 import { useState } from 'react';
 import { Keyboard } from 'react-native';
@@ -67,7 +68,7 @@ function TaskForm({ task }: { task?: Task }) {
 }
 
 function ActiveTask() {
-  const { task, project } = useWorkspace();
+  const { task, project, state } = useWorkspace();
   const router = useRouter();
   const reports = project.reports.filter((r) => r.title === task.title);
   return (
@@ -86,14 +87,14 @@ function ActiveTask() {
           </AppText>
         )}
         <Button label="Abrir en campo" onPress={() => router.push('/campo')} />
-        <TaskForm key={task.title + task.due} task={task} />
+        {state.actor === undefined && <TaskForm key={task.title + task.due} task={task} />}
       </Stack>
     </Card>
   );
 }
 
 export function ScheduleScreen() {
-  const { project } = useWorkspace();
+  const { project, state } = useWorkspace();
   return (
     <Screen>
       <PageHeader title="Plan de obra" meta={project.name} />
@@ -103,7 +104,12 @@ export function ScheduleScreen() {
         <AppText tone="muted">Agrega otra tarea para cambiar el frente activo.</AppText>
       )}
       <ScheduleList />
-      <TaskForm />
+      {state.actor === undefined && (
+        <>
+          <TaskForm />
+          <ImportSchedule />
+        </>
+      )}
       <Team />
     </Screen>
   );

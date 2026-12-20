@@ -1,3 +1,4 @@
+import { Handoff } from './handoff';
 import { Folder, ReviewLog } from './control';
 import { Input } from '@/shared/ui/input';
 import { useEffect, useState } from 'react';
@@ -129,7 +130,12 @@ export function DriveScreen() {
         meta={project.name}
         description="Archivos de obra y reportes guardados en este dispositivo."
       />
-      <Button label="Agregar archivo" icon="upload" disabled={busy} onPress={upload} />
+      <Button
+        label="Agregar archivo"
+        icon="upload"
+        disabled={busy || state.actor !== undefined}
+        onPress={upload}
+      />
       {!!message && <AppText accessibilityLiveRegion="polite">{message}</AppText>}
       <Input label="Buscar por archivo o carpeta" value={search} onChangeText={setSearch} />
       {project.documents
@@ -139,9 +145,10 @@ export function DriveScreen() {
         .map((file) => (
           <Stack key={file.uri}>
             <Document file={file} />
-            <Folder file={file} />
+            {state.actor === undefined && <Folder file={file} />}
           </Stack>
         ))}
+      <Handoff />
       <SectionTitle title={'Bitácora · ' + project.reports.length} />
       {!project.reports.length && (
         <AppText tone="muted">Guarda tu primer reporte en Campo para verlo aquí.</AppText>

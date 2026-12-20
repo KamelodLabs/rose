@@ -1,5 +1,5 @@
 import { entries } from './agent';
-import { update, changeTask, type Workspace } from './model';
+import { applyPatch, update, changeTask, type Workspace } from './model';
 
 export function assign(s: Workspace, index: number) {
   const member = entries(s.projects[s.active]!)[index];
@@ -7,11 +7,32 @@ export function assign(s: Workspace, index: number) {
   return changeTask(s, { owner: member.body });
 }
 
-export type Decision = { status: 'Observado' | 'Aprobado'; note: string; date: string };
+export type Decision = {
+  reviewer?: string;
+  status: 'Observado' | 'Aprobado';
+  note: string;
+  date: string;
+};
 export function reviewReport(s: Workspace, id: string, status: Decision['status'], note: string) {
-  if (!note.trim()) return s;
-  const review = { status, note: note.trim(), date: new Date().toISOString() };
-  return update(s, {
+  const project = s.projects[s.active]!;
+  const report = project.reports.find((r) => r.date === id);
+  const member = entries(project)[s.actor ?? -1];
+  if (
+    !note.trim() ||
+    !report ||
+    report.author === s.actor ||
+    member?.kind !== 'equipo' ||
+    member.status !== 'done' ||
+    s.role !== 'reviewer'
+  )
+    return s;
+  const review = {
+    reviewer: member.body,
+    status,
+    note: note.trim(),
+    date: new Date().toISOString(),
+  };
+  return applyPatch(s, {
     reports: s.projects[s.active]!.reports.map((r) =>
       r.date === id ? { ...r, reviews: [review, ...(r.reviews ?? [])] } : r,
     ),

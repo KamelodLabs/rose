@@ -1,3 +1,4 @@
+import { Rescue } from './rescue';
 import {
   useSyncExternalStore,
   createContext,
@@ -120,7 +121,7 @@ function LocalWorkspace({ children }: { children: ReactNode }) {
   function choose(next: Workspace) {
     Keyboard.dismiss();
     focus(null);
-    commit(() => next);
+    commit(() => ({ ...next, actor: undefined, role: undefined }));
     setSwitching(false);
   }
   if (!project || switching) return <ProjectEntry state={state} choose={choose} />;
@@ -143,7 +144,10 @@ function LocalWorkspace({ children }: { children: ReactNode }) {
               : 'Se recuperó la última copia legible. Revisa los cambios.'}
           </AppText>
           {dirty && (
-            <Button label="Reintentar guardado" onPress={() => commit((s) => ({ ...s }))} />
+            <>
+              <Button label="Reintentar guardado" onPress={() => commit((s) => ({ ...s }))} />
+              <Rescue state={state} />
+            </>
           )}
         </View>
       )}

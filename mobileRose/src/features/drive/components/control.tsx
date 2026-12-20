@@ -8,7 +8,7 @@ import { AppText } from '@/shared/ui/text';
 import { Input } from '@/shared/ui/input';
 
 export function ReviewLog({ report }: { report: Report }) {
-  const { commit } = useWorkspace();
+  const { commit, state } = useWorkspace();
   const [note, setNote] = useState('');
   function review(status: Decision['status']) {
     if (commit((s) => reviewReport(s, report.date, status, note))) setNote('');
@@ -19,19 +19,29 @@ export function ReviewLog({ report }: { report: Report }) {
       {report.reviews?.map((item) => (
         <Stack key={item.date}>
           <AppText variant="small">
-            {item.status} · {new Date(item.date).toLocaleString('es-MX')}
+            {item.status} · {item.reviewer} · {new Date(item.date).toLocaleString('es-MX')}
           </AppText>
           <AppText>{item.note}</AppText>
         </Stack>
       ))}
-      <Input label="Motivo de la decisión" value={note} onChangeText={setNote} />
-      <Button label="Aprobar reporte" disabled={!note.trim()} onPress={() => review('Aprobado')} />
-      <Button
-        label="Solicitar corrección"
-        variant="secondary"
-        disabled={!note.trim()}
-        onPress={() => review('Observado')}
-      />
+      {state.actor !== undefined && state.role === 'reviewer' && state.actor !== report.author ? (
+        <>
+          <Input label="Motivo de la decisión" value={note} onChangeText={setNote} />
+          <Button
+            label="Aprobar reporte"
+            disabled={!note.trim()}
+            onPress={() => review('Aprobado')}
+          />
+          <Button
+            label="Solicitar corrección"
+            variant="secondary"
+            disabled={!note.trim()}
+            onPress={() => review('Observado')}
+          />
+        </>
+      ) : (
+        <AppText tone="muted">Selecciona un revisor distinto del autor en Plan.</AppText>
+      )}
     </Stack>
   );
 }
