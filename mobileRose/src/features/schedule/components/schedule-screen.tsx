@@ -42,6 +42,7 @@ function NewTask({ close }: { close: () => void }) {
   );
 }
 function Detail({ close }: { close: () => void }) {
+  const [invalid, warn] = useState(false);
   const { task, project, commit, state } = useWorkspace();
   const router = useRouter();
   const last = project.reports.find((r) => r.title === task.title);
@@ -59,8 +60,9 @@ function Detail({ close }: { close: () => void }) {
             optional
             label="Fecha objetivo"
             value={task.due}
-            onChange={(due) => commit((s) => changeTask(s, { due }))}
+            onChange={(due) => warn(!commit((s) => changeTask(s, { due })))}
           />
+          {invalid && <AppText tone="danger">Revisa las fechas vinculadas en el programa.</AppText>}
           <Owner />
           <Button
             label={task.done ? 'Reabrir actividad' : 'Marcar como terminada'}

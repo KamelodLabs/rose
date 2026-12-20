@@ -1,4 +1,5 @@
 import type { SharedProject, Turn, Activity, FieldReport } from '@/shared/continuity/project';
+import { reviseDates } from './plan';
 
 function describe(p: SharedProject, task: Activity | undefined, query: string, last?: FieldReport) {
   const scope = task?.title ?? p.name;
@@ -69,11 +70,21 @@ export function confirmDate(p: SharedProject, turn: Turn, date: string): SharedP
   const task = p.tasks.find((t) => t.id === turn.taskId);
   if (!task || task.due !== turn.original || turn.kind !== 'fecha' || turn.status !== 'review')
     return p;
-  if (!Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)
+  if (!validDate(date)) return p;
+  let rows: Activity[];
+  try {
+    rows = reviseDates(p.tasks, { ...task, due: date });
+  } catch {
     return p;
+  }
+  if (rows.find((t) => t.id === task.id)?.due !== date) return p;
   return {
     ...p,
-    tasks: p.tasks.map((t) => (t === task ? { ...t, due: date } : t)),
+    tasks: rows,
     turns: p.turns?.map((t) => (t === turn ? { ...t, body: date, status: 'confirmed' } : t)),
   };
+}
+
+function validDate(date: string) {
+  return Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
 }

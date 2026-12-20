@@ -25,6 +25,25 @@ const project: SharedProject = {
     },
   ],
 };
+it('keeps field drafts isolated when switching tasks', () => {
+  render(<Workday project={project} update={vi.fn()} section="campo" />);
+  const draft = () => screen.getByRole('textbox', { name: 'Nota de campo' });
+  const select = (value: string) =>
+    fireEvent.change(screen.getByLabelText('Actividad'), { target: { value } });
+  fireEvent.change(draft(), { target: { value: 'Borrador local' } });
+  select('task-002');
+  expect(draft()).toHaveProperty('value', '');
+  select('task-001');
+  expect(draft()).toHaveProperty('value', 'Borrador local');
+});
+it('rejects saving an activity changed by another device', () => {
+  const update = vi.fn();
+  const view = render(<Workday project={project} update={update} section="programa" />);
+  fireEvent.click(screen.getByText('Acero'));
+  const changed = { ...project, tasks: project.tasks.map((t) => ({ ...t, blocked: true })) };
+  view.rerender(<Workday project={changed} update={update} section="programa" />);
+  expect(screen.getByText('Guardar actividad').closest('button')).toHaveProperty('disabled', true);
+});
 it('records a nonblocking incident against the current activity', () => {
   const update = vi.fn();
   render(<Workday project={project} update={update} section="campo" taskId="task-002" />);

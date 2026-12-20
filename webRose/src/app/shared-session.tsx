@@ -37,6 +37,7 @@ export function Scope({ project }: { project: SharedProject }) {
 }
 function Proposal({ p, turn, update }: Context & { turn: Turn }) {
   const [date, setDate] = useState(turn.body);
+  const proposal = confirmDate(p, turn, date);
   const task = p.tasks.find((t) => t.id === turn.taskId)!;
   const stale = task.due !== turn.original;
   function cancel() {
@@ -59,7 +60,10 @@ function Proposal({ p, turn, update }: Context & { turn: Turn }) {
         />
       )}
       <div className="flex gap-2">
-        <Button disabled={!date || stale} onClick={() => update(confirmDate(p, turn, date))}>
+        {date && !stale && proposal === p && (
+          <span role="alert">Revisa las dependencias del programa.</span>
+        )}
+        <Button disabled={!date || stale || proposal === p} onClick={() => update(proposal)}>
           Confirmar fecha
         </Button>
         <Button variant="secondary" onClick={cancel}>

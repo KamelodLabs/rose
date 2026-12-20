@@ -98,8 +98,21 @@ function switchMode(task: Task, mode: Mode) {
   return { ...task, ...incoming, mode, drafts };
 }
 
+export function dateAllowed(tasks: Task[], index: number, due: string) {
+  const selected = tasks[index]!;
+  return tasks.every((t, i) =>
+    (t.after ?? []).every((id) => {
+      if (index !== i && id !== selected.activityId) return true;
+      const before = index === i ? tasks.find((a) => a.activityId === id)?.due : due;
+      const end = index === i ? due : t.due;
+      const days = t.milestone ? 0 : (t.duration ?? 1);
+      return !!before && Date.parse(end) - Date.parse(before) >= days * 86400000;
+    }),
+  );
+}
 export function changeTask(state: Workspace, patch: Partial<Task>) {
   const { tasks, selected } = state.projects[state.active]!;
+  if (patch.due !== undefined && !dateAllowed(tasks, selected, patch.due)) return state;
   const task = tasks[selected]!;
   const active = patch.mode ? switchMode(task, patch.mode) : task;
   return update(state, {

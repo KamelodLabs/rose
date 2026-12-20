@@ -137,6 +137,7 @@ export function Capture({ taskId, ...props }: ProgramProps & { taskId?: string }
   const [id, select] = useState(taskId);
   const [mode, pick] = useState<Mode>('Avance');
   const task = props.project.tasks.find((t) => t.id === id) ?? props.project.tasks[0]!;
+  const [visited, retain] = useState(() => new Set([task.id]));
   return (
     <section className="space-y-4 rounded-xl border border-line p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -144,7 +145,10 @@ export function Capture({ taskId, ...props }: ProgramProps & { taskId?: string }
           className={input + ' font-medium'}
           value={task.id}
           aria-label="Actividad"
-          onChange={(e) => select(e.target.value)}
+          onChange={(e) => {
+            retain(new Set(visited).add(e.target.value));
+            select(e.target.value);
+          }}
         >
           {props.project.tasks.map((t) => (
             <option key={t.id} value={t.id}>
@@ -167,11 +171,15 @@ export function Capture({ taskId, ...props }: ProgramProps & { taskId?: string }
         </div>
       </div>
       {task.blocked && <Resolution {...props} task={task} key={task.id} />}
-      {modes.map((m) => (
-        <div key={task.id + m} hidden={m !== mode}>
-          <Entry {...props} task={task} mode={m} />
-        </div>
-      ))}
+      {props.project.tasks
+        .filter((t) => visited.has(t.id))
+        .flatMap((t) =>
+          modes.map((m) => (
+            <div key={t.id + m} hidden={m !== mode || task.id !== t.id}>
+              <Entry {...props} task={t} mode={m} />
+            </div>
+          )),
+        )}
     </section>
   );
 }

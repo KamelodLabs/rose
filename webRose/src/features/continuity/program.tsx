@@ -101,8 +101,11 @@ function Import({ project, update, readPlan }: ProgramProps) {
     </details>
   );
 }
-function draftRows(tasks: Activity[], draft: Activity) {
+function draftRows(tasks: Activity[], draft: Activity, original: Activity) {
   try {
+    const current = tasks.find((t) => t.id === original.id);
+    if (current && JSON.stringify(current) !== JSON.stringify(original))
+      return { error: 'La actividad cambió. Vuelve a abrirla antes de guardar.' };
     if (!draft.title.trim()) return { error: 'Escribe un nombre.' };
     if (tasks.some((t) => t.id !== draft.id && t.title.toLowerCase() === draft.title.toLowerCase()))
       return { error: 'Ya existe una actividad con ese nombre.' };
@@ -125,7 +128,7 @@ function Editor({
 }) {
   const [draft, set] = useState(task);
   const patch = (change: Partial<Activity>) => set({ ...draft, ...change });
-  const { error, next } = draftRows(tasks, draft);
+  const { error, next } = draftRows(tasks, draft, task);
   const shifted = next?.filter((t, i) => t.id !== draft.id && t.due !== tasks[i]?.due) ?? [];
   const existing = tasks.some((t) => t.id === task.id);
   function submit(e: FormEvent) {

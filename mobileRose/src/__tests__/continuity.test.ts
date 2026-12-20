@@ -8,7 +8,18 @@ import {
   resolveBlock,
 } from '@/shared/workspace/model';
 import { identify, publishable, receive, reconcile } from '@/shared/workspace/continuity';
-import { propose } from '@/shared/workspace/agent';
+import { propose, transition } from '@/shared/workspace/agent';
+
+it('rejects infeasible dates in both the activity and Dosp', () => {
+  const p = identify(addTask(createProject(initial, 'Torre', 'Acero'), 'Colado', '2026-12-23'));
+  const [a, b] = p.projects[0]!.tasks;
+  a!.due = '2026-12-21';
+  b!.after = [a!.activityId!];
+  b!.duration = 2;
+  expect(changeTask(p, { due: '2026-12-22' })).toBe(p);
+  const proposed = propose(p, 'fecha', 'Reprogramar 2026-12-22');
+  expect(transition(proposed, 0, 'confirmed')).toBe(proposed);
+});
 
 it('retains plan metadata and separates incidents from blockers with a resolution record', () => {
   const site = identify(createProject(initial, 'Torre Norte', 'Colado'));

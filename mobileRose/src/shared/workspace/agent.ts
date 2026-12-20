@@ -1,5 +1,5 @@
 import { reminder, validTime } from './calendar';
-import { answer, update, sourceReports, type Project, type Workspace } from './model';
+import { answer, update, sourceReports, dateAllowed, type Project, type Workspace } from './model';
 
 export const kinds = {
   consulta: 'Consulta',
@@ -130,7 +130,9 @@ export function transition(
   if (!allowedChange(p, e, status)) return state;
   const tasks = [...p.tasks];
   if (e.kind === 'fecha' && ['confirmed', 'undone'].includes(status)) {
-    tasks[e.task] = { ...tasks[e.task]!, due: status === 'confirmed' ? e.body : e.original };
+    const due = status === 'confirmed' ? e.body : e.original;
+    if (!dateAllowed(tasks, e.task, due)) return state;
+    tasks[e.task] = { ...tasks[e.task]!, due };
   }
   if (recurring(e, status)) {
     history[index] = { ...e, date: nextDate(e.date, e.interval) };

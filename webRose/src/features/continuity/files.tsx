@@ -1,5 +1,5 @@
 'use client';
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import type { FileRef } from '@/shared/continuity/project';
 import type { ProgramProps } from './program';
@@ -77,6 +77,13 @@ export function Upload({
 }) {
   const [error, setError] = useState('');
   const [busy, set] = useState(false);
+  const latest = useRef(select);
+  useEffect(() => {
+    latest.current = select;
+    return () => {
+      latest.current = () => {};
+    };
+  }, [select]);
   function read(file?: File) {
     if (!file) return;
     const type = mime(file.name);
@@ -90,7 +97,7 @@ export function Upload({
     const reader = new FileReader();
     reader.onerror = () => setError('No se pudo leer el archivo.');
     reader.onload = () =>
-      select({
+      latest.current({
         name: file.name,
         image: type.startsWith('image/'),
         data: String(reader.result).split(',')[1]!,
