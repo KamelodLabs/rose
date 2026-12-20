@@ -6,6 +6,7 @@ const navigation = vi.hoisted(() => ({ pathname: '/' }));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => navigation.pathname,
+  useSearchParams: () => new URLSearchParams('vista=costos'),
 }));
 
 vi.mock('next/link', () => ({
@@ -26,13 +27,16 @@ import { AppShell } from '@/shared/ui/app-shell';
 
 describe('Duspine home', () => {
   it('opens with an architectural drawing and a first project action', async () => {
-    render(<Desk work={null} />);
+    render(<Desk work={null} welcome={<button>Crear obra</button>} />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Tu primera obra' })).toBeDefined();
     expect(screen.getByRole('img', { name: /Estructura/ })).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Crear obra' }).getAttribute('href')).toBe('/programa');
-    expect(screen.queryByText('Colado N-04')).toBeNull(); // The composer holds the question over its tools: attach and send (dictation only shows where
-    // the browser can recognise speech, which jsdom cannot).
+    expect(screen.getByText('Crear obra')).toBeDefined();
+    expect(screen.queryByText('Primera obra')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Pregunta al asistente' })).toBeNull();
+  });
+  it('exposes only usable composer actions inside an active workspace', () => {
+    render(<Desk work={{ id: 'current', name: 'Norte', activities: [], issues: [] }} />);
     const composer = screen.getByRole('textbox', { name: 'Pregunta al asistente' }).closest('form');
     expect(
       within(composer!)
@@ -130,6 +134,16 @@ describe('Duspine shell', () => {
     expect(screen.getByRole('link', { name: 'Duspine' }).querySelector('svg')).not.toBeNull();
     expect(screen.getByRole('link', { name: /Mi espacio/ }).getAttribute('href')).toBe(
       '/resumen?vista=equipo',
+    );
+  });
+  it('marks the selected management view independently from the overview', () => {
+    renderShell('/resumen');
+    const index = screen.getByRole('navigation', { name: 'Navegación principal' });
+    expect(within(index).getByRole('link', { name: 'Costos' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    expect(within(index).getByRole('link', { name: 'Resumen' }).hasAttribute('aria-current')).toBe(
+      false,
     );
   });
   it('shows counts on navigation links', () => {

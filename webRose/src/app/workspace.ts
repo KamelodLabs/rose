@@ -21,6 +21,7 @@ export async function workspace(): Promise<Workspace | null> {
     id,
     name,
     activities,
+    today: todayIso(),
     plan: revision
       ? {
           scope: currentId + ':' + revision.revision,

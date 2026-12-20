@@ -346,3 +346,109 @@
     justify-content: space-between;
   }
 }
+.site-create {
+  max-width: 34rem;
+  margin-top: 2rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--line);
+}
+.site-create input {
+  min-height: 48px;
+  font-size: 16px;
+}
+.site-create .arm {
+  height: 46px;
+  padding: 0 1.4rem;
+  font-size: 15px;
+  border-radius: 0.7rem;
+}
+.site-create .arm[data-ready] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.daily .composer textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.today-axis {
+  position: relative;
+  height: 1.75rem;
+  margin-inline: 1rem;
+}
+.today-axis span {
+  position: absolute;
+  transform: translateX(-50%);
+  background: var(--context);
+  color: var(--on-context);
+  font-size: 11px;
+  border-radius: 4px;
+  padding: 0.1rem 0.35rem;
+  font-weight: 650;
+}
+.ledger-track {
+  position: relative;
+  overflow: visible;
+}
+.today-pin {
+  position: absolute;
+  top: -4px;
+  height: 14px;
+  width: 2px;
+  background: var(--ink);
+  outline: 1px solid var(--surface);
+}
+.report-section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 1.5rem 0;
+  border-top: 1px solid var(--line);
+}
+.work-report .work-readings {
+  background: var(--site-ink);
+  color: var(--site-white);
+  border: none;
+}
+.work-report .work-readings a {
+  border-color: var(--site-rule);
+}
+.work-report .work-readings a:hover {
+  background: var(--site-rule);
+}
+.work-report .work-readings a span {
+  color: var(--site-white);
+}
+.work-report .work-readings strong {
+  color: var(--site-accent);
+}
+@media (min-width: 64rem) {
+  .site-body .ops-tabs {
+    display: none;
+  }
+}
+@media (max-width: 40rem) {
+  .daily .studio-result {
+    scroll-margin-top: 6rem;
+  }
+  .daily [data-conversation] > .sticky {
+    position: relative;
+    bottom: 0;
+  }
+  .site-main .studio-command {
+    position: relative;
+  }
+  .work-report button {
+    padding: 0.65rem;
+    font-size: 13px;
+  }
+  .site-create {
+    margin-top: 1.25rem;
+  }
+}
+@media print {
+  .work-report .work-readings :is(strong, a span) {
+    color: var(--ink);
+  }
+}
+.site-index .site-profile[aria-current] {
+  background: var(--site-rule);
+}

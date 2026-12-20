@@ -3,3 +3,4 @@ export { getActiveProject, getDemoPortfolio, getProjects } from './api/projects-
 export { FirstProject } from './components/first-project';
 export { ProjectSwitcher } from './components/project-switcher';
 export { ProjectsTable } from './components/projects-table';
+export { ProjectForm } from './components/project-form';

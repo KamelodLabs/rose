@@ -8,10 +8,25 @@ import { baseline, useEditions } from './operations/local-plan';
 import { calendar, end } from './operations/planning';
 
 type Props = { work: Workspace; entries: RecordEntry[] };
+function dateAt(start: string, day: number) {
+  if (!start) return 'Día ' + day;
+  return new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(calendar(start, day)));
+}
+function todayOffset(start: string, length: number, today?: string) {
+  if (!start || !today) return;
+  const index = (Date.parse(today) - Date.parse(start)) / 86400000;
+  if (index >= 0 && index < length) return ((index + 0.5) / length) * 100 + '%';
+}
 function Schedule({ work }: { work: Workspace }) {
   const { data } = useEditions(work);
   const plan = data[0]?.plan ?? baseline(work);
   const length = plan.tasks.reduce((n, t) => Math.max(n, end(t)), 1);
+  const mark = todayOffset(plan.start, length, work.today);
   return (
     <section className="ledger">
       <div className="ledger-title">
@@ -21,14 +36,20 @@ function Schedule({ work }: { work: Workspace }) {
       {plan.tasks.length ? (
         <>
           <div className="ledger-dates">
-            <span>{calendar(plan.start, 1)}</span>
-            <span>{calendar(plan.start, length)}</span>
+            <span>{dateAt(plan.start, 1)}</span>
+            <span>{dateAt(plan.start, length)}</span>
           </div>
+          {mark ? (
+            <div className="today-axis">
+              <span style={{ left: mark }}>Hoy</span>
+            </div>
+          ) : null}
           {plan.tasks.slice(0, 6).map((t) => (
             <Link href="/programa?plan=local#plan-local" className="ledger-row" key={t.id}>
               <span>{t.name}</span>
               <small>{t.durationDays} d</small>
               <div className="ledger-track">
+                {mark ? <span className="today-pin" style={{ left: mark }} /> : null}
                 <div
                   style={{
                     marginLeft: ((t.startDay - 1) * 100) / length + '%',
@@ -90,7 +111,7 @@ function NextWork({ work, entries }: Props) {
           <Icon name="calendar" />
           <span>
             {a.name}
-            <small>{a.program}</small>
+            <small>{a.critical ? 'Ruta crítica' : 'Actividad de hoy'}</small>
           </span>
           Registrar →
         </Link>
@@ -190,10 +211,6 @@ export function Briefing({
                 Empieza con el nombre de la obra. Después, trae tu programa o registra una visita
                 desde campo.
               </p>
-              <Link className="daily-create" href="/programa">
-                <Icon name="plus" size={18} />
-                Crear obra
-              </Link>
             </>
           )}
         </div>

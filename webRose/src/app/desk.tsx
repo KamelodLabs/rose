@@ -76,7 +76,15 @@ function projectReplies(work: Workspace | null, entries: ReturnType<typeof useEn
     ? shortcuts.map((item) => ({ ...item, keywords: [], text: '' }))
     : brief(work, entries);
 }
-export function Desk({ work: source, panel }: { work: Workspace | null; panel?: boolean }) {
+export function Desk({
+  work: source,
+  panel,
+  welcome,
+}: {
+  welcome?: React.ReactNode;
+  work: Workspace | null;
+  panel?: boolean;
+}) {
   const work = useLocalPlan(source);
   const id = work?.id ?? '';
   const entries = useEntries(id);
@@ -89,7 +97,7 @@ export function Desk({ work: source, panel }: { work: Workspace | null; panel?: 
     </>
   ) : (
     <Briefing work={work} entries={entries}>
-      <AgentChat key={id} embedded greeting="Dosp" intro="" replies={replies} />
+      {welcome ?? <AgentChat key={id} embedded greeting="Dosp" intro="" replies={replies} />}
     </Briefing>
   );
   return work ? (

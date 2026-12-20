@@ -38,6 +38,7 @@ export const viewport: Viewport = {
 
 async function ShellProjectSwitcher() {
   const [projects, active] = await Promise.all([getProjects(), getActiveProject()]);
+  if (!active) return <strong className="text-sm">Espacio personal</strong>;
   return (
     <ProjectSwitcher
       projects={projects}

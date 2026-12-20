@@ -307,6 +307,7 @@ export function Journal({ work: source, type, target }: Props) {
 }
 export function AlertLink({ id, badge = false }: { id: string; badge?: boolean }) {
   const count = useEntries(id).filter((r) => r.type === 'alerta' && !r.closed).length;
+  if (!count) return null;
   if (badge)
     return count ? (
       <span className="rounded-full bg-primary px-1 text-xs text-on-primary">{count}</span>

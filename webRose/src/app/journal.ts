@@ -2,6 +2,7 @@ import { fieldMeasure, countLabel } from '@/shared/lib/record-labels';
 import { loadThread, saveThread, type Thread } from './thread';
 import type { RevisionChanges } from '@/features/schedule';
 export type Workspace = {
+  today?: string;
   plan?: {
     scope?: string;
     start?: string | null;

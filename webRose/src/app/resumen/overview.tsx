@@ -42,7 +42,7 @@ function download(work: Workspace, records: RecordEntry[]) {
   setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
 }
 
-const surface = 'rounded-container border border-line bg-surface p-5';
+const surface = 'report-section';
 export function Overview({ work: source }: { work: Workspace }) {
   const work = useLocalPlan(source);
   const records = useEntries(work.id);
@@ -91,9 +91,7 @@ export function Overview({ work: source }: { work: Workspace }) {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section className={surface}>
           <h2 className="font-display text-xl font-semibold">Programa vigente</h2>
-          <p className="my-2 text-sm text-muted">
-            Último avance informado por actividad. La raya indica que aún no hay registros.
-          </p>
+          <p className="my-2 text-sm text-muted">Avance registrado en campo por actividad.</p>
           <ul className="divide-y divide-line">
             {work.activities.map(({ name, program, underWay }, index) => {
               const record = reports.find(
@@ -113,7 +111,11 @@ export function Overview({ work: source }: { work: Workspace }) {
                       </Link>
                     </span>
                     <span className="font-mono text-sm">
-                      {record ? fieldMeasure(record.progress) : '—'}
+                      {record ? (
+                        fieldMeasure(record.progress)
+                      ) : (
+                        <span className="font-sans text-xs text-muted">Sin registro</span>
+                      )}
                     </span>
                   </div>
                   <p className="text-xs text-muted">

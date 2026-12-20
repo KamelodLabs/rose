@@ -20,7 +20,7 @@ export default async function ResumenPage({ searchParams }: PageProps<'/resumen'
   ] as const;
   return (
     <>
-      <nav className="ops-tabs print:hidden" aria-label="Vistas de obra">
+      <nav className="ops-tabs print:hidden lg:hidden" aria-label="Vistas de obra">
         {tabs.map(([key, title]) => (
           <Link
             key={key}

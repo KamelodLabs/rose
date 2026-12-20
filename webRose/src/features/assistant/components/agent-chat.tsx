@@ -168,6 +168,7 @@ export function AgentChat({ embedded, greeting, intro, introLink, replies }: Age
       </section>
 
       <Composer
+        plain={embedded}
         draft={draft}
         onDraftChange={changeDraft}
         onSend={ask}
