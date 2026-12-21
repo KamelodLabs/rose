@@ -1,3 +1,4 @@
+import { zoneDay } from './zones';
 import { dateProposal } from './date-proposal';
 import { asksFiles } from './library';
 import { reminder, validTime } from './calendar';
@@ -40,6 +41,7 @@ export type Entry = {
   original: string;
   date: string;
   time?: string;
+  timeZone?: string;
   suspended?: boolean;
   interval: number;
   reference: string;
@@ -184,7 +186,7 @@ export function transition(
   state: Workspace,
   index: number,
   status: Status,
-  edit?: string | Partial<Pick<Entry, 'body' | 'interval' | 'date' | 'time'>>,
+  edit?: string | Partial<Pick<Entry, 'body' | 'interval' | 'date' | 'time' | 'timeZone'>>,
 ) {
   const p = state.projects[state.active]!;
   const history = [...entries(p)];
@@ -245,7 +247,8 @@ export function agenda(project: Project, date = today()) {
     .filter(({ entry }) => {
       if (['review', 'paused'].includes(entry.status)) return true;
       if (entry.status !== 'confirmed') return false;
-      if (entry.kind === 'aviso') return !entry.suspended && entry.date <= date;
+      if (entry.kind === 'aviso')
+        return !entry.suspended && entry.date <= zoneDay(entry.timeZone, date);
       return ['meta', 'memoria', 'equipo'].includes(entry.kind);
     })
     .reverse();
@@ -256,7 +259,10 @@ export function upcoming(project: Project, day = today()) {
     .map((entry, index) => ({ entry, index }))
     .filter(
       ({ entry: e }) =>
-        e.kind === 'aviso' && e.status === 'confirmed' && !e.suspended && e.date > day,
+        e.kind === 'aviso' &&
+        e.status === 'confirmed' &&
+        !e.suspended &&
+        e.date > zoneDay(e.timeZone, day),
     )
     .sort((a, b) =>
       (a.entry.date + (a.entry.time || '24:00')).localeCompare(

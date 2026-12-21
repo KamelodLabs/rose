@@ -1,3 +1,4 @@
+import { zoneName } from '@/shared/workspace/zones';
 import { dateLabel } from '@/shared/ui/section';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
@@ -72,7 +73,9 @@ function AgendaGroup({ title, rows }: { title: string; rows: ReturnType<typeof a
             <AppText variant="small" tone="muted">
               {entry.status === 'confirmed'
                 ? entry.kind === 'aviso'
-                  ? dateLabel(entry.date) + ' ' + (entry.time ?? '')
+                  ? [dateLabel(entry.date), entry.time, entry.timeZone && zoneName(entry.timeZone)]
+                      .filter(Boolean)
+                      .join(' · ')
                   : 'Activo'
                 : entry.status === 'paused'
                   ? 'En pausa · Retomar'

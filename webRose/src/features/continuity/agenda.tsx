@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { zoneName, zoneDay, zones } from '@/shared/continuity/zones';
 import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
 import { displayDate } from '@/shared/continuity/display';
@@ -19,7 +20,16 @@ function toggle(r: Reminder) {
   return { ...r, date: advanceDay(r.date, r.interval) };
 }
 function changed(current: Reminder, initial: Reminder) {
-  const fields = ['body', 'date', 'time', 'taskId', 'interval', 'done', 'suspended'] as const;
+  const fields = [
+    'body',
+    'date',
+    'time',
+    'taskId',
+    'interval',
+    'done',
+    'suspended',
+    'timeZone',
+  ] as const;
   return fields.some((field) => current[field] !== initial[field]);
 }
 function Editor({
@@ -87,13 +97,27 @@ function Editor({
           />
         </label>
         <label>
-          Hora local
+          Hora
           <input
             className={control}
             type="time"
             value={value.time ?? ''}
             onChange={(e) => set({ ...value, time: e.target.value })}
           />
+        </label>
+        <label>
+          Zona horaria
+          <select
+            className={control}
+            value={value.timeZone ?? ''}
+            onChange={(e) => set({ ...value, timeZone: e.target.value || undefined })}
+          >
+            {['', ...zones].map((z) => (
+              <option key={z} value={z}>
+                {zoneName(z)}
+              </option>
+            ))}
+          </select>
         </label>
         <label>
           Repetir
@@ -156,7 +180,7 @@ function Card({
       </div>
       <div className="col-start-2 flex flex-wrap items-center gap-x-2 text-sm">
         <time>
-          {displayDate(item.date)} {item.time}
+          {displayDate(item.date)} {item.time} {item.timeZone && ' · ' + zoneName(item.timeZone)}
         </time>
         <span className="text-xs text-muted">
           {item.interval === 7 ? 'Semanal' : item.interval === 1 ? 'Diario' : 'Una vez'}
@@ -191,9 +215,9 @@ export function Agenda(access: Access) {
     .sort((a, b) => (a.date + (a.time || '24:00')).localeCompare(b.date + (b.time || '24:00')));
   const done = list.filter((r) => r.done);
   const groups = [
-    ['Atrasados', sorted.filter((r) => r.date < day)],
-    ['Hoy', sorted.filter((r) => r.date === day)],
-    ['Próximos', sorted.filter((r) => r.date > day)],
+    ['Atrasados', sorted.filter((r) => r.date < zoneDay(r.timeZone, day))],
+    ['Hoy', sorted.filter((r) => r.date === zoneDay(r.timeZone, day))],
+    ['Próximos', sorted.filter((r) => r.date > zoneDay(r.timeZone, day))],
     ['En pausa', list.filter((r) => r.suspended && !r.done)],
   ] as const;
   function replace(r: Reminder) {
@@ -208,7 +232,9 @@ export function Agenda(access: Access) {
         ? 'En pausa · ' + r.body
         : r.done
           ? 'Completado · ' + r.body
-          : r.body + ' · ' + displayDate(r.date) + ' ' + (r.time ?? ''),
+          : [r.body, displayDate(r.date), r.time, r.timeZone && zoneName(r.timeZone)]
+              .filter(Boolean)
+              .join(' · '),
     );
   }
   const card = (r: Reminder) => (

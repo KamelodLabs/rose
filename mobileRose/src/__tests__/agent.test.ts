@@ -1,3 +1,4 @@
+import { zoneDay } from '@/shared/workspace/zones';
 import {
   toggleReminder,
   upcoming,
@@ -113,4 +114,11 @@ it('separates reminder questions from creation and orders future work by time', 
   expect(intent('¿Qué recordatorios tengo?')).toBe('consulta');
   expect(intent('Crear recordatorio de losa')).toBe('aviso');
   expect(answer(site, 'Mis recordatorios')).toMatch(/Losa.*08:30.*cimbra\n.*14:00.*losa/);
+});
+
+it('groups a reminder by the selected civil day across midnight and daylight saving', () => {
+  const instant = new Date('2026-07-05T06:30:00Z');
+  expect(zoneDay('America/Tijuana', '', instant)).toBe('2026-07-04');
+  expect(zoneDay('America/Mexico_City', '', instant)).toBe('2026-07-05');
+  expect(zoneDay(undefined, '2026-07-05', instant)).toBe('2026-07-05');
 });

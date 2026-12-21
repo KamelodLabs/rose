@@ -1,4 +1,5 @@
 'use client';
+import { zoneName } from '@/shared/continuity/zones';
 import { useAccess, EntryScreen, GuestBar } from './workspace-access';
 import { useState, type ReactNode, type FormEvent } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -52,7 +53,13 @@ function answers(p: SharedProject) {
       label: 'Recordatorios',
       keywords: ['recordatorio', 'alerta', 'pendiente'],
       text:
-        reminders.map((r) => r.date + ' · ' + r.body).join('\n') || 'Sin recordatorios pendientes.',
+        reminders
+          .map((r) =>
+            [r.date, r.time, r.timeZone && zoneName(r.timeZone), r.body]
+              .filter(Boolean)
+              .join(' · '),
+          )
+          .join('\n') || 'Sin recordatorios pendientes.',
       link: { href: '/alertas', label: 'Revisar alertas' },
     },
   ];

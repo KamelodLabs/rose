@@ -1,3 +1,4 @@
+import { zoneName } from '@/shared/continuity/zones';
 import { asksShift, shiftText, shiftAnswer } from '@/shared/continuity/shift';
 import { costAnswer } from '@/shared/continuity/ledger';
 import { asksFiles } from './catalog';
@@ -40,7 +41,13 @@ function describe(p: SharedProject, task: Activity | undefined, query: string, l
         ?.filter((r) => !r.done && !r.suspended && (!task || r.taskId === task.id))
         .sort((a, b) => (a.date + (a.time || '24:00')).localeCompare(b.date + (b.time || '24:00')))
         .map((r) =>
-          [p.tasks.find((t) => t.id === r.taskId)?.title, displayDate(r.date), r.time, r.body]
+          [
+            p.tasks.find((t) => t.id === r.taskId)?.title,
+            displayDate(r.date),
+            r.time,
+            r.timeZone && zoneName(r.timeZone),
+            r.body,
+          ]
             .filter(Boolean)
             .join(' · '),
         )

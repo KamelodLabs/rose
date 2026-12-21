@@ -1,3 +1,4 @@
+import { zoneDay } from '@/shared/continuity/zones';
 import { drawRange } from '@/shared/continuity/calendar';
 import { RouteOutlet, PairedSurface } from '@/app/route-outlet';
 import { useAccess, EntryScreen } from '@/app/workspace-access';
@@ -593,7 +594,7 @@ it('keeps reminder edits scoped to the activity and prevents overwriting a concu
   expect(reply.body).toMatch(/Colado.*08:30.*Revisar losa/);
   expect(reply.reportId).toBeUndefined();
   fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
-  fireEvent.change(screen.getByLabelText('Hora local'), { target: { value: '09:15' } });
+  fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '09:15' } });
   view.rerender(
     <Workday
       project={{ ...site, reminders: [{ ...reminder, time: '10:00' }] }}
@@ -611,12 +612,14 @@ it('creates a scheduled reminder in the chosen activity and limits editing to th
   fireEvent.click(screen.getByText('Nuevo recordatorio'));
   fireEvent.change(screen.getByLabelText('Recordatorio'), { target: { value: 'Revisar losa' } });
   fireEvent.change(screen.getByLabelText('Actividad'), { target: { value: 'task-002' } });
-  fireEvent.change(screen.getByLabelText('Hora local'), { target: { value: '09:15' } });
+  fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '09:15' } });
+  fireEvent.change(screen.getByLabelText('Zona horaria'), { target: { value: 'America/Tijuana' } });
   fireEvent.click(screen.getByText('Guardar aviso'));
   const next = update.mock.calls[0]![0];
   expect(next.reminders[0]).toMatchObject({
     taskId: 'task-002',
     time: '09:15',
+    timeZone: 'America/Tijuana',
     body: 'Revisar losa',
     done: false,
   });
@@ -1031,4 +1034,11 @@ it('requires a separate save to change access and keeps the prior permission', (
     role: 'reader',
     changes: [{ device: 'web', from: { role: 'field' }, to: { role: 'reader' } }],
   });
+});
+
+it('groups a reminder by the selected civil day across midnight and daylight saving', () => {
+  const instant = new Date('2026-07-05T06:30:00Z');
+  expect(zoneDay('America/Tijuana', '', instant)).toBe('2026-07-04');
+  expect(zoneDay('America/Mexico_City', '', instant)).toBe('2026-07-05');
+  expect(zoneDay(undefined, '2026-07-05', instant)).toBe('2026-07-05');
 });

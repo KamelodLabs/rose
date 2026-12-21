@@ -1,3 +1,4 @@
+import { zones, zoneName } from '@/shared/workspace/zones';
 import { usePage } from '@/shared/ui/pages';
 import { dateProposal } from '@/shared/workspace/date-proposal';
 import { DayPicker, Sheet } from '@/shared/ui/picker';
@@ -62,6 +63,29 @@ function Impact({ entry }: { entry: Entry }) {
     </Stack>
   );
 }
+function ZonePicker({ value, choose }: { value?: string; choose: (zone?: string) => void }) {
+  const [open, set] = useState(false);
+  return (
+    <>
+      <Row label="Zona horaria" detail={zoneName(value)} onPress={() => set(true)} />
+      {open && (
+        <Sheet title="Zona horaria" close={() => set(false)}>
+          {['', ...zones].map((z) => (
+            <Row
+              key={z}
+              label={zoneName(z)!}
+              selected={z === (value ?? '')}
+              onPress={() => {
+                choose(z || undefined);
+                set(false);
+              }}
+            />
+          ))}
+        </Sheet>
+      )}
+    </>
+  );
+}
 function Editor({ entry, index }: Item) {
   const { commit } = useWorkspace();
   const patch = (data: Partial<Entry>) => commit((s) => transition(s, index, 'review', data));
@@ -90,6 +114,7 @@ function Editor({ entry, index }: Item) {
             value={entry.date}
             onChange={(date) => patch({ date })}
           />
+          <ZonePicker value={entry.timeZone} choose={(timeZone) => patch({ timeZone })} />
           <TimePicker value={entry.time ?? ''} onChange={(time) => patch({ time })} />
           <Choices
             options={['Una vez', 'Diario', 'Semanal']}
@@ -238,7 +263,7 @@ export function Review({ entry, index }: Item) {
         {entry.kind === 'aviso' && entry.status === 'confirmed' && (
           <AppText>
             {entry.suspended ? 'Fecha programada' : 'Próximo aviso'} · {dateLabel(entry.date)}{' '}
-            {entry.time}
+            {entry.time} · {zoneName(entry.timeZone)}
           </AppText>
         )}
         <Controls entry={entry} index={index} />

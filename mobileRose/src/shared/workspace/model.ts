@@ -1,3 +1,4 @@
+import { zoneName, zones } from './zones';
 import { shiftText, asksShift, shiftAnswer, validShift, type Shift } from './shift';
 import { costAnswer } from './ledger';
 import type { Coordination, Member } from './coordination';
@@ -583,6 +584,13 @@ function validTask(t: Task) {
     (t.privateInputs === undefined || Object.values(t.privateInputs).every(validInput))
   );
 }
+function validSchedule(e: Entry) {
+  return (
+    (e.timeZone === undefined || zones.includes(e.timeZone)) &&
+    (e.suspended === undefined || typeof e.suspended === 'boolean') &&
+    [0, 1, 7].includes(e.interval)
+  );
+}
 function validEntry(e: Entry) {
   return (
     [
@@ -603,8 +611,7 @@ function validEntry(e: Entry) {
     [e.body, e.prompt, e.created, e.date, e.original, e.reference].every(
       (v) => typeof v === 'string',
     ) &&
-    (e.suspended === undefined || typeof e.suspended === 'boolean') &&
-    [0, 1, 7].includes(e.interval)
+    validSchedule(e)
   );
 }
 function validRole(role: string) {
@@ -771,6 +778,7 @@ function reminderSummary(p: Project, query: string) {
             year: 'numeric',
           }),
           e.time,
+          e.timeZone && zoneName(e.timeZone),
           e.body,
         ]
           .filter(Boolean)

@@ -1,3 +1,4 @@
+import { zones } from './zones';
 import { validShift, type Shift } from './shift';
 import type { Digest, Issue } from './workday';
 import type { Planning, PlanFields } from './calendar';
@@ -109,6 +110,7 @@ export type SharedProject = Coordination & {
     date: string;
     time?: string;
     created: string;
+    timeZone?: string;
     suspended?: boolean;
     interval: number;
     done: boolean;
@@ -305,6 +307,7 @@ function validReminder(r: NonNullable<SharedProject['reminders']>[number]) {
     typeof r.body === 'string' &&
     typeof r.date === 'string' &&
     typeof r.done === 'boolean' &&
+    (r.timeZone === undefined || zones.includes(r.timeZone)) &&
     (r.suspended === undefined || typeof r.suspended === 'boolean') &&
     Number.isFinite(Date.parse(r.created)) &&
     [0, 1, 7].includes(r.interval)
