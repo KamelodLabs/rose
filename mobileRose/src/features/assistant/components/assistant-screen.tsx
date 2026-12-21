@@ -1,3 +1,5 @@
+import { asksResources } from '@rose/plan-review';
+import { ResourceResult } from '@/shared/ui/resources';
 import { AuditReply } from './audit';
 import { MonitorReply } from './monitor';
 import { ReportBuilder } from '@/shared/ui/report-builder';
@@ -206,6 +208,7 @@ function Measurements({ query, saved, rows }: { query: string; saved?: Entry; ro
   return <MoreSources key={saved?.created ?? query} rows={rows} />;
 }
 function Sources({ query, saved }: { query: string; saved?: Entry }) {
+  if (asksResources(query)) return <ResourceResult saved={saved} />;
   if (asksFiles(query))
     return (
       <FileAnswer

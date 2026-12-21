@@ -115,3 +115,27 @@ test('rolls up whole subtrees before pagination and keeps similarly named siblin
   assert.equal(result[3].task.id, '66');
   assert.equal(outline(tasks, (r) => r.due, togglePhase(fold, 'Obra')).length, 72);
 });
+
+test('does not double book a crane on shared working days or count weekends as conflicts', async () => {
+  const { resourceNames, resourceScan, conflicts, calendarBookings } = await import('../index.ts');
+  const crane = {
+    ...row('a'),
+    from: '2026-12-18',
+    due: '2026-12-21',
+    calendar: 5,
+    resources: resourceNames('Grúa 1, Grúa 1'),
+  };
+  const other = {
+    ...crane,
+    id: 'b',
+    from: '2026-12-19',
+    due: '2026-12-20',
+    calendar: 7,
+    resources: ['grúa 1'],
+  };
+  assert.equal(resourceScan([crane, other]).issues.length, 0);
+  const delayed = { ...other, due: '2026-12-22' };
+  assert.equal(resourceScan([crane, delayed]).issues.length, 1);
+  assert.equal(conflicts(delayed, calendarBookings([crane]))[0].date, '2026-12-21');
+  assert.equal(resourceScan([crane, { ...delayed, done: true }]).issues.length, 0);
+});

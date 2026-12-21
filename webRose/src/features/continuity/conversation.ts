@@ -1,4 +1,13 @@
-import { asksReview, begin, checkpoint, program } from '@rose/plan-review';
+import { booking } from '@/shared/continuity/calendar';
+import {
+  resourceSummary,
+  resourceScan,
+  asksResources,
+  asksReview,
+  begin,
+  checkpoint,
+  program,
+} from '@rose/plan-review';
 import { monitorFor, watchIntent } from '@/shared/continuity/monitor';
 import { reminderProposal } from './reminder';
 import { zoneName } from '@/shared/continuity/zones';
@@ -359,7 +368,20 @@ function reportRequest(p: SharedProject, prompt: string, task?: Activity): Turn 
   };
 }
 
+function resourceTurn(p: SharedProject, prompt: string, task?: Activity): Turn {
+  return {
+    kind: 'consulta',
+    prompt,
+    body: 'Al consultar · ' + resourceSummary(resourceScan(p.tasks.map(booking), task?.id)),
+    created: new Date().toISOString(),
+    original: '',
+    scope: task ? 'task' : 'project',
+    taskId: task?.id ?? p.tasks[0]!.id,
+    status: 'done',
+  };
+}
 function prepare(p: SharedProject, prompt: string, task?: Activity): Turn | undefined {
+  if (asksResources(prompt)) return resourceTurn(p, prompt, task);
   if (asksReview(prompt))
     return {
       kind: 'consulta',

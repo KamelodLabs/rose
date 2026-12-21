@@ -1,4 +1,13 @@
-import { asksReview, begin, checkpoint, type Audit } from '@rose/plan-review';
+import { booking } from './planning';
+import {
+  resourceSummary,
+  resourceScan,
+  asksResources,
+  asksReview,
+  begin,
+  checkpoint,
+  type Audit,
+} from '@rose/plan-review';
 import { mobilePlan } from './program-review';
 import { monitorFor, watchIntent, type Monitor } from './monitor';
 import type { ReportDraft } from './report-range';
@@ -75,6 +84,13 @@ export function isDate(date: string) {
 }
 function queryDraft(p: Project, prompt: string) {
   const task = p.tasks[p.selected]!;
+  if (asksResources(prompt))
+    return (
+      'Al consultar · ' +
+      resourceSummary(
+        resourceScan(p.tasks.map(booking), /\bobra\b/i.test(prompt) ? undefined : booking(task).id),
+      )
+    );
   if (asksFiles(prompt)) return 'Archivos · ' + (/\bobra\b/i.test(prompt) ? p.name : task.title);
   return answer(p, prompt);
 }
@@ -111,7 +127,8 @@ function taskReport(p: Project) {
     .join('\n');
 }
 function citations(p: Project, kind: Kind, prompt: string) {
-  if (asksFiles(prompt)) return { reference: '', sourceCount: 0 };
+  if ([asksResources, asksFiles].some((match) => match(prompt)))
+    return { reference: '', sourceCount: 0 };
   const records = sourceReports(p, prompt);
   const source = kind === 'consulta' ? records[0] : undefined;
   return {

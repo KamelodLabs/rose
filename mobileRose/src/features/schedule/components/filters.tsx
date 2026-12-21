@@ -1,3 +1,4 @@
+import { ResourceField } from '@/shared/ui/resources';
 import { useState } from 'react';
 import { AppText } from '@/shared/ui/text';
 import { Button } from '@/shared/ui/button';
@@ -83,6 +84,7 @@ export function PlanningInfo() {
       <AppText>
         Plan: {percent(summary.planned)} · Aprobado: {percent(summary.actual)}
       </AppText>
+      <ResourceField key={task.activityId ?? task.title} />
       {task.baseline && (
         <AppText tone="muted">Fin de línea base: {dateLabel(task.baseline)}</AppText>
       )}

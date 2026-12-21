@@ -1,6 +1,7 @@
 'use client';
 import { outline, togglePhase, type Phase, type Outline } from '@rose/plan-review';
 import { Duration, DurationReview, useDuration } from './duration';
+import { Resources } from './resources';
 import { PlanBrief, localDay, attention } from './plan-brief';
 import { Modes, PlanningView, type Mode } from './planning-views';
 import { TimelineBar, Ruler, scaleStyle } from './timeline';
@@ -329,6 +330,7 @@ function Fields({
         />
       </label>
       <Settings draft={draft} patch={patch} />
+      {!draft.milestone && <Resources tasks={tasks} draft={draft} patch={patch} />}
       <Predecessors tasks={tasks} draft={draft} patch={patch} />
       <div className="space-y-2 text-sm">
         <label className="flex gap-2">

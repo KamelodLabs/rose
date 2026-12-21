@@ -142,3 +142,12 @@ it('shows invited profiles confirmed notices without personal memory or unconfir
   const published = transition(draft, 1, 'confirmed', { date: '2026-12-21' });
   expect(agenda(published.projects[0]!, '2026-12-21', true).map((r) => r.index)).toEqual([1]);
 });
+it('keeps resource availability scoped to the site without field citations', () => {
+  const next = propose(start, 'consulta', '¿Hay conflictos de recursos en la obra?');
+  expect(log(next)[0]).toMatchObject({
+    scope: 'project',
+    body: expect.stringContaining('Al consultar · No hay equipos'),
+    sourceCount: 0,
+    reference: '',
+  });
+});

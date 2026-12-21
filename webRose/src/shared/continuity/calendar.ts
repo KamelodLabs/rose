@@ -2,6 +2,7 @@ import type { SharedProject as Site, Activity as Task, FieldReport } from './pro
 const id = (t: Task) => t.id;
 const linked = (r: FieldReport, t: Task) => r.taskId === t.id;
 export type PlanFields = {
+  resources?: string[];
   front?: string;
   calendar?: 5 | 6 | 7;
   lags?: Record<string, number>;
@@ -123,4 +124,15 @@ export function drawRange(task: Task, from: string, to: string): Task {
     due = date(n);
   }
   return { ...task, due, duration };
+}
+
+function safeStart(t: Task) {
+  try {
+    return start(t);
+  } catch {
+    return '';
+  }
+}
+export function booking(t: Task) {
+  return { ...t, from: safeStart(t), resources: t.plan?.resources, calendar: t.plan?.calendar };
 }

@@ -16,6 +16,7 @@ export function visible(t: Task, scope: Scope) {
   );
 }
 export type PlanFields = {
+  resources?: string[];
   front?: string;
   calendar?: 5 | 6 | 7;
   lags?: Record<string, number>;
@@ -118,4 +119,17 @@ export function delayAtEnd(tasks: Task[], source: Task, delay: number) {
     return revised;
   }
   return (Math.max(...tasks.filter((t) => t.due).map((t) => Date.parse(visit(t)))) - end) / day;
+}
+
+export function booking(t: Task) {
+  return {
+    id: t.activityId ?? t.title,
+    title: t.title,
+    from: start(t),
+    due: t.due,
+    done: t.done,
+    milestone: t.milestone,
+    resources: t.plan?.resources,
+    calendar: t.plan?.calendar,
+  };
 }

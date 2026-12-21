@@ -325,3 +325,105 @@ export function togglePhase(fold: Set<string>, path: string) {
   if (!next.delete(path)) next.add(path);
   return next;
 }
+
+export type Booking = {
+  id: string;
+  title: string;
+  due: string;
+  from: string;
+  done?: boolean;
+  milestone?: boolean;
+  calendar?: number;
+  resources?: string[];
+};
+export function resourceNames(value: string) {
+  const names = new Map<string, string>();
+  for (const part of value.split(/[,;\n]/)) {
+    const name = part.trim().replace(/\s+/g, ' ');
+    if (name) names.set(name.toLocaleLowerCase('es'), name);
+  }
+  return [...names.values()];
+}
+export function calendarBookings(tasks: Booking[]) {
+  const groups = new Map<string, Booking[]>();
+  for (const t of tasks) {
+    if (t.done || t.milestone) continue;
+    for (const name of resourceNames(t.resources?.join(',') ?? '')) {
+      const key = name.toLocaleLowerCase('es');
+      const group = groups.get(key) ?? [];
+      group.push(t);
+      groups.set(key, group);
+    }
+  }
+  return groups;
+}
+function sharedDay(a: Booking, b: Booking) {
+  if (!a.due || !b.due) return '';
+  const first = Math.max(Date.parse(a.from), Date.parse(b.from));
+  const last = Math.min(Date.parse(a.due), Date.parse(b.due));
+  const day = new Date(first).getUTCDay() || 7;
+  const shared = Math.min(a.calendar ?? 7, b.calendar ?? 7);
+  const start = first + (day > shared ? (8 - day) * 86400000 : 0);
+  return start <= last ? new Date(start).toISOString().slice(0, 10) : '';
+}
+export type Conflict = { resource: string; date: string; other: Booking };
+export function conflicts(task: Booking, groups: ReturnType<typeof calendarBookings>) {
+  if (task.done || task.milestone || !task.due) return [];
+  const hits: Conflict[] = [];
+  for (const resource of resourceNames(task.resources?.join(',') ?? '')) {
+    for (const other of groups.get(resource.toLocaleLowerCase('es')) ?? []) {
+      if (task.id === other.id) continue;
+      const date = sharedDay(task, other);
+      if (date) hits.push({ resource, date, other });
+    }
+  }
+  return hits.sort((a, b) => a.date.localeCompare(b.date));
+}
+export function asksResources(value: string) {
+  return (
+    /\b(?:recursos|cuadrillas?|maquinaria|equipos? ocupados?)\b/i.test(value) &&
+    /\b(?:conflictos?|solapamientos?|duplicad[oa]s?|ocupad[oa]s?|cruces?|traslapes?|disponibilidad)\b/i.test(
+      value,
+    )
+  );
+}
+export function resourceScan(rows: Booking[], scope?: string) {
+  const groups = calendarBookings(rows);
+  const issues: { resource: string; task: Booking; other: Booking; date: string }[] = [];
+  const missing = new Set<string>();
+  for (const [key, list] of groups) {
+    const ordered = list.slice().sort((a, b) => a.from.localeCompare(b.from));
+    for (const [index, task] of ordered.entries()) {
+      if (scope && task.id !== scope) continue;
+      if (!task.due) {
+        missing.add(task.id);
+        continue;
+      }
+      for (let j = scope ? 0 : index + 1; j < ordered.length; j++) {
+        const other = ordered[j]!;
+        if (other.from > task.due) break;
+        if (task.id === other.id) continue;
+        const date = sharedDay(task, other);
+        if (date)
+          issues.push({
+            task,
+            other,
+            date,
+            resource: task.resources!.find((r) => r.toLocaleLowerCase('es') === key) ?? key,
+          });
+        if (issues.length >= 100) return { issues, missing, groups, capped: true };
+      }
+    }
+  }
+  return { issues, missing, groups, capped: false };
+}
+export function resourceSummary(scan: ReturnType<typeof resourceScan>) {
+  const { issues, missing, capped, groups } = scan;
+  if (!groups.size) return 'No hay equipos ni cuadrillas asignados a actividades pendientes.';
+  const label = capped
+    ? 'Primeros 100 conflictos'
+    : issues.length === 1
+      ? '1 conflicto de recursos'
+      : issues.length + ' conflictos de recursos';
+  return label + (missing.size ? ' · Sin fecha: ' + missing.size : '');
+}

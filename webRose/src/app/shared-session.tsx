@@ -1,5 +1,5 @@
 'use client';
-import { auditLabels } from '@rose/plan-review';
+import { asksResources, auditLabels } from '@rose/plan-review';
 import { usePrivateMemory, MemoryEditor } from './private-memory';
 import {
   useRef,
@@ -18,6 +18,7 @@ import {
   MonitorReply,
   AuditReply,
   AuditRunner,
+  ResourceResult,
   useViewValue,
   ReportReply,
   ReminderReply,
@@ -210,6 +211,8 @@ function ReviewNotice({ created, reports }: { created: string; reports: FieldRep
   );
 }
 function Response(props: Context & { turn: Turn }) {
+  if (props.turn.kind === 'consulta' && asksResources(props.turn.prompt))
+    return <ResourceResult tasks={props.p.tasks} turn={props.turn} />;
   if (props.turn.audit && !props.restricted)
     return <AuditReply project={props.p} turn={props.turn} update={props.update} />;
   return <RegularResponse {...props} />;
