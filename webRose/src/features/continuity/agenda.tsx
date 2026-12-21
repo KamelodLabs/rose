@@ -1,4 +1,12 @@
 'use client';
+import {
+  agreementStatus,
+  agreement,
+  agreementKey,
+  assignees,
+  postponeDay,
+} from '@rose/plan-review/agenda';
+import { stage } from '@/shared/continuity/coordination';
 import { useState } from 'react';
 import { zoneName, zoneDay, zones } from '@/shared/continuity/zones';
 import Link from 'next/link';
@@ -223,6 +231,64 @@ function Editor({
     </form>
   );
 }
+function Delegate({ access, item }: { access: Access; item: Reminder }) {
+  const { project, update, member } = access;
+  const [owner, pick] = useState('');
+  const key = agreementKey(item);
+  const linked = project.threads?.find((t) => t.id === key);
+  const people = assignees(project.members);
+  if (linked)
+    return (
+      <Link className="col-start-2 py-2 text-sm underline" href={'/resumen?vista=control#' + key}>
+        Acuerdo · {linked.owner} · {agreementStatus(stage(linked))} ·{' '}
+        {displayDate(linked.due ?? item.date)} →
+      </Link>
+    );
+  if (member || item.done || item.suspended || !people.length) return null;
+
+  return (
+    <details className="col-start-2 text-sm">
+      <summary className="cursor-pointer py-2">Delegar</summary>
+      <div className="grid gap-2 py-2">
+        <label>
+          Responsable del acuerdo
+          <select className={control} value={owner} onChange={(e) => pick(e.target.value)}>
+            <option value="">Elige a alguien</option>
+            {people.map((m) => (
+              <option key={m.name}>{m.name}</option>
+            ))}
+          </select>
+        </label>
+        <p>
+          El acuerdo vence el {displayDate(item.date)}. Cambiar el aviso después no modifica el
+          acuerdo.
+        </p>
+        <Button
+          disabled={!owner || !item.taskId}
+          onClick={() => {
+            const proposal = agreement(item, item.taskId, owner, people);
+            if (proposal) update({ ...project, threads: [proposal, ...(project.threads ?? [])] });
+          }}
+        >
+          Crear acuerdo
+        </Button>
+      </div>
+    </details>
+  );
+}
+function Later({ item, replace }: { item: Reminder; replace: (r: Reminder) => void }) {
+  const date = postponeDay(
+    item.date,
+    zoneDay(item.timeZone, new Date().toLocaleDateString('sv-SE')),
+    item.interval,
+  );
+  if (item.suspended || date === item.date) return null;
+  return (
+    <Button size="sm" variant="secondary" onClick={() => replace({ ...item, date })}>
+      {item.interval ? 'Saltar al' : 'Posponer al'} {displayDate(date)}
+    </Button>
+  );
+}
 function Card({
   item,
   access,
@@ -261,8 +327,10 @@ function Card({
           {item.interval === 7 ? 'Semanal' : item.interval === 1 ? 'Diario' : 'Una vez'}
         </span>
       </div>
+      <Delegate item={item} access={access} />
       {!access.member && !item.done && (
         <div className="col-start-2 mt-1 flex flex-wrap gap-2">
+          <Later item={item} replace={replace} />
           <Button variant="secondary" size="sm" onClick={edit}>
             Editar
           </Button>

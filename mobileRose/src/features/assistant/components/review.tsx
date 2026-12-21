@@ -1,3 +1,4 @@
+import { Assignment } from './assignment';
 import { zones, zoneName } from '@/shared/workspace/zones';
 import { usePage } from '@/shared/ui/pages';
 import { previewDate } from '@/shared/workspace/date-proposal';
@@ -167,6 +168,7 @@ function ReminderActions({ entry, done }: { entry: Entry; done: () => void }) {
     entry.kind === 'equipo' ? 'Aceptar invitación local' : 'Marcar como hecho';
   return (
     <>
+      {entry.kind === 'aviso' && <Assignment entry={entry} />}
       {entry.kind === 'aviso' && (
         <Button
           variant="quiet"
