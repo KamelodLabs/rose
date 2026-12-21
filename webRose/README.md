@@ -144,3 +144,5 @@ La vista previa no sustituye la verificación del modelo en su aplicación de or
 Drive reproduce grabaciones locales cuando el navegador admite su contenedor
 y códec. El audio y el video comienzan en pausa. Permiten cambiar la velocidad
 y saltar cinco segundos en ambos sentidos sin alterar el original.
+
+La vista CSV admite UTF-8 de hasta 4 MB, 100 000 valores y 16 384 columnas. Infiere coma, punto y coma o tabulación de la primera línea. Conserva los valores como texto sin evaluar fórmulas.

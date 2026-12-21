@@ -1,3 +1,4 @@
+import { csvSheet } from './csv-sheet';
 import { Media, mediaType } from './media';
 import { IfcView } from './ifc-view';
 import { readPackage, type DocumentIndex } from './package-reader';
@@ -24,18 +25,25 @@ function inspect(file: FileRef) {
     if (format === 'dxf') return { dxf: drawing(file.data) };
     if (format === 'xlsx')
       return readWorkbook(Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0))).sheets;
-    if (['csv', 'ifc'].includes(format))
-      return {
-        text: new TextDecoder().decode(
-          Uint8Array.from(atob(file.data.slice(0, 65536)), (c) => c.charCodeAt(0)),
-        ),
-      };
+    if (format === 'csv')
+      return [csvSheet(Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0)))];
     return unsupported(format);
   } catch (error) {
-    if (technical(file.name) === 'dxf' && error instanceof Error)
-      return error.message + '. Descarga el original y ábrelo en un visor CAD.';
-    return 'No se pudo leer el archivo. Conservamos el original para que puedas recuperarlo.';
+    return issue(technical(file.name), error);
   }
+}
+function issue(format: string, error: unknown) {
+  if (format === 'csv')
+    return (
+      (error instanceof TypeError
+        ? 'Usa una copia CSV en UTF-8'
+        : error instanceof Error
+          ? error.message
+          : 'No se pudo leer el CSV') + '. Descarga el original para consultarlo.'
+    );
+  if (format === 'dxf' && error instanceof Error)
+    return error.message + '. Descarga el original y ábrelo en un visor CAD.';
+  return 'No se pudo leer el archivo. Conservamos el original para que puedas recuperarlo.';
 }
 function tableData(sheet: Sheet | undefined, query: string) {
   const populated = sheet?.cells.filter((c) => c.value !== null) ?? [];
@@ -141,7 +149,8 @@ function SheetReader({ sheets }: { sheets: Sheet[] }) {
         />
       </div>
       <p role="status">
-        {rows.length} filas visibles · {count} celdas con valor · Sin recalcular fórmulas.
+        {rows.length === 1 ? '1 fila visible' : rows.length + ' filas visibles'} ·{' '}
+        {count === 1 ? '1 celda con valor' : count + ' celdas con valor'} · Sin recalcular fórmulas.
       </p>
       {columns.length > 32 && (
         <div className="flex gap-3">
@@ -195,12 +204,7 @@ export function TechnicalPreview({ file }: { file: FileRef }) {
       ) : data.dxf ? (
         <DxfView plan={data.dxf} />
       ) : (
-        <>
-          <p>Texto del archivo · Primeros 48 KB en UTF-8</p>
-          <pre className="mt-3 max-h-[55dvh] overflow-auto rounded-control border border-line p-3">
-            {data.text}
-          </pre>
-        </>
+        <p>No se pudo leer el plano. Descarga el original para abrirlo en un visor CAD.</p>
       )}
     </div>
   );
