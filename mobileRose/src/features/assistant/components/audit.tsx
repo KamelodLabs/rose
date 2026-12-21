@@ -28,7 +28,8 @@ export function AuditReply({ entry }: { entry: Entry }) {
         <AppText>En la web. Pausa y reanuda para continuar aquí.</AppText>
       )}
       <AppText>
-        Bloqueos y vencimientos{a.focus === 'all' ? ' · Fechas y responsables faltantes' : ''}
+        Bloqueos y vencimientos
+        {a.focus === 'all' ? ' · Desvíos de línea base · Fechas y responsables faltantes' : ''}
       </AppText>
       <AppText tone="muted">{explanation(a, entry.status)}</AppText>
       {stale(plan, a) ? (

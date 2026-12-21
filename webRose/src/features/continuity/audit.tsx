@@ -46,7 +46,10 @@ export function AuditReply({ project, turn, update }: Access & { turn: Turn }) {
       {a.device === 'mobile' && turn.status === 'confirmed' && (
         <p>En el móvil. Pausa y reanuda para continuar aquí.</p>
       )}
-      <p>Bloqueos y vencimientos{a.focus === 'all' ? ' · Fechas y responsables faltantes' : ''}</p>
+      <p>
+        Bloqueos y vencimientos
+        {a.focus === 'all' ? ' · Desvíos de línea base · Fechas y responsables faltantes' : ''}
+      </p>
       <p className="text-sm text-muted">{explanation(a, turn.status)}</p>
       {changed ? (
         <p role="alert">
@@ -98,7 +101,7 @@ export function AuditReply({ project, turn, update }: Access & { turn: Turn }) {
       {page.items.map(({ row, detail, count }) => (
         <Link
           key={row.id}
-          href={'/programa#' + row.id}
+          href={'/programa?tarea=' + encodeURIComponent(row.id) + '#' + row.id}
           className="flex flex-wrap justify-between gap-2 border-t border-line py-3 hover:underline"
         >
           <span>

@@ -4,6 +4,7 @@ export type Row = {
   done?: boolean;
   owner?: string;
   due: string;
+  baseline?: string;
   blocked: boolean;
   after?: string[];
 };
@@ -39,8 +40,9 @@ export function reasons(row: Row, date: string, focus: Audit['focus']) {
   if (row.blocked) issues.push('Bloqueada');
   if (row.due && row.due < date) issues.push('Vencida');
   if (focus === 'all') {
-    if (!row.owner?.trim()) issues.push('Sin responsable');
     if (!row.due) issues.push('Sin fecha');
+    if (row.baseline && row.due > row.baseline) issues.push('Fuera de línea base');
+    if (!row.owner?.trim()) issues.push('Sin responsable');
   }
   return issues;
 }
@@ -56,7 +58,15 @@ export function program(rows: Row[], date = new Date().toLocaleDateString('sv-SE
   }
   // Exact revision of the inputs that affect the traversal, independent of optional field defaults.
   const revision = JSON.stringify(
-    rows.map((r) => [r.id, !!r.done, !!r.blocked, r.due, !!r.owner?.trim(), r.after ?? []]),
+    rows.map((r) => [
+      r.id,
+      !!r.done,
+      !!r.blocked,
+      r.due,
+      !!r.owner?.trim(),
+      r.after ?? [],
+      ...(r.baseline ? [r.baseline] : []),
+    ]),
   );
   return { rows, date, revision, next };
 }

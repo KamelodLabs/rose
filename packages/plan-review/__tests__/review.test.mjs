@@ -59,3 +59,12 @@ test('hands a paused web review to the phone and completes from its last checkpo
   assert.equal(done.status, 'done');
   assert.deepEqual(done.audit.counts, [3, -1, -1, 0, -1]);
 });
+
+test('recognizes a baseline slip and invalidates the old result after rebasing', () => {
+  const site = program([{ ...row('bridge'), baseline: '2026-12-25' }], p.date);
+  const audit = advanceAudit(site, begin(site));
+  assert.equal(findings(site, audit)[0].detail, 'Fuera de línea base');
+  const revised = program([{ ...row('bridge'), baseline: '2027-01-01' }], p.date);
+  assert.equal(stale(revised, audit), true);
+  assert.deepEqual(findings(revised, audit), []);
+});

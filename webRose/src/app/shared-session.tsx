@@ -1,7 +1,15 @@
 'use client';
 import { auditLabels } from '@rose/plan-review';
 import { usePrivateMemory, MemoryEditor } from './private-memory';
-import { useMemo, useState, createContext, useContext, type ReactNode } from 'react';
+import {
+  useRef,
+  useEffect,
+  useMemo,
+  useState,
+  createContext,
+  useContext,
+  type ReactNode,
+} from 'react';
 import { measure, displayDate, reviewState } from '@/shared/continuity/display';
 import { ReportPhotos } from '@/shared/continuity/report-photos';
 import Link from 'next/link';
@@ -10,6 +18,7 @@ import {
   MonitorReply,
   AuditReply,
   AuditRunner,
+  useViewValue,
   ReportReply,
   ReminderReply,
   FileAnswer,
@@ -24,6 +33,7 @@ import { Button } from '@/shared/ui/button';
 type Context = {
   records: Map<string, FieldReport>;
   restricted?: boolean;
+  profile?: string;
   p: SharedProject;
   update: (p: SharedProject) => void;
 };
@@ -338,10 +348,20 @@ function normalized(text: string) {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 }
 function HistoryList({ ctx, turns }: { ctx: Context; turns: Turn[] }) {
-  const [query, set] = useState('');
-  const [limit, show] = useState(8);
-  const [pendingOnly, filter] = useState(false);
-  const [chosen, pick] = useState<string>();
+  const {
+    expanded,
+    expand,
+    query,
+    set,
+    limit,
+    show,
+    pendingOnly,
+    filter,
+    chosen,
+    pick,
+    panel,
+    scroll,
+  } = useHistoryState(ctx);
   const tasks = useMemo(() => new Map(ctx.p.tasks.map((t) => [t.id, t.title])), [ctx.p.tasks]);
   if (!turns.length) return null;
   const pending = turns.filter(pendingTurn).length;
@@ -359,12 +379,22 @@ function HistoryList({ ctx, turns }: { ctx: Context; turns: Turn[] }) {
     pick(undefined);
   }
   return (
-    <details className="dosp-history w-full">
+    <details
+      className="dosp-history w-full"
+      open={expanded}
+      onToggle={(e) => expand(e.currentTarget.open)}
+    >
       <summary>
         Historial · {turns.length}
         {pending ? ' · ' + pending + (pending === 1 ? ' pendiente' : ' pendientes') : ''}
       </summary>
-      <section aria-label="Conversaciones anteriores">
+      <section
+        aria-label="Conversaciones anteriores"
+        ref={panel}
+        onClickCapture={(e) => {
+          if ((e.target as HTMLElement).closest('a')) scroll(e.currentTarget.scrollTop);
+        }}
+      >
         <div className="mb-3 flex flex-wrap gap-2">
           {['Todo', 'Pendientes · ' + pending].map((label, i) => (
             <Button
@@ -506,7 +536,7 @@ export function SharedSession({
   children: ReactNode;
 }) {
   const memory = usePrivateMemory(project, restricted);
-  const [active, mark] = useState<string[]>(() => (proposal ? [proposal] : []));
+  const [active, mark] = useActiveSession(project, member, proposal, taskId);
   const [selections, set] = useState<Record<string, string>>({});
   const [local, setLocal] = useState<Record<string, Turn[]>>({});
   const records = useMemo(
@@ -521,6 +551,7 @@ export function SharedSession({
   }
   const extra = restricted ? (local[project.id] ?? []) : [];
   const ctx = {
+    profile: member,
     records,
     p: { ...project, turns: restricted ? extra : (project.turns ?? []) },
     update,
@@ -529,7 +560,7 @@ export function SharedSession({
   function send(text: string) {
     if (memory.capture(text, task)) return;
     const turn = respond(ctx.p, text, task, member);
-    mark((ids) => [...ids, turn.created]);
+    mark([...active, turn.created]);
     if (restricted) {
       setLocal({
         ...local,
@@ -571,4 +602,53 @@ export function SharedSession({
 
 function initialTask(id: string, task?: string) {
   return task ?? sessionStorage.getItem('task:' + id) ?? '';
+}
+
+function useHistoryState(ctx: Context) {
+  const key = ctx.p.id + (ctx.restricted ? ':guest:' + ctx.profile : ':owner');
+  const [expanded, expand] = useViewValue(key, 'history-open', false);
+  const [query, set] = useViewValue(key, 'history-query', '');
+  const [limit, show] = useViewValue(key, 'history-limit', 8);
+  const [pendingOnly, filter] = useViewValue(key, 'history-pending', false);
+  const [chosen, pick] = useViewValue<string | undefined>(key, 'history-choice', undefined);
+  const [position, scroll] = useViewValue(key, 'history-scroll', 0);
+
+  const panel = useRef<HTMLElement>(null);
+  const origin = useRef({ expanded, position });
+  useEffect(() => {
+    if (!origin.current.expanded) return;
+    const frame = requestAnimationFrame(() => {
+      const section = panel.current;
+      if (!section) return;
+      section.scrollTop = origin.current.position;
+      section.closest('details')?.scrollIntoView?.({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return {
+    expanded,
+    expand,
+    query,
+    set,
+    limit,
+    show,
+    pendingOnly,
+    filter,
+    chosen,
+    pick,
+    panel,
+    scroll,
+  };
+}
+function useActiveSession(
+  project?: SharedProject,
+  member?: string,
+  proposal?: string,
+  taskId?: string,
+) {
+  return useViewValue<string[]>(
+    JSON.stringify([project?.id, member, proposal, taskId]),
+    'session-active',
+    proposal ? [proposal] : [],
+  );
 }

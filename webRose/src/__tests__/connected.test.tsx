@@ -1182,3 +1182,17 @@ it('reviews private notes locally without publishing prompts or mixing activitie
   expect(screen.queryByDisplayValue('el acceso es por el sur')).toBeNull();
   expect(update).not.toHaveBeenCalled();
 });
+
+it('opens the activity from a Dosp risk and includes missing assignments', () => {
+  const tasks = project.tasks.map((t) => ({ ...t, due: '2099-12-21' }));
+  render(
+    <Workday
+      project={{ ...project, tasks }}
+      update={vi.fn()}
+      taskId="task-001"
+      section="programa"
+    />,
+  );
+  expect(screen.getByText(/1 actividad requiere revisión/)).toBeTruthy();
+  expect((screen.getByLabelText('Fin previsto') as HTMLInputElement).value).toBe('2099-12-21');
+});

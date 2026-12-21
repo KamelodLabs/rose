@@ -530,7 +530,14 @@ export function Workday({
       )}
       {section === 'equipo' && <Team {...props} />}
       {section === 'control' && <Controls {...props} />}
-      {activities && <Program {...props} readOnly={!!props.member} />}
+      {activities && (
+        <Program
+          key={taskId}
+          initial={props.project.tasks.find((t) => t.id === taskId)}
+          {...props}
+          readOnly={!!props.member}
+        />
+      )}
       {section === 'campo' && (
         <FieldDesk key={recordKey(section, props)} {...props} taskId={taskId} />
       )}

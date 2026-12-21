@@ -1,3 +1,4 @@
+import { reasons } from '@rose/plan-review';
 import { useState } from 'react';
 import { AgentOrb } from '@/shared/ui/agent-orb';
 import type { Activity } from '@/shared/continuity/project';
@@ -7,12 +8,7 @@ export function localDay() {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 export function attention(task: Activity, today: string) {
-  if (task.done) return '';
-  if (task.blocked) return 'Bloqueada';
-  if (!task.due) return 'Sin fecha';
-  if (task.due < today) return 'Vencida';
-  if (task.baseline && task.due > task.baseline) return 'Fuera de línea base';
-  return '';
+  return reasons(task, today, 'all')[0] ?? '';
 }
 type Props = {
   tasks: Activity[];
@@ -24,10 +20,11 @@ type Props = {
 export function PlanBrief({ tasks, today, critical, review, open }: Props) {
   const [shown, show] = useState(false);
   const pending = tasks.filter((t) => attention(t, today));
-  const blocked = pending.filter((t) => t.blocked).length;
-  const late = pending.filter((t) => attention(t, today) === 'Vencida').length;
   const count = pending.length;
-  const slipped = pending.filter((t) => attention(t, today) === 'Fuera de línea base').length;
+  const breakdown = new Map<string, number>();
+  for (const t of pending)
+    for (const label of reasons(t, today, 'all'))
+      breakdown.set(label, (breakdown.get(label) ?? 0) + 1);
   const message =
     count === 1 ? '1 actividad requiere revisión' : count + ' actividades requieren revisión';
   const ordered = pending.sort(
@@ -61,9 +58,7 @@ export function PlanBrief({ tasks, today, critical, review, open }: Props) {
             <section>
               <h2 className="font-semibold">Revisión del programa</h2>
               <p className="my-2 text-xs text-muted">
-                {blocked} bloqueadas · {late} vencidas ·{' '}
-                {pending.filter((t) => !t.due && !t.blocked).length} sin fecha
-                {slipped > 0 && ' · ' + slipped + ' fuera de línea base'}
+                {Array.from(breakdown, ([label, n]) => label + ' · ' + n).join('   /   ')}
               </p>
               {ordered.slice(0, 5).map((t) => (
                 <button

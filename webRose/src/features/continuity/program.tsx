@@ -845,9 +845,9 @@ function Scale({
     </div>
   );
 }
-function useInspector(links: ReturnType<typeof useLinks>) {
+function useInspector(links: ReturnType<typeof useLinks>, initial?: Activity) {
   const [proposal, stage] = useState<Activity>();
-  const [task, edit] = useState<Activity>();
+  const [task, edit] = useState(initial);
   const opener = useRef<HTMLElement | null>(null);
   function open(t: Activity, change?: Activity) {
     links.close();
@@ -892,7 +892,7 @@ function ChartFocus({ wide, widen }: { wide: boolean; widen: (value: boolean) =>
     </button>
   );
 }
-export function Program(props: Access) {
+export function Program(props: Access & { initial?: Activity }) {
   const {
     project,
     project: { tasks },
@@ -910,7 +910,7 @@ export function Program(props: Access) {
   function check(id: string) {
     select((s) => (s.includes(id) ? s.filter((v) => v !== id) : [...s, id]));
   }
-  const { task, proposal, open, dismiss } = useInspector(links);
+  const { task, proposal, open, dismiss } = useInspector(links, props.initial);
   const pick = links.active && !props.readOnly ? links.choose : open;
   const axis = useMemo(() => calculate(tasks), [tasks]);
   const rows = tasks.filter(
