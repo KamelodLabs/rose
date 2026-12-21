@@ -36,6 +36,8 @@ async function audio(request: Request) {
 }
 
 export async function voice(request: Request, headers: HeadersInit) {
+  // The interpreter and model belong to the local development environment.
+  if (process.env.NODE_ENV === 'production') return new Response(null, { status: 404, headers });
   const worker = tools();
   if (!worker || busy) return new Response(null, { status: 503, headers });
   if (request.method === 'GET') return new Response(null, { status: 204, headers });

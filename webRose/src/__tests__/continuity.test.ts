@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { voice } from '@/shared/continuity/voice';
 import { GET, POST } from '@/app/dev-sync/route';
 
 const origin = 'http://127.0.0.1:42158';
@@ -77,4 +78,9 @@ it('refuses foreign origins, absent enablement, production and invalid identitie
   vi.stubEnv('NODE_ENV', 'test');
   vi.stubEnv('DUSPINE_LOCAL_ORIGIN', '');
   expect((await GET(request())).status).toBe(404);
+});
+
+it('keeps the local interpreter unavailable in production even when called directly', async () => {
+  vi.stubEnv('NODE_ENV', 'production');
+  expect((await voice(request(), {})).status).toBe(404);
 });
