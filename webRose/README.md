@@ -140,3 +140,7 @@ relaciones directas y 50 propiedades simples por pieza, sin conversión de unida
 El encuadre inicial omite los marcadores de coordinación origin y geo-reference.
 Extensión completa permite verlos. Para RVT se muestra la miniatura PNG disponible.
 La vista previa no sustituye la verificación del modelo en su aplicación de origen.
+
+Drive reproduce grabaciones locales cuando el navegador admite su contenedor
+y códec. El audio y el video comienzan en pausa. Permiten cambiar la velocidad
+y saltar cinco segundos en ambos sentidos sin alterar el original.

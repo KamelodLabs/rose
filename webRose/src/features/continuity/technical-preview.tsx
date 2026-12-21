@@ -1,3 +1,4 @@
+import { Media, mediaType } from './media';
 import { IfcView } from './ifc-view';
 import { readPackage, type DocumentIndex } from './package-reader';
 import { DwgView, DxfView } from './drawing-view';
@@ -173,6 +174,8 @@ function SheetReader({ sheets }: { sheets: Sheet[] }) {
 }
 export function TechnicalPreview({ file }: { file: FileRef }) {
   const data = useMemo(() => inspect(file), [file]);
+  const type = mediaType(technical(file.name));
+  if (type) return <Media file={file} type={type} />;
   if (technical(file.name) === 'ifc')
     return (
       <div className="w-[min(76vw,54rem)] text-sm">
