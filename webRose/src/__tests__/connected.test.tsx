@@ -744,3 +744,17 @@ it('keeps separate review drafts while filtering the control queue', () => {
   fireEvent.change(search, { target: { value: '' } });
   expect(screen.getByLabelText('Revisión de Colado')).toHaveProperty('value', 'Confirmar medición');
 });
+
+it('finds BCF comments within Dosp scope and cites the topic', async () => {
+  const data = btoa(
+    '<Markup><Topic Guid="a"><Title>Viga</Title></Topic><Comment Guid="b"><Comment>Revisar apoyos</Comment></Comment></Markup>',
+  );
+  const doc = { name: 'temas.bcf', data, image: false, taskId: 'task-001' };
+  const site = { ...project, documents: [doc, { ...doc, name: 'oculto.bcf', taskId: 'task-002' }] };
+  const turn = respond(site, 'Busca apoyos dentro de documentos de Colado', 'task-002');
+  render(<FileAnswer project={site} turn={turn} />);
+  fireEvent.click(screen.getByText(/Buscar dentro de DOCX/));
+  expect(await screen.findByText('a · Revisar apoyos')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'temas.bcf' })).toBeTruthy();
+  expect(screen.queryByText('oculto.bcf')).toBeNull();
+});

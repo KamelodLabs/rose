@@ -10,3 +10,4 @@ export { ProjectPicker } from './project-picker';
 export { FileAnswer } from './file-answer';
 export { asksFiles } from './catalog';
 export { drawing, dwg } from './drawing';
+export { readPackage } from './package-reader';

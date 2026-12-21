@@ -240,3 +240,9 @@ El importe por estimar se limita al avance aprobado en la unidad presupuestada y
 ### Cola de revisión
 
 Control prioriza incidencias abiertas y reportes pendientes. En web, la selección enlaza al reporte y conserva el comentario de revisión por reporte mientras se cambia de fila o filtro en la misma obra y perfil. En Bitácora móvil, Por revisar agrupa los avances y evidencias pendientes u observados y las incidencias abiertas. Cerrados reúne aprobados e incidencias cerradas. Las visitas permanecen en Todo. La revisión móvil requiere un perfil revisor distinto del autor. Las incidencias conservan su propio flujo de verificación.
+
+### Consulta local de documentos en web
+
+Desde Archivos y las respuestas de Dosp, DOCX permite consultar párrafos del cuerpo, BCF los temas y comentarios y ZIP los nombres y tamaños declarados de entradas. Dosp devuelve la primera sección coincidente de cada archivo del alcance seleccionado. Los fragmentos dependen del catálogo disponible al consultar. No equivalen a una copia histórica de la respuesta.
+
+El lector limita las partes XML a 2 MiB en total por documento y los paquetes BCF a 500 temas. No reproduce el formato de Word ni reconstruye el modelo BIM. No ejecuta macros ni solicita vínculos externos. La descarga conserva el archivo original incluso cuando la vista previa falla.

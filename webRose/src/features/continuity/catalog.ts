@@ -107,7 +107,7 @@ export function asksFiles(query: string) {
     !/(?:impacto|reprogram|cambia la fecha|incidencia|recordatorio)/i.test(query)
   );
 }
-function simplify(term: string) {
+export function simplify(term: string) {
   return term
     .toLowerCase()
     .normalize('NFD')
@@ -117,14 +117,14 @@ function simplify(term: string) {
 }
 export function fileTerms(prompt: string, title?: string) {
   const stop = new Set(
-    'muestra muestrame ensena ensename abre busca buscar ver dame los las un una de del la el en para con por mi esta toda obra archivos archivo documentos documento carpetas carpeta pdf pdfs'.split(
+    'dentro contenido texto que contengan contienen menciona mencionan donde aparece muestra muestrame ensena ensename abre busca buscar ver dame los las un una de del la el en para con por mi esta toda obra archivos archivo documentos documento carpetas carpeta pdf pdfs'.split(
       ' ',
     ),
   );
   const words = (' ' + simplify(prompt) + ' ').replace(' ' + simplify(title ?? '') + ' ', ' ');
   return words
     .split(' ')
-    .filter((x) => !stop.has(x))
+    .filter((x) => x && !stop.has(x))
     .join(' ');
 }
 export function fileResults(

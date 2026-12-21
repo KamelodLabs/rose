@@ -1,3 +1,4 @@
+import { readPackage, type DocumentIndex } from './package-reader';
 import { DwgView, DxfView } from './drawing-view';
 import { drawing, dwg } from './drawing';
 import { useMemo, useState } from 'react';
@@ -9,6 +10,13 @@ import { usePage } from './window';
 function inspect(file: FileRef) {
   try {
     const format = technical(file.name);
+    if (['docx', 'bcf', 'bcfzip', 'zip'].includes(format))
+      return {
+        document: readPackage(
+          format,
+          Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0)),
+        ),
+      };
     if (format === 'dwg') return { dwg: dwg(file.data) };
     if (format === 'dxf') return { dxf: drawing(file.data) };
     if (format === 'xlsx')
@@ -173,6 +181,8 @@ export function TechnicalPreview({ file }: { file: FileRef }) {
         <p>{data}</p>
       ) : Array.isArray(data) ? (
         <SheetReader sheets={data} />
+      ) : data.document ? (
+        <DocumentReader index={data.document} />
       ) : 'dwg' in data ? (
         <DwgView item={data.dwg} />
       ) : data.dxf ? (
@@ -186,5 +196,50 @@ export function TechnicalPreview({ file }: { file: FileRef }) {
         </>
       )}
     </div>
+  );
+}
+
+function DocumentReader({ index }: { index: DocumentIndex }) {
+  const [query, setQuery] = useState('');
+  const rows = index.sections.filter((row) =>
+    [row.title, row.detail, row.body].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const page = usePage(rows, 'Páginas del documento', query);
+  return (
+    <section className="grid min-w-0 gap-3">
+      <p>{index.caption}</p>
+      <input
+        type="search"
+        className="min-w-0 rounded-control border border-line bg-canvas p-2"
+        placeholder="Buscar en el documento"
+        aria-label="Buscar en el documento"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      <p role="status">
+        {rows.length} de {index.sections.length}{' '}
+        {index.sections.length === 1 ? 'resultado' : 'resultados'}
+      </p>
+      {page.controls}
+      <div
+        className="max-h-[48dvh] overflow-auto rounded-control border border-line p-4 wrap-anywhere"
+        tabIndex={0}
+        role="region"
+        aria-label="Contenido del documento"
+      >
+        {!rows.length && (
+          <p>
+            {index.sections.length ? 'Sin coincidencias.' : 'Sin contenido de texto disponible.'}
+          </p>
+        )}
+        {page.items.map((row, i) => (
+          <div className="border-b border-line py-3 last:border-0" key={i}>
+            <h3 className="font-semibold">{row.title}</h3>
+            {row.detail && <p className="text-xs text-muted">{row.detail}</p>}
+            <p className="mt-1 whitespace-pre-wrap">{row.body}</p>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

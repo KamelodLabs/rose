@@ -15,6 +15,7 @@ type ZipEntry = { method: number; compressedSize: number; size: number; localOff
 
 /** Entries of a ZIP archive, inflated one at a time on demand. */
 export type ZipArchive = {
+  list(): { name: string; size: number }[];
   read(name: string): Uint8Array | null;
 };
 
@@ -84,6 +85,7 @@ export function openZip(data: Uint8Array): ZipArchive {
   const entries = guarded(() => readDirectory(data, view));
   let budget = MAX_TOTAL_BYTES;
   return {
+    list: () => Array.from(entries, ([name, entry]) => ({ name, size: entry.size })),
     read(name) {
       const entry = entries.get(name);
       if (!entry) return null;

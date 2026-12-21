@@ -1,3 +1,4 @@
+import { ContentSearch } from './content-search';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { SharedProject, Turn } from '@/shared/continuity/project';
@@ -39,10 +40,18 @@ export function FileAnswer({ project, turn }: { project: SharedProject; turn: Tu
           Solo PDF
         </label>
       </div>
+      {!pdf && query.trim() && (
+        <ContentSearch
+          key={JSON.stringify([task, query])}
+          project={project}
+          task={task}
+          query={query}
+        />
+      )}
       <p role="status" className="text-sm text-muted">
         {matches.length
           ? matches.length + ' en el catálogo actual'
-          : 'Sin coincidencias. Prueba con otro nombre o etiqueta.'}
+          : 'Sin coincidencias en nombres, etiquetas u otros datos de la ficha.'}
       </p>
       {page.controls}
       <div className="grid gap-3 sm:grid-cols-2">
