@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Suspense, type ReactNode } from 'react';
+import { useRef, Suspense, type ReactNode } from 'react';
 import { primaryNavigation, sectionLabel, type NavigationItem } from '@/shared/config/navigation';
 import { Icon } from './icon';
 import { BrandMark } from './brand-mark';
@@ -71,6 +71,72 @@ export function AppShell(props: AppShellProps) {
     <Frame {...props} />
   );
 }
+function Management({ view }: { view?: string }) {
+  return (
+    <>
+      {(
+        [
+          ['archivos', 'folder'],
+          ['costos', 'table'],
+          ['control', 'workflow'],
+        ] as const
+      ).map(([key, icon]) => (
+        <Link
+          key={key}
+          aria-current={view === areas.get(key) ? 'page' : undefined}
+          href={'/resumen?vista=' + key}
+        >
+          <Icon name={icon} />
+          {areas.get(key)}
+        </Link>
+      ))}
+    </>
+  );
+}
+function WorkspaceMenu({ view, children }: { view?: string; children: ReactNode }) {
+  const panel = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button
+        type="button"
+        className="workspace-trigger"
+        aria-label="Menú de obra"
+        aria-haspopup="dialog"
+        onClick={() => panel.current?.showModal()}
+      >
+        <Icon name="menu" />
+      </button>
+      <dialog ref={panel} className="workspace-menu" aria-label="Menú de obra">
+        <div className="flex items-center justify-between border-b border-line pb-3">
+          <strong>Menú de obra</strong>
+          <form method="dialog">
+            <button aria-label="Cerrar menú" className="grid size-11 place-items-center">
+              <Icon name="x" />
+            </button>
+          </form>
+        </div>
+        <nav
+          aria-label="Secciones de obra"
+          onClick={(event) => {
+            if (event.target instanceof Element && event.target.closest('a'))
+              panel.current?.close();
+          }}
+        >
+          {children}
+          <p>Gestión</p>
+          <Management view={view} />
+          <Link
+            aria-current={view === areas.get('equipo') ? 'page' : undefined}
+            href="/resumen?vista=equipo"
+          >
+            <Icon name="users" />
+            Perfil y equipo
+          </Link>
+        </nav>
+      </dialog>
+    </>
+  );
+}
 function Frame({
   children,
   view,
@@ -94,7 +160,7 @@ function Frame({
       <aside className="site-index">
         <Link href="/" className="site-logo">
           <BrandMark size={32} />
-          Duspine
+          <span>Duspine</span>
         </Link>
         <nav aria-label="Navegación principal">
           <p>Espacio de trabajo</p>
@@ -102,27 +168,7 @@ function Frame({
           <p>Operación</p>
           {links.slice(2)}
           <p>Gestión</p>
-          <Link
-            aria-current={view === areas.get('archivos') ? 'page' : undefined}
-            href="/resumen?vista=archivos"
-          >
-            <Icon name="folder" />
-            Archivos
-          </Link>
-          <Link
-            aria-current={view === areas.get('costos') ? 'page' : undefined}
-            href="/resumen?vista=costos"
-          >
-            <Icon name="table" />
-            Costos
-          </Link>
-          <Link
-            aria-current={view === areas.get('control') ? 'page' : undefined}
-            href="/resumen?vista=control"
-          >
-            <Icon name="workflow" />
-            Control
-          </Link>
+          <Management view={view} />
         </nav>
         <Link
           aria-current={view === areas.get('equipo') ? 'page' : undefined}
@@ -138,7 +184,7 @@ function Frame({
       </aside>
       <div className="site-body">
         <header className="site-bar">
-          <BrandMark className="shrink-0 text-primary lg:hidden" />
+          <WorkspaceMenu view={view}>{links}</WorkspaceMenu>
           <span className="hidden text-sm text-muted sm:inline">Obra</span>
           <div className="min-w-0">{projectSwitcher}</div>
           <span className="hidden gap-4 text-sm font-semibold md:flex">

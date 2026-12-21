@@ -1,5 +1,5 @@
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const navigation = vi.hoisted(() => ({ pathname: '/' }));
@@ -149,6 +149,23 @@ describe('Duspine shell', () => {
     expect(within(index).getByRole('link', { name: 'Resumen' }).hasAttribute('aria-current')).toBe(
       false,
     );
+  });
+  it('provides management destinations in the phone menu directly from Dosp', () => {
+    renderShell('/');
+    const menu = screen.getByRole('button', { name: 'Menú de obra' });
+    const dialog = document.querySelector('dialog.workspace-menu') as HTMLDialogElement;
+    dialog.showModal = () => dialog.setAttribute('open', '');
+    fireEvent.click(menu);
+    for (const [label, area] of [
+      ['Archivos', 'archivos'],
+      ['Control', 'control'],
+      ['Costos', 'costos'],
+      ['Perfil y equipo', 'equipo'],
+    ] as const) {
+      expect(within(dialog).getByRole('link', { name: label }).getAttribute('href')).toBe(
+        '/resumen?vista=' + area,
+      );
+    }
   });
   it('shows counts on navigation links', () => {
     renderShell('/');

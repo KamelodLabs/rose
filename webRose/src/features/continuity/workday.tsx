@@ -313,17 +313,6 @@ export function Workday({
   const records = ['campo', 'evidencia', 'control', 'resumen'].includes(section);
   return (
     <section data-view={section} className="workday mx-auto space-y-5 text-ink">
-      <nav aria-label="Gestión de obra" className="paired-links">
-        {['archivos', 'costos', 'control', 'equipo'].map((key) => (
-          <Link
-            key={key}
-            aria-current={key === section ? 'page' : undefined}
-            href={'/resumen?vista=' + key}
-          >
-            {labels[key]}
-          </Link>
-        ))}
-      </nav>
       <Header {...props} section={section} />
       {section === 'resumen' && (
         <>

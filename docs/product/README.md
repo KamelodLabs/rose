@@ -100,3 +100,5 @@ Al atender una incidencia, el responsable puede vincular un registro con foto o 
 Dosp distingue el estado de una incidencia del cálculo hipotético de impacto. La consulta de estado cita primero los bloqueos vigentes, muestra la última decisión y separa la revisión del registro vinculado. Al reabrir, la evidencia del ciclo anterior permanece en el historial.
 
 En Informes, una devolución permite crear una versión corregida del mismo período con una aclaración obligatoria. La nueva versión incorpora los registros actuales y conserva la referencia a la anterior, su decisión y sus fuentes. Cada versión se revisa por separado.
+
+La navegación web reúne Operación y Gestión desde cualquier sección, incluido Dosp. En tableta usa una barra lateral compacta con etiquetas y en teléfonos ofrece el Menú de obra en el encabezado además de los accesos inferiores.

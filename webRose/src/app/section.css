@@ -596,3 +596,113 @@
     }
   }
 }
+
+.workspace-trigger {
+  display: none;
+}
+.workspace-menu {
+  margin: auto 0 0;
+  padding: 16px 20px max(20px, env(safe-area-inset-bottom));
+  width: 100%;
+  max-width: 100%;
+  max-height: 92dvh;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 22px 22px 0 0;
+  overscroll-behavior: contain;
+}
+.workspace-menu::backdrop {
+  background: rgb(0 0 0 / 38%);
+}
+.workspace-menu nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 12px;
+}
+.workspace-menu nav p {
+  grid-column: 1/-1;
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 12px;
+}
+.workspace-menu nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  min-height: 54px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+}
+.workspace-menu nav a[aria-current] {
+  border-color: currentColor;
+  color: var(--primary);
+  font-weight: 600;
+}
+.workspace-menu nav svg {
+  flex: none;
+}
+@media screen and (width < 48rem) {
+  .site-bar .workspace-trigger {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    margin-left: -10px;
+  }
+  .site-bar > a[aria-label='Equipo de obra'] {
+    display: none;
+  }
+}
+@media screen and (48rem <= width < 64rem) {
+  .site-body {
+    margin-left: 88px;
+  }
+  .site-tabs {
+    display: none;
+  }
+  .site-index {
+    display: flex;
+    width: 88px;
+  }
+  .site-index .site-logo {
+    justify-content: center;
+    padding: 0;
+    min-height: 66px;
+  }
+  .site-index .site-logo span,
+  .site-index nav p,
+  .site-index .site-profile small,
+  .site-index .site-profile svg:last-child {
+    display: none;
+  }
+  .site-index nav {
+    padding: 0 6px;
+  }
+  .site-index nav a,
+  .site-index .site-profile {
+    position: relative;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 60px;
+    gap: 5px;
+    padding: 6px 0;
+    font-size: 12px;
+  }
+  .site-index .site-count {
+    position: absolute;
+    right: 4px;
+    top: 2px;
+  }
+  .site-index nav a[href*='vista=archivos'] {
+    margin-top: 16px;
+  }
+  .site-body .ops-tabs {
+    display: none;
+  }
+}
