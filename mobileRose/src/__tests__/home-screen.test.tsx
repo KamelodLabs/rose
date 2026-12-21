@@ -388,3 +388,34 @@ it('filters sites, persists a favorite and separates creating from switching', a
   await press(/^Torre Norte,/);
   expect(screen.getByText('Torre Norte')).toBeTruthy();
 });
+
+it('pages the measurements of an assigned front without exposing another activity', async () => {
+  const site = finish(
+    changeTask(createProject(initial, 'Torre', 'Losa'), {
+      quantity: '3',
+      unit: 'm²',
+      note: 'Avance',
+    }),
+  );
+  const project = site.projects[0]!;
+  project.history = includeTeam([], [{ name: 'Ana', role: 'field' }]);
+  project.tasks[0]!.owner = 'Ana';
+  const sample = project.reports[0]!;
+  project.reports = Array.from({ length: 10 }, (_, i) => ({ ...sample, reportId: 'report-' + i }));
+  jest
+    .mocked(load)
+    .mockReturnValueOnce({ state: selectProfile(site, 0, 'field'), recovered: false });
+  await render(
+    <WorkspaceProvider>
+      <AssistantScreen />
+    </WorkspaceProvider>,
+  );
+  await fireEvent.press(screen.getByText('Solo mi frente'));
+  expect(screen.getByText(/30 m²/)).toBeTruthy();
+  await fireEvent.press(screen.getByText('Revisar 10 registros'));
+  expect(screen.getByText('2–7 de 10')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Siguientes'));
+  expect(screen.getByText('8–10 de 10')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Anteriores'));
+  expect(screen.getByText('2–7 de 10')).toBeTruthy();
+});

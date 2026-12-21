@@ -1,3 +1,4 @@
+import { validChange } from '@/shared/continuity/project';
 import { expect, it } from 'vitest';
 import { respond, confirmDate } from '@/features/continuity';
 import type { SharedProject } from '@/shared/continuity/project';
@@ -99,4 +100,17 @@ it('uses team ownership for my front and never assumes an identity', () => {
   expect(respond(p, 'Solo mi frente', '', 'Ana').body).toContain('45 m²');
   expect(respond(p, 'Solo mi frente', 'task-001', 'Luis').reportId).toBeUndefined();
   expect(respond(p, 'Solo mi frente', '').body).toContain('Selecciona');
+});
+
+it('rejects duplicated and malformed source lists before synchronizing history', () => {
+  const turn = respond(project, '¿Cómo vamos?', '');
+  const valid = (sourceIds: string[]) =>
+    validChange({
+      operation: 'update-001',
+      base: 0,
+      project: { ...project, turns: [{ ...turn, sourceIds }] },
+    });
+  expect(valid(['report-001'])).toBe(true);
+  expect(valid(['report-001', 'report-001'])).toBe(false);
+  expect(valid([''])).toBe(false);
 });

@@ -1,14 +1,19 @@
 'use client';
-import { useState, createContext, useContext, type ReactNode } from 'react';
+import { useMemo, useState, createContext, useContext, type ReactNode } from 'react';
 import { measure, displayDate, reviewState } from '@/shared/continuity/display';
 import { ReportPhotos } from '@/shared/continuity/report-photos';
 import Link from 'next/link';
 import { Session, type ChatMessage } from '@/features/assistant';
 import { respond, confirmDate } from '@/features/continuity';
-import type { SharedProject, Turn } from '@/shared/continuity/project';
+import type { FieldReport, SharedProject, Turn } from '@/shared/continuity/project';
 import { Button } from '@/shared/ui/button';
 
-type Context = { restricted?: boolean; p: SharedProject; update: (p: SharedProject) => void };
+type Context = {
+  records: Map<string, FieldReport>;
+  restricted?: boolean;
+  p: SharedProject;
+  update: (p: SharedProject) => void;
+};
 const Selection = createContext<{ task: string; select: (id: string) => void }>({
   task: '',
   select: () => {},
@@ -40,7 +45,7 @@ export function Scope({ project }: { project: SharedProject }) {
     </div>
   );
 }
-function Proposal({ p, turn, update }: Context & { turn: Turn }) {
+function Proposal({ p, turn, update }: Omit<Context, 'records'> & { turn: Turn }) {
   const [date, setDate] = useState(turn.body);
   const proposal = confirmDate(p, turn, date);
   const task = p.tasks.find((t) => t.id === turn.taskId)!;
@@ -81,24 +86,28 @@ function Proposal({ p, turn, update }: Context & { turn: Turn }) {
 function citations(turn: Turn) {
   return turn.sourceIds ?? (turn.reportId ? [turn.reportId] : []);
 }
-function Response({ restricted, p, turn, update }: Context & { turn: Turn }) {
-  const [expanded, setExpanded] = useState(false);
+function ReviewNotice({ created, reports }: { created: string; reports: FieldReport[] }) {
+  if (!reports.some((r) => Date.parse(r.reviews?.[0]?.date ?? '') > Date.parse(created)))
+    return null;
+  return (
+    <p className="text-sm text-muted">
+      Hubo revisiones posteriores a esta consulta. Las fuentes muestran el estado actual.
+    </p>
+  );
+}
+function Response({ restricted, p, turn, update, records }: Context & { turn: Turn }) {
+  const [page, setPage] = useState(-1);
   const ids = citations(turn);
-  const records = new Map(p.reports.map((r) => [r.id, r]));
   const reports = ids.flatMap((id) => records.get(id) ?? []);
-
   if (!restricted && turn.kind === 'fecha' && turn.status === 'review')
     return <Proposal p={p} turn={turn} update={update} />;
   return (
     <article tabIndex={-1} className="studio-result space-y-2">
       <p className="whitespace-pre-wrap">{turn.kind === 'fecha' ? dateStatus(turn) : turn.body}</p>
       {reports.length < ids.length && <p>Hay fuentes que ya no están disponibles.</p>}
-      {reports.length > 1 && (
-        <Button variant="secondary" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {expanded ? 'Ocultar registros' : 'Revisar ' + reports.length + ' registros'}
-        </Button>
-      )}
-      {(expanded ? reports : reports.slice(0, 1)).map((report) => (
+      <ReviewNotice created={turn.created} reports={reports} />
+      <SourcePages page={page} change={setPage} count={reports.length} />
+      {(page < 0 ? reports.slice(0, 1) : reports.slice(page * 8, page * 8 + 8)).map((report) => (
         <div
           key={report.id}
           className="flex items-center gap-3 rounded-control border border-line bg-canvas p-3 text-sm"
@@ -126,6 +135,45 @@ function Response({ restricted, p, turn, update }: Context & { turn: Turn }) {
         </div>
       ))}
     </article>
+  );
+}
+function SourcePages({
+  page,
+  change,
+  count,
+}: {
+  page: number;
+  change: (page: number) => void;
+  count: number;
+}) {
+  if (count < 2) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        variant="secondary"
+        aria-expanded={page >= 0}
+        onClick={() => change(page < 0 ? 0 : -1)}
+      >
+        {page < 0 ? 'Revisar ' + count + ' registros' : 'Ocultar registros'}
+      </Button>
+      {count > 8 && page >= 0 && (
+        <>
+          <Button variant="secondary" disabled={!page} onClick={() => change(page - 1)}>
+            Anterior
+          </Button>
+          <span aria-live="polite">
+            {page * 8 + 1}–{Math.min(count, (page + 1) * 8)} de {count}
+          </span>
+          <Button
+            variant="secondary"
+            disabled={(page + 1) * 8 >= count}
+            onClick={() => change(page + 1)}
+          >
+            Siguiente
+          </Button>
+        </>
+      )}
+    </div>
   );
 }
 function dateStatus(turn: Turn) {
@@ -157,6 +205,7 @@ function messages(ctx: Context, selected: string, active: string[]): ChatMessage
 }
 function HistoryList({ ctx, turns }: { ctx: Context; turns: Turn[] }) {
   const [query, set] = useState('');
+  const [limit, show] = useState(8);
   if (!turns.length) return null;
   const pending = turns.filter((t) => t.status === 'review').length;
   const filtered = turns
@@ -175,10 +224,13 @@ function HistoryList({ ctx, turns }: { ctx: Context; turns: Turn[] }) {
           aria-label="Buscar en el historial"
           placeholder="Buscar en el historial"
           value={query}
-          onChange={(e) => set(e.target.value)}
+          onChange={(e) => {
+            set(e.target.value);
+            show(8);
+          }}
         />
         {!filtered.length && <p>No hay coincidencias.</p>}
-        {filtered.map((turn) => (
+        {filtered.slice(0, limit).map((turn) => (
           <div key={turn.created} className="space-y-2 border-t border-line py-4">
             <time className="text-xs text-muted" dateTime={turn.created}>
               {displayDate(turn.created)}
@@ -187,6 +239,11 @@ function HistoryList({ ctx, turns }: { ctx: Context; turns: Turn[] }) {
             <Response {...ctx} turn={turn} />
           </div>
         ))}
+        {filtered.length > limit && (
+          <Button variant="secondary" onClick={() => show(limit + 8)}>
+            Ver más conversaciones
+          </Button>
+        )}
       </section>
     </details>
   );
@@ -209,6 +266,10 @@ export function SharedSession({
   const [active, mark] = useState<string[]>([]);
   const [selections, set] = useState<Record<string, string>>({});
   const [local, setLocal] = useState<Record<string, Turn[]>>({});
+  const records = useMemo(
+    () => new Map(project?.reports.map((r) => [r.id, r])),
+    [project?.reports],
+  );
   if (!project) return children;
   const task =
     taskId ?? selections[project.id] ?? sessionStorage.getItem('task:' + project.id) ?? '';
@@ -218,6 +279,7 @@ export function SharedSession({
   }
   const extra = restricted ? (local[project.id] ?? []) : [];
   const ctx = {
+    records,
     p: { ...project, turns: [...(project.turns ?? []), ...extra] },
     update,
     restricted,

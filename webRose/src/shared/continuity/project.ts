@@ -216,12 +216,21 @@ function validReports(p: SharedProject, tasks: Set<string>) {
     unique(p.reports)
   );
 }
+function validSources(ids: unknown) {
+  return (
+    ids === undefined ||
+    (Array.isArray(ids) &&
+      ids.every((id) => typeof id === 'string' && id.length > 0) &&
+      new Set(ids).size === ids.length)
+  );
+}
 function validTurns(turns: Turn[] | undefined, tasks: Set<string>) {
   if (turns === undefined) return true;
   if (!Array.isArray(turns)) return false;
   return turns.every(
     (t) =>
       tasks.has(t?.taskId) &&
+      validSources(t.sourceIds) &&
       ['consulta', 'fecha'].includes(t.kind) &&
       ['done', 'review', 'paused', 'confirmed', 'undone', 'canceled'].includes(t.status) &&
       [t.body, t.prompt, t.original, t.created].every((v) => typeof v === 'string') &&

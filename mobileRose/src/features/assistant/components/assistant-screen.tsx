@@ -128,7 +128,17 @@ function captureAction(evidence: boolean, blocked: boolean) {
   if (evidence) return 'Adjuntar evidencia en campo';
   return blocked ? 'Revisar bloqueo en campo' : 'Registrar avance';
 }
+function SourceNotice({ rows, saved }: { rows: Report[]; saved?: Entry }) {
+  if (!saved) return null;
+  if (rows.length < (saved.sourceIds?.length ?? 0))
+    return <AppText>Hay fuentes que ya no están disponibles.</AppText>;
+  if (!rows.some((r) => Date.parse(r.reviews?.[0]?.date ?? '') > Date.parse(saved.created)))
+    return null;
+  return <AppText>Hubo revisiones posteriores. Las fuentes muestran el estado actual.</AppText>;
+}
 function MoreSources({ rows }: { rows: Report[] }) {
+  const [page, setPage] = useState(0);
+  const start = 1 + page * 6;
   const [expanded, toggle] = useState(false);
   const { openRecord } = useWorkspace();
   const router = useRouter();
@@ -140,7 +150,7 @@ function MoreSources({ rows }: { rows: Report[] }) {
         onPress={() => toggle(!expanded)}
       />
       {expanded &&
-        rows.slice(1).map((r) => (
+        rows.slice(start, start + 6).map((r) => (
           <Button
             key={r.reportId ?? r.date}
             label={r.quantity + ' ' + r.unit + ' · ' + sourceLabel(r)}
@@ -150,6 +160,17 @@ function MoreSources({ rows }: { rows: Report[] }) {
             }}
           />
         ))}
+      {expanded && rows.length > 7 && (
+        <>
+          <AppText accessibilityLiveRegion="polite">
+            {start + 1}–{Math.min(start + 6, rows.length)} de {rows.length}
+          </AppText>
+          {page > 0 && <Button label="Anteriores" onPress={() => setPage(page - 1)} />}
+          {start + 6 < rows.length && (
+            <Button label="Siguientes" onPress={() => setPage(page + 1)} />
+          )}
+        </>
+      )}
     </Stack>
   );
 }
@@ -159,12 +180,16 @@ function additional(project: Project, saved: Entry | undefined, query: string) {
   const byId = new Map(project.reports.map((r) => [r.reportId, r]));
   return saved.sourceIds.flatMap((id) => byId.get(id) ?? []);
 }
+function Measurements({ query, saved, rows }: { query: string; saved?: Entry; rows: Report[] }) {
+  return <MoreSources key={saved?.created ?? query} rows={rows} />;
+}
 function Sources({ query, saved }: { query: string; saved?: Entry }) {
   const router = useRouter();
   const { project, task, openRecord, commit, state } = useWorkspace();
   const { colors, spacing } = useTheme();
   const blocked = /bloque|riesgo/i.test(query);
   const evidence = /evidencia|foto|documento/i.test(query);
+  const rows = additional(project, saved, query);
   const source = citation(project, saved, blocked, query);
   const showCapture =
     (state.actor === undefined || fieldMember(state)) && impactTask(project, query) === task;
@@ -178,6 +203,7 @@ function Sources({ query, saved }: { query: string; saved?: Entry }) {
         <AppText accessibilityLiveRegion="polite" variant="heading">
           {saved?.body ?? answer(project, query)}
         </AppText>
+        <SourceNotice rows={rows} saved={saved} />
         {source.report && <ReportPhotos report={source.report} />}
         <Pressable
           accessibilityRole="button"
@@ -202,7 +228,7 @@ function Sources({ query, saved }: { query: string; saved?: Entry }) {
           </AppText>
           <Icon name="arrow-right" color={colors.onContext} size={18} />
         </Pressable>
-        <MoreSources rows={additional(project, saved, query)} />
+        <Measurements query={query} saved={saved} rows={rows} />
       </Stack>
 
       {showCapture && (
