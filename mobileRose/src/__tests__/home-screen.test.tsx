@@ -1,6 +1,8 @@
 import { AccessibilityInfo, Animated, Dimensions } from 'react-native';
 import { propose, nextDate, today, transition } from '@/shared/workspace/agent';
 import { useFocusEffect } from 'expo-router';
+import { Dictate, type Session, type Listener } from '@/shared/ui/dictate';
+import { recordLocal } from '@/shared/ui/local-dictation';
 import { Orb, TabOrb } from '@/shared/ui/orb';
 import { AssistantScreen } from '@/features/assistant';
 import { ScheduleScreen } from '@/features/schedule';
@@ -25,10 +27,10 @@ import { includeTeam, selectProfile } from '@/shared/workspace/coordination';
 import { load } from '@/shared/workspace/storage';
 
 jest.mock('@/shared/ui/local-dictation', () => ({
-  recordLocal: async (listener: { result: (s: string) => void }) => ({
+  recordLocal: jest.fn(async (listener: { result: (s: string) => void }) => ({
     stop: () => listener.result('losa terminada'),
     cancel: jest.fn(),
-  }),
+  })),
 }));
 jest.mock('expo-camera', () => {
   const React = require('react');
@@ -76,6 +78,44 @@ jest.mock('@/shared/workspace/storage', () => ({
       ? { name: 'cam.jpg', uri, image: true }
       : { name: 'losa.pdf', uri: 'file:///losa.pdf', image: false },
 }));
+
+it('recovers the edited dictation when a retry stalls and ignores late results', async () => {
+  jest.useFakeTimers();
+  try {
+    const insert = jest.fn();
+    await render(<Dictate value="Losa" limit={100} onChange={insert} />);
+    const press = (name: string) => fireEvent.press(screen.getByText(name));
+    await press('Dictar nota');
+    await press('Iniciar dictado');
+    await press('Detener dictado');
+    await fireEvent.changeText(screen.getByLabelText('Revisar dictado'), 'lista');
+    let late!: Listener;
+    let complete!: (session: Session) => void;
+    jest.mocked(recordLocal).mockImplementationOnce((listener) => {
+      late = listener;
+      return new Promise((resolve) => {
+        complete = resolve;
+      });
+    });
+    await press('Volver a dictar');
+    await act(async () => {
+      jest.advanceTimersByTime(30000);
+    });
+    expect(screen.getByText(/no inició a tiempo/)).toBeTruthy();
+    const cancel = jest.fn();
+    await act(async () => {
+      late.result('otro texto');
+      complete({ stop: jest.fn(), cancel });
+    });
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Revisar dictado').props.value).toBe('lista');
+    expect(insert).not.toHaveBeenCalled();
+    await press('Insertar texto');
+    expect(insert).toHaveBeenCalledWith('Losa lista');
+  } finally {
+    jest.useRealTimers();
+  }
+});
 
 it('loads once while fonts are pending and reveals the validated project when ready', async () => {
   const site = createProject(initial, 'Torre', 'Losa');

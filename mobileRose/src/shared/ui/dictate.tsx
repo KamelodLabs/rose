@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import { AppState, Pressable } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import type { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
@@ -65,13 +65,23 @@ function useListener() {
   const [text, write] = useState('');
   const [error, fail] = useState('');
   const job = useRef<AbortController | null>(null);
+  const previous = useRef('');
   const active = useRef<Session | null>(null);
-  function cancel() {
+  const cancel = useCallback(() => {
     job.current?.abort();
     job.current = null;
     active.current?.cancel();
     active.current = null;
-  }
+  }, []);
+  const recover = useCallback(
+    (message: string) => {
+      cancel();
+      write(previous.current);
+      phase(previous.current ? 'review' : 'ready');
+      fail(message);
+    },
+    [cancel],
+  );
   function stop() {
     if (!active.current) return;
     phase('processing');
@@ -80,43 +90,44 @@ function useListener() {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'background' && job.current) {
-        cancel();
-        phase('ready');
-        write('');
-        fail('Dictado interrumpido.');
+        recover('Dictado interrumpido.');
       }
     });
     return () => {
       sub.remove();
       cancel();
     };
-  }, []);
+  }, [cancel, recover]);
   useEffect(() => {
-    if (stage === 'listening' || stage === 'processing') {
+    if (stage === 'starting' || stage === 'listening' || stage === 'processing') {
+      const current = job.current;
       const id = setTimeout(() => {
+        if (!current || current !== job.current) return;
         if (stage === 'listening') stop();
-        else {
-          cancel();
-          phase('ready');
-          fail('La transcripción tardó demasiado.');
-        }
+        else
+          recover(
+            stage === 'starting'
+              ? 'El dictado no inició a tiempo. Vuelve a intentarlo o escribe la nota.'
+              : 'La transcripción tardó demasiado.',
+          );
       }, 30000);
       return () => clearTimeout(id);
     }
-  }, [stage]);
+  }, [stage, recover]);
   async function start() {
     if (job.current) return;
     const controller = new AbortController();
     job.current = controller;
+    previous.current = text;
     phase('starting');
     write('');
     fail('');
     function finish(result: string, problem = '') {
       if (controller.signal.aborted) return;
+      if (!result.trim()) return recover(problem || unclear);
       cancel();
       write(result.trim());
-      phase(result.trim() ? 'review' : 'ready');
-      fail(result.trim() ? '' : problem || unclear);
+      phase('review');
     }
     const listener: Listener = {
       result: (s) => finish(s),
