@@ -1,3 +1,4 @@
+import { addressed } from '@/shared/workspace/mentions';
 import { usePage } from '@/shared/ui/pages';
 import { fieldCount, fieldRows, valued, percentage } from '@/shared/workspace/ledger';
 import { fieldMember } from '@/shared/workspace/model';
@@ -32,6 +33,32 @@ function useActions(item: Claim | Thread) {
     canReview(state) ||
     !!(actor && 'events' in item && permitted(item, actor).length);
   return { actor, canAct };
+}
+function Mention({ note, set }: { note: string; set: (text: string) => void }) {
+  const { project } = useWorkspace();
+  const [open, show] = useState(false);
+  const members = project.members?.filter((m) => !m.suspended);
+  if (!members?.length) return null;
+  return (
+    <>
+      <Button label="Mencionar" variant="quiet" onPress={() => show(true)} />
+      {open && (
+        <Sheet title="Mencionar" close={() => show(false)}>
+          {members.map((m) => (
+            <Row
+              key={m.name}
+              label={m.name}
+              detail={m.company}
+              onPress={() => {
+                set((note.trimEnd() + ' @' + m.name + ' ').trimStart());
+                show(false);
+              }}
+            />
+          ))}
+        </Sheet>
+      )}
+    </>
+  );
 }
 function Item({ item }: { item: Claim | Thread }) {
   const { commit, project } = useWorkspace();
@@ -86,7 +113,10 @@ function Item({ item }: { item: Claim | Thread }) {
         <>
           <Input label="Comentario o motivo" value={note} onChangeText={set} multiline />
           {'events' in item ? (
-            permitted(item, actor).map(action)
+            <>
+              <Mention note={note} set={set} />
+              {permitted(item, actor).map(action)}
+            </>
           ) : (
             <>
               {supported(project, item) ? (
@@ -109,6 +139,31 @@ function counts(rows: number, pending: number) {
     ' · ' +
     pending +
     (pending === 1 ? ' pendiente' : ' pendientes')
+  );
+}
+function Direct({ select }: { select: (id: string) => void }) {
+  const { state, project } = useWorkspace();
+  const person = state.actor === undefined ? undefined : project.history?.[state.actor]?.body;
+  const messages = (project.threads ?? []).flatMap((t) => {
+    if (!person || resolved(t)) return [];
+    const event = addressed(t, project.members, person);
+    return event ? [{ t, event }] : [];
+  });
+  const page = usePage(messages, project.name + person);
+  if (!messages.length) return null;
+  return (
+    <Stack>
+      <AppText variant="heading">Mis menciones · {messages.length}</AppText>
+      {page.controls}
+      {page.items.map(({ t, event }) => (
+        <Row
+          key={t.id}
+          label={event.author + ' · ' + event.note}
+          detail={project.tasks.find((a) => a.activityId === t.taskId)?.title}
+          onPress={() => select(t.id)}
+        />
+      ))}
+    </Stack>
   );
 }
 export function Coordination() {
@@ -137,6 +192,7 @@ export function Coordination() {
   if (!items.length && !count) return null;
   return (
     <>
+      <Direct select={select} />
       <Row
         label="Coordinación y costos"
         detail={counts(count, pending.length)}

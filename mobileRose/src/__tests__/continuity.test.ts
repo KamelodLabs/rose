@@ -1,3 +1,4 @@
+import { mentions, addressed } from '@/shared/workspace/mentions';
 import {
   answer,
   createProject,
@@ -285,4 +286,36 @@ it('confirms web reminder proposals once and keeps private drafts off the wire',
   const again = receive(project, { version: 2, project: result }, String, String);
   expect(again.history).toHaveLength(1);
   expect(publishable(again, String).turns[0]?.prompt).toBe(pending.prompt);
+});
+
+it('routes only whole mentions and clears attention after a reply in the same thread', () => {
+  const members = ['Ana', 'Ana Ruiz', 'Anabel'].map((name) => ({ name, role: 'field' as const }));
+  expect(mentions('Hola @ana Ruiz, @Ana Ruiz! correo@Ana y @Anabella', members)).toEqual([
+    members[1],
+  ]);
+  expect(mentions('@Ana Ruiz', [members[0]!, { ...members[1]!, suspended: true }])).toEqual([]);
+  const event = {
+    author: 'Oficina',
+    note: '@Ana, revisar',
+    date: '2026-12-21',
+    action: 'Abrir' as const,
+  };
+  const thread = {
+    id: 'thread-1',
+    taskId: 'task-1',
+    owner: 'Luis',
+    kind: 'Consulta' as const,
+    events: [event],
+  };
+  expect(addressed(thread, members, 'Ana')).toBe(event);
+  expect(
+    addressed(
+      {
+        ...thread,
+        events: [event, { ...event, author: 'Ana', note: 'Listo', action: 'Comentar' }],
+      },
+      members,
+      'Ana',
+    ),
+  ).toBeUndefined();
 });

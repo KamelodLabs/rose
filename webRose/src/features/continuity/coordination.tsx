@@ -1,4 +1,5 @@
 'use client';
+import { addressed, mentions } from '@/shared/continuity/mentions';
 import { usePage } from './window';
 import { Brief, DigestRow } from './brief';
 import { Followup } from './followup';
@@ -342,6 +343,33 @@ export function Team({ project, update, member, switchTo }: Access) {
     </>
   );
 }
+function Mention({
+  members,
+  note,
+  set,
+}: {
+  members?: Member[];
+  note: string;
+  set: (text: string) => void;
+}) {
+  const active = members?.filter((m) => !m.suspended);
+  if (!active?.length) return null;
+  return (
+    <select
+      className={input}
+      aria-label="Mencionar"
+      value=""
+      onChange={(e) => {
+        if (e.target.value) set((note.trimEnd() + ' @' + e.target.value + ' ').trimStart());
+      }}
+    >
+      <option value="">Mencionar</option>
+      {active.map((m) => (
+        <option key={m.name}>{m.name}</option>
+      ))}
+    </select>
+  );
+}
 function Discussion({ project, update, member, thread }: Access & { thread: Thread }) {
   const [note, set] = useState('');
   const resolved = closed(thread);
@@ -385,6 +413,7 @@ function Discussion({ project, update, member, thread }: Access & { thread: Thre
             value={note}
             onChange={(e) => set(e.target.value)}
           />
+          <Mention members={project.members} note={note} set={set} />
           {actions.map((action) => (
             <Button
               key={action}
@@ -413,7 +442,7 @@ export function ContextThreads({
     [];
   const task = project.tasks.find((t) => t.id === taskId)!;
   function send() {
-    const mentioned = project.members?.find((m) => note.includes('@' + m.name));
+    const [mentioned] = mentions(note, project.members);
     const t: Thread = {
       id: crypto.randomUUID(),
       kind: 'Consulta',
@@ -461,17 +490,7 @@ export function ContextThreads({
             value={note}
             onChange={(e) => set(e.target.value)}
           />
-          <select
-            className={input}
-            aria-label="Mencionar"
-            value=""
-            onChange={(e) => set(note + '@' + e.target.value + ' ')}
-          >
-            <option value="">Mencionar</option>
-            {project.members?.map((m) => (
-              <option key={m.name}>{m.name}</option>
-            ))}
-          </select>
+          <Mention members={project.members} note={note} set={set} />
           <Button size="sm" disabled={!note.trim()} onClick={send}>
             Publicar
           </Button>
@@ -563,9 +582,11 @@ export function Controls(props: Access) {
               />
             </label>
             <datalist id="control-team">
-              {project.members?.map((m) => (
-                <option key={m.name}>{m.name}</option>
-              ))}
+              {project.members
+                ?.filter((m) => !m.suspended)
+                .map((m) => (
+                  <option key={m.name}>{m.name}</option>
+                ))}
             </datalist>
             <label className="grid gap-1 text-xs text-muted">
               Vencimiento
@@ -585,6 +606,7 @@ export function Controls(props: Access) {
               value={note}
               onChange={(e) => set(e.target.value)}
             />
+            <Mention members={project.members} note={note} set={set} />
             <Button type="submit" disabled={!note.trim()}>
               Abrir solicitud
             </Button>
@@ -623,10 +645,14 @@ export function Inbox({ project: p, member, update }: Access) {
   const pending = p.reports.filter(needsAttention);
   const active = p.threads?.filter((t) => !closed(t)) ?? [];
   const list = pending.filter((r) => (!mode || r.mode === mode) && matchesReport(r, term));
-  const controls = active.filter(
+  const directed = member ? active.filter((t) => addressed(t, p.members, member.name)) : [];
+  const titles = new Map(p.tasks.map((t) => [t.id, t.title]));
+  const controls = (mode === 'mentions' ? directed : active).filter(
     (t) =>
-      (!mode || mode === 'control') &&
-      searchTerm([t.kind, t.owner, ...t.events.map((e) => e.note)].join(' ')).includes(term),
+      (!mode || mode === 'control' || mode === 'mentions') &&
+      searchTerm(
+        [titles.get(t.taskId), t.kind, t.owner, ...t.events.map((e) => e.note)].join(' '),
+      ).includes(term),
   );
   const key = JSON.stringify([mode, term]);
   const reports = usePage(list, 'Reportes pendientes', key);
@@ -654,6 +680,7 @@ export function Inbox({ project: p, member, update }: Access) {
             <option value="">Todos los tipos</option>
             <option value="Incidencia">Incidencias</option>
             <option value="control">Controles</option>
+            {member && <option value="mentions">Mis menciones · {directed.length}</option>}
             <option value="Avance">Avances</option>
             <option value="Evidencia">Evidencias</option>
           </select>
@@ -667,6 +694,9 @@ export function Inbox({ project: p, member, update }: Access) {
       {threads.controls}
       {threads.items.map((t) => (
         <div className="space-y-2" key={t.id}>
+          {directed.includes(t) && (
+            <p className="text-sm font-semibold text-primary">Te mencionaron</p>
+          )}
           <Link href={review + '#' + t.id} className="font-medium underline">
             {t.kind + ' · ' + t.events[0]!.note}
           </Link>

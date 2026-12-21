@@ -1,3 +1,4 @@
+import { mentions, addressed } from '@/shared/continuity/mentions';
 import { zoneDay } from '@/shared/continuity/zones';
 import { drawRange } from '@/shared/continuity/calendar';
 import { RouteOutlet, PairedSurface } from '@/app/route-outlet';
@@ -1079,4 +1080,36 @@ it('reviews the reminder prepared by Dosp before publishing and retains its iden
     }),
   ]);
   expect(saved.turns[0].status).toBe('confirmed');
+});
+
+it('routes only whole mentions and clears attention after a reply in the same thread', () => {
+  const members = ['Ana', 'Ana Ruiz', 'Anabel'].map((name) => ({ name, role: 'field' as const }));
+  expect(mentions('Hola @ana Ruiz, @Ana Ruiz! correo@Ana y @Anabella', members)).toEqual([
+    members[1],
+  ]);
+  expect(mentions('@Ana Ruiz', [members[0]!, { ...members[1]!, suspended: true }])).toEqual([]);
+  const event = {
+    author: 'Oficina',
+    note: '@Ana, revisar',
+    date: '2026-12-21',
+    action: 'Abrir' as const,
+  };
+  const thread = {
+    id: 'thread-1',
+    taskId: 'task-1',
+    owner: 'Luis',
+    kind: 'Consulta' as const,
+    events: [event],
+  };
+  expect(addressed(thread, members, 'Ana')).toBe(event);
+  expect(
+    addressed(
+      {
+        ...thread,
+        events: [event, { ...event, author: 'Ana', note: 'Listo', action: 'Comentar' }],
+      },
+      members,
+      'Ana',
+    ),
+  ).toBeUndefined();
 });
