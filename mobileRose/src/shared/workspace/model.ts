@@ -1,3 +1,4 @@
+import { sequence } from '@rose/plan-review/sequence';
 import { validAudit } from '@rose/plan-review';
 import { validMonitor } from './monitor';
 import { validReportDraft } from './report-range';
@@ -721,25 +722,17 @@ function propagate(tasks: Task[], source: Task, due: string) {
   const rows = tasks.map((t) => ({ ...t }));
   const first = rows[tasks.indexOf(source)]!;
   first.due = due;
-  const before = new Map(rows.map((t) => [t.activityId, t]));
-  const original = new Map(rows.map((t) => [t, t.due]));
-  const active = new Set<Task>();
-  const resolved = new Set<Task>();
-  function visit(row: Task) {
-    if (active.has(row)) throw Error('Revisa las dependencias circulares.');
-    if (resolved.has(row)) return;
-    active.add(row);
+  const { order, byId, error } = sequence(rows, (t) => t.activityId ?? t.title);
+  if (error) throw Error(error);
+  const changed = new Set([first]);
+  for (const row of order) {
+    const original = row.due;
     for (const id of row.after ?? []) {
-      const parent = before.get(id);
-      if (!parent) throw Error('Falta una predecesora.');
-      visit(parent);
-      if (parent !== first && parent.due === original.get(parent)) continue;
-      moveSuccessor(row, parent, id);
+      const parent = byId.get(id)!;
+      if (changed.has(parent)) moveSuccessor(row, parent, id);
     }
-    active.delete(row);
-    resolved.add(row);
+    if (row.due !== original) changed.add(row);
   }
-  rows.forEach(visit);
   return rows;
 }
 function moveSuccessor(child: Task, parent: Task, id: string) {

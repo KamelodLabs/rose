@@ -1,3 +1,4 @@
+import { impact } from '@/shared/workspace/workday';
 import { propose, transition } from '@/shared/workspace/agent';
 import {
   dateProposal,
@@ -69,4 +70,25 @@ it('prevents field edits from shifting a successor past its deadline', () => {
   tasks[1]!.plan = { deadline: '2027-01-13' };
   expect(dateProposal(tasks, source, '2027-01-14').error).toContain('Relleno');
   expect(tasks[1]!.due).toBe('2027-01-13');
+});
+
+it('follows a reversed 5000-row chain without recursion and refuses cycles', () => {
+  const base = createProject(initial, 'Torre', 'Acero').projects[0]!.tasks[0]!;
+  const rows = Array.from({ length: 5000 }, (_, i) => ({
+    ...base,
+    activityId: 'link' + i,
+    title: 'Eje ' + i,
+    due: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10),
+    duration: 1,
+    plan: { calendar: 7 as const },
+    after: i ? ['link' + (i - 1)] : [],
+  })).reverse();
+  const source = rows[4999]!;
+  expect(dateProposal(rows, source, '2026-01-03').changes).toHaveLength(5000);
+  const answer = impact(rows, source, '2 días');
+  expect(answer).toContain('se desplazaría 2 días');
+  expect(answer.length).toBeLessThan(600);
+  source.after = ['link4999'];
+  expect(impact(rows, source, '2 días')).toContain('Revisa fechas');
+  expect(dateProposal(rows, source, '2026-01-03').error).toContain('circulares');
 });

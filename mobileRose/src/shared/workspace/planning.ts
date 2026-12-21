@@ -1,3 +1,4 @@
+import { sequence } from '@rose/plan-review/sequence';
 import { accepted, compareProgress } from '@rose/plan-review/progress';
 import { dateConflict, type DateWindow } from '@rose/plan-review';
 import { frontPath } from '@rose/plan-review';
@@ -96,22 +97,24 @@ export function progress(p: Site, t: Task, today: string) {
 }
 export function delayAtEnd(tasks: Task[], source: Task, delay: number) {
   const end = Math.max(...tasks.filter((t) => t.due).map((t) => Date.parse(t.due)));
-  const byId = new Map(tasks.map((t) => [id(t), t]));
+  const { byId, order, error } = sequence(tasks, id);
+  if (error) return NaN;
   const due = new Map<Task, string>();
-  function visit(t: Task): string {
-    if (due.has(t)) return due.get(t)!;
+  let finish = -Infinity;
+  for (const t of order) {
+    if (!t.due) continue;
     let revised = t === source ? shift(t, date(Date.parse(t.due) + delay * day), 0) : t.due;
-    due.set(t, revised);
     for (const prior of t.after ?? []) {
-      const predecessor = byId.get(prior);
-      if (!predecessor?.due) continue;
-      const next = earliest(t, prior, visit(predecessor));
+      const predecessor = byId.get(prior)!;
+      const value = due.get(predecessor);
+      if (!value) continue;
+      const next = earliest(t, prior, value);
       if (next > revised) revised = next;
     }
     due.set(t, revised);
-    return revised;
+    finish = Math.max(finish, Date.parse(revised));
   }
-  return (Math.max(...tasks.filter((t) => t.due).map((t) => Date.parse(visit(t)))) - end) / day;
+  return (finish - end) / day;
 }
 
 export function booking(t: Task) {

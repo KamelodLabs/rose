@@ -1,3 +1,4 @@
+import { margin, successors } from '@rose/plan-review/sequence';
 import { shiftText } from './shift';
 import { delayAtEnd, earliest } from './planning';
 import type { Project as Site, Task, Report as RecordRow, Workspace } from './model';
@@ -245,28 +246,6 @@ export function reviewPeriod(
   return { ...p, digests: p.digests!.map((row) => (row === digest ? { ...row, decision } : row)) };
 }
 
-const day = (a: Task) => Date.parse(a.due) / 86400000;
-function slack(tasks: Task[], source: Task) {
-  const finish = Math.max(...tasks.filter((t) => t.due).map(day));
-  const visiting = new Set<Task>();
-  const margins = new Map<Task, number>();
-  function visit(t: Task): number {
-    if (visiting.has(t)) return NaN;
-    if (margins.has(t)) return margins.get(t)!;
-    visiting.add(t);
-    let result = finish - day(t);
-    for (const next of tasks.filter((n) => n.after?.includes(taskId(t)))) {
-      if (!t.due) return NaN;
-      const gap = day(next) - Date.parse(earliest(next, taskId(t), t.due)) / 86400000;
-      result = Math.min(result, gap + visit(next));
-    }
-    visiting.delete(t);
-    margins.set(t, result);
-    return result;
-  }
-  const free = visit(source);
-  return { free, affected: [...margins.keys()].filter((t) => t !== source) };
-}
 function delayDays(query: string) {
   const words = [
     'cero',
@@ -287,16 +266,14 @@ function delayDays(query: string) {
   return days >= 0 && days <= 999 ? days : null;
 }
 export function impact(tasks: Task[], source: Task, query: string) {
-  const { free, affected } = slack(tasks, source);
+  const { free, affected } = margin(tasks, source, taskId, earliest);
   if (!Number.isFinite(free) || free < 0)
     return source.title + ' · No puedo calcular la holgura. Revisa fechas y dependencias.';
   const delay = delayDays(query);
   if (delay === null)
     return source.title + ' · Indica el retraso en días naturales, por ejemplo «3 días».';
   const slip = delayAtEnd(tasks, source, delay);
-  const downstream = affected.length
-    ? 'Sucesoras: ' + affected.map((a) => a.title).join(', ') + '.'
-    : 'Sin sucesoras vinculadas.';
+  const downstream = successors(affected);
   return (
     source.title +
     ' · ' +

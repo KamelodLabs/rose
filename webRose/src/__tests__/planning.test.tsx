@@ -107,3 +107,23 @@ it('rejects a propagated finish beyond the deadline and an early working start',
   expect(() => limit('2027-01-13', '2027-01-13')).toThrow(/Inicio propuesto/);
   expect(limit('2027-01-13', '2027-01-12')[1]?.due).toBe('2027-01-13');
 });
+
+it('follows a reversed 5000-row chain without recursion and refuses cycles', () => {
+  const base = p.tasks[0]!;
+  const rows = Array.from({ length: 5000 }, (_, i) => ({
+    ...base,
+    id: 'link' + i,
+    title: 'Eje ' + i,
+    due: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10),
+    duration: 1,
+    plan: { calendar: 7 as const },
+    after: i ? ['link' + (i - 1)] : [],
+  })).reverse();
+  const source = rows[4999]!;
+
+  const answer = impact(rows, source, '2 días');
+  expect(answer).toContain('se desplazaría 2 días');
+  expect(answer.length).toBeLessThan(600);
+  source.after = ['link4999'];
+  expect(impact(rows, source, '2 días')).toContain('Revisa fechas');
+});
