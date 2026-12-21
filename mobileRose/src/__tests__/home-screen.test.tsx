@@ -620,3 +620,34 @@ it('mantiene el orden del programa en Semana aunque la primera entrega sea poste
     wide.mockRestore();
   }
 });
+
+it('mantiene la lista visible al abrir otro reporte en tableta y distingue registros simultáneos', async () => {
+  const wide = jest
+    .spyOn(Dimensions, 'get')
+    .mockReturnValue({ width: 1200, height: 800, fontScale: 1, scale: 1 });
+  try {
+    const state = finish(
+      changeTask(createProject(initial, 'Sur', 'Losa'), {
+        note: 'Anterior',
+        quantity: '3',
+        unit: 'm²',
+      }),
+    );
+    const project = state.projects[0]!;
+    project.reports.push({ ...project.reports[0]!, note: 'Segundo', reportId: 'otro' });
+    jest.mocked(load).mockReturnValueOnce({ state, recovered: false });
+    await render(
+      <WorkspaceProvider>
+        <DriveScreen />
+      </WorkspaceProvider>,
+    );
+    await fireEvent.press(screen.getByText('Bitácora'));
+    await fireEvent.press(screen.getByRole('button', { name: /Losa · 3 m², .*Segundo/ }));
+    expect(screen.getByText('Segundo')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: /Losa · 3 m², .*Anterior/ }));
+    expect(screen.getByText('Anterior')).toBeTruthy();
+    expect(screen.queryByText('Segundo')).toBeNull();
+  } finally {
+    wide.mockRestore();
+  }
+});

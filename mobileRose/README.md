@@ -45,3 +45,5 @@ On wide screens Inicio keeps the journal beside today's priorities. Campo shows 
 Dosp keeps an in-session unsent message per activity for the personal profile. Wide screens show searchable project conversations alongside the selected answer. Ver estado actual returns to the live activity. The history is paginated on phones and tablets.
 
 On wide screens Plan opens Semana with a Monday-to-Sunday grid and a detail pane. Semana retains program order when dates change. Tap a row outside the visible week to reach its due date. Agenda groups by status and due date.
+
+Drive shows the newest journal entries first. On tablets the selected document or report stays beside the filtered list. Long activity and author filters have their own search and pagination.

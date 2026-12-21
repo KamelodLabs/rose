@@ -7,7 +7,8 @@ import { visits } from '@/shared/workspace/handoff';
 import { Row, Choices, Mast, dateLabel } from '@/shared/ui/section';
 import { Handoff } from './handoff';
 import { Document } from '@/shared/ui/document';
-import { Documents } from './documents';
+import { indexFiles, type Indexed } from '@/shared/workspace/library';
+import { FileInfo, Documents } from './documents';
 import { ReviewLog } from './control';
 import { Incident, Reports } from './workday';
 import { Input } from '@/shared/ui/input';
@@ -15,10 +16,10 @@ import { useMemo, useState } from 'react';
 import { Share } from 'react-native';
 import { useWorkspace } from '@/shared/workspace/provider';
 import { pick } from '@/shared/workspace/storage';
-import { attach, type Report } from '@/shared/workspace/model';
+import { recentReports, attach, type Report } from '@/shared/workspace/model';
 import { AppText } from '@/shared/ui/text';
 import { Button } from '@/shared/ui/button';
-import { Screen, Stack } from '@/shared/ui/screen';
+import { WorkspacePanes, useWideWorkspace, Screen, Stack } from '@/shared/ui/screen';
 
 function ReportDetail({ report }: { report: Report }) {
   const { project } = useWorkspace();
@@ -39,7 +40,7 @@ function ReportDetail({ report }: { report: Report }) {
   return (
     <Stack>
       <AppText variant="small" tone="muted">
-        {date} · {report.authorName}
+        {[date, report.authorName].filter(Boolean).join(' · ')}
       </AppText>
       <AppText variant="heading">{summary}</AppText>
       <AppText>{report.note}</AppText>
@@ -58,22 +59,90 @@ function ReportDetail({ report }: { report: Report }) {
   );
 }
 
+function selectedReport(reports: Report[], record: string) {
+  if (!record) return undefined;
+  return reports.find((r) => r.reportId === record) ?? reports.find((r) => r.date === record);
+}
 function displayTab(record: string, selected: string) {
-  if (selected === 'Informes') return selected;
   return record ? 'Bitácora' : selected;
 }
 function showResults(selected: string, search: string, target: string) {
   return selected !== 'Informes' && (!!search || selected === target);
 }
+function Inspector({
+  report,
+  file,
+  close,
+}: {
+  report?: Report;
+  file?: Indexed;
+  close: () => void;
+}) {
+  const wide = useWideWorkspace();
+  if (!report && !file) return null;
+  const title = report ? 'Reporte' : 'Documento';
+  const body = report ? (
+    <ReportDetail key={report.reportId ?? report.date} report={report} />
+  ) : (
+    <FileInfo key={file!.file.uri} item={file!} close={close} />
+  );
+  if (!wide)
+    return (
+      <Sheet title={title} close={close}>
+        {body}
+      </Sheet>
+    );
+  return (
+    <>
+      <Mast
+        title={title}
+        subtitle={report ? statusOf(report) : file!.file.name}
+        action={<Button label="Cerrar" variant="quiet" onPress={close} />}
+      />
+      {body}
+    </>
+  );
+}
+function DriveSupport({ tab, all }: { tab: string; all: Indexed[] }) {
+  const { project, openRecord } = useWorkspace();
+  const latest = useMemo(() => recentReports(project.reports), [project.reports]);
+  return (
+    <>
+      <Mast title="Actividad reciente" subtitle={project.name} />
+      {tab === 'Archivos' && (
+        <AppText tone="muted">
+          {all.length
+            ? 'Selecciona un archivo para consultar su ficha y sus versiones.'
+            : 'Agrega el primer archivo de la obra o adjunta una foto en Campo.'}
+        </AppText>
+      )}
+      {!latest.length && <AppText tone="muted">Los reportes de Campo aparecerán aquí.</AppText>}
+      {latest.map((r) => (
+        <Row
+          key={r.reportId ?? r.date}
+          label={r.title}
+          detail={dateLabel(r.date) + ' · ' + r.note}
+          onPress={() => openRecord(r.reportId ?? r.date)}
+        />
+      ))}
+    </>
+  );
+}
 export function DriveScreen() {
   const { state, project, commit, record, openRecord } = useWorkspace();
+  const wide = useWideWorkspace();
+  const [uri, setUri] = useState('');
+  const all = useMemo(() => indexFiles(project), [project]);
+  const file = all.find((i) => i.file.uri === uri);
+  function inspect(value: string) {
+    openRecord('');
+    setUri(value);
+  }
   const [selectedTab, choose] = useState('Archivos');
   const tab = displayTab(record, selectedTab);
   const [folder, select] = useState('');
 
-  const active = record
-    ? project.reports.find((r) => r.reportId === record || r.date === record)
-    : undefined;
+  const active = selectedReport(project.reports, record);
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -95,49 +164,55 @@ export function DriveScreen() {
       setBusy(false);
     }
   }
+  const inspector = <Inspector report={active} file={file} close={() => inspect('')} />;
   return (
-    <Screen>
-      <Mast title="Drive" subtitle={project.name} action={<Handoff />} />
-      <Choices
-        options={['Archivos', 'Bitácora', 'Informes']}
-        value={tab}
-        select={(name) => {
-          openRecord('');
-          choose(name);
-        }}
-      />
-      {selectedTab === 'Informes' ? (
-        <Reports />
-      ) : (
-        <Input
-          label="Buscar en la obra"
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Archivo, carpeta, tarea o nota"
+    <WorkspacePanes support={active || file ? inspector : <DriveSupport tab={tab} all={all} />}>
+      <Screen>
+        <Mast title="Drive" subtitle={project.name} action={<Handoff />} />
+        <Choices
+          options={['Archivos', 'Bitácora', 'Informes']}
+          value={tab}
+          select={(name) => {
+            inspect('');
+            choose(name);
+          }}
         />
-      )}
-      {showResults(tab, search, 'Archivos') ? (
-        <>
-          {state.actor === undefined && (
-            <Button
-              label="Agregar archivo"
-              icon="upload"
-              variant="quiet"
-              disabled={busy}
-              onPress={upload}
+        {tab === 'Informes' ? (
+          <Reports />
+        ) : (
+          <Input
+            label="Buscar en la obra"
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Archivo, carpeta, tarea o nota"
+          />
+        )}
+        {showResults(tab, search, 'Archivos') ? (
+          <>
+            {state.actor === undefined && (
+              <Button
+                label="Agregar archivo"
+                icon="upload"
+                variant="quiet"
+                disabled={busy}
+                onPress={upload}
+              />
+            )}
+            {!!message && <AppText accessibilityLiveRegion="polite">{message}</AppText>}
+            <Documents
+              all={all}
+              selected={record ? '' : uri}
+              inspect={inspect}
+              search={search}
+              folder={folder}
+              select={select}
             />
-          )}
-          {!!message && <AppText accessibilityLiveRegion="polite">{message}</AppText>}
-          <Documents search={search} folder={folder} select={select} />
-        </>
-      ) : null}
-      {showResults(tab, search, 'Bitácora') ? <Journal search={search} /> : null}
-      {active && (
-        <Sheet title="Reporte" close={() => openRecord('')}>
-          <ReportDetail key={active.reportId ?? active.date} report={active} />
-        </Sheet>
-      )}
-    </Screen>
+          </>
+        ) : null}
+        {showResults(tab, search, 'Bitácora') ? <Journal search={search} /> : null}
+        {!wide && inspector}
+      </Screen>
+    </WorkspacePanes>
   );
 }
 function statusOf(report: Report) {
@@ -150,10 +225,17 @@ function inQueue(report: Report, filter: string) {
   return (statusOf(report) !== 'Aprobado') === (filter === 'Por revisar');
 }
 function Journal({ search }: { search: string }) {
-  const { project, openRecord } = useWorkspace();
+  const { project, openRecord, record } = useWorkspace();
   const query = search.trim().toLowerCase();
   const [filter, select] = useState('Todo');
-  const reports = project.reports;
+  const reports = useMemo(
+    () =>
+      project.reports
+        .map((r) => ({ r, time: Date.parse(r.date) }))
+        .sort((a, b) => b.time - a.time)
+        .map((e) => e.r),
+    [project.reports],
+  );
   const logs = useMemo(() => {
     const visible =
       filter === 'Todo' ? reports : reports.filter((report) => inQueue(report, filter));
@@ -162,7 +244,7 @@ function Journal({ search }: { search: string }) {
       [r.title, r.note, ...r.files.map((f) => f.name)].join(' ').toLowerCase().includes(query),
     );
   }, [reports, query, filter]);
-  const page = usePage(logs, JSON.stringify([query, filter]));
+  const page = usePage(logs, JSON.stringify([query, filter]), useWideWorkspace());
   const rounds = useMemo(
     () =>
       filter !== 'Todo'
@@ -178,6 +260,7 @@ function Journal({ search }: { search: string }) {
       {page.items.map((r) => (
         <Row
           key={r.reportId ?? r.date}
+          selected={record === (r.reportId ?? r.date)}
           label={r.title + ' · ' + r.quantity + ' ' + r.unit}
           detail={statusOf(r) + ' · ' + dateLabel(r.date) + ' · ' + r.note}
           icon="file-text"

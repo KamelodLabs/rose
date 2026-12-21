@@ -12,7 +12,6 @@ import { useWorkspace } from '@/shared/workspace/provider';
 import {
   compareBytes,
   allFilters,
-  indexFiles,
   matches,
   previous,
   fileChange,
@@ -23,6 +22,44 @@ import { Folder } from './control';
 import { Document } from '@/shared/ui/document';
 
 type Filters = typeof allFilters;
+function FilterList({
+  label,
+  values,
+  selected,
+  choose,
+}: {
+  label: string;
+  values: string[];
+  selected: string;
+  choose: (value: string) => void;
+}) {
+  const [query, set] = useState('');
+  const term = query.trim().toLowerCase();
+  const page = usePage(
+    values.filter((v) => v.toLowerCase().includes(term)),
+    term,
+  );
+  if (!values.length) return null;
+  return (
+    <Stack>
+      {values.length > 24 ? (
+        <Input label={label} value={query} placeholder="Buscar" onChangeText={set} />
+      ) : (
+        <AppText variant="label">{label}</AppText>
+      )}
+      {page.controls}
+      {!page.items.length && <AppText tone="muted">Sin coincidencias</AppText>}
+      {page.items.map((value) => (
+        <Row
+          key={value}
+          label={value}
+          selected={value === selected}
+          onPress={() => choose(value === selected ? '' : value)}
+        />
+      ))}
+    </Stack>
+  );
+}
 function Narrow({
   filter,
   set,
@@ -71,26 +108,18 @@ function Narrow({
             value={filter.recent ? '10 recientes' : 'Todas las fechas'}
             select={(v) => set({ ...filter, recent: v === '10 recientes' })}
           />
-          <AppText variant="label">Responsable o autor</AppText>
-          {owners.map((owner) => (
-            <Row
-              key={owner}
-              label={owner}
-              selected={filter.owner === owner}
-              onPress={() => set({ ...filter, owner: filter.owner === owner ? '' : owner })}
-            />
-          ))}
-          <AppText variant="label">Actividad</AppText>
-          {tasks.map((activity) => (
-            <Row
-              key={activity}
-              label={activity}
-              selected={filter.activity === activity}
-              onPress={() =>
-                set({ ...filter, activity: filter.activity === activity ? '' : activity })
-              }
-            />
-          ))}
+          <FilterList
+            label="Responsable o autor"
+            values={owners}
+            selected={filter.owner}
+            choose={(owner) => set({ ...filter, owner })}
+          />
+          <FilterList
+            label="Actividad"
+            values={tasks}
+            selected={filter.activity}
+            choose={(activity) => set({ ...filter, activity })}
+          />
           <Button label="Restablecer" variant="quiet" onPress={() => set(allFilters)} />
         </Sheet>
       )}
@@ -101,7 +130,7 @@ function fileTitle({ file, task }: Indexed) {
   const camera = file.image && /^[a-f0-9-]{36}\.jpe?g$/i.test(file.name);
   return file.filing?.[0]?.title || (camera && task ? 'Foto de ' + task.title : file.name);
 }
-function Tile({ item, open }: { item: Indexed; open: () => void }) {
+function Tile({ item, open, selected }: { item: Indexed; open: () => void; selected: boolean }) {
   const { file, date, task, report } = item;
   const title = fileTitle(item);
   const detail = [
@@ -118,6 +147,7 @@ function Tile({ item, open }: { item: Indexed; open: () => void }) {
       icon={file.image ? 'image' : 'file-text'}
       label={title}
       name={title}
+      selected={selected}
       detail={detail}
       end={
         file.image ? (
@@ -148,16 +178,19 @@ export function Documents({
   search,
   folder,
   select,
+  all,
+  selected,
+  inspect,
 }: {
+  all: Indexed[];
+  selected: string;
+  inspect: (uri: string) => void;
   search: string;
   folder: string;
   select: (v: string) => void;
 }) {
-  const { project } = useWorkspace();
-  const [selected, inspect] = useState('');
   const [filter, set] = useState(allFilters);
-  const all = useMemo(() => indexFiles(project), [project]);
-  const active = selected ? all.find((i) => i.file.uri === selected) : undefined;
+
   const folders = useMemo(
     () => [...new Set(all.map((i) => i.file.folder).filter((f): f is string => !!f))],
     [all],
@@ -176,7 +209,7 @@ export function Documents({
   );
   const shown = filter.recent ? results.slice(0, 10) : results;
   const page = usePage(shown, JSON.stringify([folder, filter, search]));
-  const close = () => inspect('');
+
   return (
     <Stack>
       <Narrow filter={filter} set={set} all={all} />
@@ -187,18 +220,18 @@ export function Documents({
         folders.map((f) => <Row key={f} icon="folder" label={f} onPress={() => select(f)} />)}
       {page.controls}
       {page.items.map((item) => (
-        <Tile key={item.file.uri} item={item} open={() => inspect(item.file.uri)} />
+        <Tile
+          key={item.file.uri}
+          item={item}
+          selected={selected === item.file.uri}
+          open={() => inspect(item.file.uri)}
+        />
       ))}
       {empty && !shown.length && <AppText tone="muted">Sin archivos en esta vista.</AppText>}
-      {active && (
-        <Sheet title="Documento" close={close}>
-          <FileInfo item={active} close={close} />
-        </Sheet>
-      )}
     </Stack>
   );
 }
-function FileInfo({ item, close }: { item: Indexed; close: () => void }) {
+export function FileInfo({ item, close }: { item: Indexed; close: () => void }) {
   const { file, report, task, owners, cited } = item;
   const { state, project, openRecord } = useWorkspace();
   const older = report ? undefined : previous(project, file);
