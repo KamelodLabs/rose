@@ -362,3 +362,29 @@ it('separates finished work from open work and upcoming deadlines', async () => 
   expect(screen.getByText('Colado')).toBeTruthy();
   expect(screen.queryByText('Cimbra')).toBeNull();
 });
+
+it('filters sites, persists a favorite and separates creating from switching', async () => {
+  const pair = createProject(createProject(initial, 'Torre Norte', 'Colado'), 'Valle', 'Trazo');
+  jest.mocked(load).mockReturnValueOnce({ state: pair, recovered: false });
+  await render(
+    <WorkspaceProvider>
+      <HomeScreen />
+    </WorkspaceProvider>,
+  );
+  const press = async (name: string | RegExp) =>
+    fireEvent.press(screen.getByRole('button', { name }));
+  await press('Obras');
+  expect(screen.queryByLabelText('Nombre de la obra')).toBeNull();
+  await press('Favorita · Torre Norte');
+  await press('Nueva obra');
+  expect(screen.getByLabelText('Nombre de la obra')).toBeTruthy();
+  await press('Volver a mis obras');
+  expect(
+    screen.getByRole('button', { name: 'Favorita · Torre Norte' }).props.accessibilityState
+      .selected,
+  ).toBe(true);
+  await fireEvent.changeText(screen.getByLabelText('Buscar obra'), 'Cólado torre');
+  expect(screen.queryByText('Valle')).toBeNull();
+  await press(/^Torre Norte,/);
+  expect(screen.getByText('Torre Norte')).toBeTruthy();
+});

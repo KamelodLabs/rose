@@ -64,6 +64,8 @@ export type Project = Coordination & {
   documents: Attachment[];
 };
 export type Workspace = {
+  favorites?: number[];
+  recent?: number[];
   profiles?: Record<number, string>;
   actor?: number;
   role?: 'reader' | 'reviewer' | 'field';

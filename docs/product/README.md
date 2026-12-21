@@ -104,3 +104,5 @@ En Informes, una devolución permite crear una versión corregida del mismo per�
 La navegación web reúne Operación y Gestión desde cualquier sección, incluido Dosp. En tableta usa una barra lateral compacta con etiquetas y en teléfonos ofrece el Menú de obra en el encabezado además de los accesos inferiores.
 
 En la web, Mis obras busca por nombre o primera actividad sin distinguir acentos. Favoritas y las cinco últimas obras seleccionadas se guardan en el navegador. Una obra favorita no se repite en Recientes. Al cambiar de obra se conserva la sección y se descarta el enlace a la actividad o registro anterior.
+
+En Android e iOS, Mis obras separa la selección del alta. Busca por nombre o primera actividad y ordena primero las favoritas del dispositivo y luego las recientes. La selección conserva la actividad de cada obra.

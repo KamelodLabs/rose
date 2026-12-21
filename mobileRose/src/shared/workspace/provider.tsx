@@ -1,6 +1,7 @@
 import { Orb } from '@/shared/ui/orb';
 import { restoreProfile } from './coordination';
-import { Mast, Row } from '@/shared/ui/section';
+import { Mast } from '@/shared/ui/section';
+import { SiteList } from './site-list';
 import { Rescue } from './rescue';
 import {
   useSyncExternalStore,
@@ -150,7 +151,7 @@ function LocalWorkspace({ children }: { children: ReactNode }) {
     commit(() => restoreProfile(next));
     setSwitching(false);
   }
-  if (!project || switching) return <ProjectEntry state={state} choose={choose} />;
+  if (!project || switching) return <ProjectEntry state={state} choose={choose} commit={commit} />;
   const value = {
     record,
     openRecord,
@@ -185,30 +186,39 @@ function LocalWorkspace({ children }: { children: ReactNode }) {
   );
 }
 
-function ProjectEntry({ state, choose }: { state: Workspace; choose: (state: Workspace) => void }) {
+function ProjectEntry({
+  state,
+  choose,
+  commit,
+}: {
+  state: Workspace;
+  choose: (state: Workspace) => void;
+  commit: Session['commit'];
+}) {
+  const [creating, create] = useState(false);
+  if (state.projects.length && !creating)
+    return <SiteList state={state} choose={choose} commit={commit} create={() => create(true)} />;
+  return <NewSite state={state} choose={choose} cancel={() => create(false)} />;
+}
+function NewSite({
+  state,
+  choose,
+  cancel,
+}: {
+  state: Workspace;
+  choose: (state: Workspace) => void;
+  cancel: () => void;
+}) {
   const [name, setName] = useState('');
   const [first, setFirst] = useState('');
   const next = createProject(state, name, first);
   const duplicate = !!name.trim() && next === state;
   return (
     <Screen>
-      <Mast
-        subtitle="DUSPINE"
-        title={state.projects.length ? 'Mis obras' : 'Nueva obra'}
-        action={<Orb size={56} />}
-      />
+      <Mast subtitle="DUSPINE" title="Nueva obra" action={<Orb size={56} />} />
       <AppText tone="muted">
         Puedes registrar avances sin conexión y pedirle a Dosp que te muestre el último reporte.
       </AppText>
-      {state.projects.map((p, i) => (
-        <Row
-          key={p.link?.id ?? String(i)}
-          detail={p.tasks.length === 1 ? '1 tarea' : p.tasks.length + ' tareas'}
-          label={p.name}
-          icon="layers"
-          onPress={() => choose({ ...state, active: i })}
-        />
-      ))}
       <Input
         label="Nombre de la obra"
         value={name}
@@ -232,6 +242,9 @@ function ProjectEntry({ state, choose }: { state: Workspace; choose: (state: Wor
         disabled={next === state}
         onPress={() => choose(next)}
       />
+      {state.projects.length > 0 && (
+        <Button label="Volver a mis obras" variant="quiet" onPress={cancel} />
+      )}
     </Screen>
   );
 }
