@@ -107,6 +107,11 @@ async function sync(state: Workspace, commit: Commit) {
   if (!reply) return describe(state.projects[state.active], false);
   return applyRemote(state, commit, reply);
 }
+function needsExchange(project: Project | undefined, unchanged: string[]): project is Project {
+  if (!project || project.privateCopy) return false;
+  return !!project.outbox || !unchanged.includes(project.link!.id);
+}
+
 async function applyRemote(
   state: Workspace,
   commit: Commit,
@@ -119,7 +124,7 @@ async function applyRemote(
   const local = [...state.projects];
   let conflict = false;
   const p = local[state.active];
-  if (p && !p.privateCopy && !unchanged.includes(p.link!.id)) {
+  if (needsExchange(p, unchanged)) {
     const next = await exchange(
       p,
       projects.find((r) => r.project.id === p.link!.id),
