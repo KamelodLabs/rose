@@ -8,7 +8,7 @@ import { render, screen, fireEvent } from '@testing-library/react-native';
 import { WorkspaceProvider } from '@/shared/workspace/provider';
 import { FieldScreen } from '@/features/field';
 import { HomeScreen } from '@/features/home';
-import { createProject, initial } from '@/shared/workspace/model';
+import { createProject, initial, changeTask, finish } from '@/shared/workspace/model';
 import { includeTeam, selectProfile } from '@/shared/workspace/coordination';
 import { load } from '@/shared/workspace/storage';
 
@@ -59,6 +59,36 @@ jest.mock('@/shared/workspace/storage', () => ({
       ? { name: 'cam.jpg', uri, image: true }
       : { name: 'losa.pdf', uri: 'file:///losa.pdf', image: false },
 }));
+
+it('searches beyond the first journal window and opens the right record', async () => {
+  const site = finish(
+    changeTask(createProject(initial, 'Torre', 'Losa'), {
+      quantity: '3',
+      unit: 'm²',
+      note: 'Avance',
+    }),
+  );
+  const project = site.projects[0]!;
+  const sample = project.reports[0]!;
+  project.reports = Array.from({ length: 10000 }, (_, i) => ({
+    ...sample,
+    reportId: 'report-' + i,
+    note: 'Folio ' + i,
+  }));
+  jest.mocked(load).mockReturnValueOnce({ state: site, recovered: false });
+  await render(
+    <WorkspaceProvider>
+      <DriveScreen />
+    </WorkspaceProvider>,
+  );
+  await fireEvent.press(screen.getByText('Bitácora'));
+  expect(screen.getByText('1–24 de 10000')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Siguiente'));
+  expect(screen.getByText('25–48 de 10000')).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('Buscar en la obra'), 'Folio 9999');
+  await fireEvent.press(screen.getByText(/Folio 9999/));
+  expect(screen.getByText('Reporte')).toBeTruthy();
+});
 
 it('keeps execution and read-only permissions consistent in Dosp', async () => {
   for (const role of ['field', 'reader'] as const) {

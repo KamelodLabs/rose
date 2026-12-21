@@ -1,3 +1,4 @@
+import { usePage } from '@/shared/ui/pages';
 import { Discussion } from '@/shared/ui/discussion';
 import { Sheet } from '@/shared/ui/picker';
 import { visits } from '@/shared/workspace/handoff';
@@ -138,11 +139,13 @@ function Journal({ search }: { search: string }) {
   const logs = project.reports.filter((r) =>
     match([r.title, r.note, ...r.files.map((f) => f.name)].join(' ')),
   );
+  const page = usePage(logs, search);
   const rounds = visits(project).filter((v) => match(v.title + ' ' + v.note));
   return (
     <Stack>
       <AppText variant="heading">Registros · {logs.length + rounds.length}</AppText>
-      {logs.map((r) => (
+      {page.controls}
+      {page.items.map((r) => (
         <Row
           key={r.reportId ?? r.date}
           label={r.title + ' · ' + r.quantity + ' ' + r.unit}

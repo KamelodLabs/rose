@@ -92,7 +92,12 @@ function Records({ project, update, section, member }: Access & { section: strin
     )
     .filter((r) => status === 'Todos' || reviewState(r) === status)
     .sort((a, b) => b.date.localeCompare(a.date));
-  const page = usePage(records, 'Páginas de reportes', JSON.stringify([query, status]), true);
+  const page = usePage(
+    records,
+    'Páginas de reportes',
+    JSON.stringify([query, status]),
+    (r) => r.id,
+  );
   const gallery = section === 'evidencia';
   if (!project.reports.length)
     return (

@@ -42,6 +42,14 @@ function closeForm(e: FormEvent) {
 export function Team({ project, update, member, switchTo }: Access) {
   const members = project.members ?? [];
   const [name, set] = useState('');
+  const [query, search] = useState('');
+  const page = usePage(
+    project.tasks.filter((t) =>
+      [t.title, t.owner].join(' ').toLowerCase().includes(query.toLowerCase()),
+    ),
+    'Páginas de asignaciones',
+    query,
+  );
   const [company, companyName] = useState('');
   const [trade, relationship] = useState<Member['trade']>('Interno');
   const [role, choose] = useState<Member['role']>('reader');
@@ -148,7 +156,18 @@ export function Team({ project, update, member, switchTo }: Access) {
       {!member && (
         <>
           <h2 className="font-semibold">Distribución de trabajo</h2>
-          {project.tasks.map((t) => (
+          {project.tasks.length > 40 && (
+            <input
+              type="search"
+              aria-label="Buscar asignaciones"
+              placeholder="Actividad o responsable"
+              className={input}
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+          )}
+          {page.controls}
+          {page.items.map((t) => (
             <label className={line} key={t.id}>
               <span className="grow">{t.title}</span>
               <select

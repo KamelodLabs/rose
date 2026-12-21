@@ -94,3 +94,22 @@ it('creates immutable period versions, reviews with a reason and links the actua
     screen.getAllByRole('link').some((l) => l.getAttribute('href') === '/evidencia#note-01'),
   ).toBe(true);
 });
+
+it('filters assignments across pages and updates the selected activity, not its visible index', () => {
+  const tasks = Array.from({ length: 5000 }, (_, i) => ({
+    ...p.tasks[0]!,
+    id: 'activity-' + i,
+    title: 'Losa ' + i,
+  }));
+  const update = vi.fn();
+  render(<Workday section="equipo" project={{ ...p, tasks }} update={update} />);
+  expect(screen.queryByText('Losa 4999')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Buscar asignaciones'), {
+    target: { value: 'Losa 4999' },
+  });
+  const select = screen.getByText('Losa 4999').closest('label')!.querySelector('select')!;
+  fireEvent.change(select, { target: { value: '' } });
+  const saved = update.mock.calls[0]![0] as SharedProject;
+  expect(saved.tasks[4999]!.owner).toBeUndefined();
+  expect(saved.tasks[0]!.owner).toBe('Ana');
+});

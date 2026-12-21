@@ -12,16 +12,26 @@ export type Metadata = { title: string; tags: string; note: string };
 export function indexFiles(p: Project) {
   const sources: Source[] = p.documents.map((file) => ({ file }));
   p.reports.forEach((report) => report.files.forEach((file) => sources.push({ file, report })));
-  return sources.map((source) => describe(source, p)).sort((a, b) => b.date.localeCompare(a.date));
+  const tasks = new Map(p.tasks.map((t) => [t.activityId, t]));
+  const migrated = p.tasks.every((t) => t.activityId);
+  function resolve({ file, report }: Source) {
+    if (!report) return file.taskId ? tasks.get(file.taskId) : undefined;
+    if (migrated && report.activityId) return tasks.get(report.activityId);
+    return p.tasks.find((t) => sameTask(report, t));
+  }
+  return sources
+    .map((source) => describe(source, p, resolve(source)))
+    .sort((a, b) => b.date.localeCompare(a.date));
 }
 function searchable(file: Attachment) {
   const entry = file.filing?.[0];
   return [file.name, file.folder, entry?.title, entry?.note, entry?.tags];
 }
-function describe({ file, report }: Source, p: Project) {
-  const task = p.tasks.find((t) =>
-    report ? sameTask(report, t) : !!file.taskId && t.activityId === file.taskId,
-  );
+function describe(
+  { file, report }: Source,
+  p: Project,
+  task: Project['tasks'][number] | undefined,
+) {
   const owners = [task?.owner, report?.authorName].filter((s): s is string => !!s);
   const cited = report ? references(p, report) : [];
   const date = report?.date ?? file.added ?? '';

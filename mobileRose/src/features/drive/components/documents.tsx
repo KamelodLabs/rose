@@ -1,3 +1,4 @@
+import { usePage } from '@/shared/ui/pages';
 import { Image } from 'react-native';
 import { useState } from 'react';
 import { Row, Choices } from '@/shared/ui/section';
@@ -145,6 +146,7 @@ export function Documents({
       (global || (i.file.folder || '') === folder),
   );
   const shown = filter.recent ? results.slice(0, 10) : results;
+  const page = usePage(shown, JSON.stringify([folder, filter, search]));
   const close = () => inspect('');
   return (
     <Stack>
@@ -155,7 +157,8 @@ export function Documents({
       {!global &&
         !folder &&
         folders.map((f) => <Row key={f} icon="folder" label={f} onPress={() => select(f)} />)}
-      {shown.map((item) => (
+      {page.controls}
+      {page.items.map((item) => (
         <Tile key={item.file.uri} item={item} open={() => inspect(item.file.uri)} />
       ))}
       {!shown.length && <AppText tone="muted">Sin archivos en esta vista.</AppText>}

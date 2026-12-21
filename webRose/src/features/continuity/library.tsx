@@ -1,3 +1,4 @@
+import { usePage } from './window';
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
@@ -153,6 +154,7 @@ export function Library(props: ProgramProps) {
   }
   const matches = filterFiles(all, filters);
   const files = recent ? matches.slice(0, 10) : matches;
+  const page = usePage(files, 'Páginas de archivos', JSON.stringify([filters, recent]));
   function bind(key: keyof typeof reset) {
     return {
       value: filters[key],
@@ -238,9 +240,10 @@ export function Library(props: ProgramProps) {
         {files.length} de {all.length} · Imágenes y PDF en esta sesión. Vista previa sin
         interpretación ni edición del original.
       </p>
+      {page.controls}
       {!files.length && <p>No hay archivos en esta vista.</p>}
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {files.map((item) => (
+        {page.items.map((item) => (
           <Details
             key={[
               item.report?.id,

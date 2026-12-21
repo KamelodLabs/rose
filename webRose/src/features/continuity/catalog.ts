@@ -15,10 +15,11 @@ export function catalog(p: SharedProject) {
     for (const file of report.files)
       docs.push({ file, report, date: report.date, task: report.taskId });
   }
+  const tasks = new Map(p.tasks.map((t) => [t.id, t]));
   return docs
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((item) => {
-      const activity = p.tasks.find((t) => t.id === item.task);
+      const activity = item.task ? tasks.get(item.task) : undefined;
       const authors = [activity?.owner, item.report?.authorName].filter((s): s is string => !!s);
       const turns = cited(p, item.report);
       const entry = item.file.filing?.[0];

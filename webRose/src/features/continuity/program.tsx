@@ -444,7 +444,7 @@ export function Program(props: Access) {
       [t.title, t.owner, t.plan?.front].join(' ').toLowerCase().includes(query.toLowerCase()),
   );
 
-  const page = usePage(rows, 'Páginas del programa', JSON.stringify([query, filter]), true);
+  const page = usePage(rows, 'Páginas del programa', JSON.stringify([query, filter]), (t) => t.id);
   function owner(t: Activity, value: string) {
     if ((t.owner ?? '') !== value) save(tasks.map((a) => (a === t ? { ...a, owner: value } : a)));
   }
