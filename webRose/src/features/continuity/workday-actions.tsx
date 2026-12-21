@@ -1,7 +1,10 @@
+import { ReportPhotos } from '@/shared/continuity/report-photos';
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
 import {
+  issueStatus,
+  proofOptions,
   advance,
   period,
   reviewPeriod,
@@ -66,6 +69,50 @@ function Assignment({ project, report }: Access & { report: FieldReport }) {
     </>
   );
 }
+function Proof({
+  project,
+  report,
+  source,
+}: Pick<Access, 'project'> & { report: FieldReport; source?: string }) {
+  const [selected, choose] = useState('');
+  const options = proofOptions(project, report);
+  const row = options.find((r) => r.id === (source ?? selected));
+  if (source && !row) return <p>Evidencia no disponible</p>;
+  if (!options.length)
+    return <p>Registra una foto o PDF de esta actividad en Campo para vincularlo.</p>;
+  return (
+    <div className="grid w-full min-w-0 gap-2 text-sm">
+      {!source && (
+        <label className="grid gap-1">
+          Evidencia de la solución
+          <select
+            className={input + ' min-w-0 max-w-full'}
+            value={selected}
+            name="proof"
+            onChange={(e) => choose(e.target.value)}
+          >
+            <option value="">Solo descripción</option>
+            {options.map((r) => (
+              <option key={r.id} value={r.id}>
+                {displayDate(r.date)} · {r.authorName} · {r.note || r.files[0]?.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {row && (
+        <>
+          <ReportPhotos report={row} compact />
+          {source && (
+            <Link className="underline" href={'/evidencia#' + row.id}>
+              Ver evidencia · {row.authorName} · {displayDate(row.date)}
+            </Link>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
 export function Incident(props: Access & { report: FieldReport }) {
   const { project, update, member, report } = props;
   const person = actor(member);
@@ -80,6 +127,7 @@ export function Incident(props: Access & { report: FieldReport }) {
       advance(project, report.id, action, {
         ...person,
         reason: String(data.get('reason')).trim(),
+        evidenceId: data.get('proof')?.toString() || undefined,
         owner: data.get('owner')?.toString(),
         priority: data.get('priority') as 'Alta' | 'Media' | 'Baja',
         due: data.get('due')?.toString(),
@@ -88,13 +136,14 @@ export function Incident(props: Access & { report: FieldReport }) {
   }
   return (
     <section className="space-y-3 border-l-2 border-line pl-4">
-      <h3 className="font-semibold">Incidencia · {events.at(-1)?.step ?? 'Registrada'}</h3>
+      <h3 className="font-semibold">Incidencia · {issueStatus(events.at(-1)?.step)}</h3>
       {events.map((e, i) => (
         <div key={i}>
           <p className="text-xs text-muted">
-            {displayDate(e.date)} · {e.author} · {e.step}
+            {displayDate(e.date)} · {e.author} · {issueStatus(e.step)}
           </p>
           <p>{e.reason}</p>
+          {e.evidenceId && <Proof project={project} report={report} source={e.evidenceId} />}
           {e.owner && (
             <p className="text-sm">
               {e.owner} · Prioridad {e.priority} · {displayDate(e.due)}
@@ -103,7 +152,9 @@ export function Incident(props: Access & { report: FieldReport }) {
         </div>
       ))}
       <details className="text-sm">
-        <summary className="cursor-pointer py-2">Dosp · Impacto en el programa</summary>
+        <summary className="cursor-pointer py-2">
+          Dosp · {events.at(-1)?.step === 'Cerrar' ? 'Simular retraso' : 'Impacto en el programa'}
+        </summary>
         <label>
           Días de retraso{' '}
           <select className={input} value={delay} onChange={(e) => set(Number(e.target.value))}>
@@ -122,6 +173,7 @@ export function Incident(props: Access & { report: FieldReport }) {
       </details>
       {action && (
         <form key={action} className={line} onSubmit={submit}>
+          {action === 'Atender' && <Proof project={project} report={report} />}
           {action === 'Revisar' && <Assignment {...props} />}
           <input
             name="reason"

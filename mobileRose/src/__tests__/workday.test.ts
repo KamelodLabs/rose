@@ -55,10 +55,31 @@ it('keeps decisions and source ids on mobile and exposes missing dates', () => {
     priority: 'Alta',
     due: '2027-01-01',
   });
-  const snapshot = period(reviewed, '2000-01-01', '2099-12-31');
+  const photo = {
+    ...saved.reports[0]!,
+    reportId: 'proof-01',
+    mode: 'Evidencia' as const,
+    files: [{ uri: 'file:1', name: 'foto.jpg', image: true }],
+  };
+  const decision = {
+    author: 'Ana',
+    authorId: 'ana-001',
+    role: 'field' as const,
+    reason: 'Recibido',
+    evidenceId: photo.reportId,
+  };
+  expect(advance(reviewed, id, 'Atender', decision)).toBe(reviewed);
+  const linked = advance(
+    { ...reviewed, reports: [...reviewed.reports, photo] },
+    id,
+    'Atender',
+    decision,
+  );
+  const snapshot = period(linked, '2000-01-01', '2099-12-31');
   const raw = publishable(snapshot, String);
   const again = receive(undefined, { version: 2, project: raw }, String, String);
   expect(again.reports[0]!.issue?.events[0]!.owner).toBe('Ana');
+  expect(again.reports[0]!.issue?.events[1]?.evidenceId).toBe(photo.reportId);
   expect(again.digests![0]!.lines[0]!.source).toBe(id);
   expect(impact(again.tasks, again.tasks[0]!, 'Impacto')).toContain('No puedo calcular');
 });

@@ -5,9 +5,25 @@ const activityId = (r: RecordRow) => r.taskId;
 const recordId = (r: RecordRow) => r.id;
 const newId = () => crypto.randomUUID();
 export type Step = 'Revisar' | 'Atender' | 'Verificar' | 'Cerrar' | 'Reabrir';
+export function issueStatus(step?: Step) {
+  if (!step) return 'Registrada';
+  return {
+    Revisar: 'Asignada',
+    Atender: 'En verificación',
+    Verificar: 'Verificada',
+    Cerrar: 'Cerrada',
+    Reabrir: 'Reabierta',
+  }[step];
+}
 type Priority = 'Alta' | 'Media' | 'Baja';
 type Who = { author: string; authorId: string; role?: 'field' | 'reader' | 'reviewer' };
-type Decision = Who & { reason: string; owner?: string; due?: string; priority?: Priority };
+type Decision = Who & {
+  evidenceId?: string;
+  reason: string;
+  owner?: string;
+  due?: string;
+  priority?: Priority;
+};
 export type Issue = { blocks: boolean; events: (Decision & { step: Step; date: string })[] };
 export type Digest = {
   id: string;
@@ -46,9 +62,22 @@ function entry(r: RecordRow, step: Step, d: Decision) {
   const event = { ...d, step, date: new Date().toISOString() };
   return { ...r, issue: { ...issue, events: [...issue.events, event] } };
 }
+export function proofOptions(p: Site, current: RecordRow) {
+  return p.reports.filter(
+    (r) =>
+      recordId(r) !== recordId(current) &&
+      activityId(r) === activityId(current) &&
+      r.files.length > 0,
+  );
+}
 export function advance(p: Site, id: string, step: Step, d: Decision): Site {
   const current = p.reports.find((r) => recordId(r) === id);
   if (!current) return p;
+  if (
+    d.evidenceId !== undefined &&
+    (step !== 'Atender' || !proofOptions(p, current).some((r) => recordId(r) === d.evidenceId))
+  )
+    return p;
   const next = entry(current, step, d);
   if (!next) return p;
   const reports = p.reports.map((r) => (r === current ? next : r));
@@ -65,7 +94,10 @@ export function period(p: Site, from: string, to: string): Site {
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((r) => {
       const title = p.tasks.find((t) => taskId(t) === activityId(r))?.title ?? r.title;
-      const state = last(r)?.step ?? r.reviews?.[0]?.status ?? 'Pendiente';
+      const state =
+        r.mode === 'Incidencia'
+          ? issueStatus(last(r)?.step)
+          : (r.reviews?.[0]?.status ?? 'Pendiente');
       return {
         source: recordId(r),
         date: r.date,

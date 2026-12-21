@@ -1,6 +1,6 @@
 import { usePage } from '@/shared/ui/pages';
 import { Image } from 'react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Row, Choices } from '@/shared/ui/section';
 import { Sheet, DayPicker } from '@/shared/ui/picker';
 import { Input } from '@/shared/ui/input';
@@ -31,8 +31,11 @@ function Narrow({
   all: Indexed[];
 }) {
   const [open, show] = useState(false);
-  const owners = [...new Set(all.flatMap((i) => i.owners))];
-  const tasks = [...new Set(all.flatMap((i) => (i.task ? [i.task.title] : [])))];
+  const owners = useMemo(() => [...new Set(all.flatMap((i) => i.owners))], [all]);
+  const tasks = useMemo(
+    () => [...new Set(all.flatMap((i) => (i.task ? [i.task.title] : [])))],
+    [all],
+  );
   return (
     <>
       <Choices
@@ -92,9 +95,13 @@ function Narrow({
     </>
   );
 }
+function fileTitle({ file, task }: Indexed) {
+  const camera = file.image && /^[a-f0-9-]{36}\.jpe?g$/i.test(file.name);
+  return file.filing?.[0]?.title || (camera && task ? 'Foto de ' + task.title : file.name);
+}
 function Tile({ item, open }: { item: Indexed; open: () => void }) {
   const { file, date, task, report } = item;
-  const title = file.filing?.[0]?.title || file.name;
+  const title = fileTitle(item);
   const detail = [
     task?.title,
     report?.mode,
@@ -135,15 +142,23 @@ export function Documents({
   const { project } = useWorkspace();
   const [selected, inspect] = useState('');
   const [filter, set] = useState(allFilters);
-  const all = indexFiles(project);
-  const active = all.find((i) => i.file.uri === selected);
-  const folders = [...new Set(all.map((i) => i.file.folder).filter((f): f is string => !!f))];
+  const all = useMemo(() => indexFiles(project), [project]);
+  const active = selected ? all.find((i) => i.file.uri === selected) : undefined;
+  const folders = useMemo(
+    () => [...new Set(all.map((i) => i.file.folder).filter((f): f is string => !!f))],
+    [all],
+  );
   const global = !!search || filter !== allFilters;
-  const results = all.filter(
-    (i) =>
-      matches(i, filter) &&
-      i.terms.includes(search.trim().toLowerCase()) &&
-      (global || (i.file.folder || '') === folder),
+  const query = search.trim().toLowerCase();
+  const results = useMemo(
+    () =>
+      all.filter(
+        (i) =>
+          matches(i, filter) &&
+          i.terms.includes(query) &&
+          (global || (i.file.folder || '') === folder),
+      ),
+    [all, query, folder, global, filter],
   );
   const shown = filter.recent ? results.slice(0, 10) : results;
   const page = usePage(shown, JSON.stringify([folder, filter, search]));

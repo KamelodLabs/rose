@@ -122,3 +122,30 @@ it('models a spoken delay without publishing dates', () => {
   expect(respond(p, 'Si Acero se retrasa una semana', '').body).toContain('Indica el retraso');
   expect(JSON.stringify(p.tasks)).toBe(before);
 });
+
+it('only links evidence with files from this activity', () => {
+  const reviewed = advance(p, 'note-01', 'Revisar', supervisor);
+  const decision = {
+    author: 'Ana',
+    authorId: ana.id,
+    role: ana.role,
+    reason: 'Recibido',
+    evidenceId: 'proof-01',
+  };
+  const photo = {
+    ...p.reports[0]!,
+    id: 'proof-01',
+    mode: 'Evidencia' as const,
+    files: [{ name: 'a.jpg', image: true, data: 'photo' }],
+  };
+  for (const row of [
+    { ...photo, taskId: 'other' },
+    { ...photo, files: [] },
+  ]) {
+    const site = { ...reviewed, reports: [...reviewed.reports, row] };
+    expect(advance(site, 'note-01', 'Atender', decision)).toBe(site);
+  }
+  const site = { ...reviewed, reports: [...reviewed.reports, photo] };
+  const next = advance(site, 'note-01', 'Atender', decision);
+  expect(next.reports[0]?.issue?.events.at(-1)?.evidenceId).toBe(photo.id);
+});

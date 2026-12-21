@@ -176,7 +176,22 @@ function ReportEditor() {
       const file = await pick(uri);
       if (file) {
         setMessage('');
-        if (!commit(attach(state, file, 'task')))
+        const attachment = uri
+          ? {
+              ...file,
+              name:
+                'Foto de ' +
+                task.title +
+                ' · ' +
+                new Date()
+                  .toLocaleString('es-MX', { hour12: false })
+                  .replaceAll('/', '-')
+                  .replaceAll(':', '-') +
+                '.' +
+                file.name.split('.').pop(),
+            }
+          : file;
+        if (!commit(attach(state, attachment, 'task')))
           setMessage('No se guardó el adjunto. Revisa la actividad y el estado del guardado.');
       } else setMessage('No se adjuntó ningún archivo.');
     } catch {

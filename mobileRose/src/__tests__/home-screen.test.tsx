@@ -86,7 +86,7 @@ it('searches beyond the first journal window and opens the right record', async 
   expect(screen.getByText('1–24 de 10000')).toBeTruthy();
   await fireEvent.press(screen.getByText('Siguiente'));
   expect(screen.getByText('25–48 de 10000')).toBeTruthy();
-  await fireEvent.changeText(screen.getByLabelText('Buscar en la obra'), 'Folio 9999');
+  await fireEvent.changeText(screen.getByLabelText('Buscar en la obra'), '  folio 9999  ');
   await fireEvent.press(screen.getByText(/Folio 9999/));
   expect(screen.getByText('Reporte')).toBeTruthy();
 });
@@ -141,10 +141,10 @@ it('creates a standalone workspace, adds evidence and saves a field report', asy
   await press('Tomar foto');
   await press('Capturar');
   await press('Repetir');
-  expect(screen.queryByText('cam.jpg')).toBeNull();
+  expect(screen.queryByText(/^Foto de Losa · /)).toBeNull();
   await press('Capturar');
   await press('Usar foto');
-  expect(await screen.findByText('cam.jpg')).toBeTruthy();
+  expect(await screen.findByText(/^Foto de Losa · .*\.jpg$/)).toBeTruthy();
   await press('Adjuntar foto o PDF');
   expect(await screen.findByText('losa.pdf')).toBeTruthy();
   await press('Guardar reporte');

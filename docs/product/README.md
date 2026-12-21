@@ -92,3 +92,7 @@ su fecha, hora local o frecuencia. Si el aviso cambia mientras se edita, se cons
 versión recibida y el formulario avisa antes de guardar. Completar un aviso recurrente
 avanza una fecha de la serie. Los avisos futuros aparecen en Inicio móvil y Dosp puede
 consultar hora y actividad. Estos avisos se consultan dentro de la aplicación.
+
+### Evidencia de resolución en obra
+
+Al atender una incidencia, el responsable puede vincular un registro con foto o PDF de la misma actividad. El motivo se conserva con la autoría y la referencia al registro original. Supervisión puede abrirlo desde el historial antes de verificar y cerrar. El vínculo no duplica el archivo ni aprueba el reporte. Una incidencia que vuelve a abrirse conserva los ciclos anteriores.

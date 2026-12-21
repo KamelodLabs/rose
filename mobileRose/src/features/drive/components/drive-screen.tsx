@@ -10,7 +10,7 @@ import { Documents } from './documents';
 import { ReviewLog } from './control';
 import { Incident, Reports } from './workday';
 import { Input } from '@/shared/ui/input';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Share } from 'react-native';
 import { useWorkspace } from '@/shared/workspace/provider';
 import { pick } from '@/shared/workspace/storage';
@@ -70,7 +70,9 @@ export function DriveScreen() {
   const tab = displayTab(record, selectedTab);
   const [folder, select] = useState('');
 
-  const active = project.reports.find((r) => r.reportId === record || r.date === record);
+  const active = record
+    ? project.reports.find((r) => r.reportId === record || r.date === record)
+    : undefined;
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -139,12 +141,19 @@ export function DriveScreen() {
 }
 function Journal({ search }: { search: string }) {
   const { project, openRecord } = useWorkspace();
-  const match = (text: string) => text.toLowerCase().includes(search.toLowerCase());
-  const logs = project.reports.filter((r) =>
-    match([r.title, r.note, ...r.files.map((f) => f.name)].join(' ')),
+  const query = search.trim().toLowerCase();
+  const reports = project.reports;
+  const logs = useMemo(() => {
+    if (!query) return reports;
+    return reports.filter((r) =>
+      [r.title, r.note, ...r.files.map((f) => f.name)].join(' ').toLowerCase().includes(query),
+    );
+  }, [reports, query]);
+  const page = usePage(logs, query);
+  const rounds = useMemo(
+    () => visits(project).filter((v) => (v.title + ' ' + v.note).toLowerCase().includes(query)),
+    [project, query],
   );
-  const page = usePage(logs, search);
-  const rounds = visits(project).filter((v) => match(v.title + ' ' + v.note));
   return (
     <Stack>
       <AppText variant="heading">Registros · {logs.length + rounds.length}</AppText>
