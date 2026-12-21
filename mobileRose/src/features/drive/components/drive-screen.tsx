@@ -85,9 +85,6 @@ function displayTab(record: string, selected: string, hasFile: boolean) {
   if (hasFile) return 'Archivos';
   return record ? 'Bitácora' : selected;
 }
-function showResults(selected: string, search: string, target: string) {
-  return selected !== 'Informes' && (!!search || selected === target);
-}
 function Inspector({
   report,
   file,
@@ -147,6 +144,11 @@ function DriveSupport({ tab, all }: { tab: string; all: Indexed[] }) {
     </>
   );
 }
+function searchHint(tab: string) {
+  return tab === 'Bitácora'
+    ? 'Actividad, autor, turno o nota'
+    : 'Archivo, carpeta, actividad o nota';
+}
 export function DriveScreen() {
   const { state, project, commit, record, fileUri: uri, openFile: inspect } = useWorkspace();
   const wide = useWideWorkspace();
@@ -199,10 +201,10 @@ export function DriveScreen() {
             label="Buscar en la obra"
             value={search}
             onChangeText={setSearch}
-            placeholder="Archivo, carpeta, tarea o nota"
+            placeholder={searchHint(tab)}
           />
         )}
-        {showResults(tab, search, 'Archivos') ? (
+        {tab === 'Archivos' ? (
           <>
             {state.actor === undefined && (
               <Button
@@ -225,7 +227,7 @@ export function DriveScreen() {
             />
           </>
         ) : null}
-        {showResults(tab, search, 'Bitácora') ? <Journal search={search} /> : null}
+        {tab === 'Bitácora' && <Journal search={search} />}
         {!wide && inspector}
       </Screen>
     </WorkspacePanes>
@@ -240,38 +242,67 @@ function inQueue(report: Report, filter: string) {
   if (report.mode === 'Incidencia') return open(report) === (filter === 'Por revisar');
   return (statusOf(report) !== 'Aprobado') === (filter === 'Por revisar');
 }
+function canonical(value: string) {
+  return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
+}
+function journalIndex(reports: Report[]) {
+  const cache = new WeakMap<Report, string>();
+  return {
+    rows: reports
+      .map((r) => ({ r, time: Date.parse(r.date) }))
+      .sort((a, b) => b.time - a.time)
+      .map((e) => e.r),
+    matches(r: Report, query: string) {
+      let text = cache.get(r);
+      if (text === undefined) {
+        text = canonical(
+          [
+            r.title,
+            r.note,
+            r.authorName,
+            r.owner,
+            r.date.slice(0, 10),
+            r.quantity,
+            r.unit,
+            shiftText(r.shiftLog),
+            ...r.files.map((f) => f.name),
+          ].join(' '),
+        );
+        cache.set(r, text);
+      }
+      return text.includes(query);
+    },
+  };
+}
 function Journal({ search }: { search: string }) {
   const { project, openRecord, record } = useWorkspace();
-  const query = search.trim().toLowerCase();
+  const query = canonical(search);
   const [filter, select] = useState('Todo');
-  const reports = useMemo(
+  const index = useMemo(() => journalIndex(project.reports), [project.reports]);
+  const logs = useMemo(
     () =>
-      project.reports
-        .map((r) => ({ r, time: Date.parse(r.date) }))
-        .sort((a, b) => b.time - a.time)
-        .map((e) => e.r),
-    [project.reports],
+      filter === 'Todo' && !query
+        ? index.rows
+        : index.rows.filter((r) => inQueue(r, filter) && (!query || index.matches(r, query))),
+    [index, filter, query],
   );
-  const logs = useMemo(() => {
-    const visible =
-      filter === 'Todo' ? reports : reports.filter((report) => inQueue(report, filter));
-    if (!query) return visible;
-    return visible.filter((r) =>
-      [r.title, r.note, ...r.files.map((f) => f.name)].join(' ').toLowerCase().includes(query),
-    );
-  }, [reports, query, filter]);
   const page = usePage(logs, JSON.stringify([query, filter]), useWideWorkspace());
   const rounds = useMemo(
     () =>
       filter !== 'Todo'
         ? []
-        : visits(project).filter((v) => (v.title + ' ' + v.note).toLowerCase().includes(query)),
+        : visits(project).filter((v) => canonical(v.title + ' ' + v.note).includes(query)),
     [project, query, filter],
   );
   return (
     <Stack>
       <Choices options={['Todo', 'Por revisar', 'Cerrados']} value={filter} select={select} />
       <AppText variant="heading">Registros · {logs.length + rounds.length}</AppText>
+      {!logs.length && !rounds.length && (
+        <AppText tone="muted">
+          Sin registros en esta vista. Prueba otra búsqueda o revisa Archivos.
+        </AppText>
+      )}
       {page.controls}
       {page.items.map((r) => (
         <Row

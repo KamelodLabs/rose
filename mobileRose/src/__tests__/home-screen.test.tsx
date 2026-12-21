@@ -454,6 +454,7 @@ it('separates the review queue from approved reports without clearing a search',
     ...row,
     reportId: 'closed-2',
     note: 'Losa sur',
+    shiftLog: { equipment: 'Grúa móvil' },
     reviews: [{ status: 'Aprobado', date: row.date, note: 'OK' }],
   });
   jest.mocked(load).mockReturnValueOnce({ state: site, recovered: false });
@@ -470,6 +471,11 @@ it('separates the review queue from approved reports without clearing a search',
   await fireEvent.press(screen.getByText('Cerrados'));
   expect(screen.getByText(/Losa sur/)).toBeTruthy();
   expect(screen.queryByText(/Losa norte/)).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText('Buscar en la obra'), 'grua movil');
+  expect(screen.getByText(/Losa sur/)).toBeTruthy();
+  expect(screen.queryByText('Agregar archivo')).toBeNull();
+  await fireEvent.press(screen.getByText('Archivos'));
+  expect(screen.getByDisplayValue('grua movil')).toBeTruthy();
 });
 
 it('encuentra la última actividad de jornada por responsable y conserva su índice', async () => {
