@@ -64,6 +64,10 @@ jest.mock('react-native-safe-area-context', () => {
 jest.mock('@/shared/workspace/storage', () => ({
   loadStartup: async () => jest.requireMock('@/shared/workspace/storage').load(),
   load: jest.fn(() => ({ state: { version: 1, active: 0, projects: [] }, recovered: false })),
+  originalBytes: async (uri: string) =>
+    new Uint8Array(
+      Array.from('Eje,Cantidad\nB,' + (uri === 'local-2' ? '148' : '147'), (s) => s.charCodeAt(0)),
+    ),
   save: jest.fn(),
   pick: async (uri?: string) =>
     uri
@@ -741,4 +745,29 @@ it('opens a matching journal source from home without confusing simultaneous ent
   await fireEvent.press(await screen.findByText(/Partes · 3 m² · Medición sur/));
   expect(screen.getByText('Reporte')).toBeTruthy();
   expect(screen.getByText('Medición sur')).toBeTruthy();
+});
+
+it('finds a CSV revision from home and reads the original cell address', async () => {
+  const site = createProject(initial, 'Estación', 'Colado');
+  site.projects[0]!.documents = [2, 1].map((version) => ({
+    name: 'Control 49.csv',
+    image: false,
+    uri: 'local-' + version,
+    version,
+  }));
+  jest.mocked(load).mockReturnValueOnce({ state: site, recovered: false });
+  await render(
+    <WorkspaceProvider>
+      <HomeScreen />
+      <DriveScreen />
+    </WorkspaceProvider>,
+  );
+  await fireEvent.press(screen.getByRole('button', { name: 'Buscar en la obra' }));
+  await fireEvent.changeText(screen.getByLabelText('Actividad, parte o archivo'), '49.csv');
+  await fireEvent.press(await screen.findByText('Archivos · v2'));
+  await fireEvent.press(screen.getByText('Consultar tabla'));
+  expect(await screen.findByLabelText('B2 148')).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('Buscar en la tabla'), '148');
+  expect(screen.getByText('B2')).toBeTruthy();
+  expect(screen.queryByText('Cantidad')).toBeNull();
 });

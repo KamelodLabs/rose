@@ -1,3 +1,4 @@
+import { CsvPreview } from './csv-preview';
 import { IfcPreview } from './ifc-preview';
 import { PlanPreview } from './plan-preview';
 import { technical } from '@/shared/workspace/formats';
@@ -52,6 +53,13 @@ export function Document({ file, label = file.name }: { file: Attachment; label?
   );
 }
 
+function description(format: string, plan: boolean) {
+  if (format === 'ifc') return 'Consulta local por elemento.';
+  if (format === 'csv') return 'Consulta por fila y columna.';
+  if (plan) return 'Lectura local, sin modificar el plan.';
+  if (format === 'mpp') return 'Para ver las actividades, guarda una copia XML desde Project.';
+  return 'Sin vista previa en este dispositivo.';
+}
 function Original({ file, label }: { file: Attachment; label: string }) {
   const format = technical(file.name);
   const plan = ['xml', 'xer'].includes(format);
@@ -72,16 +80,10 @@ function Original({ file, label }: { file: Attachment; label: string }) {
     <Stack>
       <AppText variant="heading">{label}</AppText>
       <AppText tone="muted">
-        Original {format.toUpperCase()} ·{' '}
-        {format === 'ifc'
-          ? 'Consulta local por elemento.'
-          : plan
-            ? 'Lectura local, sin modificar el plan.'
-            : format === 'mpp'
-              ? 'Para ver las actividades, guarda una copia XML desde Project.'
-              : 'Sin vista previa en este dispositivo.'}
+        Original {format.toUpperCase()} · {description(format, plan)}
       </AppText>
       {format === 'ifc' && <IfcPreview key={file.uri} uri={file.uri} />}
+      {format === 'csv' && <CsvPreview key={file.uri} uri={file.uri} label={label} />}
       {plan && <PlanPreview uri={file.uri} format={format} />}
       <Button
         variant="secondary"
