@@ -80,7 +80,26 @@ export type Turn = {
 };
 import { validCoordination, type Coordination } from './coordination';
 export { available, reply, decide } from './coordination';
+type SiteInfo = {
+  organization: string;
+  location: string;
+  stage: string;
+  archived: boolean;
+  changed: string;
+};
+function validSite(site?: SiteInfo) {
+  return (
+    site === undefined ||
+    (!!site &&
+      typeof site.archived === 'boolean' &&
+      [site.organization, site.location, site.stage, site.changed].every(
+        (v) => typeof v === 'string' && v.length <= 150,
+      ) &&
+      Number.isFinite(Date.parse(site.changed)))
+  );
+}
 export type SharedProject = Coordination & {
+  site?: SiteInfo;
   planning?: Planning;
   digests?: Digest[];
   turns?: Turn[];
@@ -289,6 +308,9 @@ function validReminder(r: NonNullable<SharedProject['reminders']>[number]) {
     [0, 1, 7].includes(r.interval)
   );
 }
+function validSiteName(p: SharedProject) {
+  return typeof p.name === 'string' && !!p.name.trim() && validSite(p.site);
+}
 export function validChange(change: Change) {
   const p = change?.project;
   return (
@@ -296,8 +318,7 @@ export function validChange(change: Change) {
     Number.isSafeInteger(change.base) &&
     change.base >= 0 &&
     validId(p?.id) &&
-    typeof p.name === 'string' &&
-    !!p.name.trim() &&
+    validSiteName(p) &&
     validProjectsRows(p)
   );
 }

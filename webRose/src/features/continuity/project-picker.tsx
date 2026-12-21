@@ -1,10 +1,13 @@
 'use client';
+import { SiteSettings } from './site-settings';
 import { useRef, useState } from 'react';
 import { Icon } from '@/shared/ui/icon';
 import { matchRanges } from '@/shared/ui/search-select';
 import type { SharedProject } from '@/shared/continuity/project';
 
 type Props = {
+  restricted?: boolean;
+  manage?: (project: SharedProject) => void;
   projects: { project: SharedProject }[];
   active: string;
   choose: (value: string) => void;
@@ -40,7 +43,13 @@ function Site({
   toggle: () => void;
 }) {
   const count = p.reports.length;
-  const detail = [p.tasks[0]?.title, count === 1 ? '1 reporte' : count + ' reportes']
+  const detail = [
+    p.site?.organization,
+    p.site?.stage,
+    p.site?.location,
+    p.tasks[0]?.title,
+    count === 1 ? '1 reporte' : count + ' reportes',
+  ]
     .filter(Boolean)
     .join(' · ');
   return (
@@ -92,7 +101,16 @@ function groups(projects: Props['projects'], query: string, favorites: string[],
     { name: 'Otras obras', rows: [] as SharedProject[] },
   ];
   for (const { project: p } of projects) {
-    if (query && !matchRanges(p.name + ' ' + (p.tasks[0]?.title ?? ''), query)) continue;
+    if (
+      query &&
+      !matchRanges(
+        [p.name, p.site?.organization, p.site?.location, p.site?.stage, p.tasks[0]?.title].join(
+          ' ',
+        ),
+        query,
+      )
+    )
+      continue;
     const group = favorites.includes(p.id) ? 0 : recent.includes(p.id) ? 1 : 2;
     lists[group]!.rows.push(p);
   }
@@ -100,7 +118,16 @@ function groups(projects: Props['projects'], query: string, favorites: string[],
   lists[2]!.rows.sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
   return lists.filter((g) => g.rows.length);
 }
-export function ProjectPicker({ projects, active, choose }: Props) {
+function displayName(current?: SharedProject) {
+  return (current?.name ?? 'Nueva obra') + (current?.site?.archived ? ' · Archivada' : '');
+}
+function emptyMessage(query: string, archived: boolean, count: number) {
+  if (query) return 'No hay coincidencias. Prueba con otro nombre.';
+  if (archived) return 'No hay obras archivadas.';
+  return count ? 'Todas las obras están archivadas.' : 'Crea tu primera obra para empezar.';
+}
+export function ProjectPicker({ projects, active, choose, manage: action, restricted }: Props) {
+  const manage = restricted ? undefined : action;
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const [query, set] = useState('');
@@ -109,8 +136,11 @@ export function ProjectPicker({ projects, active, choose }: Props) {
   const [recent, remember] = useState(() => load('recent'));
   const [warning, warn] = useState(false);
   const current = projects.find((row) => row.project.id === active)?.project;
-  const currentName = current?.name ?? 'Nueva obra';
-  const results = visible ? groups(projects, query.trim(), favorites, recent) : [];
+  const [archived, filter] = useState(false);
+  const [editing, edit] = useState(false);
+  const currentName = displayName(current);
+  const subset = projects.filter(({ project }) => !!project.site?.archived === archived);
+  const results = visible ? groups(subset, query.trim(), favorites, recent) : [];
   function select(id: string) {
     dialog.current?.close();
     if (id === active) return;
@@ -136,6 +166,8 @@ export function ProjectPicker({ projects, active, choose }: Props) {
         className="flex min-h-11 max-w-full items-center gap-2 rounded-control px-2 font-semibold hover:bg-raised"
         onClick={() => {
           set('');
+          edit(false);
+          filter(!!current?.site?.archived);
           show(true);
           dialog.current?.showModal();
           search.current?.focus();
@@ -161,73 +193,136 @@ export function ProjectPicker({ projects, active, choose }: Props) {
               </button>
             </form>
           </div>
-          <label className="m-3 flex items-center gap-2 rounded-control border border-line px-3 focus-within:border-primary">
-            <Icon name="search" size={18} />
-            <input
-              ref={search}
-              type="search"
-              aria-label="Buscar obra"
-              placeholder="Nombre o primera actividad"
-              value={query}
-              className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none"
-              onChange={(e) => set(e.target.value)}
-              onKeyDown={(e) => {
-                if (
-                  e.key === 'Enter' &&
-                  !e.nativeEvent.isComposing &&
-                  results.length === 1 &&
-                  results[0]?.rows.length === 1
-                )
-                  select(results[0].rows[0]!.id);
+          {editing && current && manage ? (
+            <SiteSettings
+              key={current.id}
+              project={current}
+              others={projects.filter((r) => r.project.id !== active).map((r) => r.project.name)}
+              close={() => edit(false)}
+              save={(p) => {
+                manage(p);
+                filter(!!p.site?.archived);
+                set('');
+                edit(false);
               }}
             />
-          </label>
-          {warning && (
-            <p role="alert" className="px-4 text-sm">
-              Tus favoritas solo se conservarán mientras este selector siga abierto.
-            </p>
-          )}
-          <div className="min-h-0 overflow-y-auto px-2 pb-2">
-            {results.map((g) => (
-              <section key={g.name}>
-                <h3 className="px-2 py-1 text-sm text-muted">
-                  {results.length === 1 && g.name === 'Otras obras' ? 'Obras' : g.name} ·{' '}
-                  {g.rows.length}
-                </h3>
-                {g.rows.map((p) => (
-                  <Site
-                    key={p.id}
-                    project={p}
-                    current={p.id === active}
-                    choose={select}
-                    favorite={favorites.includes(p.id)}
-                    toggle={() => toggle(p.id)}
-                  />
+          ) : (
+            <>
+              <div className="px-4 pt-2 flex items-center gap-2 flex-wrap text-sm">
+                {['Activas', 'Archivadas'].map((label, i) => (
+                  <button
+                    key={label}
+                    aria-pressed={archived === Boolean(i)}
+                    className="min-h-10 rounded-control px-3 aria-pressed:bg-ink aria-pressed:text-canvas"
+                    onClick={() => filter(Boolean(i))}
+                  >
+                    {label}
+                  </button>
                 ))}
-              </section>
-            ))}
-            {!results.length && (
-              <p className="p-4 text-sm">
-                {query
-                  ? 'No hay coincidencias. Prueba con otro nombre.'
-                  : 'Crea tu primera obra para empezar.'}
-              </p>
-            )}
-          </div>
-          <div className="grid gap-1 border-t border-line px-4 py-2 text-sm">
-            <button
-              onClick={() => select('new')}
-              className="flex min-h-11 items-center gap-2 font-semibold"
-            >
-              <Icon name="plus" />
-              Nueva obra
-            </button>
-            <button onClick={() => select('local')} className="min-h-11 text-left text-muted">
-              Abrir obras anteriores de este navegador
-            </button>
-          </div>
+                {manage && current && (
+                  <button
+                    className="ml-auto min-h-10 font-medium underline"
+                    onClick={() => edit(true)}
+                  >
+                    Editar obra actual
+                  </button>
+                )}
+              </div>
+              <label className="m-3 flex items-center gap-2 rounded-control border border-line px-3 focus-within:border-primary">
+                <Icon name="search" size={18} />
+                <input
+                  ref={search}
+                  type="search"
+                  aria-label="Buscar obra"
+                  placeholder="Obra, organización, ubicación o etapa"
+                  value={query}
+                  className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none"
+                  onChange={(e) => set(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === 'Enter' &&
+                      !e.nativeEvent.isComposing &&
+                      results.length === 1 &&
+                      results[0]?.rows.length === 1
+                    )
+                      select(results[0].rows[0]!.id);
+                  }}
+                />
+              </label>
+              {warning && (
+                <p role="alert" className="px-4 text-sm">
+                  Tus favoritas solo se conservarán mientras este selector siga abierto.
+                </p>
+              )}
+              <SiteRows
+                results={results}
+                favorites={favorites}
+                toggle={toggle}
+                select={select}
+                active={active}
+                empty={emptyMessage(query, archived, projects.length)}
+              />
+              <SiteActions select={select} />
+            </>
+          )}
         </div>
       </dialog>
     </>
+  );
+}
+
+function SiteRows({
+  results,
+  favorites,
+  toggle,
+  select,
+  active,
+  empty,
+}: {
+  results: ReturnType<typeof groups>;
+  favorites: string[];
+  toggle: (id: string) => void;
+  select: (id: string) => void;
+  active: string;
+  empty: string;
+}) {
+  return (
+    <div className="min-h-0 overflow-y-auto px-2 pb-2">
+      {results.map((g) => (
+        <section key={g.name}>
+          <h3 className="px-2 py-1 text-sm text-muted">
+            {results.length === 1 && g.name === 'Otras obras' ? 'Obras' : g.name} · {g.rows.length}
+          </h3>
+          {g.rows.map((p) => (
+            <Site
+              key={p.id}
+              project={p}
+              current={p.id === active}
+              choose={select}
+              favorite={favorites.includes(p.id)}
+              toggle={() => toggle(p.id)}
+            />
+          ))}
+        </section>
+      ))}
+      {!results.length && <p className="p-4 text-sm">{empty}</p>}
+    </div>
+  );
+}
+
+function SiteActions({ select }: { select: Props['choose'] }) {
+  return (
+    <div className="grid gap-1 border-t border-line px-4 py-2 text-sm">
+      <button
+        onClick={() => select('new')}
+        className="flex min-h-11 items-center gap-2 font-semibold"
+      >
+        <Icon name="plus" />
+        Nueva obra
+      </button>
+      <button onClick={() => select('local')} className="min-h-11 text-left text-muted">
+        Abrir obras anteriores de este navegador
+      </button>
+    </div>
   );
 }

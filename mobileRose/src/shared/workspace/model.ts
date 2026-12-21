@@ -83,7 +83,26 @@ export type Report = Task & {
   date: string;
 };
 
+type SiteInfo = {
+  organization: string;
+  location: string;
+  stage: string;
+  archived: boolean;
+  changed: string;
+};
+function validSite(site?: SiteInfo) {
+  return (
+    site === undefined ||
+    (!!site &&
+      typeof site.archived === 'boolean' &&
+      [site.organization, site.location, site.stage, site.changed].every(
+        (v) => typeof v === 'string' && v.length <= 150,
+      ) &&
+      Number.isFinite(Date.parse(site.changed)))
+  );
+}
 export type Project = Coordination & {
+  site?: SiteInfo;
   draftOwner?: string;
   planning?: Planning;
   digests?: Digest[];
@@ -585,6 +604,7 @@ function validEntry(e: Entry) {
   );
 }
 function validProject(p: Project) {
+  if (!validSite(p.site)) return false;
   return (
     typeof p.name === 'string' &&
     (p.history === undefined ||

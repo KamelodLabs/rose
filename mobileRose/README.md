@@ -63,3 +63,5 @@ En un dispositivo compartido, cambia de perfil en Plan para separar los borrador
 En Dosp, abre Historial y elige Pendientes para localizar propuestas en revisión o en pausa. Retomar abre la revisión. Antes de confirmar una fecha, revisa qué actividades cambian. El filtro se aplica al historial disponible en el contexto elegido.
 
 Las propuestas de fecha que requieren revisión o quedaron en pausa se pueden abrir desde Inicio, en Propuestas de Dosp. La agenda separa los avisos futuros. Abrir una propuesta permite revisar su impacto antes de confirmar.
+
+En Mis obras, el perfil personal puede editar la obra actual. La ficha permite cambiar el nombre, la organización, la ubicación y la etapa. Archivar clasifica la obra para todo el equipo sin borrar registros ni impedir la consulta. Para restaurarla, abre Archivadas, selecciona la obra y desmarca Archivar obra en su ficha. La organización de la ficha es un dato de clasificación, sin efectos en los permisos.

@@ -199,3 +199,25 @@ it('keeps shift details private per mode until a report is saved', () => {
     receive(undefined, { project: wire, version: 1 }, String, String).reports[0]!.shiftLog,
   ).toEqual(shiftLog);
 });
+
+it('keeps an archived site and restores it without changing task identities', () => {
+  const p = identify(createProject(initial, 'Torre', 'Losa')).projects[0]!;
+  const site = {
+    organization: 'Taller',
+    location: 'Norte',
+    stage: 'Cierre',
+    archived: true,
+    changed: new Date().toISOString(),
+  };
+  const payload = publishable({ ...p, site }, String);
+  const synced = receive(p, { project: payload, version: 2 }, String, String);
+  expect(synced.site).toEqual(site);
+  const back = receive(
+    synced,
+    { project: { ...payload, site: { ...site, archived: false } }, version: 3 },
+    String,
+    String,
+  );
+  expect(back.site?.archived).toBe(false);
+  expect(back.tasks[0]?.activityId).toBe(p.tasks[0]?.activityId);
+});

@@ -73,6 +73,7 @@ export function publishable(p: Project, read: (uri: string) => string) {
   const file = exportPhoto(read);
   return {
     id: p.link!.id,
+    site: p.site,
     members: team(p),
     rates: p.rates,
     planning: p.planning,
@@ -275,6 +276,7 @@ export function receive(
   const next: Project = {
     ...old,
     name: project.name,
+    site: project.site,
     tasks,
     selected: old?.selected ?? 0,
     documents: importFiles(project.documents, save, old?.documents),

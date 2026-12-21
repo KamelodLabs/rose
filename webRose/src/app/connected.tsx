@@ -294,6 +294,8 @@ export function Connected({
     );
   const choose = (
     <ProjectPicker
+      manage={update}
+      restricted={!!member}
       active={choice}
       projects={projects}
       choose={(id) => {

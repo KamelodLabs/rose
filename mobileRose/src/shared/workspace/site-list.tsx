@@ -1,3 +1,5 @@
+import { SiteDetails } from './site-details';
+
 import { useState } from 'react';
 
 import { useTheme } from '@/shared/theme/theme-provider';
@@ -5,7 +7,7 @@ import { Pressable, View } from 'react-native';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { AppText } from '@/shared/ui/text';
-import { Mast, Row } from '@/shared/ui/section';
+import { Choices, Mast, Row } from '@/shared/ui/section';
 import { Screen } from '@/shared/ui/screen';
 import { usePage } from '@/shared/ui/pages';
 import type { Workspace, Project } from './model';
@@ -34,7 +36,15 @@ function entries(state: Workspace, query: string) {
       rank: recent.indexOf(index),
     }))
     .filter(({ project }) => {
-      const text = fold(project.name + ' ' + project.tasks[0]?.title);
+      const text = fold(
+        [
+          project.name,
+          project.site?.organization,
+          project.site?.location,
+          project.site?.stage,
+          project.tasks[0]?.title,
+        ].join(' '),
+      );
       return words.every((word) => text.includes(word));
     })
     .sort(
@@ -47,6 +57,9 @@ function entries(state: Workspace, query: string) {
 function detail(project: Project, rank: number) {
   const count = project.reports.length;
   return [
+    project.site?.organization,
+    project.site?.stage,
+    project.site?.location,
     project.tasks[0]?.title,
     count === 1 ? '1 reporte' : count + ' reportes',
     rank >= 0 ? 'Reciente' : '',
@@ -60,12 +73,32 @@ function pin(state: Workspace, index: number) {
   else ids.add(index);
   return { ...state, favorites: [...ids] };
 }
+function emptyMessage(query: string, archived: boolean) {
+  if (query) return 'No hay coincidencias. Prueba con otro nombre.';
+  return archived ? 'No hay obras archivadas.' : 'Todas las obras están archivadas.';
+}
 export function SiteList({ state, choose, create, commit }: Props) {
   const [query, set] = useState('');
   const [failed, warn] = useState(false);
   const theme = useTheme();
-  const all = entries(state, query);
-  const page = usePage(all, query);
+  const [archived, filter] = useState(!!state.projects[state.active]?.site?.archived);
+  const [editing, edit] = useState(false);
+  const all = entries(state, query).filter((r) => !!r.project.site?.archived === archived);
+  const page = usePage(all, JSON.stringify([archived, query]));
+  if (editing && state.actor === undefined)
+    return (
+      <SiteDetails
+        state={state}
+        commit={commit}
+        close={(next) => {
+          if (next !== undefined) {
+            filter(next);
+            set('');
+          }
+          edit(false);
+        }}
+      />
+    );
   function open(active: number) {
     const previous = Array.isArray(state.recent) ? state.recent : [];
     const recent = [...new Set([active, state.active, ...previous])].slice(0, 5);
@@ -92,11 +125,23 @@ export function SiteList({ state, choose, create, commit }: Props) {
         subtitle="DUSPINE"
         action={<Button label="Volver" variant="quiet" onPress={() => choose(state)} />}
       />
+      <Choices
+        options={['Activas', 'Archivadas']}
+        value={archived ? 'Archivadas' : 'Activas'}
+        select={(v) => filter(v === 'Archivadas')}
+      />
+      {state.actor === undefined && (
+        <Button
+          variant="quiet"
+          label={'Editar · ' + state.projects[state.active]!.name}
+          onPress={() => edit(true)}
+        />
+      )}
       <Input
         label="Buscar obra"
         value={query}
         onChangeText={set}
-        placeholder="Nombre o primera actividad"
+        placeholder="Obra, organización, ubicación o etapa"
       />
       {failed && (
         <AppText accessibilityRole="alert" tone="danger">
@@ -104,7 +149,7 @@ export function SiteList({ state, choose, create, commit }: Props) {
         </AppText>
       )}
       {page.controls}
-      {!all.length && <AppText tone="muted">No hay coincidencias. Prueba con otro nombre.</AppText>}
+      {!all.length && <AppText tone="muted">{emptyMessage(query, archived)}</AppText>}
       {page.items.map(({ project, index, favorite, rank }) => (
         <View key={index} style={{ flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ flex: 1 }}>

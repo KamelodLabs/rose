@@ -965,3 +965,25 @@ it('finds a pending report beyond the first page by note', () => {
   });
   expect(screen.getByText(/Revisión de acero 51/).closest('a')?.hash).toBe('#item-51');
 });
+
+it('archives a project from its own details and filters the shared portfolio', () => {
+  const manage = vi.fn();
+  const props = { projects: [{ project }], active: project.id, choose: vi.fn(), manage };
+  const view = render(<ProjectPicker {...props} />);
+  const dialog = document.querySelector('dialog[aria-label="Mis obras"]') as HTMLDialogElement;
+  dialog.showModal = () => dialog.setAttribute('open', '');
+  fireEvent.click(screen.getByLabelText('Obra activa'));
+  fireEvent.click(screen.getByText('Editar obra actual'));
+  fireEvent.change(screen.getByLabelText('Organización'), {
+    target: { value: 'Constructora Azul' },
+  });
+  fireEvent.click(screen.getByLabelText('Archivar obra'));
+  fireEvent.click(screen.getByText('Guardar ficha'));
+  const saved = manage.mock.calls[0]![0];
+  expect(saved.site.archived).toBe(true);
+  view.rerender(<ProjectPicker {...props} projects={[{ project: saved }]} />);
+  fireEvent.change(screen.getByLabelText('Buscar obra'), { target: { value: 'azul' } });
+  expect(screen.getByLabelText('Favorita · ' + project.name)).toBeTruthy();
+  fireEvent.click(screen.getByText('Activas'));
+  expect(screen.queryByLabelText('Favorita · ' + project.name)).toBeNull();
+});

@@ -176,3 +176,5 @@ Campo guarda el borrador y sus adjuntos en IndexedDB por obra, perfil, actividad
 En Dosp, abre Historial y elige Pendientes para localizar propuestas en revisión o en pausa. Retomar abre la revisión. Antes de confirmar una fecha, revisa qué actividades cambian. El filtro se aplica al historial disponible en el contexto elegido.
 
 Las propuestas de fecha que requieren revisión o quedaron en pausa se pueden abrir desde Alertas. Busca entre controles y reportes por actividad, persona o nota. Al abrir el resultado, Control muestra la página y la fila elegidas. Abrir una propuesta permite revisar su impacto antes de confirmar.
+
+En Mis obras, el perfil personal puede editar la obra actual. La ficha permite cambiar el nombre, la organización, la ubicación y la etapa. Archivar clasifica la obra para todo el equipo sin borrar registros ni impedir la consulta. Para restaurarla, abre Archivadas, selecciona la obra y desmarca Archivar obra en su ficha. La organización de la ficha es un dato de clasificación, sin efectos en los permisos.
