@@ -445,7 +445,12 @@ export function ScheduleScreen() {
       }
     >
       <Activities view={view} filter={filter} open={() => show(wide ? '' : 'detail')}>
-        <Mast title="Plan de obra" subtitle={project.name} action={<PlanActions show={show} />} />
+        <Mast
+          destination
+          title="Plan de obra"
+          subtitle={project.name}
+          action={<PlanActions show={show} />}
+        />
         <Choices
           options={
             wide ? ['Semana', 'Agenda', 'Frentes', 'Revisión'] : ['Agenda', 'Frentes', 'Revisión']

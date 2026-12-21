@@ -89,6 +89,7 @@ function MemberBrief() {
   return (
     <Screen footer={<Composer compact queryOnly send={ask} />}>
       <Mast
+        destination
         title="Dosp"
         subtitle={name + ' · ' + task.title + ' · ' + role}
         action={<Orb size={60} />}
@@ -454,6 +455,7 @@ function LocalAgent() {
         footer={<Composer draft={draft} compact={entry?.status === 'review'} send={send} />}
       >
         <Mast
+          destination
           title="Dosp"
           subtitle={project.name + ' · ' + task.title}
           action={<Orb size={76} />}

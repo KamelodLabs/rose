@@ -237,6 +237,7 @@ function ReportEditor() {
       footer={<CaptureBar busy={busy} message={message} saved={saved} submit={submit} />}
     >
       <Mast
+        destination
         subtitle={project.name + ' · Campo · ' + (fieldMember(state)?.name ?? 'Perfil personal')}
         title={task.title}
         action={<ActivityPicker busy={busy} />}

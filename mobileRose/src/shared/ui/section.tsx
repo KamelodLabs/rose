@@ -1,21 +1,72 @@
-import { Pressable, View } from 'react-native';
-import type { ReactNode } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useRef } from 'react';
+import { AccessibilityInfo, Pressable, View } from 'react-native';
+import type { ComponentRef, ReactNode } from 'react';
 import { useTheme } from '@/shared/theme/theme-provider';
 import { AppText } from './text';
 import { Icon, type IconName } from './icon';
 
+function Destination({ label, children }: { label: string; children: ReactNode }) {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      let timer: ReturnType<typeof setTimeout>;
+      void AccessibilityInfo.isScreenReaderEnabled()
+        .then((enabled) => {
+          if (!live || !enabled) return;
+          // Let the tab transition finish before moving focus away from the previous route.
+          timer = setTimeout(() => {
+            if (!live || !ref.current) return;
+            ref.current.focus();
+            AccessibilityInfo.sendAccessibilityEvent(ref.current, 'focus');
+          }, 250);
+        })
+        .catch(() => {});
+      return () => {
+        live = false;
+        clearTimeout(timer);
+      };
+    }, []),
+  );
+  return (
+    <View
+      ref={ref}
+      focusable
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={label}
+      style={{ flex: 1 }}
+    >
+      {children}
+    </View>
+  );
+}
+
 export function Mast({
+  destination = false,
   title,
   subtitle,
   action,
   children,
 }: {
+  destination?: boolean;
   title: string;
   subtitle: string;
   action?: ReactNode;
   children?: ReactNode;
 }) {
   const { layout, colors } = useTheme();
+  const heading = (
+    <View style={{ gap: 2 }}>
+      <AppText variant="label" style={{ color: colors.muted, letterSpacing: 1 }}>
+        {subtitle}
+      </AppText>
+      <AppText accessibilityRole="header" variant="display" style={{ color: colors.ink }}>
+        {title}
+      </AppText>
+    </View>
+  );
   return (
     <View
       style={{
@@ -32,14 +83,11 @@ export function Mast({
     >
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
         {!action && <Icon name="slab" size={30} color={colors.focus} />}
-        <View style={{ flex: 1, gap: 2 }}>
-          <AppText variant="label" style={{ color: colors.muted, letterSpacing: 1 }}>
-            {subtitle}
-          </AppText>
-          <AppText accessibilityRole="header" variant="display" style={{ color: colors.ink }}>
-            {title}
-          </AppText>
-        </View>
+        {destination ? (
+          <Destination label={title + ' · ' + subtitle}>{heading}</Destination>
+        ) : (
+          <View style={{ flex: 1 }}>{heading}</View>
+        )}
         {action}
       </View>
       {children}

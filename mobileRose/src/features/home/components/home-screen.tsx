@@ -40,6 +40,7 @@ function Brief() {
         : 'Revisar el cierre de obra';
   return (
     <Mast
+      destination
       subtitle={new Date()
         .toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })
         .toUpperCase()}

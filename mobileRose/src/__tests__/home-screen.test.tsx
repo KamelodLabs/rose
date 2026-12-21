@@ -1,12 +1,13 @@
-import { Dimensions } from 'react-native';
+import { AccessibilityInfo, Animated, Dimensions } from 'react-native';
 import { propose, nextDate, today, transition } from '@/shared/workspace/agent';
-import { TabOrb } from '@/shared/ui/orb';
+import { useFocusEffect } from 'expo-router';
+import { Orb, TabOrb } from '@/shared/ui/orb';
 import { AssistantScreen } from '@/features/assistant';
 import { ScheduleScreen } from '@/features/schedule';
 import { DriveScreen } from '@/features/drive';
 /* eslint-disable @typescript-eslint/no-require-imports */
 import type { ReactNode } from 'react';
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { act, render, screen, fireEvent } from '@testing-library/react-native';
 import { WorkspaceProvider } from '@/shared/workspace/provider';
 import { FieldScreen } from '@/features/field';
 import { HomeScreen } from '@/features/home';
@@ -777,3 +778,53 @@ it('finds a CSV revision from home and reads the original cell address', async (
   expect(screen.getByText('B2')).toBeTruthy();
   expect(screen.queryByText('Cantidad')).toBeNull();
 });
+
+it.each([
+  ['Inicio', HomeScreen, /Valle · /],
+  ['Campo', FieldScreen, /Trazo · Valle · Campo/],
+  ['Dosp', AssistantScreen, /Dosp · Valle · Trazo/],
+  ['Plan', ScheduleScreen, /Plan de obra · Valle/],
+  ['Drive', DriveScreen, /Drive · Valle/],
+] as const)('gives %s a focusable heading with its working context', async (_name, Page, name) => {
+  const site = createProject(initial, 'Valle', 'Trazo');
+  jest.mocked(load).mockReturnValueOnce({ state: site, recovered: false });
+  await render(
+    <WorkspaceProvider>
+      <Page />
+    </WorkspaceProvider>,
+  );
+  expect(screen.getByRole('header', { name }).props.focusable).toBe(true);
+});
+
+it.each([
+  [true, false, false],
+  [false, true, false],
+  [false, false, true],
+])(
+  'respects screen reader %s and reduced motion %s before animating Dosp',
+  async (reading, reduced, animates) => {
+    const reader = jest
+      .spyOn(AccessibilityInfo, 'isScreenReaderEnabled')
+      .mockResolvedValue(reading);
+    const motion = jest
+      .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
+      .mockResolvedValue(reduced);
+    const loop = jest.spyOn(Animated, 'loop');
+    let release: (() => void) | undefined;
+    jest.mocked(useFocusEffect).mockImplementationOnce((callback) => {
+      const cleanup = callback();
+      if (typeof cleanup === 'function') release = cleanup;
+    });
+    try {
+      await render(<Orb />);
+      expect(loop).toHaveBeenCalledTimes(animates ? 1 : 0);
+    } finally {
+      await act(async () => {
+        release?.();
+      });
+      loop.mockRestore();
+      motion.mockRestore();
+      reader.mockRestore();
+    }
+  },
+);

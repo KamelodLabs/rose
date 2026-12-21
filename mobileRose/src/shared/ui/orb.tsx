@@ -63,11 +63,31 @@ export function Orb({ size = 64 }: { size?: number }) {
         loop = Animated.loop(Animated.sequence([step(1.045), step(1)]));
         loop.start();
       }
-      const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', animate);
-      void AccessibilityInfo.isReduceMotionEnabled().then(animate).catch(stop);
+      let reduced: boolean | undefined;
+      let reading: boolean | undefined;
+      const refresh = () => animate(reduced !== false || reading !== false);
+      const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (value) => {
+        reduced = value;
+        refresh();
+      });
+      const reader = AccessibilityInfo.addEventListener('screenReaderChanged', (value) => {
+        reading = value;
+        refresh();
+      });
+      void Promise.all([
+        AccessibilityInfo.isReduceMotionEnabled(),
+        AccessibilityInfo.isScreenReaderEnabled(),
+      ])
+        .then(([motion, speech]) => {
+          reduced ??= motion;
+          reading ??= speech;
+          refresh();
+        })
+        .catch(stop);
       return () => {
         active = false;
         sub.remove();
+        reader.remove();
         stop();
       };
     }, [size, scale]),

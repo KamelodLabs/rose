@@ -185,7 +185,7 @@ export function DriveScreen() {
   return (
     <WorkspacePanes support={active || file ? inspector : <DriveSupport tab={tab} all={all} />}>
       <Screen>
-        <Mast title="Drive" subtitle={project.name} action={<Handoff />} />
+        <Mast destination title="Drive" subtitle={project.name} action={<Handoff />} />
         <Choices
           options={['Archivos', 'Bitácora', 'Informes']}
           value={tab}
