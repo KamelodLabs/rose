@@ -1,3 +1,4 @@
+import { ReviewOptions, riskLabels } from './versions';
 import { useWeek, WeekHeader, WeekRow } from './week';
 import { Discussion } from '@/shared/ui/discussion';
 import { type ReactNode, useState } from 'react';
@@ -205,9 +206,7 @@ function status(t: Task) {
   return t.due < today() ? 'Vencida' : 'Próxima';
 }
 function needsReview(t: Task) {
-  return (
-    !t.done && (t.blocked || !t.due || t.due < today() || !!(t.baseline && t.due > t.baseline))
-  );
+  return riskLabels(t).length > 0;
 }
 function group(t: Task) {
   return ['Bloqueada', 'Vencida', 'Hoy', 'Próxima', 'Sin fecha', 'Terminada'].indexOf(status(t));
@@ -289,7 +288,8 @@ function Activities({
               />
             );
           const late = status(t) === 'Vencida';
-          const detail = taskDescription(t, agenda);
+          const detail =
+            view === 'Revisión' ? riskLabels(t).join(' · ') : taskDescription(t, agenda);
           return (
             <View key={t.activityId ?? i}>
               {(!index || header(page.items[index - 1]!.t) !== header(t)) && (
@@ -351,12 +351,7 @@ export function ScheduleScreen() {
           select={set}
         />
         <PlanSearch filter={filter} select={select} total={total} show={show} />
-        {view === 'Revisión' && (
-          <AppText tone="muted">
-            Dosp · Bloqueos, vencimientos, fechas pendientes y retrasos frente a la línea base.
-          </AppText>
-        )}
-
+        {view === 'Revisión' && <ReviewOptions open={() => show(wide ? '' : 'detail')} />}
         {panel === 'filters' && <Filters filter={filter} select={select} close={close} />}
         {panel === 'new' && <NewTask close={close} />}
         {panel === 'detail' && (

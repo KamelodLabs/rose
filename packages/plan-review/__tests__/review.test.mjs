@@ -1,3 +1,4 @@
+import { compareRanges, displacement } from '../index.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -67,4 +68,23 @@ test('recognizes a baseline slip and invalidates the old result after rebasing',
   const revised = program([{ ...row('bridge'), baseline: '2027-01-01' }], p.date);
   assert.equal(stale(revised, audit), true);
   assert.deepEqual(findings(revised, audit), []);
+});
+
+test('compares two saved ranges by identity without guessing legacy durations', () => {
+  const a = { id: 'a', duration: 4, due: '2027-02-03' };
+  const b = { id: 'b', due: '2027-02-01' };
+  const diff = compareRanges(
+    [a, b],
+    [
+      { ...b, duration: 7 },
+      { ...a, duration: 2 },
+      { id: 'c', due: '' },
+    ],
+  );
+  assert.deepEqual(
+    diff.map((r) => r.changed),
+    [true, false, true],
+  );
+  assert.equal(displacement(diff[0].delta), 'Mismo fin');
+  assert.equal(diff[2].before, undefined);
 });

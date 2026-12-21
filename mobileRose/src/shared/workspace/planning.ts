@@ -21,7 +21,7 @@ export type PlanFields = {
   baselineStart?: string;
 };
 export type View = { name: string; query: string; filter: string; gantt: boolean };
-export type Scenario = { name: string; created: string; dates: { id: string; due: string }[] };
+export type Scenario = import('@rose/plan-review').Version;
 export type Planning = { views?: View[]; scenarios?: Scenario[] };
 type Dates = { due: string; plan?: PlanFields; duration?: number; milestone?: boolean };
 const day = 86400000;

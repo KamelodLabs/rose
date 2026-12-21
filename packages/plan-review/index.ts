@@ -195,3 +195,41 @@ export function successors(n: number) {
   if (!n) return 'Sin sucesoras pendientes';
   return n === 1 ? '1 sucesora pendiente' : n + ' sucesoras pendientes';
 }
+
+export type RangeRow = {
+  id: string;
+  due: string;
+  from?: string;
+  title?: string;
+  duration?: number;
+  milestone?: boolean;
+};
+export type Version = { name: string; created: string; dates: RangeRow[] };
+export function compareRanges(left: RangeRow[], right: RangeRow[]) {
+  const a = new Map(left.map((r) => [r.id, r]));
+  const b = new Map(right.map((r) => [r.id, r]));
+  const ids = new Set([...a.keys(), ...b.keys()]);
+  return [...ids].map((id) => {
+    const before = a.get(id),
+      after = b.get(id);
+    const label = after?.title || before?.title || id;
+    const delta =
+      before?.due && after?.due
+        ? (Date.parse(after.due) - Date.parse(before.due)) / 86400000
+        : null;
+    const changed =
+      !before ||
+      !after ||
+      before.due !== after.due ||
+      (before.duration !== undefined &&
+        after.duration !== undefined &&
+        before.duration !== after.duration) ||
+      (before.from !== undefined && after.from !== undefined && before.from !== after.from);
+    return { id, label, before, after, delta, changed };
+  });
+}
+export function displacement(delta: number | null) {
+  if (delta === null) return 'Sin comparación de fin';
+  if (delta === 0) return 'Mismo fin';
+  return (delta > 0 ? '+' : '') + delta + (Math.abs(delta) === 1 ? ' día' : ' días');
+}

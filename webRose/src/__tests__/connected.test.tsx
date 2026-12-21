@@ -1222,3 +1222,31 @@ it('projects a duration across a weekend before committing successor dates from 
     '2026-12-22',
   ]);
 });
+
+it('keeps version comparison read-only until the schedule is reviewed and applied', () => {
+  const update = vi.fn();
+  const tasks = [{ ...project.tasks[0]!, duration: 2, due: '2026-12-22' }];
+  const dates = [{ id: tasks[0]!.id, from: '2026-12-19', due: '2026-12-22', duration: 4 }];
+  const planning = { scenarios: [{ name: 'Cierre', dates, created: '2026-12-21' }] };
+  render(<Workday section="programa" project={{ ...project, tasks, planning }} update={update} />);
+  fireEvent.change(screen.getByLabelText('Comparar escenario'), { target: { value: 'Cierre' } });
+  expect(screen.getByText('Mismo fin')).toBeTruthy();
+  fireEvent.click(screen.getByText('Revisar antes de aplicar'));
+  expect(update).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Aplicar versión al programa'));
+  expect(update.mock.calls[0]![0].tasks[0].duration).toBe(4);
+});
+
+it('blocks restoring a calendar range that would silently move its start', () => {
+  const update = vi.fn();
+  const tasks = [
+    { ...project.tasks[0]!, duration: 1, due: '2026-12-22', plan: { calendar: 5 as const } },
+  ];
+  const dates = [{ id: tasks[0]!.id, from: '2026-12-20', due: '2026-12-21', duration: 2 }];
+  const planning = { scenarios: [{ name: 'Domingo', dates, created: '2026-12-21' }] };
+  render(<Workday section="programa" project={{ ...project, tasks, planning }} update={update} />);
+  fireEvent.change(screen.getByLabelText('Comparar escenario'), { target: { value: 'Domingo' } });
+  expect(screen.getByText(/impiden restaurar/)).toBeTruthy();
+  expect(screen.queryByText('Revisar antes de aplicar')).toBeNull();
+  expect(update).not.toHaveBeenCalled();
+});

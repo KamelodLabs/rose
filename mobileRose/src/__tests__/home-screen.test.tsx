@@ -338,7 +338,10 @@ it('previews a field date and allows cancellation before changing the plan', asy
   expect(screen.queryByText('Descartar fecha')).toBeNull();
 });
 it('reviews pending work separately and simulates a delay without publishing it', async () => {
-  const site = changeTask(createProject(initial, 'Sur', 'Cimbra'), { due: '2099-01-02' });
+  const site = changeTask(createProject(initial, 'Sur', 'Cimbra'), {
+    due: '2099-01-02',
+    owner: 'Clara',
+  });
   jest.mocked(load).mockReturnValueOnce({ state: site, recovered: false });
   await render(
     <WorkspaceProvider>
@@ -666,4 +669,30 @@ it('separates paused Dosp schedule proposals from reminders on the workday', asy
   );
   expect(screen.getByText('Propuestas de Dosp')).toBeTruthy();
   expect(screen.getByText('En pausa · Retomar')).toBeTruthy();
+});
+
+it('reviews unassigned work and compares versions without moving the field date', async () => {
+  const state = changeTask(createProject(initial, 'Oeste', 'Cimbra'), { due: '2099-01-02' });
+  const p = state.projects[0]!;
+  p.planning = {
+    scenarios: [
+      {
+        name: 'Propuesta',
+        created: '2026-12-21',
+        dates: [{ id: p.tasks[0]!.activityId ?? 'Cimbra', title: 'Cimbra', due: '2099-01-04' }],
+      },
+    ],
+  };
+  jest.mocked(load).mockReturnValueOnce({ state, recovered: false });
+  await render(
+    <WorkspaceProvider>
+      <ScheduleScreen />
+    </WorkspaceProvider>,
+  );
+  await fireEvent.press(screen.getByText('Revisión'));
+  expect(screen.getByText('1 actividad')).toBeTruthy();
+  expect(screen.getByText(/Sin responsable/)).toBeTruthy();
+  await fireEvent.press(screen.getByText('Versiones del programa'));
+  expect(screen.getByText('Cimbra · +2 días')).toBeTruthy();
+  expect(p.tasks[0]!.due).toBe('2099-01-02');
 });
