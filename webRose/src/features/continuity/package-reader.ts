@@ -1,3 +1,4 @@
+import { priceBook } from './bc3';
 import { openZip, type ZipArchive } from '@/shared/lib/xlsx';
 type Section = { title: string; detail: string; body: string };
 export type DocumentIndex = { caption: string; sections: Section[] };
@@ -66,6 +67,7 @@ function archive(zip: ZipArchive) {
   return { caption: 'Contenido del ZIP · Tamaños declarados sin extraer archivos', sections };
 }
 export function readPackage(format: string, data: Uint8Array): DocumentIndex {
+  if (format === 'bc3') return priceBook(data);
   if (format === 'docx') return paragraphs(openZip(data));
   if (format === 'zip') return archive(openZip(data));
   return topics(data);

@@ -5,6 +5,10 @@ import type { Rate, Movement } from '@/shared/continuity/coordination';
 import { valued, percentage } from '@/shared/continuity/ledger';
 import { input, line, money, type Access } from './coordination';
 import Link from 'next/link';
+function label(entry: Movement) {
+  if (entry.kind === 'Cambio' && entry.amount === 0) return 'Referencia';
+  return entry.kind + ' · ' + money(entry.amount);
+}
 export function Commitments({ project, update, member, rate }: Access & { rate: Rate }) {
   const v = valued(project, rate);
   function record(e: FormEvent<HTMLFormElement>) {
@@ -44,7 +48,7 @@ export function Commitments({ project, update, member, rate }: Access & { rate: 
           ))}
         {rate.entries?.map((e, i) => (
           <p key={i}>
-            {e.date.slice(0, 10)} · {e.kind} · {money(e.amount)} · {e.reason}
+            {e.date.slice(0, 10)} · {label(e)} · {e.reason}
           </p>
         ))}
         {!member && (

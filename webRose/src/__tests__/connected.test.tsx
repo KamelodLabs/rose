@@ -758,3 +758,22 @@ it('finds BCF comments within Dosp scope and cites the topic', async () => {
   expect(screen.getByRole('button', { name: 'temas.bcf' })).toBeTruthy();
   expect(screen.queryByText('oculto.bcf')).toBeNull();
 });
+
+it('stages a matching BC3 price in pesos with a source and leaves publication explicit', () => {
+  const update = vi.fn();
+  const data = btoa(
+    '~V|Obra|FIEBDC-3/2020|Obra|Torre|ANSI|~K|2\\2\\2\\2\\2\\2\\2\\2\\MXN\\|~C|A01|kg|Acero|25.50|||~C|C02|m²|Cimbra|292.30|||',
+  );
+  const p = { ...project, documents: [{ name: 'Torre.bc3', data, image: false }] };
+  render(<Workday project={p} update={update} section="costos" />);
+  fireEvent.click(screen.getByRole('button', { name: /Colado/ }));
+  fireEvent.click(screen.getByText('Usar precio de Drive'));
+  expect(screen.getByText(/Unidad distinta/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Usar .*292/ }));
+  expect(update).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Cantidad'), { target: { value: '10' } });
+  fireEvent.click(screen.getByText('Presupuestar'));
+  const rate = update.mock.calls[0]![0].rates[0];
+  expect(rate.price).toBe(292.3);
+  expect(rate.entries[0].reason).toContain('Torre.bc3 · v1 · C02');
+});

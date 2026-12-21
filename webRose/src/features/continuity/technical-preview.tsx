@@ -10,7 +10,7 @@ import { usePage } from './window';
 function inspect(file: FileRef) {
   try {
     const format = technical(file.name);
-    if (['docx', 'bcf', 'bcfzip', 'zip'].includes(format))
+    if (['docx', 'bcf', 'bcfzip', 'zip', 'bc3'].includes(format))
       return {
         document: readPackage(
           format,
@@ -21,7 +21,7 @@ function inspect(file: FileRef) {
     if (format === 'dxf') return { dxf: drawing(file.data) };
     if (format === 'xlsx')
       return readWorkbook(Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0))).sheets;
-    if (['csv', 'xer', 'bc3', 'ifc', 'xml'].includes(format))
+    if (['csv', 'xer', 'ifc', 'xml'].includes(format))
       return {
         text: new TextDecoder().decode(
           Uint8Array.from(atob(file.data.slice(0, 65536)), (c) => c.charCodeAt(0)),

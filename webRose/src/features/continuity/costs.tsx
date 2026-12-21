@@ -1,3 +1,4 @@
+import { PricePicker, type SourcePrice } from './price-picker';
 import { Commitments } from './commitments';
 import { displayDate, unitLabel } from '@/shared/continuity/display';
 import { useState, type FormEvent } from 'react';
@@ -24,11 +25,65 @@ function revisedRate(rate: Rate, current: Rate | undefined, reason: string) {
   return {
     ...rate,
     original: current?.original ?? initial,
-    entries: current ? [entry, ...(current.entries ?? [])] : [],
+    entries: current || reason ? [entry, ...(current?.entries ?? [])] : [],
   };
+}
+function RateFields({
+  source,
+  current,
+  unit,
+}: {
+  source?: SourcePrice;
+  current?: Rate;
+  unit: string;
+}) {
+  return (
+    <>
+      {' '}
+      <label className="grid gap-1 text-sm">
+        Unidad
+        <input
+          className={input + ' w-20'}
+          required
+          pattern=".*\S.*"
+          list="units"
+          name="unit"
+
+          readOnly={!!source}
+          defaultValue={source?.unit ?? unitLabel(current?.unit ?? unit)}
+        />
+      </label>
+      <datalist id="units">
+        {['m²', 'm³', 'kg', 'm', 'pza'].map((u) => (
+          <option key={u}>{u}</option>
+        ))}
+      </datalist>
+      <label className="grid gap-1 text-sm">
+        Precio unitario
+        <input
+          className={input + ' w-32'}
+          required
+          name="price"
+          type="number"
+          min="0.01"
+          step="0.01"
+
+          readOnly={!!source}
+          defaultValue={source?.price ?? current?.price}
+        />
+      </label>
+    </>
+  );
+}
+function description(reason: string, source?: SourcePrice) {
+  return [reason, source && 'Precio de ' + source.source].filter(Boolean).join(' · ');
+}
+function budgetUnit(current: Rate | undefined, unit: string) {
+  return current?.unit ?? unit;
 }
 function Budget({ project, update, taskId, unit }: Access & { taskId: string; unit: string }) {
   const current = project.rates?.find((r) => r.taskId === taskId);
+  const [source, pick] = useState<SourcePrice>();
   const booked = project.claims?.some((c) => c.taskId === taskId && c.status !== 'Devuelta');
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -49,7 +104,8 @@ function Budget({ project, update, taskId, unit }: Access & { taskId: string; un
       return;
     const reason = String(data.get('reason') ?? '').trim();
     if (current && !reason) return;
-    const next = revisedRate(rate, current, reason);
+    const next = revisedRate(rate, current, description(reason, source));
+    pick(undefined);
     update({
       ...project,
       rates: [next, ...(project.rates ?? []).filter((r) => r.taskId !== taskId)],
@@ -63,6 +119,19 @@ function Budget({ project, update, taskId, unit }: Access & { taskId: string; un
         </p>
       ) : (
         <div className="flex flex-wrap items-end gap-2" key={taskId + JSON.stringify(current)}>
+          <PricePicker
+            documents={project.documents}
+            unit={budgetUnit(current, unit)}
+            onPick={pick}
+          />
+          {source && (
+            <div className="w-full text-sm">
+              Precio de {source.source} · {money(source.price)} por {source.unit}{' '}
+              <button type="button" className="underline" onClick={() => pick(undefined)}>
+                Quitar precio
+              </button>
+            </div>
+          )}
           <label className="grid gap-1 text-sm">
             Cantidad
             <input
@@ -75,34 +144,7 @@ function Budget({ project, update, taskId, unit }: Access & { taskId: string; un
               defaultValue={current?.quantity}
             />
           </label>
-          <label className="grid gap-1 text-sm">
-            Unidad
-            <input
-              className={input + ' w-20'}
-              required
-              pattern=".*\S.*"
-              list="units"
-              name="unit"
-              defaultValue={unitLabel(current?.unit ?? unit)}
-            />
-          </label>
-          <datalist id="units">
-            {['m²', 'm³', 'kg', 'm', 'pza'].map((u) => (
-              <option key={u}>{u}</option>
-            ))}
-          </datalist>
-          <label className="grid gap-1 text-sm">
-            Precio unitario
-            <input
-              className={input + ' w-32'}
-              required
-              name="price"
-              type="number"
-              min="0.01"
-              step="0.01"
-              defaultValue={current?.price}
-            />
-          </label>
+          <RateFields key={source?.source} source={source} current={current} unit={unit} />
           {current && (
             <input
               required

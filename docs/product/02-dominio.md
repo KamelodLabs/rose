@@ -246,3 +246,7 @@ Control prioriza incidencias abiertas y reportes pendientes. En web, la selecci�
 Desde Archivos y las respuestas de Dosp, DOCX permite consultar párrafos del cuerpo, BCF los temas y comentarios y ZIP los nombres y tamaños declarados de entradas. Dosp devuelve la primera sección coincidente de cada archivo del alcance seleccionado. Los fragmentos dependen del catálogo disponible al consultar. No equivalen a una copia histórica de la respuesta.
 
 El lector limita las partes XML a 2 MiB en total por documento y los paquetes BCF a 500 temas. No reproduce el formato de Word ni reconstruye el modelo BIM. No ejecuta macros ni solicita vínculos externos. La descarga conserva el archivo original incluso cuando la vista previa falla.
+
+### Precios de catálogos BC3
+
+La consulta en Drive muestra conceptos y precios declarados. En Costos se puede elegir un concepto con una tarifa única en MXN y unidad compatible, revisar la cantidad y guardar la partida. Cambiar una partida existente requiere justificación. Se conserva la referencia al archivo, versión y código en los movimientos. El flujo no convierte divisas, descompone conceptos ni importa mediciones. Los capítulos, tarifas múltiples, precios ambiguos y cantidades con precisión monetaria superior a centavos requieren revisión.

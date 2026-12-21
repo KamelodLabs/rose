@@ -80,7 +80,7 @@ export function ContentSearch({
       catalog(project)
         .filter((item) => !task || item.task === task)
         .map((i) => i.file)
-        .filter((file) => ['docx', 'bcf', 'bcfzip', 'zip'].includes(technical(file.name))),
+        .filter((file) => ['docx', 'bcf', 'bcfzip', 'zip', 'bc3'].includes(technical(file.name))),
     [project, task],
   );
   if (!files.length || !simplify(query)) return null;
@@ -92,7 +92,7 @@ export function ContentSearch({
         aria-expanded={active}
         onClick={() => start(!active)}
       >
-        {active ? 'Cerrar búsqueda en contenido' : 'Buscar dentro de DOCX, BCF y ZIP'} ·{' '}
+        {active ? 'Cerrar búsqueda en contenido' : 'Buscar dentro de DOCX, BCF, BC3 y ZIP'} ·{' '}
         {files.length}
       </button>
       {active && <Extracts files={files} query={query} />}
