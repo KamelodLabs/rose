@@ -280,3 +280,15 @@ posterior a la línea base. Prioriza la ruta crítica y muestra hasta cinco acce
 marca el día local. La escala semanal comienza los lunes. Al arrastrar en una fila sin fecha
 se propone un intervalo con los días laborables de su calendario. Revisa el inicio, el fin y
 las sucesoras antes de guardar. También puedes abrir la actividad con el teclado y editar fechas.
+
+### Decisiones desde la agenda móvil
+
+En **Revisión**, Dosp reúne actividades abiertas sin fecha, bloqueadas, vencidas o posteriores
+a la línea base. Al abrir una actividad programada puedes simular uno, tres o siete días de
+retraso sin modificar la agenda. Para reprogramar, elige **Fecha objetivo**. La propuesta
+muestra el fin anterior y nuevo de cada sucesora que debe moverse. Respeta los calendarios y las
+esperas, conserva la holgura disponible y no mueve trabajo terminado. Solo quien administra la
+obra puede aplicar la propuesta. **Descartar fecha** mantiene el programa anterior.
+
+En el entorno de desarrollo vinculado, la confirmación se replica a la web. El estado **Al día**
+indica que terminó el intercambio. Fuera de ese entorno los cambios permanecen en el dispositivo.

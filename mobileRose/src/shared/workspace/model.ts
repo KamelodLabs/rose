@@ -497,3 +497,50 @@ export function attach(origin: Workspace, file: Attachment, scope: 'task' | 'pro
     return changeTask(state, { files: [...task.files, file] });
   };
 }
+
+function propagate(tasks: Task[], source: Task, due: string) {
+  const rows = tasks.map((t) => ({ ...t }));
+  const first = rows[tasks.indexOf(source)]!;
+  first.due = due;
+  const before = new Map(rows.map((t) => [t.activityId, t]));
+  const original = new Map(rows.map((t) => [t, t.due]));
+  const active = new Set<Task>();
+  const resolved = new Set<Task>();
+  function visit(row: Task) {
+    if (active.has(row)) throw Error('Revisa las dependencias circulares.');
+    if (resolved.has(row)) return;
+    active.add(row);
+    for (const id of row.after ?? []) {
+      const parent = before.get(id);
+      if (!parent) throw Error('Falta una predecesora.');
+      visit(parent);
+      if (parent !== first && parent.due === original.get(parent)) continue;
+      moveSuccessor(row, parent, id);
+    }
+    active.delete(row);
+    resolved.add(row);
+  }
+  rows.forEach(visit);
+  return rows;
+}
+function moveSuccessor(child: Task, parent: Task, id: string) {
+  if (!parent.due) throw Error('Esta actividad tiene sucesoras y necesita una fecha.');
+  const required = earliest(child, id, parent.due);
+  if (required <= child.due) return;
+  if (child.done) throw Error('No se puede desplazar una actividad terminada: ' + child.title);
+  child.due = required;
+}
+export function dateProposal(tasks: Task[], source: Task, due: string) {
+  try {
+    if (due && shift(source, due, 0) !== due) throw Error('Elige un día laborable.');
+    const rows = propagate(tasks, source, due);
+    const changes = rows.flatMap((row, i) =>
+      row.due !== tasks[i]!.due ? [{ before: tasks[i]!, after: row }] : [],
+    );
+    if (!dateAllowed(rows, tasks.indexOf(source), due))
+      throw Error('Revisa las fechas y esperas de las predecesoras.');
+    return { rows, changes };
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
+}

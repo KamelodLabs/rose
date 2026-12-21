@@ -306,3 +306,20 @@ it('previews a field date and allows cancellation before changing the plan', asy
   await press('Aplicar fecha');
   expect(screen.queryByText('Descartar fecha')).toBeNull();
 });
+it('reviews pending work separately and simulates a delay without publishing it', async () => {
+  const site = changeTask(createProject(initial, 'Sur', 'Cimbra'), { due: '2099-01-02' });
+  jest.mocked(load).mockReturnValueOnce({ state: site, recovered: false });
+  await render(
+    <WorkspaceProvider>
+      <ScheduleScreen />
+    </WorkspaceProvider>,
+  );
+  await fireEvent.press(screen.getByText('Revisión'));
+  expect(screen.getByText('0 actividades')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Agenda'));
+  await fireEvent.press(screen.getByText('Cimbra'));
+  await fireEvent.press(screen.getByText('Dosp · Simular retraso'));
+  await fireEvent.press(screen.getByText('3 días'));
+  expect(screen.getByText(/desplazaría 3 días/)).toBeTruthy();
+  expect(screen.queryByText('Aplicar fecha')).toBeNull();
+});

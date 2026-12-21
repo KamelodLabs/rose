@@ -1,5 +1,5 @@
 import { reminder } from '@/shared/workspace/calendar';
-import { initial, createProject, changeTask, finish } from '@/shared/workspace/model';
+import { dateProposal, initial, createProject, changeTask, finish } from '@/shared/workspace/model';
 import { propose, transition, entries } from '@/shared/workspace/agent';
 import { reviewReport } from '@/shared/workspace/operations';
 import { parseSchedule, handoff } from '@/shared/workspace/handoff';
@@ -43,4 +43,24 @@ it('parses dates and times without altering history', () => {
   const memo = transition(propose(base, 'memoria', 'Entregar en acceso norte'), 0, 'confirmed');
   const response = propose(memo, 'consulta', 'Resumen');
   expect(entries(response.projects[0]!)[1]?.body).toContain('acceso norte');
+});
+
+it('previews a chain, preserves float and refuses to reschedule completed work', () => {
+  const task = base.projects[0]!.tasks[0]!;
+  const a = { ...task, due: '2026-12-21', activityId: 'a' };
+  const b = {
+    ...task,
+    due: '2026-12-22',
+    activityId: 'b',
+    after: ['a'],
+    plan: { calendar: 5 as const },
+  };
+  const c = { ...task, due: '2026-12-31', activityId: 'c', after: ['b'] };
+  const next = dateProposal([c, b, a], a, '2026-12-25');
+  expect(next.rows?.map((t) => t.due)).toEqual(['2026-12-31', '2026-12-28', '2026-12-25']);
+  expect(next.changes).toHaveLength(2);
+  expect(b.due).toBe('2026-12-22');
+  expect(dateProposal([a, { ...b, done: true }], a, '2026-12-25').error).toMatch(/terminada/);
+  expect(dateProposal([a, b], a, '').error).toMatch(/sucesoras/);
+  expect(dateProposal([a, b], b, '2026-12-20').error).toMatch(/laborable/);
 });
