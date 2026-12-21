@@ -85,25 +85,27 @@ export function personalNotes(p: Project, task: number, guest: boolean) {
 }
 export function draft(p: Project, kind: Kind, prompt: string) {
   const task = p.tasks[p.selected]!;
+  if (kind === 'memoria') return prompt.trim().replace(remember, '');
   if (kind === 'aviso') return reminderTitle(prompt);
   if (kind === 'consulta') return queryDraft(p, prompt);
   if (kind === 'fecha') return prompt.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? task.due;
-  if (kind === 'informe') {
-    const recent = p.reports.filter((r) => sameTask(r, task)).slice(0, 5);
-    const evidence = recent.map(
-      (r) => r.date.slice(0, 10) + ' · ' + r.quantity + ' ' + r.unit + ' · ' + r.note,
-    );
-    return [
-      p.name + ' / ' + task.title,
-      task.blocked ? 'Bloqueada' : 'En seguimiento',
-      task.due ? 'Objetivo: ' + task.due : 'Sin fecha',
-      ...evidence,
-      recent.length ? '' : 'Sin reportes registrados.',
-    ]
-      .filter(Boolean)
-      .join('\n');
-  }
-  return prompt;
+  return kind === 'informe' ? taskReport(p) : prompt;
+}
+function taskReport(p: Project) {
+  const task = p.tasks[p.selected]!;
+  const recent = p.reports.filter((r) => sameTask(r, task)).slice(0, 5);
+  const evidence = recent.map(
+    (r) => r.date.slice(0, 10) + ' · ' + r.quantity + ' ' + r.unit + ' · ' + r.note,
+  );
+  return [
+    p.name + ' / ' + task.title,
+    task.blocked ? 'Bloqueada' : 'En seguimiento',
+    task.due ? 'Objetivo: ' + task.due : 'Sin fecha',
+    ...evidence,
+    recent.length ? '' : 'Sin reportes registrados.',
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 function citations(p: Project, kind: Kind, prompt: string) {
   if (asksFiles(prompt)) return { reference: '', sourceCount: 0 };
@@ -244,7 +246,25 @@ export function transition(
   } else history[index] = { ...e, status };
   return update(state, { history, tasks });
 }
+const remember =
+  /^(?:(?:dosp|por favor)[, ]+)*(?:recuerda que|memoriza|guarda en (?:tu |mi )?memoria|anota en (?:tu |mi )?memoria)\b[:, ]*/i;
+export function changeMemory(state: Workspace, expected: Entry, value: string | null) {
+  const history = [...entries(state.projects[state.active]!)];
+  const index = history.findIndex((e) => e.created === expected.created && e.kind === 'memoria');
+  const current = history[index];
+  if (!current || current.status !== expected.status || current.body !== expected.body)
+    return state;
+  if (value !== null && (!value.trim() || current.status !== 'confirmed')) return state;
+  history[index] = {
+    ...current,
+    body: value?.trim() ?? 'Nota borrada',
+    prompt: '',
+    status: value === null ? 'canceled' : 'confirmed',
+  };
+  return update(state, { history });
+}
 export function intent(value: string): Kind {
+  if (remember.test(value.trim())) return 'memoria';
   if (watchIntent(value)) return 'meta';
   if (
     /recordatorio/i.test(value) &&
@@ -253,7 +273,6 @@ export function intent(value: string): Kind {
     return 'consulta';
   const options: [RegExp, Kind][] = [
     [/^reprogram|cambia la fecha/i, 'fecha'],
-    [/^recuerda que|^memoriza/i, 'memoria'],
     [/recordar|recuérdame|recuerdame|recordatorio|avísame/i, 'aviso'],
     [/informe|prepara.*reporte/i, 'informe'],
     [/^meta|objetivo/i, 'meta'],

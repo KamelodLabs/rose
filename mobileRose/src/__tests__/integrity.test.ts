@@ -1,6 +1,13 @@
 import { reminder } from '@/shared/workspace/calendar';
 import { dateProposal, initial, createProject, changeTask, finish } from '@/shared/workspace/model';
-import { propose, transition, entries, personalNotes } from '@/shared/workspace/agent';
+import {
+  changeMemory,
+  intent,
+  propose,
+  transition,
+  entries,
+  personalNotes,
+} from '@/shared/workspace/agent';
 import { reviewReport } from '@/shared/workspace/operations';
 import { parseSchedule, handoff } from '@/shared/workspace/handoff';
 const base = createProject(initial, 'Sur', 'Colado');
@@ -66,4 +73,19 @@ it('previews a chain, preserves float and refuses to reschedule completed work',
   expect(dateProposal([a, { ...b, done: true }], a, '2026-12-25').error).toMatch(/terminada/);
   expect(dateProposal([a, b], a, '').error).toMatch(/sucesoras/);
   expect(dateProposal([a, b], b, '2026-12-20').error).toMatch(/laborable/);
+});
+
+it('edits only the selected private memory and clears the original prompt on deletion', () => {
+  const text = 'Dosp, guarda en tu memoria: Entrada norte';
+  expect(intent(text)).toBe('memoria');
+  const memo = transition(propose(base, 'memoria', text), 0, 'confirmed');
+  const note = entries(memo.projects[0]!)[0]!;
+  expect(note.body).toBe('Entrada norte');
+  const guest = { ...memo, actor: 0 };
+  expect(changeMemory(guest, note, null)).toBe(guest);
+  const updated = changeMemory(memo, note, 'Puerta sur');
+  expect(personalNotes(updated.projects[0]!, 0, false)).toBe('Puerta sur');
+  expect(changeMemory(updated, note, null)).toBe(updated);
+  const cleared = changeMemory(updated, entries(updated.projects[0]!)[0]!, null);
+  expect(JSON.stringify(cleared)).not.toMatch(/Entrada norte|Puerta sur/);
 });

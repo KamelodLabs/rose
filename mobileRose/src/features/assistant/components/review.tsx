@@ -10,7 +10,13 @@ import { Share } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useWorkspace } from '@/shared/workspace/provider';
 import { conversationLog } from '@/shared/workspace/model';
-import { kinds, toggleReminder, transition, type Entry } from '@/shared/workspace/agent';
+import {
+  changeMemory,
+  kinds,
+  toggleReminder,
+  transition,
+  type Entry,
+} from '@/shared/workspace/agent';
 import { Button } from '@/shared/ui/button';
 import { AppText } from '@/shared/ui/text';
 import { Card } from '@/shared/ui/card';
@@ -245,10 +251,56 @@ function Completed({ entry }: { entry: Entry }) {
     </Stack>
   );
 }
+function NoteActions({ entry, index }: Item) {
+  const { commit } = useWorkspace();
+  const [mode, set] = useState<'read' | 'edit' | 'delete'>('read');
+  const [draft, edit] = useState(entry.body);
+  function save(value: string | null) {
+    commit((s) => changeMemory(s, entry, value));
+    set('read');
+  }
+  if (mode === 'edit')
+    return (
+      <Stack>
+        <Input label="Nota privada" value={draft} multiline maxLength={8000} onChangeText={edit} />
+        <Button label="Guardar nota" disabled={!draft.trim()} onPress={() => save(draft)} />
+        <Button label="Cancelar" variant="quiet" onPress={() => set('read')} />
+      </Stack>
+    );
+  if (mode === 'delete')
+    return (
+      <Stack>
+        <AppText>Se borrarán el texto y la petición original de este dispositivo.</AppText>
+        <Button label="Confirmar borrado" onPress={() => save(null)} />
+        <Button label="Cancelar" variant="quiet" onPress={() => set('read')} />
+      </Stack>
+    );
+  return (
+    <Stack>
+      <AppText tone="muted">
+        Solo en este dispositivo. Las notas confirmadas aparecen junto al resumen de la actividad.
+      </AppText>
+      {entry.status === 'confirmed' ? (
+        <Button
+          label="Editar nota"
+          onPress={() => {
+            edit(entry.body);
+            set('edit');
+          }}
+        />
+      ) : (
+        <Controls entry={entry} index={index} />
+      )}
+      {(!!entry.prompt || entry.body !== 'Nota borrada') && (
+        <Button label="Borrar nota" variant="quiet" onPress={() => set('delete')} />
+      )}
+    </Stack>
+  );
+}
 export function Review({ entry, index }: Item) {
   const { project } = useWorkspace();
   const router = useRouter();
-  const source = entry.kind === 'informe' || entry.kind === 'control';
+  const source = ['informe', 'control'].includes(entry.kind);
   return (
     <Card>
       <Stack>
@@ -270,7 +322,11 @@ export function Review({ entry, index }: Item) {
             {entry.time} · {zoneName(entry.timeZone)}
           </AppText>
         )}
-        <Controls entry={entry} index={index} />
+        {entry.kind === 'memoria' ? (
+          <NoteActions key={entry.created} entry={entry} index={index} />
+        ) : (
+          <Controls entry={entry} index={index} />
+        )}
         <Button
           variant="quiet"
           label={source ? 'Abrir bitácora' : 'Ver plan de obra'}
