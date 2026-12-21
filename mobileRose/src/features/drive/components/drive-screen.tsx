@@ -80,7 +80,7 @@ function Inspector({
 }) {
   const wide = useWideWorkspace();
   if (!report && !file) return null;
-  const title = report ? 'Reporte' : 'Documento';
+  const title = report ? 'Reporte' : file?.file.image ? 'Fotografía' : 'Documento';
   const body = report ? (
     <ReportDetail key={report.reportId ?? report.date} report={report} />
   ) : (
@@ -200,6 +200,7 @@ export function DriveScreen() {
             )}
             {!!message && <AppText accessibilityLiveRegion="polite">{message}</AppText>}
             <Documents
+              key={state.active + '-' + state.actor}
               all={all}
               selected={record ? '' : uri}
               inspect={inspect}

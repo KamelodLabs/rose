@@ -12,6 +12,7 @@
     "expo-font": "~58.0.12",
     "expo-image": "~58.0.18",
     "expo-linking": "~58.0.17",
+    "expo-print": "58.0.9",
     "expo-router": "~58.0.31",
     "expo-speech-recognition": "58.2.0",
     "expo-splash-screen": "~58.0.14",

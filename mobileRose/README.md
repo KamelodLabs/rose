@@ -51,3 +51,5 @@ Drive shows the newest journal entries first. On tablets the selected document o
 Drive can inspect activities from a locally stored Project XML, Primavera P6 XML or XER file. Search by activity name or ID. This read-only native preview supports UTF-8 files up to 2 MB and 5,000 activities. It uses saxes to read XML events without executing referenced content.
 
 Drive also searches a partial local IFC STEP index by name, type, number or GUID. It recognizes single-line records of common building elements up to 4 MB and 5,000 matches. Use the web viewer for geometry.
+
+Drive groups photos by local date in a two-column phone or three-column tablet grid. Select JPEG, PNG or WebP files in report order to open the system print dialog with expo-print. The layout embeds local originals without marks and limits embedded data to 24 million base64 characters.

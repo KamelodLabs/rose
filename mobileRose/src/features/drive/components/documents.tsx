@@ -1,3 +1,4 @@
+import { PhotoGrid } from './photo-grid';
 import { originalBytes } from '@/shared/workspace/storage';
 import { usePage } from '@/shared/ui/pages';
 import { Image } from 'react-native';
@@ -219,14 +220,18 @@ export function Documents({
       {showFolders &&
         folders.map((f) => <Row key={f} icon="folder" label={f} onPress={() => select(f)} />)}
       {page.controls}
-      {page.items.map((item) => (
-        <Tile
-          key={item.file.uri}
-          item={item}
-          selected={selected === item.file.uri}
-          open={() => inspect(item.file.uri)}
-        />
-      ))}
+      {filter.kind === 'Fotos' ? (
+        <PhotoGrid items={page.items} all={all} selected={selected} inspect={inspect} />
+      ) : (
+        page.items.map((item) => (
+          <Tile
+            key={item.file.uri}
+            item={item}
+            selected={selected === item.file.uri}
+            open={() => inspect(item.file.uri)}
+          />
+        ))
+      )}
       {empty && !shown.length && <AppText tone="muted">Sin archivos en esta vista.</AppText>}
     </Stack>
   );
@@ -243,8 +248,8 @@ export function FileInfo({ item, close }: { item: Indexed; close: () => void }) 
           {file.added && new Date(file.added).toLocaleString('es-MX')}
         </AppText>
       )}
-      <Document file={file} />
-      <AppText>{[task?.title, ...owners].filter(Boolean).join(' · ')}</AppText>
+      <AttachmentView file={file} />
+      <AppText>{[task?.title, ...new Set(owners)].filter(Boolean).join(' · ')}</AppText>
       <AppText tone="muted">
         Copia local · Los cambios de la ficha conservan el archivo original.
       </AppText>
@@ -363,6 +368,20 @@ function Edit({ file, close }: { file: Attachment; close: () => void }) {
       <Input label="Etiquetas" value={tags} onChangeText={tag} />
       <Input label="Anotación" multiline value={note} onChangeText={write} />
       <Button disabled={!title.trim()} label="Guardar ficha" onPress={save} />
+    </Stack>
+  );
+}
+function AttachmentView({ file }: { file: Attachment }) {
+  if (!file.image) return <Document file={file} />;
+  return (
+    <Stack>
+      <AppText variant="heading">{file.name}</AppText>
+      <Image
+        accessibilityLabel={file.name}
+        resizeMode="contain"
+        style={{ height: 248, width: '100%' }}
+        source={{ uri: file.uri }}
+      />
     </Stack>
   );
 }
