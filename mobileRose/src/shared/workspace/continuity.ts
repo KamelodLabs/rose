@@ -39,6 +39,9 @@ export function identify(state: Workspace) {
   return projects.every((p, i) => p === state.projects[i]) ? state : { ...state, projects };
 }
 
+function inspectionSources(ids?: string[]) {
+  return ids ? { inspectionIds: ids } : {};
+}
 function turns(p: Project) {
   return (p.history ?? [])
     .filter(
@@ -66,6 +69,7 @@ function turns(p: Project) {
       status: e.status,
       original: e.original,
       scope: e.scope ?? (/\bobra\b/i.test(e.prompt) ? 'project' : 'task'),
+      ...inspectionSources(e.inspectionIds),
       sourceIds: e.sourceIds,
       dateChanges: e.dateChanges,
       reportId: e.sourceId ?? p.reports.find((r) => r.date === e.reference)?.reportId,
@@ -249,6 +253,7 @@ function conversations(old: Project | undefined, project: Payload, tasks: Task[]
     const index = history.findIndex((e) => e.created === turn.created && e.kind === turn.kind);
     const entry: Entry = {
       kind: turn.kind,
+      inspectionIds: turn.inspectionIds,
       sourceIds: turn.sourceIds,
       dateChanges: turn.dateChanges,
       sourceId: turn.reportId,

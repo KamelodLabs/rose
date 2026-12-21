@@ -1,4 +1,7 @@
 'use client';
+import { inspectionLabel } from '@rose/plan-review/inspection';
+import { checkList } from '@rose/plan-review/inspection';
+import { Inspection, Points } from './inspection';
 import { addressed, mentions } from '@/shared/continuity/mentions';
 import { usePage } from './window';
 import { ProgressBoard } from './progress-board';
@@ -388,7 +391,8 @@ function Discussion({ project, update, member, thread }: Access & { thread: Thre
   return (
     <article tabIndex={-1} id={thread.id} className="space-y-3 border-l-2 border-line pl-4">
       <p className="text-sm text-muted">
-        {thread.kind} · {stage(thread)} · {thread.owner} · {displayDate(thread.due)}
+        {thread.kind} · {inspectionLabel(thread.kind, stage(thread))} · {thread.owner} ·{' '}
+        {displayDate(thread.due)}
       </p>
       <h3 className="font-semibold">{project.tasks.find((t) => t.id === thread.taskId)?.title}</h3>
       {source && (
@@ -396,6 +400,7 @@ function Discussion({ project, update, member, thread }: Access & { thread: Thre
           {source.files[thread.fileIndex ?? -1]?.name ?? source.note}
         </Link>
       )}
+      <Inspection {...{ thread, project, member, update }} />
       {thread.events.map((e, i) => (
         <div key={i}>
           <p className="text-xs text-muted">
@@ -516,6 +521,11 @@ export function Controls(props: Access) {
     const data = new FormData(e.currentTarget);
     const thread: Thread = {
       kind,
+      ...(kind === 'Inspección'
+        ? {
+            checks: checkList(String(data.get('checks') ?? '')),
+          }
+        : {}),
       id: crypto.randomUUID(),
       taskId,
       owner: String(data.get('owner')).trim() || 'Supervisión web',
@@ -608,6 +618,7 @@ export function Controls(props: Access) {
               onChange={(e) => set(e.target.value)}
             />
             <Mention members={project.members} note={note} set={set} />
+            {kind === 'Inspección' && <Points />}
             <Button type="submit" disabled={!note.trim()}>
               Abrir solicitud
             </Button>

@@ -1,3 +1,4 @@
+import { ready, type Check, inspect } from '@rose/plan-review/inspection';
 import { earnedQuantity } from './ledger';
 import { switchInputs, fieldMember, applyPatch, type Workspace, type Project } from './model';
 import type { Entry } from './agent';
@@ -33,6 +34,7 @@ export type Claim = Rate & {
   decision?: Message & { date: string };
 };
 export type Thread = {
+  checks?: string[];
   id: string;
   taskId: string;
   owner: string;
@@ -48,7 +50,7 @@ export type Thread = {
     | 'No conformidad'
     | 'Solicitud de información'
     | 'Aprobación';
-  events: (Message & { date: string; action: 'Abrir' | Action })[];
+  events: (Message & { check?: Check; date: string; action: 'Abrir' | Action })[];
 };
 export type Coordination = {
   members?: Member[];
@@ -159,7 +161,9 @@ export function transitions(t: Thread): Action[] {
   if (t.kind === 'Inspección')
     return last === 'No conforme'
       ? ['Comentar', 'Reinspeccionar']
-      : ['Comentar', 'Conforme', 'No conforme'];
+      : ready(t)
+        ? ['Comentar', 'Conforme', 'No conforme']
+        : ['Comentar', 'No conforme'];
   return last === 'Evaluar impacto'
     ? ['Comentar', 'Aceptar cambio', 'Rechazar cambio']
     : ['Comentar', 'Evaluar impacto'];
@@ -349,5 +353,17 @@ function recordEvent(
     threads: p.threads!.map((t) =>
       t === item ? { ...t, events: [...t.events, { ...message, action }] } : t,
     ),
+  });
+}
+
+export function recordCheck(s: Workspace, id: string, check: Check, note: string) {
+  const p = s.projects[s.active]!;
+  const item = p.threads?.find((t) => t.id === id);
+  const author = reviewer(s);
+  if (!author || !item || s.role === 'field') return s;
+  const event = inspect(item, check, author, note);
+  if (!event) return s;
+  return applyPatch(s, {
+    threads: p.threads!.map((t) => (t === item ? { ...t, events: [...t.events, event] } : t)),
   });
 }

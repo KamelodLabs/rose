@@ -78,6 +78,7 @@ export type Turn = {
   taskId: string;
   original: string;
   reportId?: string;
+  inspectionIds?: string[];
   sourceIds?: string[];
   dateChanges?: { id: string; before: string; after: string }[];
   kind: 'consulta' | 'fecha' | 'aviso' | 'informe' | 'meta';
@@ -280,6 +281,9 @@ function validReports(p: SharedProject, tasks: Set<string>) {
     unique(p.reports)
   );
 }
+function validCitations(t: Turn) {
+  return validSources(t.sourceIds) && validSources(t.inspectionIds);
+}
 function validSources(ids: unknown) {
   return (
     ids === undefined ||
@@ -320,7 +324,7 @@ function validTurns(turns: Turn[] | undefined, tasks: Set<string>) {
   return turns.every(
     (t) =>
       tasks.has(t?.taskId) &&
-      validSources(t.sourceIds) &&
+      validCitations(t) &&
       validDates(t.dateChanges) &&
       validTurnKind(t) &&
       validAudit(t.audit) &&

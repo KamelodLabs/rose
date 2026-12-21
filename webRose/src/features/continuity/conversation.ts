@@ -1,3 +1,4 @@
+import { inspectionAnswer } from '@rose/plan-review/inspection';
 import { asksDelay, comparesPlan, planAnswer } from '@rose/plan-review/progress';
 import { progressAt } from '@/shared/continuity/calendar';
 import { booking } from '@/shared/continuity/calendar';
@@ -191,6 +192,21 @@ function financialTurn(p: SharedProject, prompt: string, task?: Activity): Turn 
     };
 }
 function consultation(p: SharedProject, prompt: string, task?: Activity): Turn {
+  const inspection = inspectionAnswer(p.threads, prompt, task?.id);
+  if (inspection)
+    return {
+      created: new Date().toISOString(),
+      prompt,
+      kind: 'consulta',
+      status: 'done',
+      original: '',
+      scope: task ? 'task' : 'project',
+      taskId: task?.id ?? p.tasks[0]!.id,
+      ...inspection,
+    };
+  return standardConsultation(p, prompt, task);
+}
+function standardConsultation(p: SharedProject, prompt: string, task?: Activity): Turn {
   const financial = financialTurn(p, prompt, task);
   if (financial) return financial;
   const last = source(p, prompt, task);

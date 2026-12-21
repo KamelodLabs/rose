@@ -268,6 +268,7 @@ function RegularResponse({ restricted, p, turn, update, records }: Context & { t
   return (
     <article tabIndex={-1} className="studio-result space-y-2">
       <AnswerText turn={turn} />
+      <InspectionLinks p={p} turn={turn} />
       {reports.length < ids.length && <p>Hay fuentes que ya no están disponibles.</p>}
       <ReviewNotice created={turn.created} reports={reports} />
       <SourcePages page={page} change={setPage} count={reports.length} />
@@ -703,4 +704,25 @@ function showBudget(t: Turn) {
 function PastResponse({ ctx, turn, expanded }: { ctx: Context; turn: Turn; expanded: boolean }) {
   if (!expanded && showBudget(turn)) return null;
   return <Response {...ctx} turn={turn} />;
+}
+
+function InspectionLinks({ p, turn }: { p: SharedProject; turn: Turn }) {
+  return (
+    <>
+      {turn.inspectionIds?.map((id) => {
+        const item = p.threads?.find((t) => t.id === id);
+        return item ? (
+          <Link
+            key={id}
+            className="block py-2 text-sm underline"
+            href={'/resumen?vista=control#' + id}
+          >
+            Abrir inspección · {item.events[0]?.note}
+          </Link>
+        ) : (
+          <p key={id}>Inspección no disponible</p>
+        );
+      })}
+    </>
+  );
 }

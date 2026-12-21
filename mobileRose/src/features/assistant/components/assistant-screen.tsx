@@ -1,3 +1,4 @@
+import { InspectionSources } from './inspection-sources';
 import { asksDelay, comparesPlan } from '@rose/plan-review/progress';
 import { ProgressBoard } from '@/shared/ui/progress-board';
 import { asksBudget } from '@rose/plan-review/budget';
@@ -260,6 +261,8 @@ function DocumentSources({ query, saved }: { query: string; saved?: Entry }) {
   );
 }
 function Sources({ query, saved }: { query: string; saved?: Entry }) {
+  if (saved?.inspectionIds)
+    return <InspectionSources ids={saved.inspectionIds} body={saved.body} />;
   if (asksFiles(query)) return <DocumentSources query={query} saved={saved} />;
 
   if (saved?.scope === 'project' && asksBudget(query))

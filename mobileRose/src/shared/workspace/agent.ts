@@ -1,3 +1,4 @@
+import { inspectionAnswer } from '@rose/plan-review/inspection';
 import { comparesPlan, planAnswer } from '@rose/plan-review/progress';
 import { progressAt, booking } from './planning';
 import {
@@ -43,6 +44,7 @@ export type Kind = keyof typeof kinds;
 type Status = 'review' | 'paused' | 'confirmed' | 'canceled' | 'undone' | 'done';
 export type Entry = {
   sourceId?: string;
+  inspectionIds?: string[];
   sourceIds?: string[];
   dateChanges?: { id: string; before: string; after: string }[];
   scope?: 'project' | 'task';
@@ -155,6 +157,17 @@ function entryTask(site: Project, kind: Kind, prompt: string) {
     : site.selected;
 }
 function replyDetails(p: Project, kind: Kind, prompt: string, body?: string) {
+  if (kind === 'consulta') {
+    const answer = inspectionAnswer(
+      p.threads,
+      prompt,
+      /\bobra\b/i.test(prompt) ? undefined : p.tasks[p.selected]?.activityId,
+    );
+    if (answer) return { ...answer, reference: '', sourceCount: 0 };
+  }
+  return standardReply(p, kind, prompt, body);
+}
+function standardReply(p: Project, kind: Kind, prompt: string, body?: string) {
   if (kind !== 'consulta' || !comparesPlan(prompt))
     return { body: body ?? draft(p, kind, prompt), ...citations(p, kind, prompt) };
   const day = today();

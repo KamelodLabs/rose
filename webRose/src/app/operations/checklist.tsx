@@ -1,9 +1,5 @@
 import { useState } from 'react';
-const templates = {
-  Concreto: ['Cimbra y apuntalamiento', 'Acero y recubrimientos', 'Revenimiento y muestras'],
-  Seguridad: ['Accesos y señalización', 'Equipo de protección', 'Resguardo de aberturas'],
-  Acabados: ['Niveles y plomos', 'Juntas y sellos', 'Limpieza y entrega'],
-};
+import { templates } from '@rose/plan-review/inspection';
 export function Checklist() {
   const [points, set] = useState(['']);
   return (

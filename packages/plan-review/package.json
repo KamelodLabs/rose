@@ -6,6 +6,7 @@
   "exports": {
     ".": "./index.ts",
     "./budget": "./budget.ts",
+    "./inspection": "./inspection.ts",
     "./agenda": "./agenda.ts",
     "./filing": "./filing.ts",
     "./csv": "./csv.ts",

@@ -1,3 +1,5 @@
+import { inspectionSummary } from '@rose/plan-review/inspection';
+import { ready, type Check, validChecks } from '@rose/plan-review/inspection';
 import { earnedQuantity } from './ledger';
 import type { SharedProject } from './project';
 type Grant = { role: 'reader' | 'reviewer' | 'field'; suspended: boolean };
@@ -32,6 +34,7 @@ export type Claim = Rate & {
   decision?: Message & { date: string };
 };
 export type Thread = {
+  checks?: string[];
   id: string;
   taskId: string;
   owner: string;
@@ -47,7 +50,7 @@ export type Thread = {
     | 'No conformidad'
     | 'Solicitud de información'
     | 'Aprobación';
-  events: (Message & { date: string; action: 'Abrir' | Action })[];
+  events: (Message & { check?: Check; date: string; action: 'Abrir' | Action })[];
 };
 export type Coordination = {
   members?: Member[];
@@ -113,19 +116,29 @@ export function permitted(t: Thread, m?: Member) {
   );
 }
 export function decisions(p: Coordination, query: string, taskId?: string) {
-  if (!/decisi|acuerdo|conversaci|menci[oó]n|propo[nr]|prop[oó]n|tareas? pendientes/i.test(query))
+  if (
+    !/inspecci|decisi|acuerdo|conversaci|menci[oó]n|propo[nr]|prop[oó]n|tareas? pendientes/i.test(
+      query,
+    )
+  )
     return;
   const propose = /prop[oó]n|propon|tareas? pendientes/i.test(query);
+  const inspection = /inspecci/i.test(query);
   const pending = propose || /pendient/i.test(query);
   const list = (p.threads ?? []).filter(
-    (t) => (!taskId || t.taskId === taskId) && (!pending || !final.includes(stage(t))),
+    (t) =>
+      (!inspection || t.kind === 'Inspección') &&
+      (!taskId || t.taskId === taskId) &&
+      (!pending || !final.includes(stage(t))),
   );
   if (!list.length) return 'Sin conversaciones para este alcance.';
   return list
     .map((t) => {
       const last = t.events.at(-1)!;
       const title = t.events[0]!.note;
-      const summary = [title, last.note !== title ? last.note : ''].filter(Boolean).join(' → ');
+      const summary = [title, last.note !== title ? last.note : '', inspectionSummary(t)]
+        .filter(Boolean)
+        .join(' → ');
       return [
         propose ? 'Tarea propuesta: ' + title : t.kind + ': ' + summary,
         t.owner,
@@ -145,7 +158,9 @@ export function transitions(t: Thread): Action[] {
   if (t.kind === 'Inspección')
     return last === 'No conforme'
       ? ['Comentar', 'Reinspeccionar']
-      : ['Comentar', 'Conforme', 'No conforme'];
+      : ready(t)
+        ? ['Comentar', 'Conforme', 'No conforme']
+        : ['Comentar', 'No conforme'];
   return last === 'Evaluar impacto'
     ? ['Comentar', 'Aceptar cambio', 'Rechazar cambio']
     : ['Comentar', 'Evaluar impacto'];
@@ -216,6 +231,7 @@ function validMessage(e: Message & { date: string }) {
 function validThread(t: Thread, tasks: Set<string>) {
   return (
     tasks.has(t?.taskId) &&
+    validChecks(t) &&
     typeof t.id === 'string' &&
     typeof t.owner === 'string' &&
     [

@@ -1,3 +1,4 @@
+import { Item } from '@/shared/ui/control-item';
 import { useState } from 'react';
 import {
   agreementStatus,
@@ -48,9 +49,18 @@ function Delegate({ entry }: { entry: Entry }) {
   const people = assignees(project.members);
   if (linked)
     return (
-      <AppText>
-        Acuerdo · {linked.owner} · {agreementStatus(stage(linked))} · {dateLabel(linked.due ?? '')}
-      </AppText>
+      <>
+        <Row
+          label={'Acuerdo · ' + linked.owner}
+          detail={agreementStatus(stage(linked)) + ' · ' + dateLabel(linked.due ?? entry.date)}
+          onPress={() => show(true)}
+        />
+        {visible && (
+          <Sheet title="Acuerdo" close={() => show(false)}>
+            <Item item={linked} />
+          </Sheet>
+        )}
+      </>
     );
   if (!people.length || !project.tasks[entry.task]?.activityId) return null;
   return (
