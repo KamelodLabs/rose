@@ -1,3 +1,5 @@
+import { DwgView, DxfView } from './drawing-view';
+import { drawing, dwg } from './drawing';
 import { useMemo, useState } from 'react';
 import { cellReference, readWorkbook, type Sheet } from '@/shared/lib/xlsx';
 import type { FileRef } from '@/shared/continuity/project';
@@ -7,17 +9,11 @@ import { usePage } from './window';
 function inspect(file: FileRef) {
   try {
     const format = technical(file.name);
-    if (format === 'dwg') {
-      const version = atob(file.data.slice(0, 8));
-      return /^AC\d{4}$/.test(version)
-        ? 'Cabecera DWG · ' +
-            version +
-            '. Para consultar capas, geometría y medidas, descarga el original y ábrelo en un visor CAD.'
-        : 'Cabecera DWG no reconocida. Verifica el archivo con quien lo entregó.';
-    }
+    if (format === 'dwg') return { dwg: dwg(file.data) };
+    if (format === 'dxf') return { dxf: drawing(file.data) };
     if (format === 'xlsx')
       return readWorkbook(Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0))).sheets;
-    if (['csv', 'xer', 'bc3', 'dxf', 'ifc', 'xml'].includes(format))
+    if (['csv', 'xer', 'bc3', 'ifc', 'xml'].includes(format))
       return {
         text: new TextDecoder().decode(
           Uint8Array.from(atob(file.data.slice(0, 65536)), (c) => c.charCodeAt(0)),
@@ -28,7 +24,9 @@ function inspect(file: FileRef) {
       format.toUpperCase() +
       ' guardado sin vista previa. Descárgalo para abrirlo en una aplicación compatible.'
     );
-  } catch {
+  } catch (error) {
+    if (technical(file.name) === 'dxf' && error instanceof Error)
+      return error.message + '. Descarga el original y ábrelo en un visor CAD.';
     return 'No se pudo leer el archivo. Conservamos el original para que puedas recuperarlo.';
   }
 }
@@ -175,6 +173,10 @@ export function TechnicalPreview({ file }: { file: FileRef }) {
         <p>{data}</p>
       ) : Array.isArray(data) ? (
         <SheetReader sheets={data} />
+      ) : 'dwg' in data ? (
+        <DwgView item={data.dwg} />
+      ) : data.dxf ? (
+        <DxfView plan={data.dxf} />
       ) : (
         <>
           <p>Texto del archivo · Primeros 48 KB en UTF-8</p>

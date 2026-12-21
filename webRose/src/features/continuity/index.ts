@@ -9,3 +9,4 @@ export { Inspector } from './program';
 export { ProjectPicker } from './project-picker';
 export { FileAnswer } from './file-answer';
 export { asksFiles } from './catalog';
+export { drawing, dwg } from './drawing';

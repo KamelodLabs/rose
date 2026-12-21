@@ -215,7 +215,10 @@ La búsqueda no inspecciona el interior de los adjuntos.
 Drive conserva originales de hasta 10 MB por archivo. La captura en Campo mantiene su
 selector de fotos y PDF. En web, el visor XLSX permite buscar valores guardados sin ejecutar
 fórmulas ni macros. Omite las filas y columnas sin valores y conserva las coordenadas.
-Para DWG se inspecciona la cabecera sin extraer geometría. CSV, XER, BC3, DXF, IFC y XML
+Para DWG se inspecciona la cabecera y se busca una miniatura PNG incrustada sin extraer geometría.
+El visor DXF admite líneas, círculos y polilíneas rectas en planta del bloque ENTITIES en texto.
+Se puede filtrar por capa, ampliar, desplazar y encuadrar. La vista parcial omite otros objetos
+y requiere comprobar las cotas en el original. CSV, XER, BC3, IFC y XML
 tienen una lectura inicial de texto en UTF-8 de hasta 48 KiB, sin ejecutar contenido.
 La descarga conserva los bytes originales. En móvil, los formatos técnicos se recuperan
 como copias en una carpeta elegida por el usuario.
