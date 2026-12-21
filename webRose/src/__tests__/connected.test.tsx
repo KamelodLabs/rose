@@ -1364,3 +1364,9 @@ it('remembers the alert horizon without muting overdue reminders or changing the
   expect(screen.getByText('Horizonte 1')).toBeTruthy();
   expect(update).not.toHaveBeenCalled();
 });
+
+it('separates schedule simulation from a request to list late activities', () => {
+  const reply = respond(project, 'Actividades con retraso de la obra', '');
+  expect(reply.body).toContain('Sin comparación');
+  expect(respond(project, 'Si se retrasa Acero dos días', '').taskId).toBe('task-002');
+});

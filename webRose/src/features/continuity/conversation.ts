@@ -1,4 +1,4 @@
-import { comparesPlan, planAnswer } from '@rose/plan-review/progress';
+import { asksDelay, comparesPlan, planAnswer } from '@rose/plan-review/progress';
 import { progressAt } from '@/shared/continuity/calendar';
 import { booking } from '@/shared/continuity/calendar';
 import {
@@ -251,7 +251,7 @@ export function respond(p: SharedProject, prompt: string, selected: string, memb
     return { ...turn, prompt, body: 'Archivos · ' + (task?.title ?? p.name) };
   }
   if (asksIncidents(prompt)) return incidents(p, prompt, task);
-  if (/impacto|consecuencia|retras[ao]|incidencia/i.test(prompt)) return assess(p, prompt, task);
+  if (asksDelay(prompt)) return assess(p, prompt, task);
   if (asksShift(prompt)) return shiftResponse(p, prompt, task);
   return basicAnswer(p, prompt, task);
 }

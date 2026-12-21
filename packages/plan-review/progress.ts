@@ -153,3 +153,7 @@ export function planAnswer<R>(
   ].join('\n');
   return { body, sources: visible.flatMap((m) => m.sources) };
 }
+
+export function asksDelay(prompt: string) {
+  return /impacto|consecuencia|retras[ao]/i.test(prompt) && !comparesPlan(prompt);
+}

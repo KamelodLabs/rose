@@ -13,7 +13,7 @@ import {
 } from 'react';
 import { measure, displayDate, reviewState } from '@/shared/continuity/display';
 import { ReportPhotos } from '@/shared/continuity/report-photos';
-import { comparesPlan } from '@rose/plan-review/progress';
+import { asksDelay, comparesPlan } from '@rose/plan-review/progress';
 import Link from 'next/link';
 import { Session, type ChatMessage } from '@/features/assistant';
 import {
@@ -236,6 +236,14 @@ function AnswerText({ turn }: { turn: Turn }) {
     <>
       {' '}
       <p className="whitespace-pre-wrap">{turn.body}</p>
+      {turn.scope === 'task' && asksDelay(turn.prompt) && (
+        <Link
+          className="inline-flex min-h-11 items-center underline"
+          href={'/programa?tarea=' + encodeURIComponent(turn.taskId) + '#' + turn.taskId}
+        >
+          Ver actividad en Programa →
+        </Link>
+      )}
       {comparesPlan(turn.prompt) && (
         <Link href="/resumen#avance" className="inline-flex min-h-11 items-center underline">
           Ver avance por actividad →

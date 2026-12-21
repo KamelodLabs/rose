@@ -1,4 +1,4 @@
-import { comparesPlan } from '@rose/plan-review/progress';
+import { asksDelay, comparesPlan } from '@rose/plan-review/progress';
 import { ProgressBoard } from '@/shared/ui/progress-board';
 import { asksBudget } from '@rose/plan-review/budget';
 import { BudgetResult } from './budget-result';
@@ -212,18 +212,60 @@ function additional(project: Project, saved: Entry | undefined, query: string) {
 function Measurements({ query, saved, rows }: { query: string; saved?: Entry; rows: Report[] }) {
   return <MoreSources key={saved?.created ?? query} rows={rows} />;
 }
+function DelayAnswer({ entry }: { entry: Entry }) {
+  const { project, commit, openRecord } = useWorkspace();
+  const router = useRouter();
+  const activity = project.tasks[entry.task];
+  const source = citation(project, entry, false, entry.prompt);
+  return (
+    <Stack>
+      <AppText variant="mono" tone="accent">
+        {entry.prompt}
+      </AppText>
+      <AppText accessibilityLiveRegion="polite" variant="heading">
+        {entry.body}
+      </AppText>
+      {activity ? (
+        <Row
+          label={'Programa · ' + activity.title}
+          detail={activity.due ? 'Fin actual · ' + dateLabel(activity.due) : 'Sin fecha'}
+          onPress={() => {
+            commit((s) => update(s, { selected: entry.task }));
+            router.push('/programa');
+          }}
+        />
+      ) : (
+        <AppText>La actividad ya no está disponible.</AppText>
+      )}
+      {source.report && (
+        <Row
+          label={source.label}
+          detail="Abrir registro"
+          onPress={() => {
+            openRecord(source.date);
+            router.push('/drive');
+          }}
+        />
+      )}
+    </Stack>
+  );
+}
+function DocumentSources({ query, saved }: { query: string; saved?: Entry }) {
+  return (
+    <FileAnswer
+      key={query}
+      prompt={query}
+      index={saved?.scope === 'project' ? undefined : saved?.task}
+    />
+  );
+}
 function Sources({ query, saved }: { query: string; saved?: Entry }) {
-  if (saved?.scope === 'project' && asksBudget(query) && !asksFiles(query))
+  if (asksFiles(query)) return <DocumentSources query={query} saved={saved} />;
+
+  if (saved?.scope === 'project' && asksBudget(query))
     return <BudgetResult key={saved.created} prompt={query} />;
   if (asksResources(query)) return <ResourceResult saved={saved} />;
-  if (asksFiles(query))
-    return (
-      <FileAnswer
-        key={query}
-        prompt={query}
-        index={saved?.scope === 'project' ? undefined : saved?.task}
-      />
-    );
+  if (saved && asksDelay(query)) return <DelayAnswer entry={saved} />;
   return <FieldSources query={query} saved={saved} />;
 }
 function PersonalNotes({ saved }: { saved?: Entry }) {
