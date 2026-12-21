@@ -661,6 +661,33 @@ function TaskChat({ task, ...props }: Access & { task?: Activity }) {
   if (!task || !props.project.tasks.some((t) => t.id === task.id)) return null;
   return <ContextThreads key={'chat' + task.id} {...props} taskId={task.id} />;
 }
+function TimeNavigation({ axis }: { axis: Axis }) {
+  const today = Date.parse(localDay()) / 86400000;
+  function jump(button: HTMLButtonElement, direction: number) {
+    const frame = button.closest('.planning-desk')?.querySelector<HTMLElement>('.schedule-scroll');
+    const ruler = frame?.querySelector<HTMLElement>('.schedule-ruler');
+    if (!frame || !ruler) return;
+    const pinned = frame.querySelector('th')?.clientWidth ?? 0;
+    const visible = frame.clientWidth - pinned;
+    const x = ruler.getBoundingClientRect().left - frame.getBoundingClientRect().left;
+    frame.scrollLeft += direction
+      ? direction * visible * 0.8
+      : x + (ruler.clientWidth * (today - axis.start + 0.5)) / axis.span - pinned - visible / 2;
+  }
+  return (
+    <div role="group" aria-label="Desplazar calendario">
+      <button aria-label="Periodo anterior" onClick={(e) => jump(e.currentTarget, -1)}>
+        ←
+      </button>
+      {today >= axis.start && today <= axis.end && (
+        <button onClick={(e) => jump(e.currentTarget, 0)}>Hoy</button>
+      )}
+      <button aria-label="Periodo siguiente" onClick={(e) => jump(e.currentTarget, 1)}>
+        →
+      </button>
+    </div>
+  );
+}
 function Scale({
   axis,
   gantt,
@@ -683,6 +710,7 @@ function Scale({
       </span>
       <span className="schedule-key">Crítica</span>
       <span className="schedule-key ordinary">Actividad</span>
+      {zoom > 1 && <TimeNavigation axis={axis} />}
       <div role="group" aria-label="Escala temporal">
         {(axis.span > 4000 ? [1] : [1, 2, 4]).map((n) => (
           <button key={n} aria-pressed={zoom === n} onClick={() => scale(n)}>

@@ -13,7 +13,7 @@ const label = (day: number) => format.format(new Date(iso(day)));
 
 const month = new Intl.DateTimeFormat('es-MX', {
   month: 'short',
-  year: '2-digit',
+
   timeZone: 'UTC',
 });
 function ticks(axis: Axis, zoom: number) {
@@ -70,7 +70,10 @@ export function Ruler({ axis, zoom }: { axis: Axis; zoom: number }) {
         const d = new Date(day * 86400000);
         const part = ((marks[i + 1] ?? axis.end + 1) - day) / axis.span;
         const text = monthly ? (
-          month.format(d)
+          <>
+            {month.format(d)}
+            {part * marks.length > 0.8 && ' ' + String(d.getUTCFullYear()).slice(-2)}
+          </>
         ) : zoom === 4 ? (
           <b>
             {d.getUTCDate()}
@@ -91,7 +94,7 @@ export function Ruler({ axis, zoom }: { axis: Axis; zoom: number }) {
               overflow: 'hidden',
             }}
           >
-            {part * marks.length > 0.42 && text}
+            {part * marks.length > 0.48 && text}
           </span>
         );
       })}

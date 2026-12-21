@@ -507,3 +507,16 @@ it('counts working days in a drawn range and respects milestones', () => {
     drawRange({ ...task, milestone: true, plan: { calendar: 5 } }, '2026-12-19', '2026-12-24').due,
   ).toBe('2026-12-21');
 });
+it('switches between calendar intervals and provides explicit navigation when zoomed', () => {
+  const tasks = [
+    { ...project.tasks[0]!, due: '2026-12-01' },
+    { ...project.tasks[1]!, due: '2027-03-10' },
+  ];
+  render(<Workday project={{ ...project, tasks }} update={vi.fn()} section="programa" />);
+  expect(screen.getByTitle('2027-01-01')).toBeTruthy();
+  fireEvent.click(screen.getByText('Semana'));
+  expect(screen.getByTitle('2026-12-07')).toBeTruthy();
+  expect(screen.getByLabelText('Periodo siguiente')).toBeTruthy();
+  fireEvent.click(screen.getByText('Ajustar'));
+  expect(screen.queryByLabelText('Periodo siguiente')).toBeNull();
+});

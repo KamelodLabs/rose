@@ -27,6 +27,7 @@ export function PlanBrief({ tasks, today, critical, review, open }: Props) {
   const blocked = pending.filter((t) => t.blocked).length;
   const late = pending.filter((t) => attention(t, today) === 'Vencida').length;
   const count = pending.length;
+  const slipped = pending.filter((t) => attention(t, today) === 'Fuera de línea base').length;
   const message =
     count === 1 ? '1 actividad requiere revisión' : count + ' actividades requieren revisión';
   const ordered = pending.sort(
@@ -62,6 +63,7 @@ export function PlanBrief({ tasks, today, critical, review, open }: Props) {
               <p className="my-2 text-xs text-muted">
                 {blocked} bloqueadas · {late} vencidas ·{' '}
                 {pending.filter((t) => !t.due && !t.blocked).length} sin fecha
+                {slipped > 0 && ' · ' + slipped + ' fuera de línea base'}
               </p>
               {ordered.slice(0, 5).map((t) => (
                 <button

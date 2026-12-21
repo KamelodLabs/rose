@@ -1206,3 +1206,12 @@
     min-height: 44px;
   }
 }
+@container (min-width:38.01rem) {
+  .planning-desk .schedule-table thead th:first-child {
+    position: sticky;
+    left: 0;
+    top: 0;
+    z-index: 5;
+    background: var(--raised);
+  }
+}
