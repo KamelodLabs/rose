@@ -27,6 +27,10 @@ type Decision = Who & {
 };
 export type Issue = { blocks: boolean; events: (Decision & { step: Step; date: string })[] };
 export type Digest = {
+  summary?: string;
+  focusTask?: string;
+  request?: string;
+
   correction?: { source: string; version: number; author: string; authorId: string; note: string };
   id: string;
   version: number;
@@ -88,14 +92,47 @@ export function advance(p: Site, id: string, step: Step, d: Decision): Site {
   const blocked = reports.some((r) => activityId(r) === task && holds(r));
   return { ...p, reports, tasks: p.tasks.map((t) => (taskId(t) === task ? { ...t, blocked } : t)) };
 }
-export function period(p: Site, from: string, to: string): Site {
-  if (!from || !to || from > to) return p;
-  const rows = p.reports.filter((r) => r.date.slice(0, 10) >= from && r.date.slice(0, 10) <= to);
-  if (!rows.length) return p;
-  const lines = rows
+export function narrative(p: Site, lines: Digest['lines']) {
+  const ids = new Set(lines.map((l) => l.source));
+  const rows = p.reports.filter((r) => ids.has(recordId(r)));
+  const grouped = new Map<string, number>();
+  for (const r of rows) {
+    const label =
+      r.mode === 'Incidencia'
+        ? open(r)
+          ? 'Incidencias abiertas'
+          : 'Incidencias cerradas'
+        : (r.reviews?.[0]?.status ?? 'Pendiente de revisión');
+    grouped.set(label, (grouped.get(label) ?? 0) + 1);
+  }
+  const count = new Set(rows.map(activityId)).size;
+  return [
+    rows.length +
+      (rows.length === 1 ? ' registro en ' : ' registros en ') +
+      count +
+      (count === 1 ? ' actividad.' : ' actividades.'),
+    ...[...grouped].map(([label, n]) => label + ' · ' + n),
+  ].join('\n');
+}
+export function previewLines(
+  p: Site,
+  from: string,
+  to: string,
+  focusTask?: string,
+): Digest['lines'] {
+  if (!from || !to || from > to) return [];
+  const rows = p.reports.filter(
+    (r) =>
+      (!focusTask || activityId(r) === focusTask) &&
+      r.date.slice(0, 10) >= from &&
+      r.date.slice(0, 10) <= to,
+  );
+  if (!rows.length) return [];
+  const names = new Map(p.tasks.map((t) => [taskId(t), t.title]));
+  return rows
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((r) => {
-      const title = p.tasks.find((t) => taskId(t) === activityId(r))?.title ?? r.title;
+      const title = names.get(activityId(r)) ?? r.title;
       const state =
         r.mode === 'Incidencia'
           ? issueStatus(last(r)?.step)
@@ -116,9 +153,38 @@ export function period(p: Site, from: string, to: string): Site {
           .join(' · '),
       };
     });
+}
+type Preview = Pick<Digest, 'lines' | 'summary' | 'request' | 'focusTask'>;
+function details(preview?: Preview) {
+  return {
+    focusTask: preview?.focusTask,
+    summary: preview?.summary?.trim() || undefined,
+    request: preview?.request,
+  };
+}
+function outdated(preview: Preview | undefined, lines: Digest['lines']) {
+  return !lines.length || (preview && JSON.stringify(preview.lines) !== JSON.stringify(lines));
+}
+export function period(
+  p: Site,
+  from: string,
+  to: string,
+  preview?: Pick<Digest, 'lines' | 'summary' | 'request' | 'focusTask'>,
+): Site {
+  if (preview?.request && p.digests?.some((d) => d.request === preview.request)) return p;
+  const lines = previewLines(p, from, to, preview?.focusTask);
+  if (outdated(preview, lines)) return p;
   const digests = p.digests ?? [];
   const version = digests.filter((d) => d.from === from && d.to === to).length + 1;
-  const digest = { id: newId(), version, from, to, created: new Date().toISOString(), lines };
+  const digest = {
+    ...details(preview),
+    id: newId(),
+    version,
+    from,
+    to,
+    created: new Date().toISOString(),
+    lines,
+  };
   return { ...p, digests: [digest, ...digests] };
 }
 export function revisable(p: Site, d: Digest) {
@@ -139,7 +205,11 @@ export function correctPeriod(p: Site, id: string, d: Decision): Site {
     d.role === 'field'
   )
     return p;
-  const next = period(p, source.from, source.to);
+  const next = period(p, source.from, source.to, {
+    summary: source.summary,
+    focusTask: source.focusTask,
+    lines: previewLines(p, source.from, source.to, source.focusTask),
+  });
   if (next === p) return p;
   const [updated, ...older] = next.digests!;
   const correction = {
@@ -149,7 +219,7 @@ export function correctPeriod(p: Site, id: string, d: Decision): Site {
     authorId: d.authorId,
     note: d.reason.trim(),
   };
-  return { ...next, digests: [{ ...updated!, correction }, ...older] };
+  return { ...next, digests: [{ ...updated!, summary: source.summary, correction }, ...older] };
 }
 export function reviewPeriod(
   p: Site,

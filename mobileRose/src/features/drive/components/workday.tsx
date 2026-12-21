@@ -1,3 +1,4 @@
+import { ReportBuilder, ReportSources, ReportOutput } from '@/shared/ui/report-builder';
 import { ReportPhotos } from '@/shared/ui/report-photos';
 import { usePage } from '@/shared/ui/pages';
 import { useState } from 'react';
@@ -12,7 +13,6 @@ import {
   issueStatus,
   proofOptions,
   advance,
-  period,
   correctPeriod,
   revisable,
   reviewPeriod,
@@ -204,7 +204,7 @@ function Correction({ digest }: { digest: Digest }) {
   );
 }
 function Version({ digest }: { digest: Digest }) {
-  const { state, commit, openRecord } = useWorkspace();
+  const { state, commit } = useWorkspace();
   const [expanded, toggle] = useState(false);
   const [reason, set] = useState('');
   function decide(status: 'Aprobado' | 'Devuelto') {
@@ -238,14 +238,14 @@ function Version({ digest }: { digest: Digest }) {
               {digest.correction.note}
             </AppText>
           )}
-          {digest.lines.map((l) => (
-            <Row
-              key={l.source}
-              label={l.title + ' · ' + dateLabel(l.date)}
-              detail={l.text}
-              onPress={() => openRecord(l.source)}
-            />
-          ))}
+          {digest.summary && (
+            <>
+              <AppText variant="label">Estado de los registros al corte</AppText>
+              <AppText>{digest.summary}</AppText>
+            </>
+          )}
+          <ReportSources lines={digest.lines} />
+          <ReportOutput digest={digest} />
           {digest.decision ? (
             <AppText>
               {digest.decision.author} · {digest.decision.reason}
@@ -275,25 +275,10 @@ function Version({ digest }: { digest: Digest }) {
   );
 }
 export function Reports() {
-  const { project, state, commit } = useWorkspace();
-  const dates = project.reports.map((r) => r.date.slice(0, 10)).sort();
-  const [from, start] = useState(dates[0] ?? today());
-  const [to, end] = useState(dates.at(-1) ?? today());
-  const count = dates.filter((d) => d >= from && d <= to).length;
+  const { project, state } = useWorkspace();
   return (
     <Stack>
-      {(state.actor === undefined || profile(state).role === 'reviewer') && (
-        <>
-          <DayPicker label="Desde" value={from} onChange={start} />
-          <DayPicker label="Hasta" value={to} onChange={end} />
-          <Button
-            disabled={!count}
-            label={'Generar informe · ' + count}
-            onPress={() => commit((s) => change(s, period(s.projects[s.active]!, from, to)))}
-          />
-          {!count && <AppText tone="muted">No hay registros para este período.</AppText>}
-        </>
-      )}
+      {(state.actor === undefined || profile(state).role === 'reviewer') && <ReportBuilder />}
       {!project.digests?.length && <AppText tone="muted">Aún no hay informes.</AppText>}
       {project.digests?.map((d) => (
         <Version key={d.id} digest={d} />

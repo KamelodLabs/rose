@@ -41,6 +41,7 @@ export type Entry = {
   original: string;
   date: string;
   time?: string;
+  periodReport?: boolean;
   sharedReminder?: boolean;
   timeZone?: string;
   suspended?: boolean;
@@ -110,13 +111,34 @@ function citations(p: Project, kind: Kind, prompt: string) {
     sourceCount: /bloque|riesgo/i.test(prompt) ? p.tasks.length : records.length,
   };
 }
+function reportScope(prompt: string, title: string) {
+  return /actividad|tarea|frente/i.test(prompt) ||
+    prompt.toLowerCase().includes(title.toLowerCase())
+    ? 'task'
+    : 'project';
+}
 function makeEntry(site: Project, kind: Kind, prompt: string, body?: string): Entry {
   const selected =
-    ['consulta', 'fecha', 'aviso'].includes(kind) && !/\bobra\b/i.test(prompt)
+    ['consulta', 'fecha', 'aviso', 'informe'].includes(kind) && !/\bobra\b/i.test(prompt)
       ? site.tasks.indexOf(impactTask(site, prompt))
       : site.selected;
   const p = { ...site, selected };
   const t = p.tasks[p.selected]!;
+  if (kind === 'informe' && prompt.trim())
+    return {
+      task: selected,
+      kind,
+      prompt,
+      scope: reportScope(prompt, t.title),
+      body: 'Revisar informe',
+      status: 'review',
+      periodReport: true,
+      created: new Date().toISOString(),
+      original: today(),
+      date: today(),
+      interval: 0,
+      reference: '',
+    };
   const item: Entry = {
     scope: /\bobra\b/i.test(prompt) ? 'project' : 'task',
     kind,

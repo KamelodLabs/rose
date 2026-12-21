@@ -76,7 +76,7 @@ export type Turn = {
   reportId?: string;
   sourceIds?: string[];
   dateChanges?: { id: string; before: string; after: string }[];
-  kind: 'consulta' | 'fecha' | 'aviso';
+  kind: 'consulta' | 'fecha' | 'aviso' | 'informe';
   alarm?: { date: string; time?: string; timeZone?: string; interval: number };
   status: 'done' | 'review' | 'paused' | 'confirmed' | 'undone' | 'canceled';
 };
@@ -195,9 +195,17 @@ function validCorrection(c: Digest['correction']) {
       typeof c.authorId === 'string')
   );
 }
+function validNarrative(d: Digest) {
+  return (
+    (d.focusTask === undefined || typeof d.focusTask === 'string') &&
+    (d.summary === undefined || (typeof d.summary === 'string' && d.summary.length <= 8000)) &&
+    (d.request === undefined || typeof d.request === 'string')
+  );
+}
 function validDigest(d: Digest, ids: Set<string>) {
   return (
     validId(d?.id) &&
+    validNarrative(d) &&
     validCorrection(d.correction) &&
     Number.isInteger(d.version) &&
     Number.isFinite(Date.parse(d.from)) &&
@@ -290,7 +298,7 @@ function validDates(rows: Turn['dateChanges']) {
   );
 }
 function validTurnKind(t: Turn) {
-  if (t.kind !== 'aviso') return ['consulta', 'fecha'].includes(t.kind);
+  if (t.kind !== 'aviso') return ['consulta', 'fecha', 'informe'].includes(t.kind);
   return (
     !!t.alarm &&
     typeof t.alarm.date === 'string' &&

@@ -77,6 +77,12 @@ it('keeps decisions and source ids on mobile and exposes missing dates', () => {
     decision,
   );
   const snapshot = period(linked, '2000-01-01', '2099-12-31');
+  const lines = snapshot.digests![0]!.lines;
+  const draft = { lines, request: '2026-12-23T12:00:00Z', summary: 'Revisar grúa' };
+  const complete = period(linked, '2000-01-01', '2099-12-31', draft);
+  expect(complete.digests![0]!.summary).toBe('Revisar grúa');
+  expect(period(complete, '2000-01-01', '2099-12-31', draft)).toBe(complete);
+  expect(period(linked, '2000-01-01', '2099-12-31', { ...draft, lines: [] })).toBe(linked);
   const raw = publishable(snapshot, String);
   const again = receive(undefined, { version: 2, project: raw }, String, String);
   expect(again.reports[0]!.issue?.events[0]!.owner).toBe('Ana');

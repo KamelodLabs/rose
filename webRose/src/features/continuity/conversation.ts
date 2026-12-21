@@ -220,6 +220,12 @@ export function respond(p: SharedProject, prompt: string, selected: string, memb
   const task = context(p, prompt, selected);
   const proposal = reminderProposal(p, prompt, task);
   if (proposal) return proposal;
+  if (
+    /^(?:por favor[, ]+)?(?:prepara|genera|arma|crea|haz|redacta)\w*\b.*\b(?:informe|reporte)\b/i.test(
+      prompt.trim(),
+    )
+  )
+    return reportRequest(p, prompt, task);
   if (asksFiles(prompt)) {
     const turn = consultation(p, '', task);
     return { ...turn, prompt, body: 'Archivos · ' + (task?.title ?? p.name) };
@@ -227,6 +233,9 @@ export function respond(p: SharedProject, prompt: string, selected: string, memb
   if (asksIncidents(prompt)) return incidents(p, prompt, task);
   if (/impacto|consecuencia|retras[ao]|incidencia/i.test(prompt)) return assess(p, prompt, task);
   if (asksShift(prompt)) return shiftResponse(p, prompt, task);
+  return basicAnswer(p, prompt, task);
+}
+function basicAnswer(p: SharedProject, prompt: string, task?: Activity) {
   const turn = consultation(p, prompt, task);
   return /reprogram|cambia la fecha/i.test(prompt) ? plan(task, prompt, turn) : turn;
 }
@@ -332,5 +341,18 @@ function shiftResponse(p: SharedProject, prompt: string, task?: Activity): Turn 
     taskId: task?.id ?? p.tasks[0]!.id,
     reportId: row?.id,
     body: shiftAnswer(row),
+  };
+}
+
+function reportRequest(p: SharedProject, prompt: string, task?: Activity): Turn {
+  return {
+    kind: 'informe',
+    status: 'review',
+    prompt,
+    scope: task ? 'task' : 'project',
+    taskId: task?.id ?? p.tasks[0]!.id,
+    body: 'Revisar informe',
+    created: new Date().toISOString(),
+    original: new Date().toLocaleDateString('sv-SE'),
   };
 }

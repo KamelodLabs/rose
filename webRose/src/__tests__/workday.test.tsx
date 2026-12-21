@@ -1,6 +1,6 @@
 import { it, expect, vi } from 'vitest';
 import { screen, render, fireEvent } from '@testing-library/react';
-import { Workday, respond } from '@/features/continuity';
+import { ReportReply, Workday, respond } from '@/features/continuity';
 import { correctPeriod, advance, period, reviewPeriod } from '@/shared/continuity/workday';
 import type { SharedProject } from '@/shared/continuity/project';
 const p: SharedProject = {
@@ -175,4 +175,34 @@ it('retains the returned report and attributes one correction to its reviewer', 
   });
   expect(corrected.digests![1]).toBe(returned.digests![0]);
   expect(correctPeriod(corrected, id, supervisor)).toBe(corrected);
+});
+
+it('revalidates the source snapshot before creating a version through Dosp', () => {
+  const turn = respond(p, 'Prepara el informe del 2026-12-20', '');
+  expect(turn.kind).toBe('informe');
+  const project = { ...p, turns: [turn] };
+  const update = vi.fn();
+  const element = (site: SharedProject) => (
+    <ReportReply project={site} turn={turn} update={update} />
+  );
+  const view = render(element(project));
+  fireEvent.click(screen.getByText('Vista previa del informe'));
+  fireEvent.change(screen.getByLabelText('Síntesis del informe'), {
+    target: { value: 'Falta la grúa' },
+  });
+  const revised = {
+    ...project,
+    reports: project.reports.map((r) => ({ ...r, note: 'Dato nuevo' })),
+  };
+  view.rerender(element(revised));
+  fireEvent.click(screen.getByText('Enviar a revisión'));
+  expect(update).not.toHaveBeenCalled();
+  expect(screen.getByRole('alert').textContent).toContain('fuentes cambiaron');
+  fireEvent.click(screen.getByText('Vista previa del informe'));
+  fireEvent.click(screen.getByText('Enviar a revisión'));
+  expect(update.mock.calls[0]![0].digests[0]).toMatchObject({
+    request: turn.created,
+    summary: 'Falta la grúa',
+    version: 1,
+  });
 });

@@ -18,7 +18,10 @@ export function Agenda() {
   const { project, state } = useWorkspace();
   const pending = agenda(project, undefined, state.actor !== undefined);
   const proposals = pending.filter(
-    ({ entry }) => entry.kind === 'fecha' || (entry.sharedReminder && entry.status !== 'confirmed'),
+    ({ entry }) =>
+      entry.kind === 'fecha' ||
+      entry.periodReport ||
+      (entry.sharedReminder && entry.status !== 'confirmed'),
   );
   const future = upcoming(project);
   const paused = (project.history ?? [])
@@ -87,7 +90,8 @@ function AgendaGroup({ title, rows }: { title: string; rows: ReturnType<typeof a
         >
           <View style={{ gap: 4, flex: 1 }}>
             <AppText variant="label" tone="accent">
-              {kinds[entry.kind]} · {project.tasks[entry.task]?.title}
+              {kinds[entry.kind]} ·{' '}
+              {entry.scope === 'project' ? project.name : project.tasks[entry.task]?.title}
             </AppText>
             <AppText numberOfLines={2}>
               {entry.kind === 'fecha' && entry.body

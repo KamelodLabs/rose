@@ -5,6 +5,7 @@ import { ReportPhotos } from '@/shared/continuity/report-photos';
 import Link from 'next/link';
 import { Session, type ChatMessage } from '@/features/assistant';
 import {
+  ReportReply,
   ReminderReply,
   FileAnswer,
   asksFiles,
@@ -197,6 +198,8 @@ function Response({ restricted, p, turn, update, records }: Context & { turn: Tu
   const [page, setPage] = useState(-1);
   const ids = citations(turn);
   const reports = ids.flatMap((id) => records.get(id) ?? []);
+  if (turn.kind === 'informe' && !restricted)
+    return <ReportReply project={p} turn={turn} update={update} />;
   if (turn.kind === 'aviso')
     return <ReminderReply restricted={restricted} project={p} turn={turn} update={update} />;
   if (asksFiles(turn.prompt)) return <FileAnswer project={p} turn={turn} />;
@@ -314,6 +317,9 @@ const stages = {
   undone: 'Deshecho',
   canceled: 'Descartado',
 };
+function stageName(t: Turn) {
+  return t.kind === 'informe' && t.status === 'done' ? 'Informe' : stages[t.status];
+}
 const pendingTurn = (t: Turn) => t.status === 'review' || t.status === 'paused';
 function normalized(text: string) {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
@@ -331,9 +337,7 @@ function HistoryList({ ctx, turns }: { ctx: Context; turns: Turn[] }) {
     .filter(
       (t) =>
         (!pendingOnly || pendingTurn(t)) &&
-        normalized([t.prompt, t.body, tasks.get(t.taskId), stages[t.status]].join(' ')).includes(
-          term,
-        ),
+        normalized([t.prompt, t.body, tasks.get(t.taskId), stageName(t)].join(' ')).includes(term),
     )
     .reverse();
   const selected = filtered.find((t) => t.created === chosen) ?? filtered[0];
@@ -389,7 +393,7 @@ function HistoryList({ ctx, turns }: { ctx: Context; turns: Turn[] }) {
             >
               {filtered.slice(0, limit).map((t) => (
                 <option key={t.created} value={t.created}>
-                  {stages[t.status]} · {t.prompt} · {displayDate(t.created)}
+                  {stageName(t)} · {t.prompt} · {displayDate(t.created)}
                 </option>
               ))}
             </select>
@@ -412,8 +416,7 @@ function HistoryList({ ctx, turns }: { ctx: Context; turns: Turn[] }) {
                 >
                   <strong className="block truncate">{t.prompt}</strong>
                   <span className="block truncate text-xs text-muted">
-                    {stages[t.status]} ·{' '}
-                    {t.scope === 'project' ? 'Toda la obra' : tasks.get(t.taskId)}
+                    {stageName(t)} · {t.scope === 'project' ? 'Toda la obra' : tasks.get(t.taskId)}
                   </span>
                   <time className="text-xs text-muted" dateTime={t.created}>
                     {displayDate(t.created)}
@@ -488,9 +491,11 @@ export function SharedSession({
                 kind: 'consulta',
                 status: 'done',
                 body:
-                  turn.kind === 'aviso'
-                    ? 'El perfil de gestión puede programar avisos.'
-                    : 'El perfil de gestión puede reprogramar actividades.',
+                  turn.kind === 'informe'
+                    ? 'El perfil de gestión puede preparar informes.'
+                    : turn.kind === 'aviso'
+                      ? 'El perfil de gestión puede programar avisos.'
+                      : 'El perfil de gestión puede reprogramar actividades.',
               }
             : turn,
         ],

@@ -7,6 +7,8 @@ import {
   proofOptions,
   advance,
   period,
+  previewLines,
+  narrative,
   correctPeriod,
   revisable,
   reviewPeriod,
@@ -14,7 +16,9 @@ import {
   impact,
   type Digest,
 } from '@/shared/continuity/workday';
-import type { FieldReport } from '@/shared/continuity/project';
+import { reportRange } from '@/shared/continuity/report-range';
+import { usePage } from './window';
+import type { Turn, FieldReport } from '@/shared/continuity/project';
 import { displayDate } from '@/shared/continuity/display';
 import { input, line, type Access } from './coordination';
 
@@ -234,6 +238,15 @@ function Version({ project, member, update, digest }: Access & { digest: Digest 
       <p className="py-2 text-sm text-muted">
         {project.name} · {displayDate(digest.created)} · {digest.lines.length} registros
       </p>
+      {digest.summary && (
+        <div className="my-3 rounded-control bg-raised p-3 text-sm">
+          <strong>Estado de los registros al corte</strong>
+          <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{digest.summary}</p>
+        </div>
+      )}
+      <Button variant="secondary" onClick={() => downloadReport(project.name, digest)}>
+        Descargar informe
+      </Button>
       {digest.correction && (
         <div className="my-3 border-l-2 border-line pl-3">
           <a className="work-reference" href={'#' + digest.correction.source}>
@@ -242,14 +255,7 @@ function Version({ project, member, update, digest }: Access & { digest: Digest 
           <p>{digest.correction.note}</p>
         </div>
       )}
-      {digest.lines.map((l) => (
-        <Link className={line + ' hover:bg-raised'} key={l.source} href={'/evidencia#' + l.source}>
-          <span className="text-xs text-muted">{displayDate(l.date)}</span>
-          <strong>{l.title}</strong>
-          <span>{l.text}</span>
-          <span className="text-sm underline">Ver fuente</span>
-        </Link>
-      ))}
+      <Sources lines={digest.lines} />
       {digest.decision ? (
         <p className="py-3">
           {displayDate(digest.decision.date)} · {digest.decision.author} · {digest.decision.reason}
@@ -281,43 +287,219 @@ function Version({ project, member, update, digest }: Access & { digest: Digest 
     </details>
   );
 }
+
+function downloadReport(name: string, d: Digest) {
+  const href = URL.createObjectURL(
+    new Blob([documentText(name, d)], { type: 'text/plain;charset=utf-8' }),
+  );
+  const link = document.createElement('a');
+  link.href = href;
+  link.download = 'informe-' + d.to + '-v' + d.version + '.txt';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(href), 30000);
+}
+function documentText(name: string, d: Digest) {
+  const status = d.decision;
+  return [
+    name,
+    'Informe · v' + d.version,
+    d.from + ' – ' + d.to,
+    status?.status ?? 'En revisión',
+    status && [status.author, status.date, status.reason].join(' · '),
+    d.correction?.note,
+    d.summary && 'Estado de los registros al corte',
+    d.summary,
+    ...d.lines.map((l) => [l.date, l.title, l.text, 'Registro ' + l.source].join(' · ')),
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+function Sources({ lines }: { lines: Digest['lines'] }) {
+  const page = usePage(lines, 'Fuentes del informe', lines[0]?.source);
+  return (
+    <>
+      {page.controls}
+      {page.items.map((l) => (
+        <Link
+          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line py-3 hover:bg-raised"
+          key={l.source}
+          href={'/evidencia#' + l.source}
+        >
+          <div className="grid gap-1">
+            <span className="text-xs text-muted">{displayDate(l.date)}</span>
+            <strong>{l.title}</strong>
+            <span className="text-sm wrap-anywhere">{l.text}</span>
+          </div>
+          <span className="text-sm underline">Ver fuente</span>
+        </Link>
+      ))}
+    </>
+  );
+}
 export function Reports(props: Access) {
-  const { project, update, member } = props;
-  const dates = project.reports.map((r) => r.date.slice(0, 10)).sort();
-  const [error, tell] = useState('');
-  function generate(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const next = period(project, String(data.get('from')), String(data.get('to')));
-    if (next === project) {
-      tell('No hay registros para este período. Revisa las fechas.');
-      return;
-    }
-    tell('');
-    update(next);
-  }
+  const { project, member } = props;
   return (
     <section className="space-y-3">
       <h2 className="font-semibold">Informes de obra</h2>
-      {(!member || member.role === 'reviewer') && (
-        <form onSubmit={generate} className={line} key={dates[0]}>
-          <label className="grid gap-1 text-sm">
-            Desde
-            <input className={input} type="date" required name="from" defaultValue={dates[0]} />
-          </label>
-          <label className="grid gap-1 text-sm">
-            Hasta
-            <input className={input} type="date" required name="to" defaultValue={dates.at(-1)} />
-          </label>
-          <Button type="submit" disabled={!dates.length}>
-            Generar informe
-          </Button>
-          {error && <p role="alert">{error}</p>}
-        </form>
-      )}
+      {(!member || member.role === 'reviewer') && <ReportBuilder {...props} />}
       {project.digests?.map((d) => (
         <Version key={d.id} digest={d} {...props} />
       ))}
     </section>
+  );
+}
+export function ReportReply({ turn, ...props }: Access & { turn: Turn }) {
+  const digest = props.project.digests?.find((d) => d.request === turn.created);
+  if (digest) return <Version digest={digest} {...props} />;
+  if (turn.status === 'canceled') return <p>Informe descartado</p>;
+  return (
+    <article className="studio-result space-y-3">
+      <strong>Preparar informe</strong>
+      <ReportBuilder key={turn.created} turn={turn} {...props} />
+    </article>
+  );
+}
+function initialRange(project: Access['project'], turn?: Turn) {
+  const dates = project.reports.map((r) => r.date.slice(0, 10)).sort();
+  const base = turn?.original || new Date().toLocaleDateString('sv-SE');
+  return turn
+    ? reportRange(turn.prompt, base)
+    : { from: dates[0] ?? base, to: dates.at(-1) ?? base };
+}
+function ReportBuilder({ project, update, turn }: Access & { turn?: Turn }) {
+  const [initial] = useState(() => initialRange(project, turn));
+  const [from, start] = useState(initial.from);
+  const [to, end] = useState(initial.to);
+  const [task, pick] = useState(turn?.scope === 'task' ? turn.taskId : '');
+  const [summary, set] = useState('');
+  const [edited, mark] = useState(false);
+  const [snapshot, preview] = useState<Digest['lines']>();
+  const [error, warn] = useState('');
+  const [saved, remember] = useState('');
+  function review() {
+    const lines = previewLines(project, from, to, task);
+    warn(
+      lines.length ? '' : 'No hay registros para este período. Revisa las fechas y la actividad.',
+    );
+    if (!edited) set(narrative(project, lines));
+    preview(lines.length ? lines : undefined);
+    remember('');
+  }
+  function submit() {
+    if (!snapshot) return;
+    const next = period(project, from, to, {
+      focusTask: task || undefined,
+      lines: snapshot,
+      summary,
+      request: turn?.created,
+    });
+    if (next === project) {
+      warn('Las fuentes cambiaron. Vuelve a preparar la vista previa.');
+      preview(undefined);
+      return;
+    }
+    const digest = next.digests![0]!;
+    const turns = next.turns?.map((t) =>
+      t === turn ? { ...t, status: 'done' as const, body: 'Informe · v' + digest.version } : t,
+    );
+    update({ ...next, turns });
+    mark(false);
+    remember('Informe v' + digest.version + ' en revisión');
+    set('');
+    preview(undefined);
+  }
+  return (
+    <div className="grid min-w-0 gap-3 text-sm">
+      <div className={line}>
+        <label className="grid gap-1">
+          Desde
+          <input
+            className={input}
+            type="date"
+            value={from}
+            onChange={(e) => {
+              start(e.target.value);
+              preview(undefined);
+            }}
+          />
+        </label>
+        <label className="grid gap-1">
+          Hasta
+          <input
+            className={input}
+            type="date"
+            value={to}
+            onChange={(e) => {
+              end(e.target.value);
+              preview(undefined);
+            }}
+          />
+        </label>
+        <label className="grid min-w-0 gap-1">
+          Alcance
+          <select
+            className={input}
+            value={task}
+            onChange={(e) => {
+              pick(e.target.value);
+              preview(undefined);
+            }}
+          >
+            <option value="">Toda la obra</option>
+            {project.tasks.map((t) => (
+              <option value={t.id} key={t.id}>
+                {t.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {turn && (
+        <p>Se incluyen los registros disponibles a la fecha. No se proyectan avances futuros.</p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {saved && <p role="status">{saved}</p>}
+      {snapshot ? (
+        <>
+          <strong>{snapshot.length} registros · Vista previa</strong>
+          <label className="grid gap-1">
+            Síntesis del informe
+            <textarea
+              className={input}
+              rows={3}
+              maxLength={8000}
+              value={summary}
+              onChange={(e) => {
+                mark(true);
+                set(e.target.value);
+              }}
+              placeholder="Decisiones, riesgos y próximos pasos"
+            />
+          </label>
+          <Sources lines={snapshot} />
+          <Button onClick={submit}>Enviar a revisión</Button>
+          <Button variant="secondary" onClick={() => preview(undefined)}>
+            Volver al periodo
+          </Button>
+        </>
+      ) : (
+        <Button disabled={!from || !to || to < from} onClick={review}>
+          Vista previa del informe
+        </Button>
+      )}
+      {turn && (
+        <Button
+          variant="secondary"
+          onClick={() =>
+            update({
+              ...project,
+              turns: project.turns?.map((t) => (t === turn ? { ...t, status: 'canceled' } : t)),
+            })
+          }
+        >
+          Descartar propuesta
+        </Button>
+      )}
+    </div>
   );
 }

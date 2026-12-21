@@ -383,7 +383,9 @@ function Decisions({ project }: Pick<Access, 'project'>) {
           <span className="grid grow gap-1">
             <strong>{t.prompt}</strong>
             <span className="text-sm text-muted">
-              {t.alarm ? (
+              {t.kind === 'informe' ? (
+                'Informe de obra'
+              ) : t.alarm ? (
                 'Aviso · ' + displayDate(t.alarm.date)
               ) : (
                 <>
@@ -394,7 +396,14 @@ function Decisions({ project }: Pick<Access, 'project'>) {
             </span>
           </span>
           <span className="text-sm font-medium">
-            {t.status === 'paused' ? 'Retomar' : t.alarm ? 'Revisar aviso' : 'Revisar impacto'} →
+            {t.status === 'paused'
+              ? 'Retomar'
+              : t.kind === 'informe'
+                ? 'Preparar'
+                : t.alarm
+                  ? 'Revisar aviso'
+                  : 'Revisar impacto'}{' '}
+            →
           </span>
         </Link>
       ))}

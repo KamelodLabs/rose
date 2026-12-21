@@ -43,7 +43,10 @@ function turns(p: Project) {
   return (p.history ?? [])
     .filter(
       (e) =>
-        e.kind === 'consulta' || e.kind === 'fecha' || (e.kind === 'aviso' && e.sharedReminder),
+        e.kind === 'consulta' ||
+        e.kind === 'fecha' ||
+        e.periodReport ||
+        (e.kind === 'aviso' && e.sharedReminder),
     )
     .map((e) => ({
       taskId: p.tasks[e.task]!.activityId!,
@@ -224,6 +227,7 @@ function report(r: Payload['reports'][number], save: Files, old?: Report): Repor
 
 function conversationSchedule(turn: Payload['turns'][number]) {
   return {
+    periodReport: turn.kind === 'informe' || undefined,
     date: turn.created.slice(0, 10),
     interval: 0,
     ...(turn.alarm ? { ...turn.alarm, sharedReminder: true } : {}),

@@ -1,3 +1,4 @@
+import { ReportBuilder } from '@/shared/ui/report-builder';
 import { asksFiles } from '@/shared/workspace/library';
 import { FileAnswer } from './file-answer';
 import { ReportPhotos } from '@/shared/ui/report-photos';
@@ -293,6 +294,7 @@ function ReminderAnswer({ entry }: { entry: Entry }) {
   );
 }
 function Reply({ entry, current }: { entry: Entry | undefined; current: number }) {
+  if (entry?.periodReport) return <ReportBuilder entry={entry} key={entry.created} />;
   if (entry?.kind === 'consulta' && /recordatorio|alerta/i.test(entry.prompt))
     return <ReminderAnswer entry={entry} />;
   return (
