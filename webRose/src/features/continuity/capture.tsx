@@ -1,7 +1,8 @@
 'use client';
 import { fields, keys, type Shift } from '@/shared/continuity/shift';
+import { useFieldDraft, type DraftCache } from './field-draft';
 import { VoiceNote } from './voice-note';
-import { useState, type FormEvent } from 'react';
+import { Fragment, useState, type FormEvent } from 'react';
 import { Button } from '@/shared/ui/button';
 import type { Activity, FieldReport, FileRef } from '@/shared/continuity/project';
 import { Preview, Upload } from './files';
@@ -38,20 +39,21 @@ function Resolution({ project, update, task }: Selection) {
     </div>
   );
 }
-function Measured() {
+function Measured({ values }: { values: Record<string, string> }) {
   return (
     <div className="flex flex-wrap gap-2">
       <input
         required
         type="number"
         name="quantity"
+        defaultValue={values.quantity}
         aria-label="Cantidad"
         min="0.001"
         step="0.001"
         placeholder="Cantidad"
         className={input + ' w-32'}
       />
-      <select name="unit" aria-label="Unidad" className={input}>
+      <select name="unit" defaultValue={values.unit} aria-label="Unidad" className={input}>
         {['m²', 'm³', 'm', 'kg', 't', 'pza', 'h', 'jornada', '%'].map((u) => (
           <option key={u}>{u}</option>
         ))}
@@ -82,10 +84,24 @@ function Entry({
   task,
   mode,
   member,
-  active,
-}: Selection & { mode: Mode; active: boolean }) {
-  const [note, change] = useState('');
-  const [files, set] = useState<FileRef[]>([]);
+  cache,
+  draftId,
+}: Selection & { mode: Mode; cache: DraftCache; draftId: string }) {
+  const { draft, loading, status, save } = useFieldDraft(draftId, cache);
+  const { note, files, values } = draft;
+  const [epoch, reset] = useState(0);
+  function clear() {
+    save(null);
+    reset((n) => n + 1);
+  }
+  function change(value: string) {
+    save({ note: value });
+    tell('');
+  }
+  function attach(file: FileRef) {
+    save({ files: [...files, file] });
+    tell('');
+  }
   const [reading, busy] = useState(false);
   const [message, tell] = useState('');
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -105,67 +121,107 @@ function Entry({
     });
     e.currentTarget.reset();
     e.currentTarget.querySelector('details')?.removeAttribute('open');
-    change('');
-    set([]);
+    clear();
     tell('Registro añadido a la bitácora de ' + task.title + '.');
   }
+  if (loading) return <p role="status">Abriendo registro…</p>;
   return (
-    <form onSubmit={submit} className="grid gap-3">
-      {mode === 'Avance' && <Measured />}
-      {mode === 'Incidencia' && (
-        <label className="flex gap-2 text-sm">
-          <input type="checkbox" name="blocked" />
-          Impide continuar la actividad
-        </label>
-      )}
-      <textarea
-        required={mode !== 'Evidencia'}
-        name="note"
-        value={note}
-        onChange={(e) => change(e.target.value)}
-        maxLength={1200}
-        aria-label="Nota de campo"
-        className={input + ' min-h-20'}
-        placeholder={mode === 'Incidencia' ? 'Describe la incidencia' : '¿Qué cambió en obra?'}
-      />
-      <ShiftFields />
-      {active && <VoiceNote key={message} note={note} change={change} />}
-      {note.length > 1200 && <p role="alert">Acorta la nota en {note.length - 1200} caracteres.</p>}
-      <div className="flex flex-wrap gap-3">
-        {files.map((f, i) => (
-          <div key={i}>
-            <Preview file={f} />
-            <Button variant="ghost" size="sm" onClick={() => set(files.filter((a) => a !== f))}>
-              Quitar
+    <form
+      onChange={(e) => {
+        const field = e.target;
+        if (
+          !(field instanceof HTMLInputElement || field instanceof HTMLSelectElement) ||
+          !field.name
+        )
+          return;
+        save({
+          values: {
+            ...values,
+            [field.name]:
+              field instanceof HTMLInputElement && field.type === 'checkbox'
+                ? field.checked
+                  ? 'yes'
+                  : ''
+                : field.value,
+          },
+        });
+        tell('');
+      }}
+      onSubmit={submit}
+      className="grid gap-3"
+    >
+      <Fragment key={epoch}>
+        {mode === 'Avance' && <Measured values={values} />}
+        {mode === 'Incidencia' && (
+          <label className="flex gap-2 text-sm">
+            <input type="checkbox" name="blocked" defaultChecked={!!values.blocked} />
+            Impide continuar la actividad
+          </label>
+        )}
+        <textarea
+          required={mode !== 'Evidencia'}
+          name="note"
+          value={note}
+          onChange={(e) => change(e.target.value)}
+          maxLength={1200}
+          aria-label="Nota de campo"
+          className={input + ' min-h-20'}
+          placeholder={mode === 'Incidencia' ? 'Describe la incidencia' : '¿Qué cambió en obra?'}
+        />
+        <ShiftFields values={values} />
+        <VoiceNote key={message} note={note} change={change} />
+        {note.length > 1200 && (
+          <p role="alert">Acorta la nota en {note.length - 1200} caracteres.</p>
+        )}
+        <div className="flex flex-wrap gap-3">
+          {files.map((f, i) => (
+            <div key={i}>
+              <Preview file={f} />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => save({ files: files.filter((a) => a !== f) })}
+              >
+                Quitar
+              </Button>
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <fieldset disabled={reading} className="flex flex-wrap gap-2">
+            <div className="sm:hidden">
+              <Upload camera loading={busy} label="Fotografía" select={attach} />
+            </div>
+            <Upload loading={busy} label="Adjuntar foto o PDF" select={attach} />
+          </fieldset>
+          <Button type="submit" disabled={reading || (mode === 'Evidencia' && !files.length)}>
+            Guardar {mode.toLowerCase()}
+          </Button>
+        </div>
+        {status && (
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span role="status">{status}</span>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={reading}
+              onClick={() => {
+                if (confirm('¿Descartar este borrador y sus adjuntos?')) {
+                  clear();
+                  tell('');
+                }
+              }}
+            >
+              Descartar
             </Button>
           </div>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <fieldset disabled={reading} className="flex flex-wrap gap-2">
-          <div className="sm:hidden">
-            <Upload
-              camera
-              loading={busy}
-              label="Fotografía"
-              select={(file) => set((current) => [...current, file])}
-            />
-          </div>
-          <Upload
-            loading={busy}
-            label="Adjuntar foto o PDF"
-            select={(file) => set((current) => [...current, file])}
-          />
-        </fieldset>
-        <Button type="submit" disabled={reading || (mode === 'Evidencia' && !files.length)}>
-          Guardar {mode.toLowerCase()}
-        </Button>
-      </div>
-      {message && (
-        <p role="status" className="text-sm">
-          {message}
-        </p>
-      )}
+        )}
+        {message && (
+          <p role="status" className="text-sm">
+            {message}
+          </p>
+        )}
+      </Fragment>
     </form>
   );
 }
@@ -173,7 +229,13 @@ export function Capture({ taskId, ...props }: ProgramProps & { taskId?: string; 
   const [id, select] = useState(taskId);
   const [mode, pick] = useState<Mode>('Avance');
   const task = props.project.tasks.find((t) => t.id === id) ?? props.project.tasks[0]!;
-  const [visited, retain] = useState(() => new Set([task.id]));
+  const [cache] = useState<DraftCache>(() => new Map());
+  const draftId = JSON.stringify([
+    props.project.id,
+    props.member?.id ?? props.member?.name ?? null,
+    task.id,
+    mode,
+  ]);
   return (
     <section className="space-y-4 rounded-xl border border-line p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -182,7 +244,6 @@ export function Capture({ taskId, ...props }: ProgramProps & { taskId?: string; 
           value={task.id}
           aria-label="Actividad"
           onChange={(e) => {
-            retain(new Set(visited).add(e.target.value));
             select(e.target.value);
           }}
         >
@@ -207,15 +268,7 @@ export function Capture({ taskId, ...props }: ProgramProps & { taskId?: string; 
         </div>
       </div>
       {task.blocked && !props.member && <Resolution {...props} task={task} key={task.id} />}
-      {props.project.tasks
-        .filter((t) => visited.has(t.id))
-        .flatMap((t) =>
-          modes.map((m) => (
-            <div key={t.id + m} hidden={m !== mode || task.id !== t.id}>
-              <Entry active={m === mode && task.id === t.id} {...props} task={t} mode={m} />
-            </div>
-          )),
-        )}
+      <Entry key={draftId} draftId={draftId} cache={cache} {...props} task={task} mode={mode} />
     </section>
   );
 }
@@ -228,7 +281,7 @@ function details(data: FormData) {
   }
   return Object.keys(values).length ? values : undefined;
 }
-function ShiftFields() {
+function ShiftFields({ values }: { values: Record<string, string> }) {
   return (
     <details className="rounded-control border border-line text-sm">
       <summary className="cursor-pointer p-3 font-medium">Datos de jornada</summary>
@@ -237,14 +290,19 @@ function ShiftFields() {
           <label key={key} className="grid min-w-0 gap-1">
             {fields[key]}
             {key === 'shift' ? (
-              <select className={input} name="day-shift">
+              <select className={input} name="day-shift" defaultValue={values['day-shift']}>
                 <option value="">Sin especificar</option>
                 <option>Mañana</option>
                 <option>Tarde</option>
                 <option>Noche</option>
               </select>
             ) : (
-              <input className={input + ' min-w-0'} name={'day-' + key} maxLength={180} />
+              <input
+                className={input + ' min-w-0'}
+                name={'day-' + key}
+                defaultValue={values['day-' + key]}
+                maxLength={180}
+              />
             )}
           </label>
         ))}

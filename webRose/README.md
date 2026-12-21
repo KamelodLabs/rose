@@ -170,3 +170,5 @@ Se omiten archivos vacíos, incompatibles, mayores de 10 MB e idénticos a la
 ## Parte de jornada
 
 En Campo puedes anotar ubicación, turno, clima, especialidad, personas, horas, equipo y materiales junto al avance. Abre el reporte en la bitácora para consultar los datos. Pide a Dosp «Último parte de jornada de la obra» y abre la fuente para verificar el registro. La consulta toma el último reporte con datos de jornada dentro del alcance elegido.
+
+Campo guarda el borrador y sus adjuntos en IndexedDB por obra, perfil, actividad y tipo. Selecciona de nuevo la misma actividad y tipo en el mismo navegador para retomarlo. Descártalo antes de dejar un equipo compartido. Al borrar los datos del navegador se pierden los borradores. Solo los registros enviados a bitácora se intercambian con otros dispositivos.

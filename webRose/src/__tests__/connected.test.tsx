@@ -127,10 +127,18 @@ it('keeps field drafts isolated when switching tasks', () => {
   const select = (value: string) =>
     fireEvent.change(screen.getByLabelText('Actividad'), { target: { value } });
   fireEvent.change(draft(), { target: { value: 'Borrador local' } });
+  fireEvent.change(screen.getByLabelText('Cantidad'), { target: { value: '22' } });
+  fireEvent.change(screen.getByLabelText('Ubicación'), { target: { value: 'Eje B' } });
+  fireEvent.click(screen.getByText('Incidencia'));
+  expect(draft()).toHaveProperty('value', '');
+  fireEvent.click(screen.getByText('Avance'));
   select('task-002');
   expect(draft()).toHaveProperty('value', '');
   select('task-001');
   expect(draft()).toHaveProperty('value', 'Borrador local');
+  expect(screen.getByLabelText('Cantidad')).toHaveProperty('value', '22');
+  expect(screen.getByLabelText('Ubicación')).toHaveProperty('value', 'Eje B');
+  expect(screen.getAllByLabelText('Nota de campo')).toHaveLength(1);
 });
 it('rejects saving an activity changed by another device', () => {
   const update = vi.fn();
