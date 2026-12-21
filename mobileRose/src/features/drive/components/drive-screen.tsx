@@ -81,7 +81,8 @@ function selectedReport(reports: Report[], record: string) {
   if (!record) return undefined;
   return reports.find((r) => r.reportId === record) ?? reports.find((r) => r.date === record);
 }
-function displayTab(record: string, selected: string) {
+function displayTab(record: string, selected: string, hasFile: boolean) {
+  if (hasFile) return 'Archivos';
   return record ? 'Bitácora' : selected;
 }
 function showResults(selected: string, search: string, target: string) {
@@ -147,17 +148,13 @@ function DriveSupport({ tab, all }: { tab: string; all: Indexed[] }) {
   );
 }
 export function DriveScreen() {
-  const { state, project, commit, record, openRecord } = useWorkspace();
+  const { state, project, commit, record, fileUri: uri, openFile: inspect } = useWorkspace();
   const wide = useWideWorkspace();
-  const [uri, setUri] = useState('');
+
   const all = useMemo(() => indexFiles(project), [project]);
   const file = all.find((i) => i.file.uri === uri);
-  function inspect(value: string) {
-    openRecord('');
-    setUri(value);
-  }
   const [selectedTab, choose] = useState('Archivos');
-  const tab = displayTab(record, selectedTab);
+  const tab = displayTab(record, selectedTab, Boolean(file));
   const [folder, select] = useState('');
 
   const active = selectedReport(project.reports, record);

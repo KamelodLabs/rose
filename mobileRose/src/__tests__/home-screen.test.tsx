@@ -714,3 +714,31 @@ it('folds a whole work front on mobile', async () => {
   await fireEvent.press(screen.getByText(/▸ Estructura/));
   expect(screen.getByText('Cimbra')).toBeTruthy();
 });
+
+it('opens a matching journal source from home without confusing simultaneous entries', async () => {
+  const site = finish(
+    changeTask(createProject(initial, 'Torre', 'Colado'), {
+      quantity: '3',
+      unit: 'm²',
+      note: 'Medición sur',
+    }),
+  );
+  const p = site.projects[0]!;
+  const report = p.reports[0]!;
+  p.reports = [
+    { ...report, note: 'Apoyo norte', reportId: 'report-a' },
+    { ...report, reportId: 'report-b' },
+  ];
+  jest.mocked(load).mockReturnValueOnce({ state: site, recovered: false });
+  await render(
+    <WorkspaceProvider>
+      <HomeScreen />
+      <DriveScreen />
+    </WorkspaceProvider>,
+  );
+  await fireEvent.press(screen.getByRole('button', { name: 'Buscar en la obra' }));
+  await fireEvent.changeText(screen.getByLabelText('Actividad, parte o archivo'), 'sur medicion');
+  await fireEvent.press(await screen.findByText(/Partes · 3 m² · Medición sur/));
+  expect(screen.getByText('Reporte')).toBeTruthy();
+  expect(screen.getByText('Medición sur')).toBeTruthy();
+});

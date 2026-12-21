@@ -1,3 +1,4 @@
+import { SiteSearch } from './site-search';
 import { ProgressBoard } from '@/shared/ui/progress-board';
 import { Input } from '@/shared/ui/input';
 import { Button } from '@/shared/ui/button';
@@ -44,15 +45,18 @@ function Brief() {
         .toUpperCase()}
       title={project.name}
       action={
-        <Pressable
-          accessibilityRole="button"
-          onPress={projects}
-          style={{ minHeight: 44, justifyContent: 'center', padding: 8 }}
-        >
-          <AppText variant="label" style={{ color: colors.focus }}>
-            {title}
-          </AppText>
-        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <SiteSearch />
+          <Pressable
+            accessibilityRole="button"
+            onPress={projects}
+            style={{ minHeight: 44, justifyContent: 'center', padding: 8 }}
+          >
+            <AppText variant="label" style={{ color: colors.focus }}>
+              {title}
+            </AppText>
+          </Pressable>
+        </View>
       }
     >
       <Pressable

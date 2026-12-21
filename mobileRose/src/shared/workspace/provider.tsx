@@ -25,6 +25,8 @@ import { load, loadStartup, save, preserve } from './storage';
 import { useBridge, preserveCopy } from './bridge';
 
 type Session = {
+  fileUri: string;
+  openFile: (uri: string) => void;
   record: string;
   openRecord: (date: string) => void;
   focused: number | null;
@@ -151,7 +153,16 @@ function opening(empty: boolean, switching: boolean, recovered: boolean, status:
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { snapshot, replaceSnapshot, read } = useSnapshot();
   const [focused, focus] = useState<number | null>(null);
-  const [record, openRecord] = useState('');
+  const [record, setRecord] = useState('');
+  const [fileUri, setUri] = useState('');
+  function openRecord(value: string) {
+    setUri('');
+    setRecord(value);
+  }
+  function openFile(value: string) {
+    setRecord('');
+    setUri(value);
+  }
   const [switching, setSwitching] = useState(false);
   const [dirty, setDirty] = useState(false);
   const status = useBridge(snapshot ?? null, commit, dirty);
@@ -203,6 +214,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   if (!project || switching) return <ProjectEntry state={state} choose={choose} commit={commit} />;
   const value: Session = {
     editText: (patch) => commit((s) => changeTask(s, patch), true),
+    fileUri,
+    openFile,
     record,
     openRecord,
     focused,
