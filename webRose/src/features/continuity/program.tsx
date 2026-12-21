@@ -1,6 +1,7 @@
 'use client';
+import { PlanBrief, localDay, attention } from './plan-brief';
 import { Modes, PlanningView, type Mode } from './planning-views';
-import { TimelineBar, Ruler } from './timeline';
+import { TimelineBar, Ruler, scaleStyle } from './timeline';
 import { Connectors, LinkTools, useLinks } from './links';
 import { ImportReview } from './import-review';
 import { usePage } from './window';
@@ -132,6 +133,11 @@ function Impact({ tasks, next, task }: { tasks: Activity[]; next: Activity[]; ta
     <div className="sm:col-span-3">
       <strong>Revisar cambio · {task.title}</strong>
       <p>
+        {result.due && (
+          <span className="block">
+            Inicio previsto · {date(start(result))} · {lengthOf(result)} d
+          </span>
+        )}
         Fin previsto: {date(task.due)} → {date(result.due)} ·{' '}
         {count === 1 ? '1 sucesora afectada' : count + ' sucesoras afectadas'}
       </p>
@@ -293,8 +299,10 @@ function Editor({
   );
 }
 type Axis = ReturnType<typeof calculate>;
-function matches(t: Activity, filter: string, critical: Set<string>) {
+function matches(t: Activity, filter: string, critical: Set<string>, today: string) {
   switch (filter) {
+    case 'Por revisar':
+      return !!attention(t, today);
     case 'Ruta crítica':
       return critical.has(t.id);
     case 'Bloqueadas':
@@ -311,6 +319,7 @@ function status(task: Activity) {
   if (task.done) return 'Terminada';
   if (task.blocked) return 'Bloqueada';
   if (!task.due) return 'Sin programar';
+  if (task.due < localDay()) return 'Vencida';
   return task.milestone ? 'Hito' : 'Programada';
 }
 
@@ -527,6 +536,7 @@ function Grid({
   const [fold, setFold] = useState<string[]>([]);
   return (
     <div
+      style={scaleStyle(axis, zoom, today)}
       data-gantt={gantt}
       className="schedule-scroll overflow-x-auto rounded-xl border border-line"
     >
@@ -611,16 +621,7 @@ function Grid({
                     <Finish task={t} edit={edit} />
                   </td>
                   {gantt && (
-                    <td
-                      className="plan-bar px-3"
-                      style={
-                        {
-                          '--step':
-                            (100 * Math.max(1, Math.ceil(axis.span / (6 * zoom)))) / axis.span +
-                            '%',
-                        } as React.CSSProperties
-                      }
-                    >
+                    <td className="plan-bar px-3">
                       <TimelineBar task={t} axis={axis} edit={edit} readOnly={readOnly} />
                     </td>
                   )}
@@ -683,9 +684,9 @@ function Scale({
       <span className="schedule-key">Crítica</span>
       <span className="schedule-key ordinary">Actividad</span>
       <div role="group" aria-label="Escala temporal">
-        {[1, 2, 4].map((n) => (
+        {(axis.span > 4000 ? [1] : [1, 2, 4]).map((n) => (
           <button key={n} aria-pressed={zoom === n} onClick={() => scale(n)}>
-            {n === 1 ? 'Ajustar' : n + '×'}
+            {n === 1 ? 'Ajustar' : n === 2 ? 'Semana' : 'Día'}
           </button>
         ))}
       </div>
@@ -714,10 +715,38 @@ function useInspector(links: ReturnType<typeof useLinks>) {
   }, [task]);
   return { task, proposal, open, dismiss };
 }
+function ProgramFilter({ filter, choose }: { filter: string; choose: (v: string) => void }) {
+  return (
+    <select
+      className={control}
+      value={filter}
+      aria-label="Filtrar programa"
+      onChange={(e) => {
+        choose(e.target.value);
+      }}
+    >
+      {['Todas', 'Por revisar', 'Ruta crítica', 'Bloqueadas', 'Sin fecha', 'Terminadas'].map(
+        (f) => (
+          <option key={f}>{f}</option>
+        ),
+      )}
+    </select>
+  );
+}
+function ChartFocus({ wide, widen }: { wide: boolean; widen: (value: boolean) => void }) {
+  return (
+    <button className="focus-chart" aria-pressed={wide} onClick={() => widen(!wide)}>
+      {wide ? 'Mostrar columnas' : 'Ampliar cronograma'}
+    </button>
+  );
+}
 export function Program(props: Access) {
-  const { project } = props;
-  const { tasks } = project;
+  const {
+    project,
+    project: { tasks },
+  } = props;
   const [zoom, scale] = useState(1);
+  const [wide, widen] = useState(false);
   const [query, search] = useState('');
   const [filter, choose] = useState('Todas');
   const [mode, toggle] = useState<Mode>('Gantt');
@@ -725,7 +754,7 @@ export function Program(props: Access) {
   const { save, undo, redo } = useHistory(props);
   const links = useLinks(tasks, save);
   const [selected, select] = useState<string[]>([]);
-  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const [today] = useState(localDay);
   function check(id: string) {
     select((s) => (s.includes(id) ? s.filter((v) => v !== id) : [...s, id]));
   }
@@ -734,7 +763,7 @@ export function Program(props: Access) {
   const axis = calculate(tasks);
   const rows = tasks.filter(
     (t) =>
-      matches(t, filter, axis.critical) &&
+      matches(t, filter, axis.critical, today) &&
       [t.title, t.owner, t.plan?.front].join(' ').toLowerCase().includes(query.toLowerCase()),
   );
 
@@ -745,10 +774,24 @@ export function Program(props: Access) {
   return (
     <div
       className="planning-desk"
+      data-wide={wide}
+      data-mode={mode}
       onKeyDown={(e) => {
         if (e.key === 'Escape') links.close();
       }}
     >
+      <PlanBrief
+        tasks={tasks}
+        today={today}
+        critical={axis.critical}
+        open={open}
+        review={() => {
+          links.close();
+          search('');
+          select([]);
+          choose('Por revisar');
+        }}
+      />
       <div className="plan-tools relative flex flex-wrap items-center gap-2">
         <Modes
           mode={mode}
@@ -759,7 +802,7 @@ export function Program(props: Access) {
         />
         <input
           className={control + ' min-w-0 grow'}
-          placeholder="Buscar actividad o responsable"
+          placeholder="Buscar actividad"
           aria-label="Buscar actividades"
           value={query}
           onChange={(e) => {
@@ -767,19 +810,13 @@ export function Program(props: Access) {
             select([]);
           }}
         />
-        <select
-          className={control}
-          value={filter}
-          aria-label="Filtrar programa"
-          onChange={(e) => {
-            choose(e.target.value);
+        <ProgramFilter
+          filter={filter}
+          choose={(v) => {
+            choose(v);
             select([]);
           }}
-        >
-          {['Todas', 'Ruta crítica', 'Bloqueadas', 'Sin fecha', 'Terminadas'].map((f) => (
-            <option key={f}>{f}</option>
-          ))}
-        </select>
+        />
         {!props.readOnly && (
           <>
             <Import {...props} />
@@ -807,6 +844,7 @@ export function Program(props: Access) {
           <Batch {...props} save={save} selected={selected} clear={() => select([])} />
         )}
         <DependencyReview links={links} tasks={tasks} hidden={props.readOnly || !!task} />
+        <ChartFocus wide={wide} widen={widen} />
         <Scale axis={axis} gantt={gantt} zoom={zoom} scale={scale} />
       </div>
       {task && (

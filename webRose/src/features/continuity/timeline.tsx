@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react';
-import { shift } from '@/shared/continuity/calendar';
+import { shift, drawRange } from '@/shared/continuity/calendar';
 import type { Activity } from '@/shared/continuity/project';
 import { type calculate, iso, ordinal, startOf, lengthOf } from './plan';
 
@@ -10,16 +10,91 @@ const format = new Intl.DateTimeFormat('es-MX', {
   timeZone: 'UTC',
 });
 const label = (day: number) => format.format(new Date(iso(day)));
+
+const month = new Intl.DateTimeFormat('es-MX', {
+  month: 'short',
+  year: '2-digit',
+  timeZone: 'UTC',
+});
+function ticks(axis: Axis, zoom: number) {
+  const marks = [axis.start];
+  if (axis.span > 4000) {
+    const stride = Math.ceil(axis.span / (8 * zoom));
+    for (let day = axis.start + stride; day <= axis.end; day += stride) marks.push(day);
+    return marks;
+  }
+  const unit = zoom === 4 ? 1 : zoom === 2 ? 7 : Math.ceil(axis.span / 8);
+  const monthly = zoom === 1 && axis.span > 65;
+  for (let day = axis.start + 1; day <= axis.end; day++) {
+    const d = new Date(day * 86400000);
+    if (
+      monthly
+        ? d.getUTCDate() === 1
+        : unit === 7
+          ? d.getUTCDay() === 1
+          : (day - axis.start) % unit === 0
+    )
+      marks.push(day);
+  }
+  return marks;
+}
+export function scaleStyle(axis: Axis, zoom: number, today: string) {
+  if (!axis.critical.size) return {};
+  const marks = ticks(axis, zoom);
+  const percent = (day: number) => (100 * (day - axis.start)) / axis.span + '%';
+  const lines = marks
+    .map(
+      (day) =>
+        'transparent ' +
+        percent(day) +
+        ', var(--line) ' +
+        percent(day) +
+        ' calc(' +
+        percent(day) +
+        ' + 1px), transparent 0',
+    )
+    .join(', ');
+  return {
+    '--calendar-lines': 'linear-gradient(to right, ' + lines + ')',
+    '--today': percent(ordinal(today) + 0.5),
+  } as React.CSSProperties;
+}
 export function Ruler({ axis, zoom }: { axis: Axis; zoom: number }) {
   if (!axis.critical.size) return <>Calendario</>;
-  const step = Math.max(1, Math.ceil(axis.span / (6 * zoom)));
+  const marks = ticks(axis, zoom);
+  const monthly = zoom === 1 && axis.span > 65;
+  const width = zoom === 4 ? 34 : 70;
   return (
-    <div className="schedule-ruler" style={{ minWidth: zoom * 320 }}>
-      {Array.from({ length: Math.ceil(axis.span / step) }, (_, i) => (
-        <span key={i} style={{ left: (100 * i * step) / axis.span + '%' }}>
-          {label(axis.start + i * step)}
-        </span>
-      ))}
+    <div className="schedule-ruler" style={{ minWidth: Math.max(320, marks.length * width) }}>
+      {marks.map((day, i) => {
+        const d = new Date(day * 86400000);
+        const part = ((marks[i + 1] ?? axis.end + 1) - day) / axis.span;
+        const text = monthly ? (
+          month.format(d)
+        ) : zoom === 4 ? (
+          <b>
+            {d.getUTCDate()}
+            <small className="block">
+              {d.toLocaleDateString('es-MX', { month: 'short', timeZone: 'UTC' })}
+            </small>
+          </b>
+        ) : (
+          label(day)
+        );
+        return (
+          <span
+            key={day}
+            title={iso(day)}
+            style={{
+              left: (100 * (day - axis.start)) / axis.span + '%',
+              width: part * 100 + '%',
+              overflow: 'hidden',
+            }}
+          >
+            {part * marks.length > 0.42 && text}
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -36,7 +111,7 @@ function change(task: Activity, delta: number, resize: boolean) {
   const duration = Math.max(1, Math.min(3650, lengthOf(task) + delta));
   return { ...task, duration, due: shift(task, task.due, duration - lengthOf(task)) };
 }
-type Drag = { x: number; scale: number; resize: boolean };
+type Drag = { anchor?: number; x: number; scale: number; resize: boolean };
 function rangeLabel(task: Activity, formatDay: typeof label) {
   return task.due ? formatDay(startOf(task)) + ' – ' + formatDay(ordinal(task.due)) : 'Sin fecha';
 }
@@ -50,14 +125,21 @@ export function TimelineBar({ task, axis, readOnly, edit, formatDay = label }: P
     moved.current = false;
     if (
       readOnly ||
-      !task.due ||
+      (!task.due && !axis.critical.size) ||
       e.button !== 0 ||
       !(e.target instanceof HTMLElement) ||
-      !e.target.closest('[data-bar]')
+      (task.due && !e.target.closest('[data-bar]'))
     )
       return;
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = {
+      anchor: task.due
+        ? undefined
+        : Math.floor(
+            axis.start +
+              (axis.span * (e.clientX - e.currentTarget.getBoundingClientRect().left)) /
+                e.currentTarget.clientWidth,
+          ),
       x: e.clientX,
       scale: axis.span / e.currentTarget.clientWidth,
       resize: e.target.hasAttribute('data-end'),
@@ -68,7 +150,14 @@ export function TimelineBar({ task, axis, readOnly, edit, formatDay = label }: P
     if (!d) return;
     const delta = Math.round((e.clientX - d.x) * d.scale);
     try {
-      set(delta ? change(task, delta, d.resize) : undefined);
+      if (d.anchor !== undefined) {
+        const end = Math.max(axis.start, Math.min(axis.end, d.anchor + delta));
+        set(
+          delta
+            ? drawRange(task, iso(Math.min(d.anchor, end)), iso(Math.max(d.anchor, end)))
+            : undefined,
+        );
+      } else set(delta ? change(task, delta, d.resize) : undefined);
     } catch {
       set(undefined);
     }
@@ -104,11 +193,11 @@ export function TimelineBar({ task, axis, readOnly, edit, formatDay = label }: P
         if (!e.detail || !moved.current) edit(task);
       }}
     >
-      {!task.due ? (
+      {!row.due ? (
         readOnly ? (
           'Sin fecha'
         ) : (
-          'Asignar fechas'
+          <span className="draw-hint">Asignar fechas</span>
         )
       ) : (
         <>
@@ -134,7 +223,10 @@ export function TimelineBar({ task, axis, readOnly, edit, formatDay = label }: P
             {!row.milestone && !readOnly && <span data-end="" />}
           </span>
           {preview && (
-            <span className="schedule-tip">
+            <span
+              className="schedule-tip"
+              style={{ left: 'clamp(0px, ' + left(startOf(row)) + ', max(0px, 100% - 12rem))' }}
+            >
               {formatDay(startOf(row))} – {formatDay(ordinal(row.due))} · {lengthOf(row)} d
             </span>
           )}

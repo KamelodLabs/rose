@@ -287,13 +287,15 @@ function Entry({ taskId, ...props }: Access & { taskId?: string }) {
 function Header({ project, member, section }: Access & { section: string }) {
   return (
     <>
-      <header className="workday-title">
-        <h1>{labels[section] ?? 'Resumen de obra'}</h1>
-        <p>
-          {project.tasks.length === 1 ? '1 actividad' : project.tasks.length + ' actividades'} ·{' '}
-          {project.reports.length === 1 ? '1 reporte' : project.reports.length + ' reportes'}
-        </p>
-      </header>
+      {section !== 'programa' && (
+        <header className="workday-title">
+          <h1>{labels[section] ?? 'Resumen de obra'}</h1>
+          <p>
+            {project.tasks.length === 1 ? '1 actividad' : project.tasks.length + ' actividades'} ·{' '}
+            {project.reports.length === 1 ? '1 reporte' : project.reports.length + ' reportes'}
+          </p>
+        </header>
+      )}
       {member && (
         <p className={muted}>
           {member.name} ·{' '}

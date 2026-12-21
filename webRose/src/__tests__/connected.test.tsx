@@ -1,3 +1,4 @@
+import { drawRange } from '@/shared/continuity/calendar';
 import { RouteOutlet, PairedSurface } from '@/app/route-outlet';
 import { useContext } from 'react';
 import { Session } from '@/features/assistant';
@@ -480,4 +481,29 @@ it('hands off dated activities only and respects the selected rows', () => {
   expect(field.value).toBe('Tarea,Fecha\nColado,2026-12-24\nAcero,2026-12-24');
   fireEvent.click(screen.getByLabelText('Seleccionar Acero'));
   expect(field.value).toBe('Tarea,Fecha\nAcero,2026-12-24');
+});
+it('filters the programme to unresolved decisions from Dosp', async () => {
+  const tasks = [
+    { ...project.tasks[0]!, blocked: true },
+    { ...project.tasks[1]!, due: '2099-12-31' },
+  ];
+  render(<Workday project={{ ...project, tasks }} update={vi.fn()} section="programa" />);
+  fireEvent.click(screen.getByText(/1 actividad requiere revisión/));
+  fireEvent.click(await screen.findByText(/Revisar en el programa/));
+  expect(screen.getByLabelText('Editar fechas de Colado')).toBeTruthy();
+  expect(screen.queryByLabelText('Editar fechas de Acero')).toBeNull();
+  fireEvent.click(screen.getByText('Ampliar cronograma'));
+  expect(screen.getByText('Mostrar columnas').getAttribute('aria-pressed')).toBe('true');
+});
+
+it('counts working days in a drawn range and respects milestones', () => {
+  const task = project.tasks[0]!;
+  for (const calendar of [5, 6, 7] as const) {
+    const row = drawRange({ ...task, plan: { calendar } }, '2026-12-18', '2026-12-21');
+    expect(row.duration).toBe(calendar - 3);
+    expect(row.due).toBe('2026-12-21');
+  }
+  expect(
+    drawRange({ ...task, milestone: true, plan: { calendar: 5 } }, '2026-12-19', '2026-12-24').due,
+  ).toBe('2026-12-21');
 });

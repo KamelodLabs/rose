@@ -269,3 +269,14 @@ Para llevar fechas a la app, filtra o selecciona actividades y abre **Copiar fec
 Se exportan hasta 100 nombres con fecha de fin. En Plan → Crear tarea → Importar CSV revisa
 las filas antes de agregarlas. Esta transferencia puntual no incluye responsables, vínculos,
 avance ni adjuntos. Los duplicados requieren revisión.
+
+### Revisión y trazado en el Gantt
+
+La revisión de Dosp identifica actividades abiertas bloqueadas, vencidas, sin fecha o con fin
+posterior a la línea base. Prioriza la ruta crítica y muestra hasta cinco accesos directos.
+**Por revisar** reúne la lista completa. Una actividad terminada queda fuera de esta revisión.
+
+**Ampliar cronograma** deja fijos los nombres y libera espacio para las barras. La línea vertical
+marca el día local. La escala semanal comienza los lunes. Al arrastrar en una fila sin fecha
+se propone un intervalo con los días laborables de su calendario. Revisa el inicio, el fin y
+las sucesoras antes de guardar. También puedes abrir la actividad con el teclado y editar fechas.

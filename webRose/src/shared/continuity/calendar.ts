@@ -111,3 +111,16 @@ export function delayAtEnd(tasks: Task[], source: Task, delay: number) {
   }
   return (Math.max(...tasks.filter((t) => t.due).map((t) => Date.parse(visit(t)))) - end) / day;
 }
+
+export function drawRange(task: Task, from: string, to: string): Task {
+  const first = shift(task, from, 0);
+  if (task.milestone) return { ...task, due: first };
+  let duration = 1;
+  let due = first;
+  for (let n = Date.parse(first) + day; n <= Date.parse(to); n += day) {
+    if (!works(task, n)) continue;
+    if (++duration > 3650) throw Error('Duración fuera de rango.');
+    due = date(n);
+  }
+  return { ...task, due, duration };
+}
