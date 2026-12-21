@@ -48,7 +48,7 @@ async function ProgramSection({ searchParams }: ProgramSectionProps) {
         <details
           key={work.id + work.plan?.scope}
           id="plan-local"
-          open={plan === 'local'}
+          open={plan !== 'original' && (!revision || plan === 'local')}
           className="plan-disclosure mb-5 rounded-container border border-line bg-surface p-4"
         >
           <summary className="cursor-pointer py-1 font-display text-lg font-semibold text-primary">

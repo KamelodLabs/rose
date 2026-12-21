@@ -822,3 +822,40 @@
     gap: 0.5rem;
   }
 }
+.local-chart {
+  container-type: inline-size;
+  min-width: 0;
+}
+.local-chart .schedule-heading {
+  margin-block: 0.5rem;
+}
+.local-chart .schedule-table tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--canvas);
+  width: clamp(9rem, 24cqw, 16rem);
+  min-width: 9rem;
+}
+.local-chart .schedule-table tr > th:first-child {
+  z-index: 4;
+  background: var(--raised);
+}
+.local-chart .schedule-table tr > :nth-child(2) {
+  width: auto;
+  padding: 0;
+}
+.operations .local-chart button.schedule-track {
+  display: block;
+  width: 100%;
+  padding: 0;
+  min-height: 48px;
+  border: 0;
+  border-radius: 0;
+  background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px var(--step));
+}
+.local-chart td:first-child button {
+  text-align: left;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

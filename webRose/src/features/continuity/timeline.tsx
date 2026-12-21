@@ -25,6 +25,7 @@ export function Ruler({ axis, zoom }: { axis: Axis; zoom: number }) {
 }
 
 type Props = {
+  formatDay?: (day: number) => string;
   task: Activity;
   axis: Axis;
   readOnly?: boolean;
@@ -36,7 +37,10 @@ function change(task: Activity, delta: number, resize: boolean) {
   return { ...task, duration, due: shift(task, task.due, duration - lengthOf(task)) };
 }
 type Drag = { x: number; scale: number; resize: boolean };
-export function TimelineBar({ task, axis, readOnly, edit }: Props) {
+function rangeLabel(task: Activity, formatDay: typeof label) {
+  return task.due ? formatDay(startOf(task)) + ' – ' + formatDay(ordinal(task.due)) : 'Sin fecha';
+}
+export function TimelineBar({ task, axis, readOnly, edit, formatDay = label }: Props) {
   const moved = useRef(false);
   const drag = useRef<Drag | null>(null);
   const [preview, set] = useState<Activity>();
@@ -85,7 +89,7 @@ export function TimelineBar({ task, axis, readOnly, edit }: Props) {
       type="button"
       className="schedule-track"
       aria-label={'Editar fechas de ' + task.title}
-      title={task.due ? label(startOf(task)) + ' – ' + label(ordinal(task.due)) : 'Sin fecha'}
+      title={rangeLabel(task, formatDay)}
       onPointerDown={begin}
       onPointerMove={move}
       onPointerUp={finish}
@@ -131,7 +135,7 @@ export function TimelineBar({ task, axis, readOnly, edit }: Props) {
           </span>
           {preview && (
             <span className="schedule-tip">
-              {label(startOf(row))} – {label(ordinal(row.due))} · {lengthOf(row)} d
+              {formatDay(startOf(row))} – {formatDay(ordinal(row.due))} · {lengthOf(row)} d
             </span>
           )}
         </>

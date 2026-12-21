@@ -1,4 +1,5 @@
 'use client';
+import { TimelineBar, Connectors, calculate } from '@/features/continuity';
 import { csv } from './handoff';
 import { Crew, PersonPicker } from '@/shared/ui/person-picker';
 import { crew, useTeam } from './team';
@@ -287,6 +288,108 @@ function matches(t: Task, filter: string) {
   if (filter === 'Con predecesoras') return t.after.length > 0;
   return true;
 }
+
+function LocalGantt({
+  plan,
+  rows,
+  edit,
+}: {
+  plan: Plan;
+  rows: Task[];
+  edit?: (task: Task) => void;
+}) {
+  const [zoom, scale] = useState(1);
+  // Relative plans use an internal day origin only for arithmetic. Display and store day offsets.
+  const origin = plan.start || '2000-01-01';
+  const first = Date.parse(origin) / 86400000;
+  const label = (day: number) => calendar(plan.start, day - first + 1);
+  const activities = plan.tasks.map((t) => ({
+    id: t.id,
+    title: t.name,
+    blocked: false,
+    due: calendar(origin, end(t)),
+    duration: Math.ceil(t.durationDays),
+    after: t.after,
+    milestone: t.milestone,
+  }));
+  const axis = calculate(activities);
+  axis.start = first;
+  axis.span = axis.end - first + 1;
+  const step = Math.max(1, Math.ceil(axis.span / (4 * zoom)));
+  const visible = rows.map((t) => activities.find((a) => a.id === t.id)!);
+  return (
+    <div className="local-chart">
+      <div className="schedule-heading">
+        <strong>
+          {label(first)} — {label(axis.end)}
+        </strong>
+        <span>{axis.span} días</span>
+        <div role="group" aria-label="Escala temporal">
+          {[1, 2, 4].map((n) => (
+            <button key={n} aria-pressed={zoom === n} onClick={() => scale(n)}>
+              {n === 1 ? 'Ajustar' : n + '×'}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="schedule-scroll overflow-auto rounded-xl border border-line">
+        <Connectors rows={visible} />
+        <table className="schedule-table w-full text-left text-sm">
+          <thead>
+            <tr>
+              <th>Actividad</th>
+              <th>
+                <div className="schedule-ruler" style={{ minWidth: zoom * 400 }}>
+                  {Array.from({ length: Math.ceil(axis.span / step) }, (_, i) => (
+                    <span key={i} style={{ left: (i * 100 * step) / axis.span + '%' }}>
+                      {label(first + i * step)}
+                    </span>
+                  ))}
+                </div>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((t, i) => (
+              <tr key={t.id} id={t.id}>
+                <td>
+                  <button
+                    disabled={!edit}
+                    aria-label={'Editar ' + t.name}
+                    onClick={() => edit?.(t)}
+                  >
+                    <strong>{t.name}</strong>
+                    <span className="block text-xs text-muted">
+                      {t.owner || 'Sin asignar'} · {t.milestone ? 'Hito' : t.durationDays + ' d'}
+                    </span>
+                  </button>
+                </td>
+                <td style={{ '--step': (100 * step) / axis.span + '%' } as React.CSSProperties}>
+                  <TimelineBar
+                    task={visible[i]!}
+                    axis={axis}
+                    formatDay={label}
+                    readOnly={!edit}
+                    edit={(_, draft) => {
+                      if (!draft) return edit?.(t);
+                      const durationDays = draft.duration ?? 1;
+                      const startDay = Math.max(
+                        1,
+                        Date.parse(draft.due) / 86400000 - first + 2 - durationDays,
+                      );
+                      edit?.({ ...t, startDay, durationDays });
+                    }}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function Board({ plan, edit }: { plan: Plan; edit?: (t: Task) => void }) {
   const [limit, show] = useState(8);
   const [query, search] = useState('');
@@ -296,7 +399,7 @@ function Board({ plan, edit }: { plan: Plan; edit?: (t: Task) => void }) {
     (t) =>
       matches(t, filter) && (t.name + ' ' + t.owner).toLowerCase().includes(query.toLowerCase()),
   );
-  const length = plan.tasks.reduce((n, t) => Math.max(n, end(t)), 1);
+
   if (!plan.tasks.length) return <p>Sin actividades en este programa.</p>;
   if (mode === 'Calendario') rows.sort((a, b) => a.startDay - b.startDay);
   return (
@@ -338,7 +441,9 @@ function Board({ plan, edit }: { plan: Plan; edit?: (t: Task) => void }) {
       </div>
       <MobileCsv rows={rows} start={plan.start} />
       {!rows.length && <p>Sin coincidencias. Revisa los filtros de actividad.</p>}
-      {mode === 'Lista' ? (
+      {mode === 'Gantt' && rows.length ? (
+        <LocalGantt plan={plan} rows={rows.slice(0, limit)} edit={edit} />
+      ) : mode === 'Lista' ? (
         <TaskTable plan={plan} rows={rows.slice(0, limit)} edit={edit} />
       ) : (
         <ul className="plan-rows" key={mode}>
@@ -363,17 +468,6 @@ function Board({ plan, edit }: { plan: Plan; edit?: (t: Task) => void }) {
                   </button>
                 ) : null}
               </div>
-              {mode === 'Gantt' && (
-                <div className="my-2 h-2 overflow-hidden rounded-full bg-inset">
-                  <div
-                    className="h-full min-w-1 rounded-full bg-primary"
-                    style={{
-                      marginLeft: (100 * (t.startDay - 1)) / length + '%',
-                      width: (100 * t.durationDays) / length + '%',
-                    }}
-                  />
-                </div>
-              )}
             </li>
           ))}
         </ul>

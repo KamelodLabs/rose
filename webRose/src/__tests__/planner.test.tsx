@@ -43,3 +43,18 @@ it('uses calendar dates when the work has a start and keeps the schedule relativ
   fireEvent.click(screen.getByText('Revisar cambios'));
   expect(screen.getByText(/Pintura · Nueva → 2026-04-05/)).toBeDefined();
 });
+it('reviews relative Gantt moves before publishing', () => {
+  render(
+    <Planner
+      work={{
+        ...work,
+        id: 'offsets',
+        plan: { title: 'Obra', days: 4, rows: [{ name: 'Patio', startDay: 1, durationDays: 2 }] },
+      }}
+    />,
+  );
+  fireEvent.keyDown(screen.getByLabelText('Editar fechas de Patio'), { key: 'ArrowRight' });
+  expect((screen.getByLabelText('Día inicial') as HTMLInputElement).value).toBe('2');
+  fireEvent.click(screen.getByText('Revisar cambios'));
+  expect(screen.getByText(/Patio · Día 1 → Día 2/)).toBeTruthy();
+});

@@ -685,22 +685,9 @@ function Scale({
     </div>
   );
 }
-export function Program(props: Access) {
-  const { project } = props;
-  const { tasks } = project;
-  const [zoom, scale] = useState(1);
+function useInspector(links: ReturnType<typeof useLinks>) {
   const [proposal, stage] = useState<Activity>();
-  const [query, search] = useState('');
-  const [filter, choose] = useState('Todas');
-  const [gantt, toggle] = useState(true);
   const [task, edit] = useState<Activity>();
-  const { save, undo, redo } = useHistory(props);
-  const links = useLinks(tasks, save);
-  const [selected, select] = useState<string[]>([]);
-  const [today] = useState(() => new Date().toISOString().slice(0, 10));
-  function check(id: string) {
-    select((s) => (s.includes(id) ? s.filter((v) => v !== id) : [...s, id]));
-  }
   const opener = useRef<HTMLElement | null>(null);
   function open(t: Activity, change?: Activity) {
     links.close();
@@ -718,6 +705,23 @@ export function Program(props: Access) {
       opener.current = null;
     }
   }, [task]);
+  return { task, proposal, open, dismiss };
+}
+export function Program(props: Access) {
+  const { project } = props;
+  const { tasks } = project;
+  const [zoom, scale] = useState(1);
+  const [query, search] = useState('');
+  const [filter, choose] = useState('Todas');
+  const [gantt, toggle] = useState(true);
+  const { save, undo, redo } = useHistory(props);
+  const links = useLinks(tasks, save);
+  const [selected, select] = useState<string[]>([]);
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  function check(id: string) {
+    select((s) => (s.includes(id) ? s.filter((v) => v !== id) : [...s, id]));
+  }
+  const { task, proposal, open, dismiss } = useInspector(links);
   const axis = calculate(tasks);
   const rows = tasks.filter(
     (t) =>

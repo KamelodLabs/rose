@@ -238,3 +238,11 @@ y fecha para la siguiente fila. Los filtros siguen activos y pueden ocultar la a
 Abre el nombre de una actividad con fecha y despliega **Dosp · Simular retraso**. El cálculo usa
 las fechas guardadas, incluso si estás editando un borrador. Cambiar los días de simulación no
 publica cambios. Escape cierra el panel y descarta el borrador.
+
+### Programa local y revisiones
+
+En la vista local, **Plan de trabajo** se abre al entrar al programa. Al consultar una revisión
+anterior se pliega para priorizar el documento original. Arrastra una barra o usa las flechas
+izquierda y derecha para proponer un cambio. Mayús con las flechas ajusta la duración.
+Revisa el efecto en las sucesoras antes de confirmar una versión. Si no hay fecha de arranque,
+la regla muestra días relativos. Los datos del plan local y del vinculado se mantienen separados.
