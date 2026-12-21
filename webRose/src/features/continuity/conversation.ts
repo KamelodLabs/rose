@@ -1,3 +1,4 @@
+import { costAnswer } from '@/shared/continuity/ledger';
 import { asksFiles } from './catalog';
 import { decisions } from '@/shared/continuity/coordination';
 import type { SharedProject, Turn, Activity, FieldReport } from '@/shared/continuity/project';
@@ -146,7 +147,23 @@ function analysis(p: SharedProject, base: Turn, task?: Activity): Turn {
   const totals = breakdown(rows);
   return totals.body ? { ...base, ...totals } : base;
 }
+function financialTurn(p: SharedProject, prompt: string, task?: Activity): Turn | undefined {
+  const costs = costAnswer(p, prompt, task?.id);
+  if (costs)
+    return {
+      created: new Date().toISOString(),
+      kind: 'consulta',
+      status: 'done',
+      prompt,
+      scope: task ? 'task' : 'project',
+      taskId: task?.id ?? p.tasks[0]!.id,
+      original: '',
+      body: costs,
+    };
+}
 function consultation(p: SharedProject, prompt: string, task?: Activity): Turn {
+  const financial = financialTurn(p, prompt, task);
+  if (financial) return financial;
   const last = source(p, prompt, task);
   const cited = isFollowUp(prompt);
   const subject = cited && last ? p.tasks.find((t) => t.id === last.taskId) : task;

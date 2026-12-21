@@ -1,4 +1,4 @@
-import { valued, percentage } from '@/shared/workspace/ledger';
+import { fieldRows, valued, percentage } from '@/shared/workspace/ledger';
 import { fieldMember } from '@/shared/workspace/model';
 import { useState } from 'react';
 import { Sheet } from '@/shared/ui/picker';
@@ -101,18 +101,30 @@ function Item({ item }: { item: Claim | Thread }) {
     </Stack>
   );
 }
+function counts(rows: number, pending: number) {
+  return (
+    rows +
+    (rows === 1 ? ' partida' : ' partidas') +
+    ' · ' +
+    pending +
+    (pending === 1 ? ' pendiente' : ' pendientes')
+  );
+}
 export function Coordination() {
   const { project } = useWorkspace();
   const [selected, select] = useState('');
   const items = [...(project.threads ?? []), ...(project.claims ?? [])];
   const active = items.find((t) => t.id === selected);
   const pending = items.filter((t) => ('events' in t ? !resolved(t) : t.status === 'En revisión'));
-  if (!items.length && !project.rates?.length) return null;
+  const rows = fieldRows(project).filter(
+    (row) => row.rate || row.approved !== '—' || row.pending !== '—',
+  );
+  if (!items.length && !rows.length) return null;
   return (
     <>
       <Row
         label="Coordinación y costos"
-        detail={'Pendientes: ' + pending.length}
+        detail={counts(rows.length, pending.length)}
         onPress={() => select('list')}
       />
       {selected !== '' && (
@@ -146,16 +158,37 @@ export function Coordination() {
                   onPress={() => select(t.id)}
                 />
               ))}
-              {project.rates?.map((r) => {
+              {rows.length > 0 && <AppText variant="heading">Partidas · MXN</AppText>}
+              {rows.map(({ id, title, approved, pending: waiting, rate: r }) => {
+                const summary = 'Campo aprobado · ' + approved + '\nPor validar · ' + waiting;
+                if (!r)
+                  return (
+                    <Stack key={id}>
+                      <AppText variant="heading">{title}</AppText>
+                      <AppText>
+                        {summary}
+                        {'\n'}Sin precio
+                      </AppText>
+                    </Stack>
+                  );
                 const v = valued(project, r);
                 return (
-                  <AppText key={r.taskId}>
-                    Presupuesto · {project.tasks.find((a) => a.activityId === r.taskId)?.title}
-                    {'\n'}
-                    {r.quantity} {r.unit} × {money(r.price)} = {money(r.quantity * r.price)}
-                    {'\n'}Original {money(v.base)} · Comprometido {money(v.committed)}
-                    {'\n'}Físico {percentage(v.physical)} · Financiero {percentage(v.financial)}
-                  </AppText>
+                  <Stack key={r.taskId}>
+                    <AppText variant="heading">{title}</AppText>
+                    <AppText variant="heading" tone="accent">
+                      Por estimar {money(v.left)}
+                    </AppText>
+                    <AppText>{summary}</AppText>
+                    <AppText>
+                      En revisión {money(v.pending)}
+                      {'\n'}Estimado aprobado {money(v.booked)}
+                    </AppText>
+                    <AppText variant="small" tone="muted">
+                      Presupuesto · {r.quantity} {r.unit} × {money(r.price)} = {money(v.total)}
+                      {'\n'}Original {money(v.base)} · Comprometido {money(v.committed)}
+                      {'\n'}Físico {percentage(v.physical)} · Financiero {percentage(v.financial)}
+                    </AppText>
+                  </Stack>
                 );
               })}
             </>

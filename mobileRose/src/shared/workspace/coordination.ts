@@ -1,3 +1,4 @@
+import { earnedQuantity } from './ledger';
 import { fieldMember, applyPatch, type Workspace, type Project } from './model';
 import type { Entry } from './agent';
 export type Member = {
@@ -199,15 +200,7 @@ export function supported(p: Project, c: Claim) {
   const reserved = (p.claims ?? [])
     .filter((r) => r.taskId === c.taskId && r.status !== 'Devuelta')
     .reduce((s, r) => s + r.quantity, 0);
-  const earned = p.reports
-    .filter(
-      (r) =>
-        r.activityId === c.taskId &&
-        (!r.mode || r.mode === 'Avance') &&
-        unit(r.unit) === unit(c.unit) &&
-        r.reviews?.[0]?.status === 'Aprobado',
-    )
-    .reduce((s, r) => s + Math.max(0, Number(r.quantity.replace(',', '.')) || 0), 0);
+  const earned = earnedQuantity(p, rate) ?? 0;
   return Number((Math.min(rate.quantity, earned) - reserved).toFixed(6)) >= 0;
 }
 function reviewer(s: Workspace) {

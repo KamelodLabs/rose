@@ -1,3 +1,4 @@
+import { costAnswer } from './ledger';
 import type { Coordination } from './coordination';
 import { decisions } from './decisions';
 import { earliest, shift, type Planning, type PlanFields } from './planning';
@@ -375,6 +376,10 @@ export function impactTask(p: Project, query: string) {
       .sort((a, b) => b.title.length - a.title.length)[0] ?? p.tasks[p.selected]!
   );
 }
+function projectDecision(p: Project, query: string) {
+  const scope = /\bobra\b/i.test(query) ? undefined : impactTask(p, query).activityId;
+  return costAnswer(p, query, scope) ?? decisions(p, query, scope);
+}
 export function answer(p: Project, query: string) {
   if (asksSource.test(query)) {
     const rows = sourceReports(p, query);
@@ -385,11 +390,7 @@ export function answer(p: Project, query: string) {
       : 'La respuesta anterior no tiene un reporte disponible.';
   }
   if (asksIncidents(query)) return incidentSummary(p, sourceReports(p, query));
-  const decision = decisions(
-    p,
-    query,
-    /\bobra\b/i.test(query) ? undefined : impactTask(p, query).activityId,
-  );
+  const decision = projectDecision(p, query);
   if (!decision && totalsQuery(query)) {
     const text = breakdown(sourceReports(p, query));
     if (text) return text;

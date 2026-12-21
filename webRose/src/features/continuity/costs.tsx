@@ -11,11 +11,7 @@ import {
   type Claim,
 } from '@/shared/continuity/coordination';
 import { input, line, money, type Access } from './coordination';
-function suggestedUnit(project: Access['project'], taskId: string) {
-  return (
-    project.reports.find((r) => r.taskId === taskId && (!r.mode || r.mode === 'Avance'))?.unit ?? ''
-  );
-}
+import { fieldRows } from '@/shared/continuity/ledger';
 function revisedRate(rate: Rate, current: Rate | undefined, reason: string) {
   const amount = rate.quantity * rate.price;
   const initial = current ? current.quantity * current.price : amount;
@@ -31,8 +27,7 @@ function revisedRate(rate: Rate, current: Rate | undefined, reason: string) {
     entries: current ? [entry, ...(current.entries ?? [])] : [],
   };
 }
-function Budget({ project, update }: Access) {
-  const [taskId, pick] = useState(project.tasks[0]!.id);
+function Budget({ project, update, taskId, unit }: Access & { taskId: string; unit: string }) {
   const current = project.rates?.find((r) => r.taskId === taskId);
   const booked = project.claims?.some((c) => c.taskId === taskId && c.status !== 'Devuelta');
   function save(e: FormEvent<HTMLFormElement>) {
@@ -62,16 +57,6 @@ function Budget({ project, update }: Access) {
   }
   return (
     <form onSubmit={save} className={line}>
-      <label className="grid gap-1 text-sm">
-        Partida
-        <select className={input} value={taskId} onChange={(e) => pick(e.target.value)}>
-          {project.tasks.map((t) => (
-            <option value={t.id} key={t.id}>
-              {t.title}
-            </option>
-          ))}
-        </select>
-      </label>
       {booked ? (
         <p className="text-sm text-muted">
           Partida fijada por una estimación en revisión o aprobada.
@@ -98,7 +83,7 @@ function Budget({ project, update }: Access) {
               pattern=".*\S.*"
               list="units"
               name="unit"
-              defaultValue={unitLabel(current?.unit ?? suggestedUnit(project, taskId))}
+              defaultValue={unitLabel(current?.unit ?? unit)}
             />
           </label>
           <datalist id="units">
@@ -232,44 +217,113 @@ export function Estimate({ claim, project, update, member }: Access & { claim: C
     </article>
   );
 }
+
+function Ledger(props: Access) {
+  const { project } = props;
+  const [search, find] = useState('');
+  const [selected, select] = useState(project.rates?.[0]?.taskId);
+  const rows = fieldRows(project).filter((row) =>
+    row.title.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  return (
+    <section className="cost-book">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+        <h2>Partidas · {rows.length}</h2>
+        <input
+          type="search"
+          className={input}
+          aria-label="Buscar partida"
+          placeholder="Buscar partida…"
+          value={search}
+          onChange={(e) => find(e.target.value)}
+        />
+      </div>
+      <div className="cost-row cost-head" aria-hidden="true">
+        <span>Actividad</span>
+        <span>Campo aprobado</span>
+        <span>Por validar</span>
+        <span>Presupuesto</span>
+        <span>Por estimar</span>
+      </div>
+      {!rows.length && <p className="py-4">Sin partidas para esta búsqueda.</p>}
+      {rows.map(({ id, title, approved, pending, rate, unit }) => {
+        const open = selected === id;
+        return (
+          <div key={id}>
+            <button
+              type="button"
+              className="cost-row"
+              aria-expanded={open}
+              onClick={() => select(open ? undefined : id)}
+            >
+              <strong>
+                <span aria-hidden="true">{open ? '−' : '+'} </span>
+                {title}
+              </strong>
+              <span data-label="Campo aprobado">{approved}</span>
+              <span data-label="Por validar">{pending}</span>
+              <span data-label="Presupuesto">
+                {rate ? money(rate.price * rate.quantity) : 'Sin precio'}
+              </span>
+              <span data-label="Por estimar">
+                {rate ? money(available(project, rate) * rate.price) : '—'}
+              </span>
+            </button>
+            {open && (
+              <div className="cost-detail">
+                {rate && (
+                  <>
+                    <Part {...props} rate={rate} />
+                    <Commitments {...props} rate={rate} />
+                  </>
+                )}
+                {!props.member &&
+                  (rate ? (
+                    <details className="action-sheet">
+                      <summary>Editar presupuesto</summary>
+                      <Budget {...props} taskId={id} unit={unit} />
+                    </details>
+                  ) : (
+                    <Budget {...props} taskId={id} unit={unit} />
+                  ))}
+                {!rate && props.member && <p>La partida aún no tiene presupuesto.</p>}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
 export function Costs(props: Access) {
-  const { rates = [], claims = [] } = props.project;
-  const total = (list: Rate[]) =>
-    !list.length ? 'Sin datos' : money(list.reduce((s, r) => s + r.quantity * r.price, 0));
+  const { rates = [], claims = [], tasks } = props.project;
+  const total = (list: Rate[]) => money(list.reduce((s, r) => s + r.quantity * r.price, 0));
   return (
     <>
-      <div className="work-totals">
-        {[
-          ['Presupuesto · MXN', total(rates)],
-          ['En revisión', total(claims.filter((c) => c.status === 'En revisión'))],
-          ['Aprobado', total(claims.filter((c) => c.status === 'Aprobada'))],
-        ].map(([key, value]) => (
-          <div key={key}>
-            <p className="text-sm text-muted">{key}</p>
-            <strong className="text-xl tabular-nums">{value}</strong>
-          </div>
-        ))}
-      </div>
-      {!props.member && (
-        <details className="action-sheet">
-          <summary>{rates.length ? 'Editar presupuesto' : 'Crear presupuesto'}</summary>
-          <Budget {...props} />
-        </details>
-      )}
+      {rates.length > 0 ? (
+        <div className="work-totals">
+          {[
+            ['Presupuesto · MXN', total(rates)],
+            ['Estimaciones en revisión', total(claims.filter((c) => c.status === 'En revisión'))],
+            ['Estimaciones aprobadas', total(claims.filter((c) => c.status === 'Aprobada'))],
+          ].map(([key, value]) => (
+            <div key={key}>
+              <p className="text-sm text-muted">{key}</p>
+              <strong className="text-xl tabular-nums">{value}</strong>
+            </div>
+          ))}
+        </div>
+      ) : null}
       <p className="text-sm text-muted">
-        Solo puedes estimar avances aprobados en la misma unidad. Las cantidades enviadas se
-        reservan hasta su devolución.
+        {rates.length} de {tasks.length} partidas con precio.{' '}
+        {rates.length
+          ? 'Solo se puede estimar el avance aprobado en la misma unidad. Las cantidades en revisión quedan reservadas.'
+          : !props.member
+            ? 'Abre una actividad para definir cantidad y precio unitario en MXN.'
+            : ''}
       </p>
-      {rates.map((r) => (
-        <section key={r.taskId}>
-          <Part {...props} rate={r} />
-          <Commitments {...props} rate={r} />
-        </section>
-      ))}
-      <h2 className="font-semibold">Estimaciones · {claims.length}</h2>
-      {!claims.length && (
-        <p className="text-sm text-muted">Todavía no hay estimaciones enviadas.</p>
-      )}
+      <Ledger key={props.project.id} {...props} />
+      {claims.length > 0 && <h2 className="font-semibold">Estimaciones · {claims.length}</h2>}
       {claims.map((c) => (
         <Estimate {...props} key={c.id} claim={c} />
       ))}

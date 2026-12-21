@@ -1,3 +1,4 @@
+import { earnedQuantity } from './ledger';
 import type { SharedProject } from './project';
 export type Member = {
   company?: string;
@@ -187,17 +188,7 @@ export function available(p: SharedProject, rate: Rate) {
   return Math.max(0, balance(p, rate));
 }
 function balance(p: SharedProject, rate: Rate) {
-  const approved = p.reports.filter(
-    (r) =>
-      r.taskId === rate.taskId &&
-      (!r.mode || r.mode === 'Avance') &&
-      normalize(r.unit) === normalize(rate.unit) &&
-      r.reviews?.[0]?.status === 'Aprobado',
-  );
-  const earned = approved.reduce(
-    (sum, r) => sum + Math.max(0, Number(r.quantity.replace(',', '.')) || 0),
-    0,
-  );
+  const earned = earnedQuantity(p, rate) ?? 0;
   const reserved = (p.claims ?? [])
     .filter((c) => c.taskId === rate.taskId && c.status !== 'Devuelta')
     .reduce((sum, c) => sum + c.quantity, 0);

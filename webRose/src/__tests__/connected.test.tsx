@@ -694,3 +694,27 @@ it('reads a CAD header on demand and retains the original for download', () => {
   expect(screen.getByText(/Cabecera DWG · AC1032/)).toBeTruthy();
   expect(dialog.querySelector('a[download]')?.getAttribute('href')).toContain(file.data);
 });
+
+it('prices the selected row and counts only the latest approved percent', () => {
+  const update = vi.fn();
+  const reading = (date: string, quantity: string) => ({
+    ...project.reports[0]!,
+    unit: '%',
+    date,
+    quantity,
+    reviews: [{ date, note: 'OK', status: 'Aprobado' as const }],
+  });
+  const site = { ...project, reports: [reading('2026-12-19', '30'), reading('2026-12-20', '45')] };
+  const view = render(<Workday project={site} update={update} section="costos" />);
+  fireEvent.change(screen.getByLabelText('Buscar partida'), { target: { value: 'cola' } });
+  fireEvent.click(screen.getByRole('button', { name: /Colado.*45 %/ }));
+  expect(screen.getByLabelText('Unidad')).toHaveProperty('value', '%');
+  fireEvent.change(screen.getByLabelText('Cantidad'), { target: { value: '100' } });
+  fireEvent.change(screen.getByLabelText('Precio unitario'), { target: { value: '50' } });
+  fireEvent.click(screen.getByText('Presupuestar'));
+  view.rerender(<Workday project={update.mock.calls[0]![0]} update={update} section="costos" />);
+  expect(respond(update.mock.calls[0]![0], '¿Cuánto puedo estimar de Colado?', '').body).toContain(
+    'Por estimar $2,250.00',
+  );
+  expect(screen.getByLabelText('Cantidad a estimar')).toHaveProperty('value', '45');
+});

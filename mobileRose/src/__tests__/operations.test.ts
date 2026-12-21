@@ -1,3 +1,4 @@
+import { fieldRows, valued } from '@/shared/workspace/ledger';
 import { initial, createProject, answer } from '@/shared/workspace/model';
 import { identify, publishable, receive } from '@/shared/workspace/continuity';
 import { respondToItem, selectProfile, restoreProfile } from '@/shared/workspace/coordination';
@@ -32,4 +33,31 @@ it('lets an assigned field profile correct but not inspect a nonconformity and k
   expect(respondToItem(next, 'thread-1', 'Inspeccionar', 'Todo bien')).toBe(next);
   expect(answer(next.projects[0]!, 'decisiones pendientes')).toContain('Ajustada');
   expect(publishable(next.projects[0]!, String).threads?.[0]?.events).toHaveLength(2);
+});
+
+it('separates unpriced field units and values the most recent percentage only', () => {
+  const p = identify(createProject(initial, 'Torre', 'Colado')).projects[0]!;
+  const task = p.tasks[0]!;
+  const reading = (date: string, quantity: string) => ({
+    ...task,
+    unit: '%',
+    date,
+    quantity,
+    reviews: [{ date, note: 'OK', status: 'Aprobado' as const }],
+  });
+  const site = {
+    ...p,
+    reports: [
+      reading('2026-12-20', '45'),
+      reading('2026-12-19', '30'),
+      { ...reading('2026-12-21', '12'), unit: 'kg', reviews: [] },
+    ],
+  };
+  expect(answer(site, '¿Cuánto puedo estimar de Colado?')).toContain(
+    'Campo aprobado 45 %\nSin precio',
+  );
+  expect(fieldRows(site)[0]).toMatchObject({ approved: '45 %', pending: '12 kg', unit: '' });
+  expect(
+    valued(site, { taskId: task.activityId!, unit: '%', quantity: 100, price: 50 }).earned,
+  ).toBe(45);
 });

@@ -230,3 +230,9 @@ confirmar. Se conservan los calendarios laborales, la duración y las esperas de
 Al pausar se conserva la fecha editada. Al confirmar se registra cada fecha anterior y nueva
 con el identificador de su actividad. Deshacer requiere que todas las fechas afectadas sigan
 vigentes y que el programa resultante respete sus dependencias.
+
+### Cantidades disponibles por partida
+
+Costos separa el avance aprobado del pendiente por actividad y unidad. Las lecturas de porcentaje sustituyen la lectura anterior del mismo estado según la fecha del reporte. Las demás cantidades se suman. Una observación, una incidencia o una fotografía sin avance no incrementan la cantidad estimable.
+
+El importe por estimar se limita al avance aprobado en la unidad presupuestada y al volumen contratado. Se descuentan las estimaciones en revisión y aprobadas. Una devolución libera su reserva. Dosp consulta los mismos datos por actividad o para toda la obra. La aprobación de la estimación no acredita un pago.
