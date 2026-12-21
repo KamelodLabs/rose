@@ -343,7 +343,8 @@ function blockingNote(project: Project, task: Task) {
   return latest ? task.title + ': ' + latest.note : task.title;
 }
 const progress = /avance|progreso|c[oó]mo (?:vamos|va\b|avanza)/i;
-const asksSource = /^[¿\s]*(?:de d[oó]nde (?:sale|viene)(?: eso)?|fuentes?|ver fuente)[?.\s]*$/i;
+export const asksSource =
+  /^[¿\s]*(?:de d[oó]nde (?:sale|viene)(?: eso)?|fuentes?|ver fuente)[?.\s]*$/i;
 function scopedReports(p: Project, query: string) {
   const all = /\bobra\b/i.test(query);
   const target = impactTask(p, query);
@@ -358,10 +359,13 @@ export function conversationLog(p: Project) {
     )
     .sort((a, b) => Date.parse(a.item.created) - Date.parse(b.item.created));
 }
-function priorSources(p: Project) {
-  const prior = conversationLog(p).findLast(
+export function priorTurn(p: Project) {
+  return conversationLog(p).findLast(
     ({ item: e }) => e.task === p.selected || e.scope === 'project',
   )?.item;
+}
+function priorSources(p: Project) {
+  const prior = priorTurn(p);
   if (prior?.sourceIds?.length) {
     const byId = new Map(p.reports.map((r) => [r.reportId, r]));
     return prior.sourceIds.flatMap((id) => byId.get(id) ?? []);

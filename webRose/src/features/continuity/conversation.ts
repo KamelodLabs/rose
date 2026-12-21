@@ -1,4 +1,4 @@
-import { inspectionAnswer } from '@rose/plan-review/inspection';
+import { inspectionAnswer, inspectionSources } from '@rose/plan-review/inspection';
 import { asksDelay, comparesPlan, planAnswer } from '@rose/plan-review/progress';
 import { progressAt } from '@/shared/continuity/calendar';
 import { booking } from '@/shared/continuity/calendar';
@@ -191,8 +191,14 @@ function financialTurn(p: SharedProject, prompt: string, task?: Activity): Turn 
       body: costs,
     };
 }
+function citedInspections(p: SharedProject, task?: Activity) {
+  const prior = p.turns?.findLast((t) => !task || t.scope === 'project' || t.taskId === task.id);
+  return inspectionSources(p.threads, prior?.inspectionIds);
+}
 function consultation(p: SharedProject, prompt: string, task?: Activity): Turn {
-  const inspection = inspectionAnswer(p.threads, prompt, task?.id);
+  const inspection = isFollowUp(prompt)
+    ? citedInspections(p, task)
+    : inspectionAnswer(p.threads, prompt, task?.id);
   if (inspection)
     return {
       created: new Date().toISOString(),

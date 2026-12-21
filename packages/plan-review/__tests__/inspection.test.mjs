@@ -19,7 +19,7 @@ test('requires complete evidence of inspection and starts a fresh round after re
   assert.equal(ready({ ...t, checks: undefined }), true);
 });
 
-import { inspectionAnswer } from '../inspection.ts';
+import { inspectionAnswer, inspectionSources } from '../inspection.ts';
 test('answers with stable inspection sources in scope', () => {
   const row = {
     kind: 'Inspección',
@@ -38,4 +38,17 @@ test('answers with stable inspection sources in scope', () => {
   assert.deepEqual(result.inspectionIds, ['a']);
   assert.match(result.body, /En revisión/);
   assert.deepEqual(inspectionAnswer(items, 'Inspecciones').inspectionIds, ['a', 'b', 'c']);
+});
+
+test('uses cited inspections in order, excludes new rows and flags missing records', () => {
+  const row = {
+    kind: 'Inspección',
+    id: 'a',
+    events: [{ note: 'Acceso', date: '2026-12-21T07:00:00Z', author: 'Vera', action: 'Abrir' }],
+  };
+  const answer = inspectionSources([row, { ...row, id: 'other' }], ['missing', 'a']);
+  assert.deepEqual(answer.inspectionIds, ['a']);
+  assert.match(answer.body, /Vera/);
+  assert.match(answer.body, /disponibles: 1/);
+  assert.equal(inspectionSources([row]), undefined);
 });

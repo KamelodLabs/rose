@@ -106,3 +106,37 @@ export function inspectionLabel(kind: string, stage: string) {
   if (kind !== 'Inspección') return stage;
   return ['Abrir', 'Reabrir', 'Reinspeccionar'].includes(stage) ? 'En revisión' : stage;
 }
+
+type Cited = RecordItem & {
+  events: { note: string; action: string; author: string; date: string }[];
+};
+function sourceLine(t: Cited) {
+  const last = t.events[t.events.length - 1]!;
+  const when = new Date(last.date).toLocaleString('es-MX', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return [
+    t.events[0]!.note,
+    last.author,
+    when,
+    last.action === 'Abrir' ? 'Apertura' : last.note,
+  ].join(' · ');
+}
+export function inspectionSources(items: Cited[] = [], ids?: string[]) {
+  if (!ids) return;
+  const byId = new Map(items.filter((t) => t.kind === 'Inspección').map((t) => [t.id, t]));
+  const rows = ids.flatMap((id) => byId.get(id) ?? []);
+  const absent = ids.length - rows.length;
+  const detail = rows.map(sourceLine);
+  if (absent) detail.push('Fuentes que ya no están disponibles: ' + absent);
+  return {
+    inspectionIds: rows.map((t) => t.id),
+    body: detail.length
+      ? ['Control · Última anotación por inspección', ...detail].join('\n\n')
+      : 'La consulta anterior no encontró inspecciones.',
+  };
+}

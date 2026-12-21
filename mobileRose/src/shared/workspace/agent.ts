@@ -1,4 +1,4 @@
-import { inspectionAnswer } from '@rose/plan-review/inspection';
+import { inspectionAnswer, inspectionSources } from '@rose/plan-review/inspection';
 import { comparesPlan, planAnswer } from '@rose/plan-review/progress';
 import { progressAt, booking } from './planning';
 import {
@@ -23,6 +23,8 @@ import {
   update,
   totalsQuery,
   sourceReports,
+  asksSource,
+  priorTurn,
   impactTask,
   type Project,
   type Workspace,
@@ -158,11 +160,13 @@ function entryTask(site: Project, kind: Kind, prompt: string) {
 }
 function replyDetails(p: Project, kind: Kind, prompt: string, body?: string) {
   if (kind === 'consulta') {
-    const answer = inspectionAnswer(
-      p.threads,
-      prompt,
-      /\bobra\b/i.test(prompt) ? undefined : p.tasks[p.selected]?.activityId,
-    );
+    const answer = asksSource.test(prompt)
+      ? inspectionSources(p.threads, priorTurn(p)?.inspectionIds)
+      : inspectionAnswer(
+          p.threads,
+          prompt,
+          /\bobra\b/i.test(prompt) ? undefined : p.tasks[p.selected]?.activityId,
+        );
     if (answer) return { ...answer, reference: '', sourceCount: 0 };
   }
   return standardReply(p, kind, prompt, body);
