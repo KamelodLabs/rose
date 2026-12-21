@@ -294,6 +294,26 @@ it('renders exactly one work surface in the active route segment', () => {
   expect(screen.getByText('Local')).toBeTruthy();
   expect(screen.queryByText('Compartida')).toBeNull();
 });
+it('keeps the linked revision after new imports, including files from a single batch', () => {
+  const file = {
+    name: 'Eje-B.pdf',
+    data: 'QQ==',
+    image: false,
+    added: '2026-12-21T10:00:00Z',
+    version: 1,
+  };
+  const site = { ...project, documents: [file, { ...file, name: 'Eje-A.pdf' }] };
+  const link = findWork(site, 'Eje-B.pdf')[0]!.href;
+  const updated = {
+    ...site,
+    documents: [{ ...file, version: 2, data: 'Qg==' }, ...site.documents],
+  };
+  const hits = findWork(updated, 'Eje-B.pdf');
+  expect(hits[1]!.href).toBe(link);
+  expect(hits[0]!.href).not.toBe(link);
+  render(<Workday project={updated} update={vi.fn()} section="archivos" />);
+  expect(document.getElementById(link.split('#')[1]!)?.textContent).toContain('v1');
+});
 it('indexes field photos without copying and filters their tracked metadata', () => {
   const update = vi.fn();
   const sample = {

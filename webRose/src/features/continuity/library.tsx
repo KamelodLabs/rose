@@ -91,9 +91,6 @@ function Compare({ item: { report, file }, project }: Props) {
     </>
   );
 }
-function documentAnchor({ project, item }: Props) {
-  return item.report ? undefined : 'document-' + project.documents.indexOf(item.file);
-}
 function Credit({ item: { date, report, activity } }: { item: Item }) {
   return (
     <p className="text-muted">
@@ -111,7 +108,7 @@ function Details(props: Props) {
   return (
     <article
       tabIndex={-1}
-      id={documentAnchor(props)}
+      id={item.anchor}
       className="grid min-w-0 content-start gap-2 border-t border-line pt-4 text-sm"
     >
       <Preview file={file} />
@@ -198,7 +195,7 @@ export function Library(props: ProgramProps) {
     files,
     'Páginas de archivos',
     JSON.stringify([filters, recent]),
-    (item) => documentAnchor({ ...props, item }) ?? '',
+    (item) => item.anchor ?? '',
   );
   function bind(key: keyof typeof reset) {
     return {
@@ -292,6 +289,9 @@ export function Library(props: ProgramProps) {
       <p role="status" className="text-sm text-muted">
         {files.length} de {all.length} archivos
       </p>
+      {page.anchor.startsWith('document-') && !all.some((item) => item.anchor === page.anchor) && (
+        <p role="status">El enlace ya no identifica un archivo. Busca por nombre o actividad.</p>
+      )}
       {page.controls}
       {!files.length && <p>No hay archivos en esta vista.</p>}
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

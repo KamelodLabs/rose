@@ -1,13 +1,30 @@
 import { technical } from './formats';
 import type { FileRef, SharedProject, FieldReport, Filing } from '@/shared/continuity/project';
 
-type Source = { file: FileRef; report?: FieldReport; date: string; task?: string };
+// Both clients prepend imports. Count from the oldest within each timestamp
+// so a batch or an undated legacy file remains addressable after later imports.
+export function documentAnchors(files: FileRef[]) {
+  const counts = new Map<string, number>();
+  return files
+    .slice()
+    .reverse()
+    .map((file) => {
+      const stamp = encodeURIComponent(file.added || 'legacy');
+      const sequence = (counts.get(stamp) ?? 0) + 1;
+      counts.set(stamp, sequence);
+      return 'document-v2-' + stamp + '-' + sequence;
+    })
+    .reverse();
+}
+type Source = { anchor?: string; file: FileRef; report?: FieldReport; date: string; task?: string };
 function cited(p: SharedProject, r?: FieldReport) {
   if (!r) return [];
   return p.turns?.filter((t) => t.reportId === r.id || t.sourceIds?.includes(r.id)) ?? [];
 }
 export function catalog(p: SharedProject) {
-  const docs: Source[] = p.documents.map((file) => ({
+  const anchors = documentAnchors(p.documents);
+  const docs: Source[] = p.documents.map((file, i) => ({
+    anchor: anchors[i],
     file,
     date: file.added ?? '',
     task: file.taskId,

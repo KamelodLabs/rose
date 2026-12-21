@@ -1,4 +1,5 @@
 'use client';
+import { documentAnchors } from './catalog';
 import { shiftText } from '@/shared/continuity/shift';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -73,11 +74,12 @@ function* directory(p: SharedProject): Generator<Result> {
 }
 
 function* documents(p: SharedProject): Generator<Result> {
+  const anchors = documentAnchors(p.documents);
   for (const [i, f] of p.documents.entries()) {
     const meta = f.filing?.[0];
     yield {
       group: 'Archivos',
-      href: '/resumen?vista=archivos#document-' + i,
+      href: '/resumen?vista=archivos#' + anchors[i],
       label: meta?.title || f.name,
       detail: ['Archivos', f.name, f.folder, meta?.tags, meta?.note].filter(Boolean).join(' · '),
     };
