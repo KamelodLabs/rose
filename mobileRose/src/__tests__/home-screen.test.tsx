@@ -271,6 +271,9 @@ it('routes Dosp actions to their own draft and historical answers to the cited r
     if (note === 'Primero') await press('Resumen');
   }
   await press('Historial');
+  await press('Pendientes · 0');
+  expect(screen.getByText('Sin coincidencias')).toBeTruthy();
+  await press('Historial completo');
   await write('Buscar en el historial', 'ausente');
   expect(screen.getByText('Sin coincidencias')).toBeTruthy();
   await write('Buscar en el historial', 'acero');

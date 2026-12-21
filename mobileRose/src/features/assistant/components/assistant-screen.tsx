@@ -315,6 +315,9 @@ function useTaskDraft(task: Project['tasks'][number]) {
     write: (value: string) => setDrafts((previous) => ({ ...previous, [key]: value })),
   };
 }
+function historyLabel(count: number) {
+  return count ? 'Historial · ' + count : 'Historial';
+}
 function LocalAgent() {
   const wide = useWideWorkspace();
   const { project, task, commit, focus, focused } = useWorkspace();
@@ -323,6 +326,9 @@ function LocalAgent() {
   const [history, set] = useState(false);
   const log = entries(project);
   const conversations = conversationLog(project);
+  const waiting = conversations.filter(
+    ({ item }) => item.status === 'review' || item.status === 'paused',
+  ).length;
   const thread = conversations.filter(
     ({ item }) => item.task === project.selected || item.scope === 'project',
   );
@@ -375,7 +381,7 @@ function LocalAgent() {
           </AppText>
           {!wide && (
             <Button
-              label="Historial"
+              label={historyLabel(waiting)}
               variant="quiet"
               icon="clock"
               disabled={!conversations.length}
@@ -420,7 +426,7 @@ function LocalAgent() {
               </Pressable>
             ))}
         {history && (
-          <Sheet title="Conversaciones" close={() => set(false)}>
+          <Sheet fullHeight title="Conversaciones" close={() => set(false)}>
             <History select={choose} />
           </Sheet>
         )}

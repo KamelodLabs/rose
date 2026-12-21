@@ -297,46 +297,131 @@ function messages(ctx: Context, selected: string, active: string[]): ChatMessage
       },
     ]);
 }
+const stages = {
+  review: 'Por revisar',
+  paused: 'En pausa',
+  done: 'Consulta',
+  confirmed: 'Confirmado',
+  undone: 'Deshecho',
+  canceled: 'Descartado',
+};
+const pendingTurn = (t: Turn) => t.status === 'review' || t.status === 'paused';
+function normalized(text: string) {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+}
 function HistoryList({ ctx, turns }: { ctx: Context; turns: Turn[] }) {
   const [query, set] = useState('');
   const [limit, show] = useState(8);
+  const [pendingOnly, filter] = useState(false);
+  const [chosen, pick] = useState<string>();
+  const tasks = useMemo(() => new Map(ctx.p.tasks.map((t) => [t.id, t.title])), [ctx.p.tasks]);
   if (!turns.length) return null;
-  const pending = turns.filter((t) => t.status === 'review').length;
+  const pending = turns.filter(pendingTurn).length;
+  const term = normalized(query);
   const filtered = turns
-    .filter((t) => (t.prompt + ' ' + t.body).toLowerCase().includes(query.toLowerCase()))
+    .filter(
+      (t) =>
+        (!pendingOnly || pendingTurn(t)) &&
+        normalized([t.prompt, t.body, tasks.get(t.taskId), stages[t.status]].join(' ')).includes(
+          term,
+        ),
+    )
     .reverse();
+  const selected = filtered.find((t) => t.created === chosen) ?? filtered[0];
+  function reset() {
+    show(8);
+    pick(undefined);
+  }
   return (
-    <details className="dosp-history">
+    <details className="dosp-history w-full">
       <summary>
         Historial · {turns.length}
-        {pending ? ' · ' + pending + ' por revisar' : ''}
+        {pending ? ' · ' + pending + (pending === 1 ? ' pendiente' : ' pendientes') : ''}
       </summary>
       <section aria-label="Conversaciones anteriores">
-        <input
-          className="mb-3 w-full rounded-control border border-line bg-canvas p-2"
-          type="search"
-          aria-label="Buscar en el historial"
-          placeholder="Buscar en el historial"
-          value={query}
-          onChange={(e) => {
-            set(e.target.value);
-            show(8);
-          }}
-        />
-        {!filtered.length && <p>No hay coincidencias.</p>}
-        {filtered.slice(0, limit).map((turn) => (
-          <div key={turn.created} className="space-y-2 border-t border-line py-4">
-            <time className="text-xs text-muted" dateTime={turn.created}>
-              {displayDate(turn.created)}
-            </time>
-            <p className="font-semibold">{turn.prompt}</p>
-            <Response {...ctx} turn={turn} />
+        <div className="mb-3 flex flex-wrap gap-2">
+          {['Todo', 'Pendientes · ' + pending].map((label, i) => (
+            <Button
+              key={i}
+              size="sm"
+              variant={pendingOnly === Boolean(i) ? 'primary' : 'secondary'}
+              aria-pressed={pendingOnly === Boolean(i)}
+              onClick={() => {
+                filter(Boolean(i));
+                reset();
+              }}
+            >
+              {label}
+            </Button>
+          ))}
+          <input
+            className="min-w-0 grow basis-48 rounded-control border border-line bg-canvas px-3 py-2"
+            type="search"
+            aria-label="Buscar en el historial"
+            placeholder="Actividad, mensaje o estado"
+            value={query}
+            onChange={(e) => {
+              set(e.target.value);
+              reset();
+            }}
+          />
+        </div>
+        {!selected ? (
+          <p role="status">
+            {pendingOnly && !term ? 'No hay propuestas pendientes.' : 'No hay coincidencias.'}
+          </p>
+        ) : (
+          <div className="session-index">
+            <select
+              className="session-picker min-w-0 w-full rounded-control border border-line bg-canvas p-2"
+              aria-label="Conversación seleccionada"
+              value={selected.created}
+              onChange={(e) => pick(e.target.value)}
+            >
+              {filtered.slice(0, limit).map((t) => (
+                <option key={t.created} value={t.created}>
+                  {stages[t.status]} · {t.prompt} · {displayDate(t.created)}
+                </option>
+              ))}
+            </select>
+            {filtered.length > limit && (
+              <Button
+                className="session-picker"
+                variant="secondary"
+                onClick={() => show(limit + 8)}
+              >
+                Ver más conversaciones
+              </Button>
+            )}
+            <div className="session-choices" aria-label="Resultados del historial" role="group">
+              {filtered.slice(0, limit).map((t) => (
+                <button
+                  type="button"
+                  key={t.created}
+                  aria-pressed={selected.created === t.created}
+                  onClick={() => pick(t.created)}
+                >
+                  <strong className="block truncate">{t.prompt}</strong>
+                  <span className="block truncate text-xs text-muted">
+                    {stages[t.status]} ·{' '}
+                    {t.scope === 'project' ? 'Toda la obra' : tasks.get(t.taskId)}
+                  </span>
+                  <time className="text-xs text-muted" dateTime={t.created}>
+                    {displayDate(t.created)}
+                  </time>
+                </button>
+              ))}
+              {filtered.length > limit && (
+                <Button variant="secondary" onClick={() => show(limit + 8)}>
+                  Ver más conversaciones
+                </Button>
+              )}
+            </div>
+            <div className="min-w-0 space-y-2" key={selected.created}>
+              <p className="font-semibold">{selected.prompt}</p>
+              <Response {...ctx} turn={selected} />
+            </div>
           </div>
-        ))}
-        {filtered.length > limit && (
-          <Button variant="secondary" onClick={() => show(limit + 8)}>
-            Ver más conversaciones
-          </Button>
         )}
       </section>
     </details>

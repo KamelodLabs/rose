@@ -245,17 +245,28 @@ export function History({
 }) {
   const { project } = useWorkspace();
   const [query, search] = useState('');
+  const [scope, filter] = useState('Historial completo');
   const term = query.trim().toLocaleLowerCase();
-  const log = conversationLog(project).filter(({ item }) =>
+  const history = conversationLog(project);
+  const pending = history.filter(
+    ({ item }) => item.status === 'paused' || item.status === 'review',
+  );
+  const sources = scope === 'Historial completo' ? history : pending;
+  const log = sources.filter(({ item }) =>
     [project.tasks[item.task]!.title, item.prompt, item.body, kinds[item.kind], labels[item.status]]
       .join(' ')
       .toLocaleLowerCase()
       .includes(term),
   );
 
-  const page = usePage(log.reverse(), term);
+  const page = usePage(log.reverse(), scope + term);
   return (
     <Stack>
+      <Choices
+        options={['Historial completo', 'Pendientes · ' + pending.length]}
+        value={scope === 'Historial completo' ? scope : 'Pendientes · ' + pending.length}
+        select={filter}
+      />
       <Input
         label="Buscar en el historial"
         value={query}
@@ -271,9 +282,11 @@ export function History({
           key={item.created + ':' + index}
           selected={current === index}
           label={
-            kinds[item.kind] +
-            ' · ' +
-            (item.prompt || item.body || project.tasks[item.task]!.title).slice(0, 80)
+            item.kind === 'fecha'
+              ? 'Reprogramar · ' + project.tasks[item.task]!.title
+              : kinds[item.kind] +
+                ' · ' +
+                (item.prompt || item.body || project.tasks[item.task]!.title).slice(0, 80)
           }
           detail={[
             project.tasks[item.task]!.title,

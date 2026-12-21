@@ -3,7 +3,7 @@ import { RouteOutlet, PairedSurface } from '@/app/route-outlet';
 import { useContext } from 'react';
 import { Session } from '@/features/assistant';
 import { SharedSession, Scope } from '@/app/shared-session';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FileAnswer, ProjectPicker, Workday, respond, findWork } from '@/features/continuity';
 import type { SharedProject } from '@/shared/continuity/project';
@@ -241,6 +241,12 @@ it('keeps synced history off the live log without losing its source', () => {
   const history = screen.getByText(/Historial/).closest('details')!;
   expect(history.open).toBe(false);
   fireEvent.click(history.querySelector('summary')!);
+  fireEvent.click(screen.getByText('Pendientes · 0'));
+  expect(screen.getByText('No hay propuestas pendientes.')).toBeTruthy();
+  fireEvent.click(within(history).getByText('Todo'));
+  fireEvent.change(within(history).getByLabelText('Buscar en el historial'), {
+    target: { value: 'ultima' },
+  });
   expect(screen.getByAltText('a.png').getAttribute('data-nimg')).toBeNull();
   expect(screen.getByText(/Colado · Pendiente de revisión/)).toBeTruthy();
   expect(screen.getByText(/Ver fuente/).closest('a')?.hash).toBe('#report-001');

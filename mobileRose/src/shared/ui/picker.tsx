@@ -10,12 +10,14 @@ import { Reveal } from './reveal';
 export function Sheet({
   title,
   virtualized = false,
+  fullHeight = false,
   closeLabel = 'Listo',
   close,
   children,
 }: {
   title: string;
   virtualized?: boolean;
+  fullHeight?: boolean;
   closeLabel?: string;
   close: () => void;
   children: ReactNode;
@@ -37,7 +39,7 @@ export function Sheet({
           accessibilityViewIsModal
           style={{
             maxHeight: '90%',
-            height: virtualized ? '90%' : undefined,
+            height: virtualized || fullHeight ? '90%' : undefined,
             width: '100%',
             maxWidth: 620,
             alignSelf: 'center',
