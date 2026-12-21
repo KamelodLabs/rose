@@ -1,5 +1,11 @@
 import { propose, transition } from '@/shared/workspace/agent';
-import { createProject, initial, addTask, changeTask } from '@/shared/workspace/model';
+import {
+  dateProposal,
+  createProject,
+  initial,
+  addTask,
+  changeTask,
+} from '@/shared/workspace/model';
 import { visible } from '@/shared/workspace/planning';
 import { identify, publishable, receive } from '@/shared/workspace/continuity';
 it('preserves work calendars, views and front metadata and rejects premature or weekend dates', () => {
@@ -52,4 +58,15 @@ it('preserves a date reversal after assigning IDs to an offline project', () => 
   const p = migrated.projects[0]!;
   expect(p.history![0]!.dateChanges![0]!.id).toBe(p.tasks[0]!.activityId);
   expect(transition(migrated, 0, 'undone').projects[0]!.tasks[0]!.due).toBe('');
+});
+
+it('prevents field edits from shifting a successor past its deadline', () => {
+  const s = identify(addTask(createProject(initial, 'Cauce', 'Bases'), 'Relleno', '2027-01-13'));
+  const tasks = s.projects[0]!.tasks;
+  const source = tasks[0]!;
+  source.due = '2027-01-12';
+  tasks[1]!.after = [source.activityId!];
+  tasks[1]!.plan = { deadline: '2027-01-13' };
+  expect(dateProposal(tasks, source, '2027-01-14').error).toContain('Relleno');
+  expect(tasks[1]!.due).toBe('2027-01-13');
 });

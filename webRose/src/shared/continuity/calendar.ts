@@ -1,7 +1,8 @@
+import { dateConflict, type DateWindow } from '@rose/plan-review';
 import type { SharedProject as Site, Activity as Task, FieldReport } from './project';
 const id = (t: Task) => t.id;
 const linked = (r: FieldReport, t: Task) => r.taskId === t.id;
-export type PlanFields = {
+export type PlanFields = DateWindow & {
   resources?: string[];
   front?: string;
   calendar?: 5 | 6 | 7;
@@ -135,4 +136,9 @@ function safeStart(t: Task) {
 }
 export function booking(t: Task) {
   return { ...t, from: safeStart(t), resources: t.plan?.resources, calendar: t.plan?.calendar };
+}
+
+export function windowError(task: Task, due = task.due) {
+  const next = { ...task, due };
+  return dateConflict(next, () => start(next));
 }

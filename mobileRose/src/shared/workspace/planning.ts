@@ -1,3 +1,4 @@
+import { dateConflict, type DateWindow } from '@rose/plan-review';
 import { frontPath } from '@rose/plan-review';
 import type { Project as Site, Task, Report } from './model';
 const id = (t: Task) => t.activityId ?? t.title;
@@ -15,7 +16,7 @@ export function visible(t: Task, scope: Scope) {
     text.includes(scope.query.trim().toLowerCase())
   );
 }
-export type PlanFields = {
+export type PlanFields = DateWindow & {
   resources?: string[];
   front?: string;
   calendar?: 5 | 6 | 7;
@@ -132,4 +133,9 @@ export function booking(t: Task) {
     resources: t.plan?.resources,
     calendar: t.plan?.calendar,
   };
+}
+
+export function windowError(task: Task, due = task.due) {
+  const next = { ...task, due };
+  return dateConflict(next, () => start(next));
 }

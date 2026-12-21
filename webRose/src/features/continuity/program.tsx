@@ -329,6 +329,31 @@ function Fields({
           onChange={(e) => patch({ owner: e.target.value })}
         />
       </label>
+      <details
+        className="col-span-full rounded-control border border-line p-3 text-sm"
+        open={Boolean(draft.plan?.notBefore || draft.plan?.deadline) || undefined}
+      >
+        <summary className="cursor-pointer font-medium">Restricciones de fecha</summary>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {(['notBefore', 'deadline'] as const).map((key) => (
+            <label key={key} className={label}>
+              {key === 'notBefore' ? 'Inicio más temprano' : 'Fin máximo'}
+              <input
+                className={control}
+                type="date"
+                value={draft.plan?.[key] ?? ''}
+                onChange={(e) =>
+                  patch({ plan: { ...draft.plan, [key]: e.target.value || undefined } })
+                }
+              />
+            </label>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-muted">
+          Se aplican al programar y al mover actividades vinculadas. Deja en blanco el límite que no
+          necesites.
+        </p>
+      </details>
       <Settings draft={draft} patch={patch} />
       {!draft.milestone && <Resources tasks={tasks} draft={draft} patch={patch} />}
       <Predecessors tasks={tasks} draft={draft} patch={patch} />
@@ -411,7 +436,12 @@ function Editor({
             Ajustar detalles
           </Button>
         )}
-        <span className="grow text-sm text-muted" role="status">
+        <span
+          className={
+            error ? 'basis-full text-sm font-medium text-danger' : 'grow text-sm text-muted'
+          }
+          role="status"
+        >
           {error || notice}
         </span>
         <Button variant="ghost" onClick={close}>

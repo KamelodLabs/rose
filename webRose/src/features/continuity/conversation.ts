@@ -281,16 +281,24 @@ function assess(p: SharedProject, prompt: string, task?: Activity): Turn {
       : 'Indica la actividad para calcular su impacto.',
   };
 }
-export function confirmDate(p: SharedProject, turn: Turn, date: string): SharedProject {
+export function confirmDate(p: SharedProject, turn: Turn, date: string) {
+  return previewDate(p, turn, date).proposal;
+}
+export function previewDate(p: SharedProject, turn: Turn, date: string) {
+  try {
+    return {
+      proposal: applyDate(p, turn, date),
+      reason: 'Revisa el calendario y las dependencias del programa.',
+    };
+  } catch (error) {
+    return { proposal: p, reason: error instanceof Error ? error.message : 'Fecha no válida.' };
+  }
+}
+function applyDate(p: SharedProject, turn: Turn, date: string): SharedProject {
   const task = p.tasks.find((t) => t.id === turn.taskId);
   if (!task || task.due !== turn.original || !reviewable(turn, date)) return p;
 
-  let rows: Activity[];
-  try {
-    rows = reviseDates(p.tasks, { ...task, due: date });
-  } catch {
-    return p;
-  }
+  const rows = reviseDates(p.tasks, { ...task, due: date });
   if (rows.find((t) => t.id === task.id)?.due !== date) return p;
   const dateChanges = rows.flatMap((row, i) =>
     row.due === p.tasks[i]!.due ? [] : [{ id: row.id, before: p.tasks[i]!.due, after: row.due }],

@@ -1,6 +1,6 @@
 import { zones, zoneName } from '@/shared/workspace/zones';
 import { usePage } from '@/shared/ui/pages';
-import { dateProposal } from '@/shared/workspace/date-proposal';
+import { previewDate } from '@/shared/workspace/date-proposal';
 import { DayPicker, Sheet } from '@/shared/ui/picker';
 import { TimePicker } from '@/shared/ui/time-picker';
 import { Choices, dateLabel, Row } from '@/shared/ui/section';
@@ -32,16 +32,15 @@ const labels = {
   done: 'Completado',
 };
 type Item = { entry: Entry; index: number };
-function Impact({ entry }: { entry: Entry }) {
-  const { project } = useWorkspace();
+type Preview = ReturnType<typeof previewDate>;
+type ReviewItem = Item & { preview?: Preview };
+function Impact({ entry, preview }: { entry: Entry; preview: Preview }) {
   const [expanded, set] = useState(false);
-  const result = dateProposal(project.tasks, entry);
+  const { result, reason } = preview;
   if (!result)
     return (
-      <AppText tone="muted">
-        {entry.original === entry.body
-          ? 'Elige una fecha diferente.'
-          : 'Revisa la fecha vigente, el calendario y las dependencias.'}
+      <AppText tone="danger" accessibilityRole="alert">
+        {entry.original === entry.body ? 'Elige una fecha diferente.' : reason}
       </AppText>
     );
   return (
@@ -92,7 +91,7 @@ function ZonePicker({ value, choose }: { value?: string; choose: (zone?: string)
     </>
   );
 }
-function Editor({ entry, index }: Item) {
+function Editor({ entry, index, preview }: ReviewItem) {
   const { commit } = useWorkspace();
   const patch = (data: Partial<Entry>) => commit((s) => transition(s, index, 'review', data));
   return (
@@ -101,7 +100,7 @@ function Editor({ entry, index }: Item) {
         <>
           <AppText tone="muted">Fecha anterior: {dateLabel(entry.original)}</AppText>
           <DayPicker label="Nueva fecha" value={entry.body} onChange={(body) => patch({ body })} />
-          <Impact entry={entry} />
+          {preview && <Impact entry={entry} preview={preview} />}
         </>
       ) : (
         <Input
@@ -181,7 +180,7 @@ function ReminderActions({ entry, done }: { entry: Entry; done: () => void }) {
     </>
   );
 }
-function Controls({ entry, index }: Item) {
+function Controls({ entry, index, preview }: ReviewItem) {
   const { commit } = useWorkspace();
   const [error, setError] = useState('');
 
@@ -202,7 +201,7 @@ function Controls({ entry, index }: Item) {
       {review && (
         <Button
           label={entry.kind === 'aviso' ? 'Crear recordatorio' : 'Confirmar'}
-          disabled={!entry.body.trim()}
+          disabled={preview ? !preview.result : !entry.body.trim()}
           onPress={() => apply('confirmed')}
         />
       )}
@@ -297,9 +296,16 @@ function NoteActions({ entry, index }: Item) {
     </Stack>
   );
 }
+function useDatePreview(entry: Entry) {
+  const { project } = useWorkspace();
+  return entry.kind === 'fecha' && entry.status === 'review'
+    ? previewDate(project.tasks, entry)
+    : undefined;
+}
 export function Review({ entry, index }: Item) {
   const { project } = useWorkspace();
   const router = useRouter();
+  const preview = useDatePreview(entry);
   const source = ['informe', 'control'].includes(entry.kind);
   return (
     <Card>
@@ -312,7 +318,7 @@ export function Review({ entry, index }: Item) {
           <AppText>Solo en este dispositivo. No se envía una invitación externa.</AppText>
         )}
         {entry.status === 'review' ? (
-          <Editor entry={entry} index={index} />
+          <Editor entry={entry} index={index} preview={preview} />
         ) : (
           <Completed entry={entry} />
         )}
@@ -325,7 +331,7 @@ export function Review({ entry, index }: Item) {
         {entry.kind === 'memoria' ? (
           <NoteActions key={entry.created} entry={entry} index={index} />
         ) : (
-          <Controls entry={entry} index={index} />
+          <Controls entry={entry} index={index} preview={preview} />
         )}
         <Button
           variant="quiet"

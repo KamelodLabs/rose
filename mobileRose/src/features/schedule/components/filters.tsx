@@ -1,14 +1,16 @@
+import { DayPicker, Sheet } from '@/shared/ui/picker';
+
 import { ResourceField } from '@/shared/ui/resources';
 import { useState } from 'react';
 import { AppText } from '@/shared/ui/text';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Choices, dateLabel } from '@/shared/ui/section';
-import { Sheet } from '@/shared/ui/picker';
+
 import { today } from '@/shared/workspace/agent';
 import { useWorkspace } from '@/shared/workspace/provider';
-import { frontOf, progress, type Scope } from '@/shared/workspace/planning';
-import { changeTask } from '@/shared/workspace/model';
+import { windowError, frontOf, progress, type Scope } from '@/shared/workspace/planning';
+import { changeTask, type Task } from '@/shared/workspace/model';
 
 export const reset = { status: 'Todas', front: '', owner: '', query: '' };
 type Filter = Scope & { status: string };
@@ -84,6 +86,7 @@ export function PlanningInfo() {
       <AppText>
         Plan: {percent(summary.planned)} · Aprobado: {percent(summary.actual)}
       </AppText>
+      <Limits key={limitKey(task)} />
       <ResourceField key={task.activityId ?? task.title} />
       {task.baseline && (
         <AppText tone="muted">Fin de línea base: {dateLabel(task.baseline)}</AppText>
@@ -110,6 +113,59 @@ export function PlanningInfo() {
             />
           )}
         </>
+      )}
+    </>
+  );
+}
+
+function limitKey(task: Task) {
+  return JSON.stringify([task.activityId, task.title, task.plan?.notBefore, task.plan?.deadline]);
+}
+function limitLabel(task: Task) {
+  return [
+    task.plan?.notBefore && 'Desde ' + dateLabel(task.plan.notBefore),
+    task.plan?.deadline && 'Hasta ' + dateLabel(task.plan.deadline),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+function optionalLimit(value: string) {
+  return value || undefined;
+}
+function Limits() {
+  const { project, task, commit, state } = useWorkspace();
+  const [open, set] = useState(false);
+  const { notBefore = '', deadline = '' } = task.plan ?? {};
+  const [early, first] = useState(notBefore);
+  const [late, last] = useState(deadline);
+  const plan = { ...task.plan, notBefore: optionalLimit(early), deadline: optionalLimit(late) };
+  const error = windowError({ ...task, plan });
+  const label = limitLabel(task);
+  function close() {
+    first(notBefore);
+    last(deadline);
+    set(false);
+  }
+  if (state.actor !== undefined) return <>{label && <AppText>{label}</AppText>}</>;
+  return (
+    <>
+      <Button variant="quiet" label={label || 'Restricciones de fecha'} onPress={() => set(true)} />
+      {open && (
+        <Sheet title="Restricciones de fecha" close={close} closeLabel="Cancelar">
+          <AppText variant="heading">{task.title}</AppText>
+          <AppText>Se aplican al programar y al mover actividades vinculadas.</AppText>
+          <DayPicker optional label="Inicio más temprano" value={early} onChange={first} />
+          <DayPicker optional label="Fin máximo" value={late} onChange={last} />
+          {!!error && <AppText tone="danger">{error}</AppText>}
+          <Button
+            label="Guardar límites"
+            disabled={!!error}
+            onPress={() => {
+              if (commit((s) => (s.projects[s.active] === project ? changeTask(s, { plan }) : s)))
+                set(false);
+            }}
+          />
+        </Sheet>
       )}
     </>
   );

@@ -6,7 +6,7 @@ import { shiftText, asksShift, shiftAnswer, validShift, type Shift } from './shi
 import { costAnswer } from './ledger';
 import type { Coordination, Member } from './coordination';
 import { decisions } from './decisions';
-import { earliest, shift, type Planning, type PlanFields } from './planning';
+import { windowError, earliest, shift, type Planning, type PlanFields } from './planning';
 import {
   holds,
   impact,
@@ -202,6 +202,7 @@ function switchMode(task: Task, mode: Mode) {
 
 export function dateAllowed(tasks: Task[], index: number, due: string) {
   const selected = tasks[index]!;
+  if (windowError(selected, due)) return false;
   if (due && (!Number.isFinite(Date.parse(due)) || shift(selected, due, 0) !== due)) return false;
   return tasks.every((t, i) =>
     (t.after ?? []).every((id) => {
@@ -751,6 +752,10 @@ export function dateProposal(tasks: Task[], source: Task, due: string) {
   try {
     if (due && shift(source, due, 0) !== due) throw Error('Elige un día laborable.');
     const rows = propagate(tasks, source, due);
+    for (const row of rows) {
+      const error = windowError(row);
+      if (error) throw Error(error);
+    }
     const changes = rows.flatMap((row, i) =>
       row.due !== tasks[i]!.due ? [{ before: tasks[i]!, after: row }] : [],
     );

@@ -1,5 +1,5 @@
 import type { Activity, SharedProject } from '@/shared/continuity/project';
-import { earliest, shift, start } from '@/shared/continuity/calendar';
+import { windowError, earliest, shift, start } from '@/shared/continuity/calendar';
 
 const day = 86400000;
 export const iso = (value: number) => new Date(value * day).toISOString().slice(0, 10);
@@ -47,6 +47,8 @@ function scheduled(task: Activity, result: Map<string, Activity>) {
     const required = earliest(task, id, end);
     if (required > due) due = required;
   }
+  const error = windowError(task, due);
+  if (error) throw Error(error);
   return due === task.due ? task : { ...task, due };
 }
 

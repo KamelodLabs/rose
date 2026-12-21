@@ -501,3 +501,54 @@ export function checkMaintenance(session: ToolSession, load: () => Booking[]) {
     };
   });
 }
+
+export type DateWindow = { notBefore?: string; deadline?: string };
+function displayLimit(day: string) {
+  const [, month, date] = day.split('-');
+  const months = [
+    'ene',
+    'feb',
+    'mar',
+    'abr',
+    'may',
+    'jun',
+    'jul',
+    'ago',
+    'sep',
+    'oct',
+    'nov',
+    'dic',
+  ];
+  return Number(date) + ' ' + months[Number(month) - 1] + ' ' + day.slice(0, 4);
+}
+export function dateConflict(
+  t: { title: string; due: string; plan?: DateWindow },
+  start: () => string,
+) {
+  const { notBefore, deadline } = t.plan ?? {};
+  if (!notBefore && !deadline) return '';
+  if ([notBefore, deadline].some((d) => d && !validDay(d)))
+    return t.title + ' · Revisa las fechas límite.';
+  if (notBefore && deadline && notBefore > deadline)
+    return t.title + ' · El inicio mínimo supera la fecha límite.';
+  if (!t.due) return '';
+  if (deadline && t.due > deadline)
+    return (
+      t.title +
+      ' · Debe terminar a más tardar el ' +
+      displayLimit(deadline) +
+      '. Fin propuesto: ' +
+      displayLimit(t.due) +
+      '.'
+    );
+  if (notBefore && start() < notBefore)
+    return (
+      t.title +
+      ' · No puede iniciar antes del ' +
+      displayLimit(notBefore) +
+      '. Inicio propuesto: ' +
+      displayLimit(start()) +
+      '.'
+    );
+  return '';
+}

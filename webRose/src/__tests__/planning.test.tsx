@@ -95,3 +95,15 @@ it('collapses a parent without hiding unrelated activities or forgetting a folde
   toggle('Estructura / Nivel 1');
   expect(screen.getByText('Colado')).toBeTruthy();
 });
+
+it('rejects a propagated finish beyond the deadline and an early working start', () => {
+  const second = p.tasks[1]!;
+  const limit = (deadline: string, notBefore: string) =>
+    reviseDates(
+      [p.tasks[0]!, { ...second, plan: { ...second.plan, deadline, notBefore } }],
+      p.tasks[0]!,
+    );
+  expect(() => limit('2027-01-12', '')).toThrow(/13 ene 2027/);
+  expect(() => limit('2027-01-13', '2027-01-13')).toThrow(/Inicio propuesto/);
+  expect(limit('2027-01-13', '2027-01-12')[1]?.due).toBe('2027-01-13');
+});

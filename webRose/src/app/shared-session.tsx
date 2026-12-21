@@ -26,7 +26,7 @@ import {
   FileAnswer,
   asksFiles,
   respond,
-  confirmDate,
+  previewDate,
   undoDate,
 } from '@/features/continuity';
 import type { FieldReport, SharedProject, Turn } from '@/shared/continuity/project';
@@ -123,7 +123,7 @@ function saveState({ p, turn, update }: ProposalProps, status: Turn['status'], b
 function Proposal(props: ProposalProps) {
   const { p, turn, update } = props;
   const [date, setDate] = useState(turn.body);
-  const proposal = confirmDate(p, turn, date);
+  const { proposal, reason } = previewDate(p, turn, date);
   const task = p.tasks.find((t) => t.id === turn.taskId)!;
   const stale = task.due !== turn.original;
   const changes = proposal.turns?.find((t) => t.created === turn.created)?.dateChanges;
@@ -146,11 +146,7 @@ function Proposal(props: ProposalProps) {
         </label>
       )}
       {date && !stale && proposal === p && (
-        <p role="alert">
-          {date === task.due
-            ? 'Elige una fecha diferente.'
-            : 'Revisa el calendario y las dependencias del programa.'}
-        </p>
+        <p role="alert">{date === task.due ? 'Elige una fecha diferente.' : reason}</p>
       )}
       <ScheduleEffects changes={changes} p={p} />
       <div className="flex flex-wrap gap-2">
