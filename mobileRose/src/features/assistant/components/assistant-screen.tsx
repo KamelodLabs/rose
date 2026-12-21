@@ -38,12 +38,12 @@ import { Button } from '@/shared/ui/button';
 import { AppText } from '@/shared/ui/text';
 
 import { Icon } from '@/shared/ui/icon';
-import { Screen, Stack } from '@/shared/ui/screen';
+import { WorkspacePanes, useWideWorkspace, Screen, Stack } from '@/shared/ui/screen';
 
 export function AssistantScreen() {
-  const { task, focused, state } = useWorkspace();
+  const { task, state } = useWorkspace();
   if (state.actor !== undefined) return <MemberBrief key={state.actor + ':' + task.title} />;
-  return <LocalAgent key={task.title + ':' + focused} />;
+  return <LocalAgent />;
 }
 
 function MemberBrief() {
@@ -304,15 +304,29 @@ function activeReply(project: Project, focused: number | null, fallback: number)
   if (focused !== null && entries(project)[focused]?.task === project.selected) return focused;
   return fallback;
 }
+function showTaskTools(wide: boolean, count: number) {
+  return !wide || count > 0;
+}
+function useTaskDraft(task: Project['tasks'][number]) {
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const key = task.activityId ? 'id:' + task.activityId : 'title:' + task.title;
+  return {
+    text: drafts[key] ?? '',
+    write: (value: string) => setDrafts((previous) => ({ ...previous, [key]: value })),
+  };
+}
 function LocalAgent() {
+  const wide = useWideWorkspace();
   const { project, task, commit, focus, focused } = useWorkspace();
   const { colors } = useTheme();
+  const draft = useTaskDraft(task);
   const [history, set] = useState(false);
   const log = entries(project);
   const conversations = conversationLog(project);
   const thread = conversations.filter(
     ({ item }) => item.task === project.selected || item.scope === 'project',
   );
+  const showTools = showTaskTools(wide, conversations.length);
   const current = activeReply(project, focused, thread.at(-1)?.index ?? -1);
   const entry = log[current];
   function send(kind: Kind, value: string) {
@@ -321,72 +335,132 @@ function LocalAgent() {
     focus(log.length);
   }
   function choose(index: number) {
-    commit((s) => update(s, { selected: log[index]!.task }));
+    const selected = log[index]!.task;
+    commit((s) => (project.selected === selected ? s : update(s, { selected })));
     focus(index);
     set(false);
   }
   return (
-    <Screen footer={<Composer compact={entry?.status === 'review'} send={send} />}>
-      <Mast title="Dosp" subtitle={project.name + ' · ' + task.title} action={<Orb size={76} />} />
-      <Button
-        label="Resumen de toda la obra"
-        variant="quiet"
-        onPress={() => send('consulta', 'Resumen de la obra')}
-      />
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <AppText variant="label" tone="muted">
-          {entry
-            ? new Date(entry.created).toLocaleString('es', {
-                day: 'numeric',
-                month: 'short',
-                hour: '2-digit',
-                minute: '2-digit',
-              })
-            : 'LECTURA DE OBRA'}
-        </AppText>
-        <Button
-          label="Historial"
-          variant="quiet"
-          icon="clock"
-          disabled={!conversations.length}
-          onPress={() => set(true)}
+    <WorkspacePanes
+      support={
+        <Conversations choose={choose} current={current} count={conversations.length} send={send} />
+      }
+    >
+      <Screen
+        key={project.selected}
+        footer={<Composer draft={draft} compact={entry?.status === 'review'} send={send} />}
+      >
+        <Mast
+          title="Dosp"
+          subtitle={project.name + ' · ' + task.title}
+          action={<Orb size={76} />}
         />
-      </View>
-      <Reply entry={entry} current={current} />
-      {!entry && (
+        <Button
+          label="Resumen de toda la obra"
+          variant="quiet"
+          onPress={() => send('consulta', 'Resumen de la obra')}
+        />
+        <View
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          <AppText variant="label" tone="muted">
+            {entry
+              ? new Date(entry.created).toLocaleString('es', {
+                  day: 'numeric',
+                  month: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })
+              : 'LECTURA DE OBRA'}
+          </AppText>
+          {!wide && (
+            <Button
+              label="Historial"
+              variant="quiet"
+              icon="clock"
+              disabled={!conversations.length}
+              onPress={() => set(true)}
+            />
+          )}
+        </View>
+        <Reply entry={entry} current={current} />
+        {!entry && showTools && (
+          <Stack>
+            <AppText variant="heading">Para esta tarea</AppText>
+            <Row label="Preparar informe" icon="file-text" onPress={() => send('informe', '')} />
+            <Row label="Crear recordatorio" icon="clock" onPress={() => send('aviso', '')} />
+          </Stack>
+        )}
+        {!wide &&
+          thread
+            .filter((e) => e.index !== current)
+            .slice(-3)
+            .reverse()
+            .map(({ item, index }) => (
+              <Pressable
+                key={index}
+                onPress={() => choose(index)}
+                accessibilityRole="button"
+                style={{
+                  paddingVertical: 12,
+                  gap: 8,
+                  borderTopWidth: 1,
+                  borderTopColor: colors.line,
+                }}
+              >
+                <AppText variant="label" tone="muted">
+                  {dateLabel(item.created)} · {kinds[item.kind]}
+                </AppText>
+                {!!item.prompt && <AppText numberOfLines={2}>{item.prompt}</AppText>}
+                {item.body !== item.prompt && (
+                  <AppText numberOfLines={2} tone="primary">
+                    {item.body}
+                  </AppText>
+                )}
+              </Pressable>
+            ))}
+        {history && (
+          <Sheet title="Conversaciones" close={() => set(false)}>
+            <History select={choose} />
+          </Sheet>
+        )}
+      </Screen>
+    </WorkspacePanes>
+  );
+}
+
+function Conversations({
+  choose,
+  current,
+  count,
+  send,
+}: {
+  choose: (index: number) => void;
+  current: number;
+  count: number;
+  send: (kind: Kind, value: string) => void;
+}) {
+  const { project, focus } = useWorkspace();
+  return (
+    <>
+      <Mast title="Conversaciones" subtitle={project.name} />
+      {count ? (
+        <>
+          <Button
+            label="Ver estado actual"
+            variant="quiet"
+            onPress={() => focus(-1)}
+            disabled={current === -1}
+          />
+          <History select={choose} current={current} />
+        </>
+      ) : (
         <Stack>
-          <AppText variant="heading">Para esta tarea</AppText>
-          <Row label="Preparar informe" icon="file-text" onPress={() => send('informe', '')} />
-          <Row label="Crear recordatorio" icon="clock" onPress={() => send('aviso', '')} />
+          <AppText tone="muted">Tus consultas y propuestas de esta obra aparecerán aquí.</AppText>
+          <Row icon="file-text" label="Preparar informe" onPress={() => send('informe', '')} />
+          <Row icon="clock" label="Crear recordatorio" onPress={() => send('aviso', '')} />
         </Stack>
       )}
-      {thread
-        .filter((e) => e.index !== current)
-        .slice(-3)
-        .reverse()
-        .map(({ item, index }) => (
-          <Pressable
-            key={index}
-            onPress={() => choose(index)}
-            accessibilityRole="button"
-            style={{ paddingVertical: 12, gap: 8, borderTopWidth: 1, borderTopColor: colors.line }}
-          >
-            <AppText variant="label" tone="muted">
-              {dateLabel(item.created)} · {kinds[item.kind]}
-            </AppText>
-            {!!item.prompt && <AppText numberOfLines={2}>{item.prompt}</AppText>}
-            {item.body !== item.prompt && (
-              <AppText numberOfLines={2} tone="primary">
-                {item.body}
-              </AppText>
-            )}
-          </Pressable>
-        ))}
-      {history && (
-        <Sheet title="Conversaciones" close={() => set(false)}>
-          <History select={choose} />
-        </Sheet>
-      )}
-    </Screen>
+    </>
   );
 }

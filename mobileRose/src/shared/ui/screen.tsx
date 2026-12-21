@@ -83,6 +83,10 @@ export function Stack({ children }: { children: ReactNode }) {
   return <View style={{ gap: theme.spacing.sm }}>{children}</View>;
 }
 
+export function useWideWorkspace() {
+  const { width, fontScale } = useWindowDimensions();
+  return width >= Math.max(840, 780 * fontScale);
+}
 export function WorkspacePanes({
   children,
   support,
@@ -92,9 +96,8 @@ export function WorkspacePanes({
   support: ReactNode;
   compact?: ReactNode;
 }) {
-  const { width, fontScale } = useWindowDimensions();
   const { colors } = useTheme();
-  const wide = width >= Math.max(840, 780 * fontScale);
+  const wide = useWideWorkspace();
   if (!wide) return <>{compact ?? children}</>;
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.canvas }}>

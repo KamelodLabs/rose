@@ -14,16 +14,19 @@ const tools: Kind[] = ['aviso', 'informe', 'meta', 'fecha', 'visita', 'memoria',
 export function Composer({
   send,
   compact,
+  draft,
   queryOnly = false,
 }: {
   compact: boolean;
+  draft?: { text: string; write: (value: string) => void };
   queryOnly?: boolean;
   send: (type: Kind, value: string) => void;
 }) {
   const { colors, fonts } = useTheme();
   const [open, set] = useState(false);
   const [focused, focus] = useState(false);
-  const [text, write] = useState('');
+  const [local, setLocal] = useState('');
+  const { text, write } = draft ?? { text: local, write: setLocal };
   function submit(kind: Kind, value: string) {
     set(false);
     write('');

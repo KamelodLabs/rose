@@ -1,5 +1,5 @@
 import { Dimensions } from 'react-native';
-import { nextDate, today } from '@/shared/workspace/agent';
+import { propose, nextDate, today } from '@/shared/workspace/agent';
 import { TabOrb } from '@/shared/ui/orb';
 import { AssistantScreen } from '@/features/assistant';
 import { ScheduleScreen } from '@/features/schedule';
@@ -11,6 +11,8 @@ import { WorkspaceProvider } from '@/shared/workspace/provider';
 import { FieldScreen } from '@/features/field';
 import { HomeScreen } from '@/features/home';
 import {
+  addTask,
+  update,
   recentReports,
   createProject,
   initial,
@@ -522,4 +524,52 @@ it('ordena los tres últimos reportes por instante sin alterar el registro origi
   }));
   expect(recentReports(reports).map((r) => r.note)).toEqual(['5', '4', '3']);
   expect(reports[0]?.note).toBe('1');
+});
+
+it('mantiene la búsqueda y el mensaje en curso al consultar otra respuesta de la misma actividad', async () => {
+  const wide = jest
+    .spyOn(Dimensions, 'get')
+    .mockReturnValue({ width: 1200, height: 800, fontScale: 1, scale: 1 });
+  try {
+    const state = createProject(initial, 'Sur', 'Losa');
+    jest.mocked(load).mockReturnValueOnce({ state, recovered: false });
+    await render(
+      <WorkspaceProvider>
+        <AssistantScreen />
+      </WorkspaceProvider>,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Resumen' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Bloqueos' }));
+    await fireEvent.changeText(screen.getByLabelText('Consulta'), 'Pendiente de enviar');
+    await fireEvent.changeText(screen.getByLabelText('Buscar en el historial'), 'resumen');
+    await fireEvent.press(screen.getByText('Consulta · Resumen'));
+    expect(screen.getByDisplayValue('resumen')).toBeTruthy();
+    expect(screen.getByDisplayValue('Pendiente de enviar')).toBeTruthy();
+  } finally {
+    wide.mockRestore();
+  }
+});
+
+it('separa los mensajes sin enviar de distintas actividades al abrir el historial', async () => {
+  const wide = jest
+    .spyOn(Dimensions, 'get')
+    .mockReturnValue({ width: 1200, height: 800, fontScale: 1, scale: 1 });
+  try {
+    const first = propose(createProject(initial, 'Sur', 'Acero'), 'consulta', 'Consulta acero');
+    const second = propose(addTask(first, 'Losa', ''), 'consulta', 'Consulta losa');
+    const state = update(second, { selected: 0 });
+    jest.mocked(load).mockReturnValueOnce({ state, recovered: false });
+    await render(
+      <WorkspaceProvider>
+        <AssistantScreen />
+      </WorkspaceProvider>,
+    );
+    await fireEvent.changeText(screen.getByLabelText('Consulta'), 'Solo acero');
+    await fireEvent.press(screen.getByText('Consulta · Consulta losa'));
+    expect(screen.getByLabelText('Consulta').props.value).toBe('');
+    await fireEvent.press(screen.getByText('Consulta · Consulta acero'));
+    expect(screen.getByDisplayValue('Solo acero')).toBeTruthy();
+  } finally {
+    wide.mockRestore();
+  }
 });

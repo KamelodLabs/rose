@@ -1,3 +1,4 @@
+import { usePage } from '@/shared/ui/pages';
 import { dateProposal } from '@/shared/workspace/date-proposal';
 import { DayPicker, Sheet } from '@/shared/ui/picker';
 import { TimePicker } from '@/shared/ui/time-picker';
@@ -235,9 +236,14 @@ export function Review({ entry, index }: Item) {
   );
 }
 
-export function History({ select }: { select: (index: number) => void }) {
+export function History({
+  select,
+  current,
+}: {
+  select: (index: number) => void;
+  current?: number;
+}) {
   const { project } = useWorkspace();
-  const [expanded, setExpanded] = useState(false);
   const [query, search] = useState('');
   const term = query.trim().toLocaleLowerCase();
   const log = conversationLog(project).filter(({ item }) =>
@@ -247,6 +253,7 @@ export function History({ select }: { select: (index: number) => void }) {
       .includes(term),
   );
 
+  const page = usePage(log.reverse(), term);
   return (
     <Stack>
       <Input
@@ -258,33 +265,25 @@ export function History({ select }: { select: (index: number) => void }) {
       <AppText variant="label" tone="muted">
         {log.length ? 'Resultados · ' + log.length : 'Sin coincidencias'}
       </AppText>
-      {[...log]
-        .reverse()
-        .slice(0, expanded ? undefined : 4)
-        .map(({ item, index }) => (
-          <Row
-            key={item.created}
-            label={
-              kinds[item.kind] +
-              ' · ' +
-              (item.prompt || item.body || project.tasks[item.task]!.title).slice(0, 80)
-            }
-            detail={[
-              project.tasks[item.task]!.title,
-              kinds[item.kind],
-              labels[item.status],
-              dateLabel(item.created),
-            ].join(' · ')}
-            onPress={() => select(index)}
-          />
-        ))}
-      {log.length > 4 && (
-        <Button
-          variant="quiet"
-          label={expanded ? 'Ver menos' : 'Ver todo'}
-          onPress={() => setExpanded(!expanded)}
+      {page.controls}
+      {page.items.map(({ item, index }) => (
+        <Row
+          key={item.created + ':' + index}
+          selected={current === index}
+          label={
+            kinds[item.kind] +
+            ' · ' +
+            (item.prompt || item.body || project.tasks[item.task]!.title).slice(0, 80)
+          }
+          detail={[
+            project.tasks[item.task]!.title,
+            kinds[item.kind],
+            labels[item.status],
+            dateLabel(item.created),
+          ].join(' · ')}
+          onPress={() => select(index)}
         />
-      )}
+      ))}
     </Stack>
   );
 }

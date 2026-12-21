@@ -41,3 +41,5 @@ Jornada shows the first three activities in each period. Open the complete list 
 On Android and iOS, Campo saves quantity and note edits against the current local workspace revision. Changing activity, attaching a file or saving the report consolidates the draft into the workspace. Recovery uses the previous readable draft for that revision when available.
 
 On wide screens Inicio keeps the journal beside today's priorities. Campo shows the three most recent reports for the selected activity alongside the active draft. Expand a report to read its note or open Dosp for the current activity.
+
+Dosp keeps an in-session unsent message per activity for the personal profile. Wide screens show searchable project conversations alongside the selected answer. Ver estado actual returns to the live activity. The history is paginated on phones and tablets.
