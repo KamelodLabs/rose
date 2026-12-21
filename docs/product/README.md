@@ -56,3 +56,14 @@ Para ensayos locales, usa una carpeta nueva en `DUSPINE_LOCAL_DIR`, una ruta SQL
 en `DUSPINE_DB_PATH` y un identificador alfanumérico único en `EXPO_PUBLIC_DUSPINE_SANDBOX`.
 Este último separa los archivos de estado nativos. No sustituye el aislamiento del espacio web.
 Sin esa variable, la aplicación conserva las rutas habituales.
+
+### Buscar y organizar la jornada en una obra vinculada
+
+En web, Ctrl K o ⌘ K abre la búsqueda de la obra activa. Elige un tipo para acotar los
+resultados sin borrar la consulta. Las flechas recorren coincidencias y Enter abre la selección.
+La búsqueda muestra tandas de 30 y cuenta todas las coincidencias de cada tipo.
+
+En móvil, Jornada reúne los bloqueos abiertos, las actividades sin fecha y los vencimientos
+hasta hoy. «7 días» anticipa los vencimientos de mañana a una semana, salvo los bloqueos,
+que siguen en Pendientes. «Terminadas» abre el plan para consultar la actividad. Los cierres
+quedan fuera de las recomendaciones de trabajo pendiente de Dosp en Inicio.

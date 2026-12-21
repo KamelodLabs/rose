@@ -520,3 +520,9 @@ it('switches between calendar intervals and provides explicit navigation when zo
   fireEvent.click(screen.getByText('Ajustar'));
   expect(screen.queryByLabelText('Periodo siguiente')).toBeNull();
 });
+it('keeps matching evidence reachable after a large activity list', () => {
+  const tasks = Array.from({ length: 65 }, (_, i) => ({ ...project.tasks[0]!, id: String(i) }));
+  const hits = findWork({ ...project, tasks }, 'Colado');
+  expect(hits).toHaveLength(66);
+  expect(hits.at(-1)).toMatchObject({ group: 'Evidencia', href: '/evidencia#report-001' });
+});

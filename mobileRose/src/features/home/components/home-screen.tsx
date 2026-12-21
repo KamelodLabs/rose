@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Orb } from '@/shared/ui/orb';
 import { useTheme } from '@/shared/theme/theme-provider';
 import { useRouter } from 'expo-router';
@@ -5,19 +6,21 @@ import { Pressable, View } from 'react-native';
 import { Agenda } from './agenda';
 import { Screen, Stack } from '@/shared/ui/screen';
 import { AppText } from '@/shared/ui/text';
-import { Mast, Row, dateLabel } from '@/shared/ui/section';
+import { Choices, Mast, Row, dateLabel } from '@/shared/ui/section';
 import { SectionTitle } from '@/shared/ui/section-title';
 import { Icon } from '@/shared/ui/icon';
 import { useWorkspace } from '@/shared/workspace/provider';
-import { today } from '@/shared/workspace/agent';
-import { update } from '@/shared/workspace/model';
+import { nextDate, today } from '@/shared/workspace/agent';
+import { update, type Task } from '@/shared/workspace/model';
 
 import { Coordination } from './coordination';
 function Brief() {
   const { colors } = useTheme();
   const { project, task, projects, focus, commit } = useWorkspace();
   const router = useRouter();
-  const blocked = project.tasks.find((t) => t.blocked);
+  const pending = project.tasks.filter((t) => !t.done);
+  const blocked = pending.find((t) => t.blocked);
+  const current = task.done ? pending[0] : task;
   const overdue = project.tasks
     .filter((t) => !t.done && t.due && t.due < today())
     .sort((a, b) => a.due.localeCompare(b.due));
@@ -25,7 +28,9 @@ function Brief() {
     ? 'Revisa el bloqueo de ' + blocked.title
     : overdue.length
       ? 'Plazos vencidos: ' + overdue.length
-      : 'Continúa con ' + task.title;
+      : current
+        ? 'Continúa con ' + current.title
+        : 'Revisar el cierre de obra';
   return (
     <Mast
       subtitle={new Date()
@@ -48,7 +53,7 @@ function Brief() {
         accessibilityRole="button"
         accessibilityLabel="Consultar a Dosp"
         onPress={() => {
-          const target = blocked ?? overdue[0] ?? task;
+          const target = blocked ?? overdue[0] ?? current ?? task;
           commit((s) => update(s, { selected: project.tasks.indexOf(target) }));
           focus(-1);
           router.push('/asistente');
@@ -78,12 +83,26 @@ function Brief() {
   );
 }
 
+function taskAction(t: Task) {
+  if (t.done) return 'Ver plan';
+  return t.note || t.files.length || t.quantity ? 'Retomar' : 'Registrar';
+}
+
+function period(task: Task, day: string, end: string) {
+  if (task.done) return 'Terminadas';
+  if (task.blocked || !task.due || task.due <= day) return 'Pendientes';
+  return task.due <= end ? '7 días' : '';
+}
+
 export function HomeScreen() {
   const { project, task, commit, openRecord } = useWorkspace();
   const router = useRouter();
+  const [view, select] = useState('Pendientes');
+  const day = today();
+  const end = nextDate(day, 7);
   const work = project.tasks
     .map((t, i) => ({ t, i }))
-    .filter(({ t }) => t === task || t.blocked || (t.due && t.due <= today()))
+    .filter(({ t }) => period(t, day, end) === view)
     .sort(
       (a, b) =>
         Number(b.t.blocked) - Number(a.t.blocked) || (a.t.due || 'z').localeCompare(b.t.due || 'z'),
@@ -102,23 +121,33 @@ export function HomeScreen() {
         </Pressable>
       </View>
       <View>
+        <Choices options={['Pendientes', '7 días', 'Terminadas']} value={view} select={select} />
+        <AppText tone="muted" variant="label" style={{ paddingVertical: 12 }}>
+          {view === '7 días'
+            ? 'Vencimientos hasta el ' + dateLabel(end)
+            : view === 'Pendientes'
+              ? 'Bloqueos, vencimientos hasta hoy y actividades sin fecha'
+              : 'Actividades completadas'}{' '}
+          · {work.length}
+        </AppText>
+        {!work.length && <AppText tone="muted">Sin actividades en esta vista.</AppText>}
         {work.map(({ t, i }) => (
           <Row
             key={i}
             icon={t.blocked ? 'alert-triangle' : 'layers'}
             label={t.title}
-            detail={[t.blocked ? 'Bloqueada' : dateLabel(t.due), t.owner]
+            detail={[t.done ? 'Terminada' : t.blocked ? 'Bloqueada' : dateLabel(t.due), t.owner]
               .filter(Boolean)
               .join(' · ')}
-            alert={t.blocked || (!!t.due && t.due < today())}
+            alert={!t.done && (t.blocked || (!!t.due && t.due < day))}
             end={
               <AppText tone="primary" variant="label">
-                {t.note || t.files.length || t.quantity ? 'Retomar' : 'Registrar'}
+                {taskAction(t)}
               </AppText>
             }
             onPress={() => {
               commit((s) => update(s, { selected: i }));
-              router.push('/campo');
+              router.push(t.done ? '/programa' : '/campo');
             }}
           />
         ))}

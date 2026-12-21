@@ -1,3 +1,4 @@
+import { nextDate, today } from '@/shared/workspace/agent';
 import { TabOrb } from '@/shared/ui/orb';
 import { AssistantScreen } from '@/features/assistant';
 import { ScheduleScreen } from '@/features/schedule';
@@ -322,4 +323,24 @@ it('reviews pending work separately and simulates a delay without publishing it'
   await fireEvent.press(screen.getByText('3 días'));
   expect(screen.getByText(/desplazaría 3 días/)).toBeTruthy();
   expect(screen.queryByText('Aplicar fecha')).toBeNull();
+});
+it('separates finished work from open work and upcoming deadlines', async () => {
+  const state = createProject(initial, 'Valle', 'Trazo');
+  const tasks = state.projects[0]!.tasks;
+  tasks.push(
+    { ...tasks[0]!, title: 'Cimbra', due: nextDate(today(), 3) },
+    { ...tasks[0]!, title: 'Colado', due: '2020-01-01', done: true },
+  );
+  jest.mocked(load).mockReturnValueOnce({ state, recovered: false });
+  await render(
+    <WorkspaceProvider>
+      <HomeScreen />
+    </WorkspaceProvider>,
+  );
+  expect(screen.queryByText('Colado')).toBeNull();
+  await fireEvent.press(screen.getByText('7 días'));
+  expect(screen.getByText('Cimbra')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Terminadas'));
+  expect(screen.getByText('Colado')).toBeTruthy();
+  expect(screen.queryByText('Cimbra')).toBeNull();
 });
