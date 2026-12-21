@@ -7,6 +7,7 @@ import { usePage } from './window';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { mobileCsv } from '@/shared/continuity/mobile-csv';
 import { impact } from '@/shared/continuity/workday';
 import { start } from '@/shared/continuity/calendar';
 import { Settings, Predecessors, Progress, groups, Views, useHistory } from './planning';
@@ -843,6 +844,7 @@ export function Program(props: Access) {
         />
       </PlanningView>
       <QuickAdd tasks={tasks} save={save} readOnly={props.readOnly} />
+      <MobileTransfer rows={rows} selected={selected} readOnly={props.readOnly} />
       <PlanActions
         actions={{ save, undo, redo }}
         axis={axis}
@@ -873,6 +875,69 @@ function DependencyReview({
         </>
       )}
     </div>
+  );
+}
+function MobileTransfer({
+  rows,
+  selected,
+  readOnly,
+}: {
+  rows: Activity[];
+  selected: string[];
+  readOnly?: boolean;
+}) {
+  const [result, tell] = useState('');
+  const visible = rows.filter((t) => !selected.length || selected.includes(t.id));
+  const dated = visible.filter((t) => t.due);
+  if (readOnly || !dated.length) return null;
+  let csv = '',
+    error = '';
+  try {
+    csv = mobileCsv(dated);
+  } catch (e) {
+    error = (e as Error).message;
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(csv);
+      tell('Fechas copiadas.');
+    } catch {
+      tell('Selecciona y copia las filas del cuadro.');
+    }
+  }
+  return (
+    <details className="text-sm" onToggle={() => tell('')}>
+      <summary className="cursor-pointer py-2">Copiar fechas para la app</summary>
+      <p>
+        Se incluyen {dated.length} de {visible.length} actividades{' '}
+        {selected.length ? 'seleccionadas visibles' : 'visibles'}. Solo se copian nombres y fechas
+        de fin. Las actividades sin fecha se omiten.
+      </p>
+      <p className="my-2 text-muted">
+        En la app abre Plan → Crear tarea → Importar CSV. Pega el texto y revisa los nombres antes
+        de agregar las tareas. No se actualizan tareas existentes.
+      </p>
+      {error ? (
+        <p role="alert">{error}</p>
+      ) : (
+        <>
+          <textarea
+            readOnly
+            rows={4}
+            aria-label="Fechas para la app"
+            className={control + ' w-full'}
+            value={csv}
+            onFocus={(e) => e.target.select()}
+          />
+          <Button size="sm" variant="secondary" onClick={copy}>
+            Copiar CSV
+          </Button>
+          <span className="ml-2" role="status">
+            {result}
+          </span>
+        </>
+      )}
+    </details>
   );
 }
 function PlanActions({

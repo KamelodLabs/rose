@@ -1,3 +1,4 @@
+import { mobileCsv } from '@/shared/continuity/mobile-csv';
 import { appendMobile, type RecordEntry } from '../journal';
 import { calendar, end, type Task } from './planning';
 
@@ -128,23 +129,5 @@ export function commitBatch(id: string, rows: Incoming[]) {
 
 export function csv(start: string, rows: Task[]) {
   if (!start) throw Error('Define la fecha de inicio para calcular los vencimientos.');
-  if (!rows.length || rows.length > 100) throw Error('Filtra la vista entre 1 y 100 actividades.');
-  const names = rows.map((t) => t.name.trim());
-  const separator = names.some((n) => n.includes(',')) ? ';' : ',';
-  const seen = new Set<string>();
-  const lines = rows.map((t, i) => {
-    const name = names[i]!;
-    if (
-      !name ||
-      name.length > 100 ||
-      name.includes(separator) ||
-      /[\r\n]/.test(name) ||
-      /^[=+@-]/.test(name) ||
-      seen.has(name.toLowerCase())
-    )
-      throw Error('Fila ' + (i + 2) + ': nombre duplicado, inseguro o incompatible con CSV móvil.');
-    seen.add(name.toLowerCase());
-    return name + separator + date(calendar(start, end(t)), true);
-  });
-  return ['Tarea' + separator + 'Fecha', ...lines].join('\n');
+  return mobileCsv(rows.map((t) => ({ title: t.name, due: date(calendar(start, end(t)), true) })));
 }

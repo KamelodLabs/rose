@@ -264,3 +264,8 @@ El almacenamiento depende del perfil y origen web. No borres los datos del naveg
 conservar la obra. No hay sincronización entre dispositivos en esta modalidad. El selector
 **Obras locales anteriores** da acceso al planificador anterior y sus versiones sin migrarlas.
 La conexión de desarrollo con el emulador utiliza un almacén independiente.
+
+Para llevar fechas a la app, filtra o selecciona actividades y abre **Copiar fechas para la app**.
+Se exportan hasta 100 nombres con fecha de fin. En Plan → Crear tarea → Importar CSV revisa
+las filas antes de agregarlas. Esta transferencia puntual no incluye responsables, vínculos,
+avance ni adjuntos. Los duplicados requieren revisión.

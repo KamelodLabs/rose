@@ -469,3 +469,15 @@ it('opens the same activity from the board and its month and hides empty filters
   fireEvent.click(screen.getByText('Colado'));
   expect((screen.getByLabelText('Fin previsto') as HTMLInputElement).value).toBe('2026-12-24');
 });
+it('hands off dated activities only and respects the selected rows', () => {
+  const tasks = [
+    ...project.tasks.map((t) => ({ ...t, due: '2026-12-24' })),
+    { id: 'extra', title: 'Pendiente', blocked: false, due: '' },
+  ];
+  render(<Workday project={{ ...project, tasks }} update={vi.fn()} section="programa" />);
+  fireEvent.click(screen.getByText('Copiar fechas para la app'));
+  const field = screen.getByLabelText('Fechas para la app') as HTMLTextAreaElement;
+  expect(field.value).toBe('Tarea,Fecha\nColado,2026-12-24\nAcero,2026-12-24');
+  fireEvent.click(screen.getByLabelText('Seleccionar Acero'));
+  expect(field.value).toBe('Tarea,Fecha\nAcero,2026-12-24');
+});
