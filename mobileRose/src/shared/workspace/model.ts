@@ -1,3 +1,4 @@
+import { validAudit } from '@rose/plan-review';
 import { validMonitor } from './monitor';
 import { validReportDraft } from './report-range';
 import { zoneName, zones } from './zones';
@@ -614,6 +615,7 @@ function validEntry(e: Entry) {
       (v) => typeof v === 'string',
     ) &&
     validMonitor(e.monitor) &&
+    validAudit(e.audit) &&
     validSchedule(e) &&
     validReportDraft(e.reportDraft)
   );

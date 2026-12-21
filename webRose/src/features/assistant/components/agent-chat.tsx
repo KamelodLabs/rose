@@ -125,7 +125,10 @@ export function AgentChat({ opening, greeting, intro, introLink, replies }: Agen
       .item(messages.length / 2 - 1);
     if (latest) {
       if (latest instanceof HTMLElement) latest.focus({ preventScroll: true });
-      latest.scrollIntoView?.({ block: 'start' });
+      latest.scrollIntoView?.({
+        block:
+          latest.getBoundingClientRect().height > window.innerHeight * 0.65 ? 'start' : 'nearest',
+      });
       return;
     }
     endRef.current?.scrollIntoView?.({ block: 'end', behavior: 'auto' });

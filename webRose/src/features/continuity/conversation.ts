@@ -1,3 +1,4 @@
+import { asksReview, begin, checkpoint, program } from '@rose/plan-review';
 import { monitorFor, watchIntent } from '@/shared/continuity/monitor';
 import { reminderProposal } from './reminder';
 import { zoneName } from '@/shared/continuity/zones';
@@ -359,6 +360,16 @@ function reportRequest(p: SharedProject, prompt: string, task?: Activity): Turn 
 }
 
 function prepare(p: SharedProject, prompt: string, task?: Activity): Turn | undefined {
+  if (asksReview(prompt))
+    return {
+      kind: 'consulta',
+      created: new Date().toISOString(),
+      prompt,
+      scope: 'project',
+      taskId: p.tasks[0]!.id,
+      original: '',
+      ...checkpoint(begin(program(p.tasks)), 'review'),
+    };
   if (!watchIntent(prompt)) return reminderProposal(p, prompt, task);
   const monitor = monitorFor(prompt);
   return {

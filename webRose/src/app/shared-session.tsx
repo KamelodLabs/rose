@@ -1,4 +1,5 @@
 'use client';
+import { auditLabels } from '@rose/plan-review';
 import { usePrivateMemory, MemoryEditor } from './private-memory';
 import { useMemo, useState, createContext, useContext, type ReactNode } from 'react';
 import { measure, displayDate, reviewState } from '@/shared/continuity/display';
@@ -7,6 +8,8 @@ import Link from 'next/link';
 import { Session, type ChatMessage } from '@/features/assistant';
 import {
   MonitorReply,
+  AuditReply,
+  AuditRunner,
   ReportReply,
   ReminderReply,
   FileAnswer,
@@ -196,7 +199,12 @@ function ReviewNotice({ created, reports }: { created: string; reports: FieldRep
     </p>
   );
 }
-function Response({ restricted, p, turn, update, records }: Context & { turn: Turn }) {
+function Response(props: Context & { turn: Turn }) {
+  if (props.turn.audit && !props.restricted)
+    return <AuditReply project={props.p} turn={props.turn} update={props.update} />;
+  return <RegularResponse {...props} />;
+}
+function RegularResponse({ restricted, p, turn, update, records }: Context & { turn: Turn }) {
   const [page, setPage] = useState(-1);
   const ids = citations(turn);
   const reports = ids.flatMap((id) => records.get(id) ?? []);
@@ -322,6 +330,7 @@ const stages = {
   canceled: 'Descartado',
 };
 function stageName(t: Turn) {
+  if (t.audit) return auditLabels[t.status];
   return t.kind === 'informe' && t.status === 'done' ? 'Informe' : stages[t.status];
 }
 const pendingTurn = (t: Turn) => t.status === 'review' || t.status === 'paused';
@@ -496,7 +505,7 @@ export function SharedSession({
   update: Context['update'];
   children: ReactNode;
 }) {
-  const memory = usePrivateMemory(project?.id, restricted);
+  const memory = usePrivateMemory(project, restricted);
   const [active, mark] = useState<string[]>(() => (proposal ? [proposal] : []));
   const [selections, set] = useState<Record<string, string>>({});
   const [local, setLocal] = useState<Record<string, Turn[]>>({});
@@ -551,6 +560,7 @@ export function SharedSession({
         <Session.Provider
           value={{ send, attachments: false, messages: messages(ctx, task, active) }}
         >
+          {!restricted && <AuditRunner project={project} update={update} />}
           {children}
           {editor(memory, project, restricted)}
         </Session.Provider>

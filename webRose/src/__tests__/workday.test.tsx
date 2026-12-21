@@ -272,3 +272,11 @@ it.each(['cambia el responsable', 'se desbloquea Acero', 'hay bloqueos y retraso
     expect(respond(p, 'Avísame si ' + phrase, '').monitor?.rule).toBe('Elige una condición');
   },
 );
+
+it('previews program risks before starting a review', () => {
+  expect(respond(p, 'Audita el programa', '')).toMatchObject({
+    status: 'review',
+    scope: 'project',
+    audit: { counts: [] },
+  });
+});

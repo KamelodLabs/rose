@@ -14,3 +14,5 @@ export { FileAnswer } from './file-answer';
 export { asksFiles } from './catalog';
 export { drawing, dwg } from './drawing';
 export { readPackage } from './package-reader';
+
+export { AuditReply, AuditRunner } from './audit';

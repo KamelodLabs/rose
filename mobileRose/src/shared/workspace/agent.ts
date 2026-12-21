@@ -1,3 +1,5 @@
+import { asksReview, begin, checkpoint, type Audit } from '@rose/plan-review';
+import { mobilePlan } from './program-review';
 import { monitorFor, watchIntent, type Monitor } from './monitor';
 import type { ReportDraft } from './report-range';
 import { zoneDay } from './zones';
@@ -46,6 +48,7 @@ export type Entry = {
   periodReport?: boolean;
   reportDraft?: ReportDraft;
   sharedReminder?: boolean;
+  audit?: Audit;
   monitor?: Monitor;
   timeZone?: string;
   suspended?: boolean;
@@ -189,9 +192,15 @@ export function consultation(site: Project, prompt: string, member?: string): En
 export function propose(state: Workspace, kind: Kind, prompt: string, body?: string) {
   const p = state.projects[state.active]!;
   const item =
-    kind === 'consulta' && body === undefined
-      ? consultation(p, prompt)
-      : makeEntry(p, kind, prompt, body);
+    asksReview(prompt) && kind === 'consulta'
+      ? {
+          ...makeEntry(p, 'consulta', prompt, ''),
+          ...checkpoint(begin(mobilePlan(p.tasks)), 'review'),
+          scope: 'project' as const,
+        }
+      : kind === 'consulta' && body === undefined
+        ? consultation(p, prompt)
+        : makeEntry(p, kind, prompt, body);
   return update(state, { selected: item.task, history: [...entries(p), item] });
 }
 const allowed: Record<Status, Status[]> = {

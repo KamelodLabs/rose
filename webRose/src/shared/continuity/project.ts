@@ -1,3 +1,4 @@
+import { validAudit, type Audit } from '@rose/plan-review';
 import { validMonitor, type Monitor } from './monitor';
 import { validReportDraft, type ReportDraft } from './report-range';
 import { zones } from './zones';
@@ -80,6 +81,7 @@ export type Turn = {
   sourceIds?: string[];
   dateChanges?: { id: string; before: string; after: string }[];
   kind: 'consulta' | 'fecha' | 'aviso' | 'informe' | 'meta';
+  audit?: Audit;
   monitor?: Monitor;
   alarm?: { date: string; time?: string; timeZone?: string; interval: number };
   status: 'done' | 'review' | 'paused' | 'confirmed' | 'undone' | 'canceled';
@@ -321,6 +323,7 @@ function validTurns(turns: Turn[] | undefined, tasks: Set<string>) {
       validSources(t.sourceIds) &&
       validDates(t.dateChanges) &&
       validTurnKind(t) &&
+      validAudit(t.audit) &&
       validReportDraft(t.reportDraft) &&
       ['done', 'review', 'paused', 'confirmed', 'undone', 'canceled'].includes(t.status) &&
       [t.body, t.prompt, t.original, t.created].every((v) => typeof v === 'string') &&

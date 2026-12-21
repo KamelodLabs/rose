@@ -369,3 +369,13 @@ it('excludes personal notes from new answers and legacy synced conversations', (
   );
   expect(publishable({ ...site, history }, String).turns[0]?.body).toBe('Resumen de obra');
 });
+
+it('resumes a program audit from the shared timeline', () => {
+  const s = identify(createProject(initial, 'Puente', 'Apoyos'));
+  const site = propose(s, 'consulta', 'Revisa los riesgos del programa').projects[0]!;
+  const raw = publishable(site, String);
+  expect(raw.turns[0]?.audit?.focus).toBe('all');
+  expect(
+    receive(undefined, { version: 1, project: raw }, String, String).history?.[0]?.audit,
+  ).toEqual(raw.turns[0]?.audit);
+});

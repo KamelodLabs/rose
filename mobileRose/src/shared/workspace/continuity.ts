@@ -56,6 +56,7 @@ function turns(p: Project) {
       // Earlier clients appended local notes to the stored answer.
       body: e.kind === 'consulta' ? e.body.split('\nMemoria: ', 1)[0]! : e.body,
       kind: e.kind,
+      ...(e.audit ? { audit: e.audit } : {}),
       ...(e.monitor ? { monitor: e.monitor } : {}),
       ...(e.reportDraft ? { reportDraft: e.reportDraft } : {}),
       alarm:
@@ -231,6 +232,7 @@ function report(r: Payload['reports'][number], save: Files, old?: Report): Repor
 
 function conversationSchedule(turn: Payload['turns'][number]) {
   return {
+    audit: turn.audit,
     monitor: turn.monitor,
     reportDraft: turn.reportDraft,
     periodReport: turn.kind === 'informe' || undefined,

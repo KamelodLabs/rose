@@ -10,7 +10,7 @@ function read(key: string) {
   }
 }
 
-export function usePrivateMemory(site?: string, restricted?: boolean) {
+export function usePrivateMemory(site?: { id: string }, restricted?: boolean) {
   const [request, open] = useState<{ text: string; task: string }>();
   function capture(prompt: string, task: string) {
     if (restricted || !site) return false;

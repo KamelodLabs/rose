@@ -1,3 +1,4 @@
+import { useAuditRunner } from './program-review';
 import { Orb } from '@/shared/ui/orb';
 import { LocalEntry } from './local-entry';
 import { endSession, restoreProfile, validInvitation } from './coordination';
@@ -199,6 +200,7 @@ function LocalWorkspace({ children }: { children: ReactNode }) {
   };
   return (
     <Context.Provider key={state.active} value={value}>
+      <ActiveReview />
       <BridgeNotice status={status} />
       <StorageNotice dirty={dirty} recovered={recovered} commit={commit} state={state} />
       {children}
@@ -309,4 +311,10 @@ function StorageNotice({
       )}
     </View>
   );
+}
+
+function ActiveReview() {
+  const { state, commit } = useWorkspace();
+  useAuditRunner(state, commit);
+  return null;
 }

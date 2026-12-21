@@ -1,3 +1,4 @@
+import { AuditReply } from './audit';
 import { MonitorReply } from './monitor';
 import { ReportBuilder } from '@/shared/ui/report-builder';
 import { asksFiles } from '@/shared/workspace/library';
@@ -310,6 +311,7 @@ function ReminderAnswer({ entry }: { entry: Entry }) {
   );
 }
 function Reply({ entry, current }: { entry: Entry | undefined; current: number }) {
+  if (entry?.audit) return <AuditReply entry={entry} key={entry.created} />;
   if (entry?.monitor) return <MonitorReply entry={entry} key={entry.created} />;
   if (entry?.periodReport) return <ReportBuilder entry={entry} key={entry.created} />;
   return <StandardReply entry={entry} current={current} />;

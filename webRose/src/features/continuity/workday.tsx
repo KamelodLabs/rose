@@ -384,7 +384,7 @@ function Decisions({ project }: Pick<Access, 'project'>) {
           <span className="grid grow gap-1">
             <strong>{t.prompt}</strong>
             <span className="text-sm text-muted">
-              {t.monitor ? (
+              {isTracking(t) ? (
                 t.body
               ) : t.kind === 'informe' ? (
                 'Informe de obra'
@@ -623,4 +623,8 @@ function FieldDesk({ taskId, ...props }: Access & { taskId?: string }) {
       </div>
     </div>
   );
+}
+
+function isTracking(t: { monitor?: unknown; audit?: unknown }) {
+  return t.monitor || t.audit;
 }
