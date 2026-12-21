@@ -167,8 +167,7 @@ export function ProjectPicker({
   return (
     <>
       <button
-        aria-label="Obra activa"
-        aria-describedby="active-project-name"
+        aria-label={'Obra activa · ' + currentName}
         title={currentName}
         aria-haspopup="dialog"
         className="flex min-h-11 max-w-full items-center gap-2 rounded-control px-2 font-semibold hover:bg-raised"
@@ -181,9 +180,7 @@ export function ProjectPicker({
           search.current?.focus();
         }}
       >
-        <span id="active-project-name" className="max-w-48 truncate">
-          {currentName}
-        </span>
+        <span className="max-w-48 truncate">{currentName}</span>
         <Icon name="chevron-down" size={16} className="shrink-0" />
       </button>
       <dialog

@@ -556,7 +556,7 @@ it('filters the programme to unresolved decisions from Dosp', async () => {
   render(<Workday project={{ ...project, tasks }} update={vi.fn()} section="programa" />);
   fireEvent.click(screen.getByText(/1 actividad requiere revisión/));
   fireEvent.click(await screen.findByText(/Revisar en el programa/));
-  expect(screen.getByLabelText('Editar fechas de Colado')).toBeTruthy();
+  expect(screen.getByLabelText('Asignar fechas · Colado')).toBeTruthy();
   expect(screen.queryByLabelText('Editar fechas de Acero')).toBeNull();
   fireEvent.click(screen.getByText('Ampliar cronograma'));
   expect(screen.getByText('Mostrar columnas').getAttribute('aria-pressed')).toBe('true');
@@ -702,7 +702,7 @@ it('keeps favorites on this browser and only accepts an unambiguous obra search'
     const dialog = document.querySelector('dialog[aria-label="Mis obras"]') as HTMLDialogElement;
     dialog.showModal = () => dialog.setAttribute('open', '');
     dialog.close = () => dialog.removeAttribute('open');
-    fireEvent.click(screen.getByRole('button', { name: 'Obra activa' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Obra activa · ' + project.name }));
   }
   const view = render(<ProjectPicker {...props} />);
   open();
@@ -1020,7 +1020,7 @@ it('archives a project from its own details and filters the shared portfolio', (
   const view = render(<ProjectPicker {...props} />);
   const dialog = document.querySelector('dialog[aria-label="Mis obras"]') as HTMLDialogElement;
   dialog.showModal = () => dialog.setAttribute('open', '');
-  fireEvent.click(screen.getByLabelText('Obra activa'));
+  fireEvent.click(screen.getByLabelText('Obra activa · ' + project.name));
   fireEvent.click(screen.getByText('Editar obra actual'));
   fireEvent.change(screen.getByLabelText('Organización'), {
     target: { value: 'Constructora Azul' },

@@ -118,6 +118,10 @@ type Drag = { anchor?: number; x: number; scale: number; resize: boolean };
 function rangeLabel(task: Activity, formatDay: typeof label) {
   return task.due ? formatDay(startOf(task)) + ' – ' + formatDay(ordinal(task.due)) : 'Sin fecha';
 }
+function barName(row: Activity, readOnly: Props['readOnly']) {
+  if (row.due) return 'Editar fechas de ' + row.title;
+  return (readOnly ? 'Sin fecha' : 'Asignar fechas') + ' · ' + row.title;
+}
 export function TimelineBar({ task, axis, readOnly, edit, formatDay = label }: Props) {
   const moved = useRef(false);
   const drag = useRef<Drag | null>(null);
@@ -180,7 +184,7 @@ export function TimelineBar({ task, axis, readOnly, edit, formatDay = label }: P
     <button
       type="button"
       className="schedule-track"
-      aria-label={'Editar fechas de ' + task.title}
+      aria-label={barName(row, readOnly)}
       title={rangeLabel(task, formatDay)}
       onPointerDown={begin}
       onPointerMove={move}

@@ -85,7 +85,8 @@ it('previews a group shift before applying and permits undo and redo', () => {
 
 it('collapses a parent without hiding unrelated activities or forgetting a folded child', () => {
   render(<Workday section="programa" project={p} update={vi.fn()} />);
-  const toggle = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const toggle = (name: string) =>
+    fireEvent.click(screen.getByRole('button', { name: name + ' Cerradas 0/1' }));
   toggle('Estructura / Nivel 1');
   toggle('Estructura');
   expect(screen.queryByText('Nivel 1')).toBeNull();

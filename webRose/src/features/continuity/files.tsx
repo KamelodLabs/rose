@@ -36,7 +36,9 @@ export function Preview({
         }}
       >
         {file.image && (
-          <AttachmentPhoto file={file} className="h-32 w-full rounded-lg object-cover" />
+          <span aria-hidden="true">
+            <AttachmentPhoto file={file} className="h-32 w-full rounded-lg object-cover" />
+          </span>
         )}
         <span className="truncate">{label}</span>
       </button>

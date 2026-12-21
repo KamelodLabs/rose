@@ -153,11 +153,11 @@ function Frame({
     <div className={pathname === '/' ? 'bg-canvas' : 'module-ground'}>
       <a
         href="#contenido"
-        className="fixed left-2 top-2 z-50 -translate-y-24 rounded-control bg-primary px-3 py-2 text-on-primary focus:translate-y-0"
+        className="fixed left-2 top-2 z-50 transition-none -translate-y-24 rounded-control bg-primary px-3 py-2 text-on-primary focus:translate-y-0"
       >
         Saltar al contenido
       </a>
-      <aside className="site-index">
+      <aside aria-label="Espacio de trabajo" className="site-index">
         <Link href="/" className="site-logo">
           <BrandMark size={32} />
           <span>Duspine</span>

@@ -504,12 +504,12 @@ function Front({
       <th colSpan={2} scope="row">
         <button
           style={{ paddingInlineStart: Math.min(p.depth, 6) * 14 + 6 }}
-          aria-label={p.path}
           aria-expanded={!closed}
           onClick={toggle}
         >
-          <span aria-hidden>{closed ? '▸' : '▾'}</span>
-          <strong>{p.name}</strong>
+          <span aria-hidden className="phase-caret" />
+          {p.depth > 0 && <span className="sr-only">{p.path.slice(0, -p.name.length)}</span>}{' '}
+          <strong>{p.name}</strong>{' '}
           <span className="text-xs text-muted">
             Cerradas {p.finished}/{p.total}
           </span>

@@ -316,7 +316,7 @@ function PhotoTrigger({
       />
       {tile === undefined && count > 1 && (
         <span className="absolute right-1 bottom-1 rounded-control bg-ink px-2 py-1 text-xs text-canvas">
-          +{count - 1}
+          {count}
         </span>
       )}
     </button>

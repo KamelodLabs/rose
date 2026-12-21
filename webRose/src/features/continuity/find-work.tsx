@@ -145,15 +145,15 @@ export function FindWork({ project }: { project: SharedProject }) {
     <>
       <button
         type="button"
-        aria-label="Buscar en la obra"
         aria-keyshortcuts="Control+k Meta+k"
         title="Buscar en la obra (Ctrl o ⌘ + K)"
         className="flex h-10 items-center gap-2 px-2 md:border md:border-line rounded-control hover:bg-raised"
         onClick={open}
       >
         <Icon name="search" size={18} />
-        <span className="hidden text-sm md:inline">Buscar</span>
+        <span className="sr-only md:not-sr-only md:text-sm">Buscar</span>
         <kbd className="hidden text-xs text-muted lg:inline">Ctrl K</kbd>
+        <span className="sr-only"> en la obra</span>
       </button>
       <dialog
         ref={box}

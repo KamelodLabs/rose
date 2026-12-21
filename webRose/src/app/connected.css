@@ -292,7 +292,7 @@
   color: var(--chart-financial);
 }
 @media (max-width: 63.99rem) {
-  .site-bar:has([aria-label='Obra activa']) [role='status'] {
+  .site-bar:has([aria-label^='Obra activa ·']) [role='status'] {
     display: block;
     max-width: 26vw;
     overflow-wrap: anywhere;
@@ -1717,4 +1717,15 @@ button.cost-row[aria-expanded='true'] {
     flex-wrap: wrap;
     min-height: 44px;
   }
+}
+
+.phase-row .phase-caret {
+  width: 0;
+  height: 0;
+  border-block: 0.32rem solid transparent;
+  border-inline-start: 0.42rem solid currentColor;
+  flex: none;
+}
+.phase-row [aria-expanded='true'] .phase-caret {
+  transform: rotate(90deg);
 }

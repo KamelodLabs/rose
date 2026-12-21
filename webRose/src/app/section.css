@@ -788,3 +788,17 @@
     scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom));
   }
 }
+
+/* The bottom navigation stays visible while the document scrolls. */
+@media screen and (width < 48rem) {
+  html:has(.site-tabs) {
+    scroll-padding-block-end: calc(5rem + env(safe-area-inset-bottom));
+  }
+  .site-main :focus-visible {
+    scroll-margin-block-end: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+.site-main label:has(input[type='file']:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
