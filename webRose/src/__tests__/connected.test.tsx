@@ -429,3 +429,33 @@ it('skips existing names and prevents importing a child without its predecessor'
   fireEvent.click(screen.getByText('Agregar 2 actividades'));
   expect(update.mock.calls[0]![0].tasks.at(-1).due).toBe('2026-12-05');
 });
+it('adds a row without replacing the grid and rejects duplicate names', () => {
+  const update = vi.fn();
+  render(<Workday project={project} update={update} section="programa" />);
+  const field = screen.getByLabelText('Añadir actividad en línea');
+  for (const value of [' acero ', 'Cimbra']) {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.submit(field.closest('form')!);
+  }
+  expect(update).toHaveBeenCalledTimes(1);
+  expect(update.mock.calls[0]![0].tasks.at(-1).title).toBe('Cimbra');
+  expect(document.activeElement).toBe(field);
+});
+it('collapses a front, compares baseline dates and simulates a delay without saving', () => {
+  const update = vi.fn();
+  const tasks = [
+    { ...project.tasks[0]!, plan: { front: 'Nivel 1' }, due: '2026-12-10', baseline: '2026-12-08' },
+  ];
+  render(<Workday project={{ ...project, tasks }} update={update} section="programa" />);
+  const front = screen.getByRole('button', { name: /Nivel 1/ });
+  fireEvent.click(front);
+  expect(screen.queryByText('Colado')).toBeNull();
+  fireEvent.click(front);
+  fireEvent.click(screen.getByText('Tabla'));
+  expect(screen.getByText('+2 d')).toBeTruthy();
+  fireEvent.click(screen.getByText('Colado'));
+  fireEvent.click(screen.getByText(/Dosp · Simular/));
+  fireEvent.change(screen.getByLabelText('Días naturales'), { target: { value: '3' } });
+  expect(screen.getByText(/desplazaría 3 días/)).toBeTruthy();
+  expect(update).not.toHaveBeenCalled();
+});

@@ -274,7 +274,7 @@
     overflow-wrap: anywhere;
   }
 }
-@container (max-width:48rem) {
+@container (max-width:38rem) {
   .plan-rows,
   .plan-rows tbody {
     display: block;
@@ -552,7 +552,7 @@
   padding: 0.25rem 0.5rem;
   pointer-events: none;
 }
-@container (min-width:48.01rem) {
+@container (min-width:38.01rem) {
   table.schedule-table {
     display: table;
   }
@@ -578,7 +578,7 @@
     width: 6rem;
   }
 }
-@container (max-width:48rem) {
+@container (max-width:38rem) {
   .schedule-heading [role='group'],
   .schedule-key {
     display: none;
@@ -616,7 +616,7 @@
 .schedule-table tbody th {
   position: static;
 }
-@container (min-width:48.01rem) {
+@container (min-width:38.01rem) {
   .workday .schedule-table :is(th, td):first-child {
     width: 15.5rem;
   }
@@ -624,7 +624,7 @@
     padding: 0 0.5rem;
   }
 }
-@container (max-width:48rem) {
+@container (max-width:38rem) {
   .workday .schedule-table td {
     padding: 0;
   }
@@ -649,8 +649,176 @@
   color: var(--chart-financial);
   z-index: 1;
 }
-@container (max-width:48rem) {
+@container (max-width:38rem) {
   .schedule-links {
     display: none;
+  }
+}
+.workday[data-view='programa'] {
+  max-width: none;
+}
+.workday[data-view='programa'] .workday-title {
+  margin-bottom: 1rem;
+}
+.workday[data-view='programa'] h1 {
+  font-size: 1.65rem;
+}
+.planning-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.plan-tabs,
+.plan-options,
+.quick-row {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.plan-tabs {
+  gap: 0;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  padding: 3px;
+}
+.plan-tabs button {
+  padding: 0.38rem 0.85rem;
+  font-size: 0.85rem;
+  border-radius: 0.45rem;
+}
+.plan-tabs [aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--canvas);
+}
+.plan-options {
+  font-size: 0.8rem;
+}
+.plan-options summary {
+  font-size: 0.8rem;
+}
+.plan-options .schedule-heading {
+  margin-left: auto;
+  gap: 0.5rem;
+}
+.plan-options .schedule-key {
+  display: none;
+}
+.plan-options > :has(details[open]),
+.plan-options > details[open] {
+  flex-basis: 100%;
+}
+.quick-row {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.5rem;
+  font-size: 0.85rem;
+}
+.quick-row input {
+  padding: 0.5rem;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  width: 10rem;
+}
+.quick-row input:first-child {
+  flex: 1 1 13rem;
+}
+.task-inspector {
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: min(29rem, 100vw);
+  max-width: 100vw;
+  background: var(--canvas);
+  color: var(--ink);
+  border-left: 1px solid var(--line);
+  overscroll-behavior: contain;
+}
+.task-inspector::backdrop {
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
+}
+.task-inspector > form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 0;
+  border-radius: 0;
+  background: var(--canvas);
+}
+.task-inspector > form > :is(:first-child, [class*='col-span'], :last-child) {
+  grid-column: 1/-1;
+}
+.task-inspector > form > :last-child {
+  position: sticky;
+  bottom: 0;
+  background: var(--canvas);
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.task-inspector > :not(form, header) {
+  padding: 1rem;
+}
+@container (min-width:38.01rem) {
+  .planning-desk .schedule-scroll {
+    max-height: calc(100dvh - 19rem);
+    min-height: min-content;
+  }
+  .planning-desk .schedule-track {
+    min-height: 46px;
+  }
+  .planning-desk .schedule-table .schedule-name {
+    padding: 0.25rem;
+    line-height: 1.15rem;
+  }
+  .planning-desk [data-gantt='true'] .schedule-name > span:last-child {
+    display: none;
+  }
+  .planning-desk .schedule-table .schedule-name strong {
+    font-size: 0.84rem;
+  }
+  .planning-desk .schedule-table td:first-child {
+    border-right: 1px solid var(--line);
+  }
+  .planning-desk .schedule-table tr:hover td:first-child,
+  .planning-desk .schedule-table tr:has(:checked) td:first-child {
+    background: var(--raised);
+  }
+}
+@container (38rem < width < 58rem) {
+  .planning-desk [data-gantt='true'] tr > :is(th, td):is(:nth-child(2), :nth-child(5)) {
+    display: none;
+  }
+  .planning-desk .plan-tools input {
+    width: 10rem;
+  }
+}
+@container (max-width:38rem) {
+  .quick-row input {
+    flex: 1 1 8rem;
+  }
+  .plan-options .schedule-heading {
+    margin-left: 0;
+  }
+}
+@container (max-width:38rem) {
+  .plan-extra {
+    grid-column: 1/-1;
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    gap: 0.5rem;
+  }
+  .plan-extra::before {
+    content: attr(data-title);
+    color: var(--muted);
+  }
+  .planning-desk .plan-tools input[aria-label='Buscar actividades'] {
+    flex: 1 1 8rem;
+    width: 8rem;
+  }
+  .planning-desk .plan-tabs button {
+    padding: 0.2rem 0.5rem;
+  }
+  .planning-desk .plan-options {
+    gap: 0.5rem;
   }
 }

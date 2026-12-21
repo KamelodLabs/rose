@@ -6,6 +6,7 @@ import { usePage } from './window';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { impact } from '@/shared/continuity/workday';
 import { start } from '@/shared/continuity/calendar';
 import { Settings, Predecessors, Progress, groups, Views, useHistory } from './planning';
 import { ContextThreads, type Access } from './coordination';
@@ -309,6 +310,190 @@ function status(task: Activity) {
   if (task.blocked) return 'Bloqueada';
   return task.milestone ? 'Hito' : 'En curso';
 }
+
+function Front({
+  front,
+  count,
+  closed,
+  toggle,
+  columns,
+}: {
+  front: string;
+  count: number;
+  closed: boolean;
+  toggle: () => void;
+  columns: number;
+}) {
+  return (
+    <tr className="border-t border-line bg-raised">
+      <th scope="rowgroup" colSpan={columns}>
+        <button className="flex items-center gap-2 py-1" aria-expanded={!closed} onClick={toggle}>
+          <span aria-hidden>{closed ? '▸' : '▾'}</span>
+          {front} · {count}
+        </button>
+      </th>
+    </tr>
+  );
+}
+
+function QuickAdd({
+  tasks,
+  save,
+  readOnly,
+}: {
+  tasks: Activity[];
+  save: (rows: Activity[]) => void;
+  readOnly?: boolean;
+}) {
+  const [title, name] = useState('');
+  const [due, dateTo] = useState('');
+  const [owner, assign] = useState('');
+  const [message, report] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  if (readOnly) return null;
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const row = {
+      id: crypto.randomUUID(),
+      title: title.trim(),
+      due,
+      owner: owner.trim(),
+      blocked: false,
+    };
+    const result = draftRows(tasks, row, row);
+    if (!result.next) {
+      report(result.error);
+      return;
+    }
+    save(result.next);
+    report('Añadida · ' + row.title);
+    name('');
+    input.current?.focus();
+  }
+  return (
+    <form className="quick-row" onSubmit={submit}>
+      <input
+        ref={input}
+        required
+        aria-label="Añadir actividad en línea"
+        placeholder="+ Añadir actividad"
+        value={title}
+        onChange={(e) => name(e.target.value)}
+      />
+      <input
+        aria-label="Asignar a"
+        placeholder="Responsable"
+        value={owner}
+        onChange={(e) => assign(e.target.value)}
+      />
+      <input
+        aria-label="Fin de nueva actividad"
+        type="date"
+        value={due}
+        onChange={(e) => dateTo(e.target.value)}
+      />
+      <Button type="submit" size="sm" variant="secondary">
+        Añadir ↵
+      </Button>
+      <span role="status" className="text-xs text-muted">
+        {message}
+      </span>
+    </form>
+  );
+}
+
+function Forecast({ task, tasks }: { task: Activity; tasks: Activity[] }) {
+  const [days, set] = useState('1');
+  if (!task.due) return null;
+  return (
+    <details className="border-y border-line bg-raised text-sm">
+      <summary className="cursor-pointer font-medium">Dosp · Simular retraso</summary>
+      <label className="my-3 flex items-center gap-3">
+        Días naturales
+        <input
+          className={control + ' w-24'}
+          type="number"
+          min={0}
+          max={999}
+          value={days}
+          onChange={(e) => set(e.target.value)}
+        />
+      </label>
+      <p role="status">
+        {/^\d{1,3}$/.test(days) ? impact(tasks, task, days + ' días') : 'Indica de 0 a 999 días.'}
+      </p>
+    </details>
+  );
+}
+
+function Inspector({
+  close,
+  children,
+  title,
+}: {
+  close: () => void;
+  children: React.ReactNode;
+  title: string;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const panel = ref.current!;
+    if (panel.showModal) panel.showModal();
+    else panel.open = true;
+    panel.querySelector<HTMLElement>('form input:not([readonly]),form summary')?.focus();
+    return () => panel.close?.();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="task-inspector"
+      aria-label={title || 'Nueva actividad'}
+      onCancel={close}
+    >
+      <header className="flex items-center justify-between gap-3 border-b border-line p-4">
+        <strong>{title || 'Nueva actividad'}</strong>
+        <button aria-label="Cerrar detalles" className="size-9" onClick={close}>
+          ✕
+        </button>
+      </header>
+      {children}
+    </dialog>
+  );
+}
+
+function TableDates({ task, tasks }: { task: Activity; tasks: Activity[] }) {
+  const delta =
+    task.baseline && task.due
+      ? (Date.parse(task.due) - Date.parse(task.baseline)) / 86400000
+      : null;
+  const parents = task.after?.map((id) => tasks.find((t) => t.id === id)?.title).join(', ');
+  return (
+    <>
+      <td className="plan-extra" data-title="Inicio">
+        {date(start(task))}
+      </td>
+      <td className="plan-extra" data-title="Predecesoras">
+        {parents || '—'}
+      </td>
+      <td className="plan-extra" data-title="Desvío vs. base">
+        {delta === null ? '—' : (delta > 0 ? '+' : '') + delta + ' d'}
+      </td>
+    </>
+  );
+}
+
+function Finish({ task: t, edit }: { task: Activity; edit: (t: Activity) => void }) {
+  return (
+    <button className="min-w-20 text-left tabular-nums" onClick={() => edit(t)}>
+      {date(t.due)}
+      {t.due && (
+        <span className="block text-xs text-muted">
+          {t.milestone ? 'Hito' : lengthOf(t) + ' d'}
+        </span>
+      )}
+    </button>
+  );
+}
 function Grid({
   project,
   today,
@@ -332,8 +517,12 @@ function Grid({
   gantt: boolean;
   zoom: number;
 }) {
+  const [fold, setFold] = useState<string[]>([]);
   return (
-    <div className="schedule-scroll overflow-x-auto rounded-xl border border-line">
+    <div
+      data-gantt={gantt}
+      className="schedule-scroll overflow-x-auto rounded-xl border border-line"
+    >
       {gantt && <Connectors rows={rows} />}
       <table className="plan-rows schedule-table w-full text-left text-sm">
         <thead className="bg-raised text-xs text-muted">
@@ -346,93 +535,102 @@ function Grid({
                 <Ruler axis={axis} zoom={zoom} />
               </th>
             )}
+            {!gantt && (
+              <>
+                <th>Inicio</th>
+                <th>Predecesoras</th>
+                <th>Desvío vs. base</th>
+              </>
+            )}
             <th className="p-3">Campo</th>
           </tr>
         </thead>
         {groups(rows).map(([front, items]) => (
           <tbody key={front}>
             {front && (
-              <tr className="border-t border-line bg-raised">
-                <th className="px-4 py-2 text-left" scope="rowgroup" colSpan={gantt ? 5 : 4}>
-                  {front} · {items.length}
-                </th>
-              </tr>
+              <Front
+                front={front}
+                count={items.length}
+                closed={fold.includes(front)}
+                columns={gantt ? 5 : 7}
+                toggle={() =>
+                  setFold(fold.includes(front) ? fold.filter((x) => x !== front) : [...fold, front])
+                }
+              />
             )}
-            {items.map((t) => (
-              <tr
-                id={t.id}
-                tabIndex={-1}
-                className="border-t border-line hover:bg-raised"
-                key={t.id}
-              >
-                <td>
-                  <div className="flex items-center gap-1 pl-2">
-                    {!readOnly && (
-                      <input
-                        type="checkbox"
-                        aria-label={'Seleccionar ' + t.title}
-                        checked={selection.ids.includes(t.id)}
-                        onChange={() => selection.toggle(t.id)}
-                      />
-                    )}
-                    <button
-                      className="schedule-name grid min-w-40 gap-1 p-4 text-left"
-                      onClick={() => edit(t)}
-                    >
-                      <strong>{t.title}</strong>
-                      <span className="text-xs text-muted">
-                        {status(t)}
-                        {axis.critical.has(t.id) ? ' · Crítica' : ''}
-                      </span>
-                      <Progress task={t} project={project} today={today} />
-                    </button>
-                  </div>
-                </td>
-                <td>
-                  <input
-                    readOnly={readOnly}
-                    key={t.owner}
-                    aria-label={'Responsable de ' + t.title}
-                    className="w-32 rounded bg-transparent py-2 hover:bg-canvas"
-                    placeholder="Sin responsable"
-                    defaultValue={t.owner}
-                    onBlur={(e) => owner(t, e.target.value.trim())}
-                  />
-                </td>
-                <td>
-                  <button className="min-w-20 text-left tabular-nums" onClick={() => edit(t)}>
-                    {date(t.due)}
-                    {t.due && (
-                      <span className="block text-xs text-muted">
-                        {t.milestone ? 'Hito' : lengthOf(t) + ' d'}
-                      </span>
-                    )}
-                  </button>
-                </td>
-                {gantt && (
-                  <td
-                    className="plan-bar px-3"
-                    style={
-                      {
-                        '--step':
-                          (100 * Math.max(1, Math.ceil(axis.span / (6 * zoom)))) / axis.span + '%',
-                      } as React.CSSProperties
-                    }
-                  >
-                    <TimelineBar task={t} axis={axis} edit={edit} readOnly={readOnly} />
+            {!fold.includes(front) &&
+              items.map((t) => (
+                <tr
+                  id={t.id}
+                  tabIndex={-1}
+                  className="border-t border-line hover:bg-raised"
+                  key={t.id}
+                >
+                  <td>
+                    <div className="flex items-center gap-1 pl-2">
+                      {!readOnly && (
+                        <input
+                          type="checkbox"
+                          aria-label={'Seleccionar ' + t.title}
+                          checked={selection.ids.includes(t.id)}
+                          onChange={() => selection.toggle(t.id)}
+                        />
+                      )}
+                      <button
+                        className="schedule-name grid min-w-40 gap-1 p-4 text-left"
+                        onClick={() => edit(t)}
+                      >
+                        <strong>{t.title}</strong>
+                        <span className="text-xs text-muted">
+                          {status(t)}
+                          {axis.critical.has(t.id) ? ' · Crítica' : ''}
+                        </span>
+                        <Progress task={t} project={project} today={today} />
+                      </button>
+                    </div>
                   </td>
-                )}
-                <td className="plan-action px-3">
-                  <Link
-                    href={'/campo?tarea=' + t.id}
-                    aria-label={(readOnly ? 'Ver bitácora de ' : 'Registrar avance de ') + t.title}
-                    className="text-xs font-medium underline underline-offset-4"
-                  >
-                    {readOnly ? 'Ver' : 'Registrar'}
-                  </Link>
-                </td>
-              </tr>
-            ))}
+                  <td>
+                    <input
+                      readOnly={readOnly}
+                      key={t.owner}
+                      aria-label={'Responsable de ' + t.title}
+                      className="w-32 rounded bg-transparent py-2 hover:bg-canvas"
+                      placeholder="Sin responsable"
+                      defaultValue={t.owner}
+                      onBlur={(e) => owner(t, e.target.value.trim())}
+                    />
+                  </td>
+                  <td>
+                    <Finish task={t} edit={edit} />
+                  </td>
+                  {gantt && (
+                    <td
+                      className="plan-bar px-3"
+                      style={
+                        {
+                          '--step':
+                            (100 * Math.max(1, Math.ceil(axis.span / (6 * zoom)))) / axis.span +
+                            '%',
+                        } as React.CSSProperties
+                      }
+                    >
+                      <TimelineBar task={t} axis={axis} edit={edit} readOnly={readOnly} />
+                    </td>
+                  )}
+                  {!gantt && <TableDates task={t} tasks={project.tasks} />}
+                  <td className="plan-action px-3">
+                    <Link
+                      href={'/campo?tarea=' + t.id}
+                      aria-label={
+                        (readOnly ? 'Ver bitácora de ' : 'Registrar avance de ') + t.title
+                      }
+                      className="text-xs font-medium underline underline-offset-4"
+                    >
+                      {readOnly ? 'Ver' : 'Registrar'}
+                    </Link>
+                  </td>
+                </tr>
+              ))}
           </tbody>
         ))}
       </table>
@@ -513,8 +711,13 @@ export function Program(props: Access) {
   function dismiss() {
     stage(undefined);
     edit(undefined);
-    opener.current?.focus();
   }
+  useEffect(() => {
+    if (!task && opener.current) {
+      opener.current.focus({ preventScroll: true });
+      opener.current = null;
+    }
+  }, [task]);
   const axis = calculate(tasks);
   const rows = tasks.filter(
     (t) =>
@@ -528,12 +731,20 @@ export function Program(props: Access) {
   }
   return (
     <div
-      className="space-y-4"
+      className="planning-desk"
       onKeyDown={(e) => {
         if (e.key === 'Escape') links.close();
       }}
     >
       <div className="plan-tools relative flex flex-wrap items-center gap-2">
+        <div className="plan-tabs" role="group" aria-label="Vista del programa">
+          <button aria-pressed={gantt} onClick={() => toggle(true)}>
+            Gantt
+          </button>
+          <button aria-pressed={!gantt} onClick={() => toggle(false)}>
+            Tabla
+          </button>
+        </div>
         <input
           className={control + ' min-w-0 grow'}
           placeholder="Buscar actividad o responsable"
@@ -557,9 +768,6 @@ export function Program(props: Access) {
             <option key={f}>{f}</option>
           ))}
         </select>
-        <Button variant="secondary" size="sm" onClick={() => toggle(!gantt)}>
-          {gantt ? 'Ver tabla' : 'Ver Gantt'}
-        </Button>
         {!props.readOnly && (
           <>
             <Import {...props} />
@@ -572,7 +780,7 @@ export function Program(props: Access) {
           </>
         )}
       </div>
-      <div className="grid gap-2 sm:grid-cols-[auto_1fr] sm:gap-5">
+      <div className="plan-options">
         <Views
           {...props}
           view={{ query, filter, gantt }}
@@ -586,23 +794,28 @@ export function Program(props: Access) {
         {!props.readOnly && (
           <Batch {...props} save={save} selected={selected} clear={() => select([])} />
         )}
+        <DependencyReview links={links} tasks={tasks} hidden={props.readOnly || !!task} />
+        <Scale axis={axis} gantt={gantt} zoom={zoom} scale={scale} />
       </div>
-      {task &&
-        (props.readOnly ? (
-          detail(project.tasks.find((t) => t.id === task.id)!)
-        ) : (
-          <Editor
-            proposal={proposal}
-            key={task.id + JSON.stringify(proposal)}
-            task={task}
-            tasks={tasks}
-            save={save}
-            close={dismiss}
-          />
-        ))}
-      {!proposal && <TaskChat task={task} {...props} />}
-      <Scale axis={axis} gantt={gantt} zoom={zoom} scale={scale} />
-      <DependencyReview links={links} tasks={tasks} hidden={props.readOnly || !!task} />
+      {task && (
+        <Inspector close={dismiss} title={task.title}>
+          {!proposal && <Forecast task={task} tasks={tasks} />}
+          {props.readOnly ? (
+            detail(project.tasks.find((t) => t.id === task.id)!)
+          ) : (
+            <Editor
+              proposal={proposal}
+              key={task.id + JSON.stringify(proposal)}
+              task={task}
+              tasks={tasks}
+              save={save}
+              close={dismiss}
+            />
+          )}
+
+          {!proposal && <TaskChat task={task} {...props} />}
+        </Inspector>
+      )}
       {page.controls}
       <Grid
         project={project}
@@ -616,6 +829,7 @@ export function Program(props: Access) {
         zoom={zoom}
         gantt={gantt}
       />
+      <QuickAdd tasks={tasks} save={save} readOnly={props.readOnly} />
       <PlanActions
         actions={{ save, undo, redo }}
         axis={axis}

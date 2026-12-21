@@ -224,3 +224,17 @@ desmarca la sucesora antes de continuar. No se conectan actividades solo por coi
 Para Excel se conservan los vínculos fin a inicio con desfase entero entre −365 y 365 días.
 La vista previa indica cuántas relaciones se omitieron y muestra los ajustes de fecha.
 Cancelar la importación descarta la selección sin cambiar el programa.
+
+### Trabajo en el programa vinculado
+
+En **Gantt**, las barras y las actividades comparten fila. En tabletas estrechas, cambia a
+**Tabla** para asignar responsables y entrar a Campo. La tabla incluye inicio, predecesoras,
+avance y diferencia en días naturales respecto al fin de la línea base. El signo positivo indica
+retraso. Al plegar un frente se ocultan sus filas sin cambiar la selección ni las dependencias.
+
+Para capturar una serie, escribe en **Añadir actividad** y pulsa Intro. Se conservan responsable
+y fecha para la siguiente fila. Los filtros siguen activos y pueden ocultar la actividad añadida.
+
+Abre el nombre de una actividad con fecha y despliega **Dosp · Simular retraso**. El cálculo usa
+las fechas guardadas, incluso si estás editando un borrador. Cambiar los días de simulación no
+publica cambios. Escape cierra el panel y descarta el borrador.
