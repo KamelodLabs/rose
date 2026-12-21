@@ -4,10 +4,19 @@ import { AttachmentPhoto, fileURL, mime } from '@/shared/continuity/attachment';
 import type { FileRef } from '@/shared/continuity/project';
 
 import { technical, technicalTypes } from './formats';
+import { PdfReader } from './pdf-reader';
 import { TechnicalPreview } from './technical-preview';
 import { Button } from '@/shared/ui/button';
 
-export function Preview({ file, label = file.name }: { file: FileRef; label?: string }) {
+export function Preview({
+  file,
+  label = file.name,
+  pageNumber,
+}: {
+  file: FileRef;
+  label?: string;
+  pageNumber?: number;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const [show, setShow] = useState(false);
   const url = fileURL(file);
@@ -52,7 +61,7 @@ export function Preview({ file, label = file.name }: { file: FileRef; label?: st
             className="max-h-[72dvh] w-auto object-contain"
           />
         ) : (
-          <iframe title={file.name} src={url} className="h-[70dvh] w-[80vw]" sandbox="" />
+          show && <PdfReader data={file.data} initial={pageNumber ?? 1} />
         )}
       </dialog>
     </>

@@ -1,3 +1,4 @@
+import { citation } from './pdf-document';
 import { useEffect, useMemo, useState } from 'react';
 import type { SharedProject, FileRef } from '@/shared/continuity/project';
 import { catalog, simplify } from './catalog';
@@ -5,7 +6,7 @@ import { readPackage } from './package-reader';
 import { technical } from './formats';
 import { Preview } from './files';
 import { usePage } from './window';
-type Match = { file: FileRef; excerpt: string; title: string };
+type Match = { pageNumber?: number; file: FileRef; excerpt: string; title: string };
 function match(file: FileRef, terms: string[]): Match | undefined {
   const data = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
   const doc = readPackage(technical(file.name), data);
@@ -22,20 +23,27 @@ function useSearch(files: FileRef[], query: string) {
       errors = 0;
     const results: Match[] = [];
     const terms = simplify(query).split(' ');
-    function next() {
+    const controller = new AbortController();
+    async function next() {
       const file = files[count++];
       if (!file) return;
       try {
-        const result = match(file, terms);
+        const result = /\.pdf$/i.test(file.name)
+          ? await pdfMatch(file, terms, controller.signal)
+          : match(file, terms);
         if (result) results.push(result);
       } catch {
         errors++;
       }
+      if (controller.signal.aborted) return;
       set({ count, errors, results: [...results] });
       if (count < files.length) timer = setTimeout(next, 0);
     }
     let timer = setTimeout(next, 0);
-    return () => clearTimeout(timer);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
   }, [files, query]);
   return state;
 }
@@ -46,15 +54,15 @@ function Extracts({ files, query }: { files: FileRef[]; query: string }) {
     <div className="grid gap-3">
       <p role="status" className="text-sm text-muted">
         Revisados {count} de {files.length} · Con coincidencias {results.length}
-        {errors > 0 ? ' · Sin lectura ' + errors : ''}
+        {errors > 0 ? ' · Sin texto o sin lectura ' + errors : ''}
       </p>
       {page.controls}
-      {page.items.map(({ file, title, excerpt }, index) => (
+      {page.items.map(({ file, title, excerpt, pageNumber }, index) => (
         <section
           key={index}
           className="space-y-2 rounded-control border border-line p-3 text-sm wrap-anywhere"
         >
-          <Preview file={file} label={file.name} />
+          <Preview file={file} label={file.name} pageNumber={pageNumber ?? 1} />
           <p className="font-semibold">
             {title}
             {file.version ? ' · v' + file.version : ''}
@@ -66,24 +74,31 @@ function Extracts({ files, query }: { files: FileRef[]; query: string }) {
   );
 }
 export function ContentSearch({
+  automatic,
   project,
+  pdf,
   task,
   query,
 }: {
+  automatic: boolean;
   project: SharedProject;
+  pdf: boolean;
   task?: string;
   query: string;
 }) {
-  const [active, start] = useState(false);
+  const [active, start] = useState(automatic);
   const files = useMemo(
     () =>
       catalog(project)
         .filter((item) => !task || item.task === task)
         .map((i) => i.file)
-        .filter((file) =>
-          ['docx', 'bcf', 'bcfzip', 'zip', 'bc3', 'xer', 'xml'].includes(technical(file.name)),
+        .filter(
+          (file) =>
+            /\.pdf$/i.test(file.name) ||
+            (!pdf &&
+              ['docx', 'bcf', 'bcfzip', 'zip', 'bc3', 'xer', 'xml'].includes(technical(file.name))),
         ),
-    [project, task],
+    [project, task, pdf],
   );
   if (!files.length || !simplify(query)) return null;
   return (
@@ -95,11 +110,18 @@ export function ContentSearch({
         onClick={() => start(!active)}
       >
         {active
-          ? 'Cerrar búsqueda en contenido'
-          : 'Buscar dentro de DOCX, BCF, BC3, ZIP y programas XML o XER'}{' '}
+          ? 'Ocultar citas del contenido'
+          : pdf
+            ? 'Buscar dentro de PDF'
+            : 'Buscar dentro de DOCX, PDF, BCF, BC3, ZIP y programas XML o XER'}{' '}
         · {files.length}
       </button>
       {active && <Extracts files={files} query={query} />}
     </div>
   );
+}
+
+async function pdfMatch(file: FileRef, terms: string[], signal: AbortSignal) {
+  const found = await citation(file.data, terms, signal);
+  if (found) return { file, ...found };
 }

@@ -40,9 +40,14 @@ export function FileAnswer({ project, turn }: { project: SharedProject; turn: Tu
           Solo PDF
         </label>
       </div>
-      {!pdf && query.trim() && (
+      {query.trim() && (
         <ContentSearch
-          key={JSON.stringify([task, query])}
+          key={JSON.stringify([task, query, pdf])}
+          pdf={pdf}
+          automatic={
+            /\b(dentro|contenido|texto|menciona[n]?|contienen?)\b/i.test(turn.prompt) &&
+            query === fileTerms(turn.prompt, title)
+          }
           project={project}
           task={task}
           query={query}
@@ -51,7 +56,7 @@ export function FileAnswer({ project, turn }: { project: SharedProject; turn: Tu
       <p role="status" className="text-sm text-muted">
         {matches.length
           ? matches.length + ' en el catálogo actual'
-          : 'Sin coincidencias en nombres, etiquetas u otros datos de la ficha.'}
+          : 'Coincidencias por nombre o ficha · 0'}
       </p>
       {page.controls}
       <div className="grid gap-3 sm:grid-cols-2">

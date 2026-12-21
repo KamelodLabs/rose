@@ -679,7 +679,8 @@ it('opens the live file catalog by activity and narrows PDF versions without mix
   fireEvent.change(screen.getByLabelText('Filtrar resultados de Drive'), {
     target: { value: 'ausente' },
   });
-  expect(screen.getByText(/Sin coincidencias/)).toBeTruthy();
+  expect(screen.getByText('Coincidencias por nombre o ficha · 0')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Buscar dentro de PDF · 1' })).toBeTruthy();
 });
 
 it('reads a CAD header on demand and retains the original for download', () => {
@@ -754,7 +755,7 @@ it('finds BCF comments within Dosp scope and cites the topic', async () => {
   const site = { ...project, documents: [doc, { ...doc, name: 'oculto.bcf', taskId: 'task-002' }] };
   const turn = respond(site, 'Busca apoyos dentro de documentos de Colado', 'task-002');
   render(<FileAnswer project={site} turn={turn} />);
-  fireEvent.click(screen.getByText(/Buscar dentro de DOCX/));
+  expect(screen.getByText(/Ocultar citas del contenido/)).toBeTruthy();
   expect(await screen.findByText('a · Revisar apoyos')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'temas.bcf' })).toBeTruthy();
   expect(screen.queryByText('oculto.bcf')).toBeNull();

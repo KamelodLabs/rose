@@ -146,3 +146,9 @@ y códec. El audio y el video comienzan en pausa. Permiten cambiar la velocidad
 y saltar cinco segundos en ambos sentidos sin alterar el original.
 
 La vista CSV admite UTF-8 de hasta 4 MB, 100 000 valores y 16 384 columnas. Infiere coma, punto y coma o tabulación de la primera línea. Conserva los valores como texto sin evaluar fórmulas.
+
+El lector PDF web utiliza PDF.js (pdfjs-dist 6.5.438, Apache-2.0) con un
+trabajador local. Muestra el lienzo y permite consultar texto por página.
+Dosp busca en los archivos del alcance elegido y abre la primera página
+coincidente por documento. Las páginas de imagen sin capa de texto requieren
+lectura visual. No se ejecutan formularios, scripts ni enlaces de los documentos.
