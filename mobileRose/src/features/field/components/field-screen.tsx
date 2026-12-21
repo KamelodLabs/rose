@@ -157,7 +157,7 @@ function CaptureBar({
 }
 
 function ReportEditor() {
-  const { state, project, task, commit } = useWorkspace();
+  const { state, project, task, commit, editText } = useWorkspace();
   const labels = copy[task.mode ?? 'Avance'];
 
   const [saved, remember] = useState('');
@@ -166,6 +166,8 @@ function ReportEditor() {
   function edit(patch: Partial<Task>) {
     remember('');
     setMessage('');
+    if (patch.note !== undefined) return editText({ note: patch.note });
+    if (patch.quantity !== undefined) return editText({ quantity: patch.quantity });
     commit((s) => changeTask(s, patch));
   }
   async function chooseFile(uri?: string) {

@@ -90,3 +90,38 @@ it('keeps the original technical filename and verifies exported bytes without re
   expect(await saveCopy(file!)).toContain('Copia guardada');
   expect(write).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]));
 });
+
+it('persists text without rewriting reports and never replays a submitted draft', () => {
+  const { files } = jest.requireMock('expo-file-system');
+  files.clear();
+  load();
+  const state = createProject(initial, 'Norte', 'Acero');
+  save(state);
+  const base = files.get('duspine-workspace.json');
+  const a = changeTask(state, { quantity: '7' });
+  save(a, state);
+  const b = changeTask(a, { note: 'Tramo final' });
+  save(b, a);
+  expect(files.get('duspine-workspace.json')).toBe(base);
+  expect(load()).toEqual({ state: b, recovered: false });
+  save(state);
+  expect(load()).toEqual({ state, recovered: false });
+  files.set('duspine-workspace.json', '{');
+  expect(load()).toEqual({ state: b, recovered: true });
+});
+it('recovers the preceding edit when the latest draft is damaged and keeps unsaved changes', () => {
+  const { files } = jest.requireMock('expo-file-system');
+  files.clear();
+  load();
+  const state = createProject(initial, 'Norte', 'Acero');
+  save(state);
+  const a = changeTask(state, { note: 'Primer tramo' });
+  save(a, state);
+  save(changeTask(a, { note: 'Segundo tramo' }), a);
+  files.set('duspine-draft.json', '{');
+  expect(load()).toEqual({ state: a, recovered: true });
+  const modified = changeTask(a, { unit: 'kg' });
+  const next = changeTask(modified, { note: 'Tercer tramo' });
+  save(next, modified);
+  expect(load()).toEqual({ state: next, recovered: false });
+});

@@ -18,7 +18,14 @@ import { AppText } from '@/shared/ui/text';
 import { Input } from '@/shared/ui/input';
 import { PageHeader } from '@/shared/ui/page-header';
 import { useTheme } from '@/shared/theme/theme-provider';
-import { initial, createProject, type Project, type Task, type Workspace } from './model';
+import {
+  initial,
+  changeTask,
+  createProject,
+  type Project,
+  type Task,
+  type Workspace,
+} from './model';
 import { load, save, preserve } from './storage';
 import { useBridge, preserveCopy } from './bridge';
 
@@ -30,6 +37,7 @@ type Session = {
   state: Workspace;
   project: Project;
   task: Task;
+  editText: (patch: { note: string } | { quantity: string }) => void;
   commit: (change: (s: Workspace) => Workspace) => boolean;
   projects: () => void;
 };
@@ -132,14 +140,14 @@ function LocalWorkspace({ children }: { children: ReactNode }) {
     );
   const { state, recovered } = snapshot;
   const project = state.projects[state.active];
-  function commit(change: (s: Workspace) => Workspace) {
+  function commit(change: (s: Workspace) => Workspace, textEdit = false) {
     const before = current.current!;
     const next = change(before);
     if (next === before) return false;
     current.current = next;
     setSnapshot({ state: next, recovered: false });
     try {
-      save(next);
+      save(next, textEdit ? before : undefined);
       setDirty(false);
       return true;
     } catch {
@@ -173,7 +181,8 @@ function LocalWorkspace({ children }: { children: ReactNode }) {
       </View>
     );
   if (!project || switching) return <ProjectEntry state={state} choose={choose} commit={commit} />;
-  const value = {
+  const value: Session = {
+    editText: (patch) => commit((s) => changeTask(s, patch), true),
     record,
     openRecord,
     focused,

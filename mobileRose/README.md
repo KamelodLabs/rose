@@ -37,3 +37,5 @@ In Campo, Avance measures work. Incidencia records a blocking note; Evidencia re
 Progress, incident and evidence drafts are isolated per task. Older notes stay in the last selected capture mode; hidden measurements return to progress. Saved Dosp answers use the original report timestamp; historical answers without a reference open the journal, not an unrelated latest report.
 
 Jornada shows the first three activities in each period. Open the complete list to search by title or owner, including names with accents. Selecting a match opens Campo for pending work or Plan for completed work. Coordinación y costos paginates work items and supports searching large lists of cost items by title.
+
+On Android and iOS, Campo saves quantity and note edits against the current local workspace revision. Changing activity, attaching a file or saving the report consolidates the draft into the workspace. Recovery uses the previous readable draft for that revision when available.

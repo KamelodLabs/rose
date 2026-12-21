@@ -1,3 +1,4 @@
+import { identity } from './continuity';
 import { technical } from './formats';
 import { Directory, File, Paths } from 'expo-file-system';
 import { decode, initial, type Attachment, type Workspace } from './model';
@@ -6,31 +7,88 @@ const sandbox = process.env.EXPO_PUBLIC_DUSPINE_SANDBOX;
 const prefix = sandbox && /^[a-z0-9]+$/i.test(sandbox) ? 'duspine-' + sandbox + '-' : 'duspine-';
 const snapshot = (name: string) => new File(Paths.document, prefix + name + '.json');
 
-let checked: string | null = null;
+type Snapshot = Workspace & { localRevision?: string };
+let checked: Workspace | undefined;
+let revision: string | undefined;
+let lastDraft: string | undefined;
+
+function unpack(text: string) {
+  const { localRevision, ...state } = decode(text) as Snapshot;
+  return { localRevision, state };
+}
+function restoreDraft(state: Workspace, key: string, name: string) {
+  const source = snapshot(name);
+  if (!source.exists) return state;
+  const text = source.textSync();
+  const draft = JSON.parse(text);
+  if (draft.revision !== key) return state;
+  const p = state.projects[state.active]!;
+  if (typeof draft.note !== 'string' || typeof draft.quantity !== 'string')
+    throw new Error('Invalid draft');
+  const task = p.tasks[p.selected]!;
+  const next = { ...task, note: draft.note, quantity: draft.quantity };
+  p.tasks[p.selected] = next;
+  lastDraft = text;
+  return state;
+}
+function recoverDraft(state: Workspace, key: string) {
+  try {
+    return restoreDraft(state, key, 'draft-backup');
+  } catch {
+    return state;
+  }
+}
 export function load() {
   const main = snapshot('workspace');
   const backup = snapshot('backup');
-  checked = null;
+  checked = undefined;
+  revision = undefined;
+  lastDraft = undefined;
   if (!main.exists && !backup.exists) return { state: initial, recovered: false };
+  let parsed: ReturnType<typeof unpack>;
   try {
-    const text = main.textSync();
-    const state = decode(text);
-    checked = text;
-    return { state, recovered: false };
+    parsed = unpack(main.textSync());
   } catch {
-    return { state: decode(backup.textSync()), recovered: true };
+    return { state: unpack(backup.textSync()).state, recovered: true };
+  }
+  const { state, localRevision } = parsed;
+  revision = localRevision;
+  checked = state;
+  if (!localRevision) return { state, recovered: false };
+  try {
+    return { state: restoreDraft(state, localRevision, 'draft'), recovered: false };
+  } catch {
+    return { state: recoverDraft(state, localRevision), recovered: true };
   }
 }
 
-export function save(state: Workspace) {
-  const main = snapshot('workspace');
+function replace(name: string, data: string) {
   const temp = snapshot('next');
-  const data = JSON.stringify(state);
   temp.writeSync(data);
   if (temp.textSync() !== data) throw new Error('Incomplete write');
-  if (checked !== null) snapshot('backup').writeSync(checked);
-  temp.moveSync(main, { overwrite: true });
-  checked = data;
+  temp.moveSync(snapshot(name), { overwrite: true });
+}
+// Only a text edit based on the last durable state can reuse its selected task.
+export function save(state: Workspace, textBase?: Workspace) {
+  if (revision && textBase && checked === textBase) {
+    const p = state.projects[state.active]!;
+    const { note, quantity } = p.tasks[p.selected]!;
+    const data = JSON.stringify({ revision, note, quantity });
+    if (lastDraft) replace('draft-backup', lastDraft);
+    replace('draft', data);
+    lastDraft = data;
+  } else {
+    const localRevision = identity();
+    if (checked) replace('backup', JSON.stringify(checked));
+    replace('workspace', JSON.stringify({ ...state, localRevision }));
+    // The committed revision already invalidates any older overlay, even after interruption.
+    for (const name of ['draft', 'draft-backup']) {
+      if (snapshot(name).exists) replace(name, '{}');
+    }
+    revision = localRevision;
+    lastDraft = undefined;
+  }
+  checked = state;
 }
 
 export async function pick(photoUri?: string, documents = false): Promise<Attachment | null> {
@@ -77,7 +135,7 @@ export function release(url: string) {
   void url; /* Native images use persistent file URLs. */
 }
 export function preserve() {
-  for (const name of ['workspace', 'backup']) {
+  for (const name of ['workspace', 'backup', 'draft', 'draft-backup']) {
     const source = snapshot(name);
     if (source.exists) source.copySync(snapshot(name + '-recovery-' + Date.now()));
   }
