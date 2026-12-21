@@ -161,7 +161,7 @@ function Records({ project, update, section, member }: Access & { section: strin
             <p>{r.note}</p>
             <p className={muted}>
               <State report={r} /> {r.authorName} ·{' '}
-              {r.blocked ? 'Bloqueo registrado' : 'Sin bloqueo al registrar'}
+              {r.blocked ? 'Bloqueada al registrar' : 'Sin bloqueo al registrar'}
             </p>
             <div className="report-files flex flex-wrap gap-3">
               <ReportPhotos report={r} />

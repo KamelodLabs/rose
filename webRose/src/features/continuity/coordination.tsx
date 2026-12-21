@@ -462,7 +462,7 @@ export function Inbox({ project: p, member, update }: Access) {
       .filter((r) => (r.mode === 'Incidencia' ? open(r) : r.reviews?.[0]?.status !== 'Aprobado'))
       .map((r) => [
         review + '#' + r.id,
-        r.title,
+        r.title + ' · ' + measure(r),
         r.mode === 'Incidencia'
           ? reviewState(r)
           : (r.reviews?.[0]?.status ?? 'Pendiente de revisión'),

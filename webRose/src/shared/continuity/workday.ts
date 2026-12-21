@@ -191,3 +191,45 @@ export function impact(tasks: Task[], source: Task, query: string) {
     ' Escenario en días naturales con el calendario de cada actividad, no una fecha confirmada.'
   );
 }
+
+export function asksIncidents(query: string) {
+  return /incidencia/i.test(query) && !/impacto|consecuencia|retras[ao]/i.test(query);
+}
+export function incidentRows(rows: RecordRow[]) {
+  return rows
+    .filter((r) => r.mode === 'Incidencia')
+    .sort(
+      (a, b) =>
+        Number(holds(b)) - Number(holds(a)) ||
+        Number(open(b)) - Number(open(a)) ||
+        Date.parse(last(b)?.date ?? b.date) - Date.parse(last(a)?.date ?? a.date),
+    );
+}
+export function incidentSummary(p: Site, rows: RecordRow[]) {
+  if (!rows.length) return 'Sin incidencias registradas en este alcance.';
+  return rows
+    .map((r) => {
+      const event = last(r);
+      const task = p.tasks.find((t) => taskId(t) === activityId(r));
+      return [
+        task?.title ?? r.title,
+        r.note,
+        issueStatus(event?.step),
+        event?.author,
+        event?.reason,
+        proofState(p, r),
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    })
+    .join('\n');
+}
+function proofState(p: Site, r: RecordRow) {
+  const events = r.issue?.events ?? [];
+  const lastSubmission = events.findLastIndex((e) => e.step === 'Atender' || e.step === 'Reabrir');
+  const id = events[lastSubmission]?.evidenceId;
+  if (!id) return '';
+  const proof = p.reports.find((row) => recordId(row) === id && activityId(row) === activityId(r));
+  if (!proof) return 'Evidencia no disponible';
+  return 'Revisión de evidencia: ' + (proof.reviews?.[0]?.status ?? 'Pendiente');
+}

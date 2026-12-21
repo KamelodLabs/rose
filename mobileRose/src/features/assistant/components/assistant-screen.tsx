@@ -15,13 +15,14 @@ import {
   answer,
   update,
   changeTask,
+  impactTask,
   fieldMember,
   sourceReports,
   type Project,
   type Report,
 } from '@/shared/workspace/model';
 import { useTheme } from '@/shared/theme/theme-provider';
-import { PageHeader } from '@/shared/ui/page-header';
+
 import { Button } from '@/shared/ui/button';
 import { AppText } from '@/shared/ui/text';
 
@@ -37,6 +38,12 @@ export function AssistantScreen() {
 function MemberBrief() {
   const { state, project, task } = useWorkspace();
   const [query, choose] = useState('Resumen');
+  const [restricted, warn] = useState(false);
+  function ask(kind: Kind, value: string) {
+    Keyboard.dismiss();
+    warn(kind !== 'consulta');
+    if (kind === 'consulta') choose(value);
+  }
   const name = project.history?.[state.actor!]?.body ?? 'Equipo';
   const role = fieldMember(state)
     ? 'Ejecución'
@@ -44,14 +51,23 @@ function MemberBrief() {
       ? 'Revisión'
       : 'Lectura';
   return (
-    <Screen>
-      <PageHeader title="Dosp" description={name + ' · ' + task.title + ' · ' + role} />
+    <Screen footer={<Composer compact queryOnly send={ask} />}>
+      <Mast
+        title="Dosp"
+        subtitle={name + ' · ' + task.title + ' · ' + role}
+        action={<Orb size={60} />}
+      />
+      {restricted && (
+        <AppText accessibilityRole="alert">
+          Este perfil solo permite consultas en Dosp. No se realizaron cambios.
+        </AppText>
+      )}
       <Sources query={query} />
       <Stack>
-        {['Resumen', 'Último avance', 'Evidencias', 'Bloqueos', 'Impacto']
+        {['Resumen', 'Último avance', 'Evidencias', 'Bloqueos', 'Incidencias', 'Impacto']
           .filter((item) => item !== query)
           .map((item) => (
-            <Row key={item} label={item} onPress={() => choose(item)} icon="arrow-right" />
+            <Row key={item} label={item} onPress={() => ask('consulta', item)} icon="arrow-right" />
           ))}
       </Stack>
     </Screen>
@@ -95,6 +111,8 @@ function Sources({ query, saved }: { query: string; saved?: Entry }) {
   const blocked = /bloque|riesgo/i.test(query);
   const evidence = /evidencia|foto|documento/i.test(query);
   const source = citation(project, saved, blocked, query);
+  const showCapture =
+    (state.actor === undefined || fieldMember(state)) && impactTask(project, query) === task;
   const action = captureAction(evidence, task.blocked);
   return (
     <Stack>
@@ -131,7 +149,7 @@ function Sources({ query, saved }: { query: string; saved?: Entry }) {
         </Pressable>
       </Stack>
 
-      {(state.actor === undefined || fieldMember(state)) && (
+      {showCapture && (
         <Button
           label={action}
           icon={evidence ? 'image' : 'workflow'}

@@ -2,7 +2,13 @@ import { decisions } from '@/shared/continuity/coordination';
 import type { SharedProject, Turn, Activity, FieldReport } from '@/shared/continuity/project';
 import { displayDate, measure, latest, measured } from '@/shared/continuity/display';
 import { reviseDates } from './plan';
-import { holds, impact } from '@/shared/continuity/workday';
+import {
+  holds,
+  impact,
+  asksIncidents,
+  incidentRows,
+  incidentSummary,
+} from '@/shared/continuity/workday';
 
 function describe(p: SharedProject, task: Activity | undefined, query: string, last?: FieldReport) {
   const scope = task?.title ?? p.name;
@@ -101,6 +107,20 @@ function consultation(p: SharedProject, prompt: string, task?: Activity): Turn {
 }
 export function respond(p: SharedProject, prompt: string, selected: string): Turn {
   const task = context(p, prompt, selected);
+  if (asksIncidents(prompt)) {
+    const rows = incidentRows(p.reports.filter((r) => !task || task.id === r.taskId));
+    return {
+      created: new Date().toISOString(),
+      prompt,
+      kind: 'consulta',
+      status: 'done',
+      original: '',
+      scope: task ? 'task' : 'project',
+      taskId: task?.id ?? p.tasks[0]!.id,
+      reportId: rows[0]?.id,
+      body: incidentSummary(p, rows),
+    };
+  }
   if (/impacto|consecuencia|retras[ao]|incidencia/i.test(prompt)) return assess(p, prompt, task);
   const turn = consultation(p, prompt, task);
   return /reprogram|cambia la fecha/i.test(prompt) ? plan(task, prompt, turn) : turn;

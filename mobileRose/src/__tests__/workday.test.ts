@@ -12,6 +12,7 @@ import {
   finish,
   changeTask,
   decode,
+  answer,
   sourceReports,
 } from '@/shared/workspace/model';
 import { selectProfile } from '@/shared/workspace/coordination';
@@ -80,6 +81,8 @@ it('keeps decisions and source ids on mobile and exposes missing dates', () => {
   const again = receive(undefined, { version: 2, project: raw }, String, String);
   expect(again.reports[0]!.issue?.events[0]!.owner).toBe('Ana');
   expect(again.reports[0]!.issue?.events[1]?.evidenceId).toBe(photo.reportId);
+  expect(answer(again, 'Incidencia en Acero')).toContain('En verificación · Ana · Recibido');
+  expect(sourceReports(again, 'Incidencia en Acero')[0]?.reportId).toBe(id);
   expect(again.digests![0]!.lines[0]!.source).toBe(id);
   expect(impact(again.tasks, again.tasks[0]!, 'Impacto')).toContain('No puedo calcular');
 });

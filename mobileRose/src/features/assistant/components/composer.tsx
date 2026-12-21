@@ -14,8 +14,10 @@ const tools: Kind[] = ['aviso', 'informe', 'meta', 'fecha', 'visita', 'memoria',
 export function Composer({
   send,
   compact,
+  queryOnly = false,
 }: {
   compact: boolean;
+  queryOnly?: boolean;
   send: (type: Kind, value: string) => void;
 }) {
   const { colors, fonts } = useTheme();
@@ -72,20 +74,22 @@ export function Composer({
           padding: 5,
         }}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Acciones de Dosp"
-          onPress={() => set(true)}
-          style={{ padding: 12 }}
-        >
-          <Icon name="plus" color={charcoal.muted} />
-        </Pressable>
+        {!queryOnly && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Acciones de Dosp"
+            onPress={() => set(true)}
+            style={{ padding: 12 }}
+          >
+            <Icon name="plus" color={charcoal.muted} />
+          </Pressable>
+        )}
         <TextInput
           onFocus={() => focus(true)}
           onBlur={() => focus(false)}
           accessibilityLabel="Consulta"
           value={text}
-          placeholder="Pregunta o pide una acción"
+          placeholder={queryOnly ? 'Pregunta sobre la obra' : 'Pregunta o pide una acción'}
           placeholderTextColor={charcoal.muted}
           returnKeyType="send"
           onSubmitEditing={() => {

@@ -107,6 +107,13 @@ it('keeps execution and read-only permissions consistent in Dosp', async () => {
     expect(Boolean(screen.queryByRole('button', { name: 'Registrar avance' }))).toBe(
       role === 'field',
     );
+    expect(screen.queryByLabelText('Acciones de Dosp')).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Consulta'), 'Incidencias de Acero');
+    await fireEvent.press(screen.getByLabelText('Consultar'));
+    expect(screen.getByText(/Sin incidencias registradas/)).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Consulta'), 'Reprogramar Acero');
+    await fireEvent.press(screen.getByLabelText('Consultar'));
+    expect(screen.getByText(/No se realizaron cambios/)).toBeTruthy();
     await view.unmount();
   }
 });

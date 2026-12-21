@@ -1,7 +1,15 @@
 import type { Coordination } from './coordination';
 import { decisions } from './decisions';
 import { earliest, shift, type Planning, type PlanFields } from './planning';
-import { holds, impact, type Digest, type Issue } from './workday';
+import {
+  holds,
+  impact,
+  asksIncidents,
+  incidentRows,
+  incidentSummary,
+  type Digest,
+  type Issue,
+} from './workday';
 import type { Decision } from './operations';
 import type { Entry } from './agent';
 export type Attachment = {
@@ -239,7 +247,13 @@ function blockingNote(project: Project, task: Task) {
 }
 const progress = /avance|progreso|c[oó]mo (?:vamos|va\b|avanza)/i;
 const asksSource = /^[¿\s]*(?:de d[oó]nde (?:sale|viene)(?: eso)?|fuentes?|ver fuente)[?.\s]*$/i;
+function scopedReports(p: Project, query: string) {
+  const all = /\bobra\b/i.test(query);
+  const target = impactTask(p, query);
+  return all ? p.reports : p.reports.filter((r) => sameTask(r, target));
+}
 export function sourceReports(p: Project, query: string) {
+  if (asksIncidents(query)) return incidentRows(scopedReports(p, query));
   if (/recordatorio|alerta/i.test(query)) return [];
   if (asksSource.test(query)) {
     const prior = p.history?.findLast((e) => e.task === p.selected || e.scope === 'project');
@@ -250,9 +264,7 @@ export function sourceReports(p: Project, query: string) {
     const task = impactTask(p, query);
     return p.reports.filter((r) => sameTask(r, task) && holds(r));
   }
-  const all = /\bobra\b/i.test(query);
-  const target = impactTask(p, query);
-  const rows = all ? p.reports : p.reports.filter((r) => sameTask(r, target));
+  const rows = scopedReports(p, query);
   const related = progress.test(query) ? rows.filter(measured) : rows;
   const eligible = /evidencia|foto|documento/i.test(query)
     ? related.filter((r) => r.files.length > 0)
@@ -302,6 +314,7 @@ export function answer(p: Project, query: string) {
       ? [record.title, record.quantity + ' ' + record.unit, record.note].filter(Boolean).join(' · ')
       : 'La respuesta anterior no tiene un reporte disponible.';
   }
+  if (asksIncidents(query)) return incidentSummary(p, sourceReports(p, query));
   const decision = decisions(
     p,
     query,

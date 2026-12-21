@@ -148,4 +148,15 @@ it('only links evidence with files from this activity', () => {
   const site = { ...reviewed, reports: [...reviewed.reports, photo] };
   const next = advance(site, 'note-01', 'Atender', decision);
   expect(next.reports[0]?.issue?.events.at(-1)?.evidenceId).toBe(photo.id);
+  const closed = advance(
+    advance(next, 'note-01', 'Verificar', supervisor),
+    'note-01',
+    'Cerrar',
+    supervisor,
+  );
+  const result = respond(closed, 'Estado de incidencia en Acero', '');
+  expect(result.reportId).toBe('note-01');
+  expect(result.body).toContain('Cerrada · Luis · Verificado');
+  expect(result.body).toContain('Revisión de evidencia: Pendiente');
+  expect(respond(closed, 'Impacto Acero', '').reportId).toBeUndefined();
 });
