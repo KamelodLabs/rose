@@ -19,7 +19,7 @@ function toggle(r: Reminder) {
   return { ...r, date: advanceDay(r.date, r.interval) };
 }
 function changed(current: Reminder, initial: Reminder) {
-  const fields = ['body', 'date', 'time', 'taskId', 'interval', 'done'] as const;
+  const fields = ['body', 'date', 'time', 'taskId', 'interval', 'done', 'suspended'] as const;
   return fields.some((field) => current[field] !== initial[field]);
 }
 function Editor({
@@ -38,7 +38,7 @@ function Editor({
   const stale = !!initial.created && (!current || changed(current, initial));
   return (
     <form
-      className="grid gap-3 rounded-panel border border-line bg-raised p-4 text-sm"
+      className="@container grid min-w-0 gap-3 rounded-panel border border-line bg-raised p-4 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
         if (!stale && value.body.trim())
@@ -61,7 +61,7 @@ function Editor({
           placeholder="Revisar losa"
         />
       </label>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 @sm:grid-cols-2">
         <label className="min-w-0">
           Actividad
           <select
@@ -137,24 +137,24 @@ function Card({
 }) {
   const task = access.project.tasks.find((t) => t.id === item.taskId);
   return (
-    <div className="flex flex-wrap items-center gap-3 border-b border-line py-3">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1 border-b border-line py-3">
       <label className="work-select">
         <input
           type="checkbox"
           className="size-5 accent-primary"
           aria-label={item.body}
-          disabled={!!access.member}
+          disabled={!!access.member || item.suspended}
           checked={item.done}
           onChange={() => replace(toggle(item))}
         />
       </label>
       <div className="grid min-w-0 flex-1 gap-1">
-        <strong className="break-words text-sm">{item.body}</strong>
+        <strong className="text-sm wrap-anywhere">{item.body}</strong>
         <Link className="work-reference truncate" href={'/programa#' + item.taskId}>
           {task?.title}
         </Link>
       </div>
-      <div className="grid gap-1 text-sm">
+      <div className="col-start-2 flex flex-wrap items-center gap-x-2 text-sm">
         <time>
           {displayDate(item.date)} {item.time}
         </time>
@@ -163,9 +163,18 @@ function Card({
         </span>
       </div>
       {!access.member && !item.done && (
-        <Button variant="secondary" size="sm" onClick={edit}>
-          Editar
-        </Button>
+        <div className="col-start-2 mt-1 flex flex-wrap gap-2">
+          <Button variant="secondary" size="sm" onClick={edit}>
+            Editar
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => replace({ ...item, suspended: !item.suspended })}
+          >
+            {item.suspended ? 'Reactivar' : 'Pausar'}
+          </Button>
+        </div>
       )}
     </div>
   );
@@ -178,13 +187,14 @@ export function Agenda(access: Access) {
   const day = new Date().toLocaleDateString('sv-SE');
   const list = project.reminders ?? [];
   const sorted = list
-    .filter((r) => !r.done)
+    .filter((r) => !r.done && !r.suspended)
     .sort((a, b) => (a.date + (a.time || '24:00')).localeCompare(b.date + (b.time || '24:00')));
   const done = list.filter((r) => r.done);
   const groups = [
     ['Atrasados', sorted.filter((r) => r.date < day)],
     ['Hoy', sorted.filter((r) => r.date === day)],
     ['Próximos', sorted.filter((r) => r.date > day)],
+    ['En pausa', list.filter((r) => r.suspended && !r.done)],
   ] as const;
   function replace(r: Reminder) {
     if (member) return;
@@ -194,16 +204,18 @@ export function Agenda(access: Access) {
       reminders: existing ? list.map((i) => (i.created === r.created ? r : i)) : [...list, r],
     });
     notify(
-      r.done
-        ? 'Completado · ' + r.body
-        : r.body + ' · ' + displayDate(r.date) + ' ' + (r.time ?? ''),
+      r.suspended
+        ? 'En pausa · ' + r.body
+        : r.done
+          ? 'Completado · ' + r.body
+          : r.body + ' · ' + displayDate(r.date) + ' ' + (r.time ?? ''),
     );
   }
   const card = (r: Reminder) => (
     <Card key={r.created} item={r} access={access} edit={() => edit(r)} replace={replace} />
   );
   return (
-    <section aria-label="Agenda de obra" className="grid gap-4">
+    <section aria-label="Agenda de obra" className="grid min-w-0 grid-cols-1 gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">Agenda · {sorted.length}</h2>
         {!member && !editing && (
@@ -243,7 +255,7 @@ export function Agenda(access: Access) {
           {notice}
         </p>
       )}
-      {!sorted.length && !editing && (
+      {!list.some((r) => !r.done) && !editing && (
         <p className="text-sm text-muted">Sin recordatorios pendientes.</p>
       )}
       {groups.map(

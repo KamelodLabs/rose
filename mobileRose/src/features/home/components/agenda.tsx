@@ -15,6 +15,11 @@ export function Agenda() {
   const pending = agenda(project);
   const proposals = pending.filter(({ entry }) => entry.kind === 'fecha');
   const future = upcoming(project);
+  const paused = (project.history ?? [])
+    .map((entry, index) => ({ entry, index }))
+    .filter(
+      ({ entry }) => entry.kind === 'aviso' && entry.status === 'confirmed' && entry.suspended,
+    );
   return (
     <>
       <AgendaGroup title="Propuestas de Dosp" rows={proposals} />
@@ -23,6 +28,7 @@ export function Agenda() {
         rows={pending.filter(({ entry }) => entry.kind !== 'fecha')}
       />
       <AgendaGroup title="Próximos avisos" rows={future} />
+      <AgendaGroup title="Avisos en pausa" rows={paused} />
     </>
   );
 }

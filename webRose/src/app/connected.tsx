@@ -18,7 +18,7 @@ import { SharedSession, Scope, useScope } from './shared-session';
 function answers(p: SharedProject) {
   const last = latest(p.reports.filter(measured));
   const blocked = p.tasks.filter((t) => t.blocked);
-  const reminders = p.reminders?.filter((r) => !r.done) ?? [];
+  const reminders = p.reminders?.filter((r) => !r.done && !r.suspended) ?? [];
   const report = last
     ? last.title + ' · ' + measure(last) + ' · ' + last.note
     : 'Aún no hay reportes.';

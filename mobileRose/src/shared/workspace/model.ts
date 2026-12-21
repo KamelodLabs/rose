@@ -603,6 +603,7 @@ function validEntry(e: Entry) {
     [e.body, e.prompt, e.created, e.date, e.original, e.reference].every(
       (v) => typeof v === 'string',
     ) &&
+    (e.suspended === undefined || typeof e.suspended === 'boolean') &&
     [0, 1, 7].includes(e.interval)
   );
 }
@@ -755,7 +756,10 @@ function reminderSummary(p: Project, query: string) {
     p.history
       ?.filter(
         (e) =>
-          e.kind === 'aviso' && e.status === 'confirmed' && (!scoped || p.tasks[e.task] === task),
+          e.kind === 'aviso' &&
+          !e.suspended &&
+          e.status === 'confirmed' &&
+          (!scoped || p.tasks[e.task] === task),
       )
       .sort((a, b) => (a.date + (a.time || '24:00')).localeCompare(b.date + (b.time || '24:00')))
       .map((e) =>

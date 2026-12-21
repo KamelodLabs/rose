@@ -37,7 +37,7 @@ function describe(p: SharedProject, task: Activity | undefined, query: string, l
   if (/recordatorio|alerta|pendiente/i.test(query))
     return (
       p.reminders
-        ?.filter((r) => !r.done && (!task || r.taskId === task.id))
+        ?.filter((r) => !r.done && !r.suspended && (!task || r.taskId === task.id))
         .sort((a, b) => (a.date + (a.time || '24:00')).localeCompare(b.date + (b.time || '24:00')))
         .map((r) =>
           [p.tasks.find((t) => t.id === r.taskId)?.title, displayDate(r.date), r.time, r.body]

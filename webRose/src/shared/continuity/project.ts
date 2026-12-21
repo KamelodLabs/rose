@@ -109,6 +109,7 @@ export type SharedProject = Coordination & {
     date: string;
     time?: string;
     created: string;
+    suspended?: boolean;
     interval: number;
     done: boolean;
   }[];
@@ -304,6 +305,7 @@ function validReminder(r: NonNullable<SharedProject['reminders']>[number]) {
     typeof r.body === 'string' &&
     typeof r.date === 'string' &&
     typeof r.done === 'boolean' &&
+    (r.suspended === undefined || typeof r.suspended === 'boolean') &&
     Number.isFinite(Date.parse(r.created)) &&
     [0, 1, 7].includes(r.interval)
   );

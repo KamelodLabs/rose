@@ -40,6 +40,7 @@ export type Entry = {
   original: string;
   date: string;
   time?: string;
+  suspended?: boolean;
   interval: number;
   reference: string;
   sourceCount?: number;
@@ -161,8 +162,11 @@ const allowed: Record<Status, Status[]> = {
   undone: [],
   done: [],
 };
+function canTransition(e: Entry, status: Status) {
+  return !e.suspended && allowed[e.status].includes(status);
+}
 function allowedChange(p: Project, e: Entry, status: Status) {
-  if (!allowed[e.status].includes(status)) return false;
+  if (!canTransition(e, status)) return false;
   if (status === 'done') return ['meta', 'aviso', 'equipo'].includes(e.kind);
   if (!['confirmed', 'undone'].includes(status)) return true;
   if (!e.body.trim()) return false;
@@ -220,13 +224,28 @@ export function intent(value: string): Kind {
   return options.find(([re]) => re.test(value))?.[1] ?? 'consulta';
 }
 
+export function toggleReminder(s: Workspace, expected: Entry) {
+  const project = s.projects[s.active]!;
+  const history = [...entries(project)];
+  const index = history.findIndex((e) => e.created === expected.created && e.kind === 'aviso');
+  const item = history[index];
+  if (
+    s.actor !== undefined ||
+    !item ||
+    item.status !== 'confirmed' ||
+    item.suspended !== expected.suspended
+  )
+    return s;
+  history[index] = { ...item, suspended: !item.suspended };
+  return update(s, { history });
+}
 export function agenda(project: Project, date = today()) {
   return entries(project)
     .map((entry, index) => ({ entry, index }))
     .filter(({ entry }) => {
       if (['review', 'paused'].includes(entry.status)) return true;
       if (entry.status !== 'confirmed') return false;
-      if (entry.kind === 'aviso') return entry.date <= date;
+      if (entry.kind === 'aviso') return !entry.suspended && entry.date <= date;
       return ['meta', 'memoria', 'equipo'].includes(entry.kind);
     })
     .reverse();
@@ -235,7 +254,10 @@ export function agenda(project: Project, date = today()) {
 export function upcoming(project: Project, day = today()) {
   return entries(project)
     .map((entry, index) => ({ entry, index }))
-    .filter(({ entry: e }) => e.kind === 'aviso' && e.status === 'confirmed' && e.date > day)
+    .filter(
+      ({ entry: e }) =>
+        e.kind === 'aviso' && e.status === 'confirmed' && !e.suspended && e.date > day,
+    )
     .sort((a, b) =>
       (a.entry.date + (a.entry.time || '24:00')).localeCompare(
         b.entry.date + (b.entry.time || '24:00'),

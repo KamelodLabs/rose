@@ -208,6 +208,9 @@ it('moves a weekly reminder to its next date instead of closing it', () => {
   render(
     <Workday project={{ ...project, reminders: [reminder] }} update={update} section="alertas" />,
   );
+  fireEvent.click(screen.getByRole('button', { name: 'Pausar' }));
+  expect(update.mock.calls[0]![0].reminders[0]).toEqual({ ...reminder, suspended: true });
+  update.mockClear();
   fireEvent.click(screen.getByRole('checkbox'));
   expect(update.mock.calls[0]![0].reminders[0]).toMatchObject({ done: false, date: '2026-12-27' });
 });

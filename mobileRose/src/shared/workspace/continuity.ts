@@ -135,6 +135,7 @@ export function publishable(p: Project, read: (uri: string) => string) {
         date: e.date,
         time: e.time,
         interval: e.interval,
+        suspended: e.suspended,
         created: e.created,
         done: e.status === 'done',
       })),
@@ -256,6 +257,7 @@ function reminders(old: Project | undefined, project: Payload, tasks: Task[]) {
       date: r.date,
       time: r.time,
       interval: r.interval,
+      suspended: r.suspended,
       reference: '',
     };
   }

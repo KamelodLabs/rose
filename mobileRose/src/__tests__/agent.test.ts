@@ -1,4 +1,5 @@
 import {
+  toggleReminder,
   upcoming,
   intent,
   agenda,
@@ -73,6 +74,13 @@ it('shows confirmed memory, pending reviews and due reminders without canceled d
   });
   expect(agenda(reminder.projects[0]!, '2027-01-25')).toHaveLength(1);
   expect(agenda(reminder.projects[0]!, '2027-02-01')).toHaveLength(2);
+  const paused = toggleReminder(reminder, log(reminder)[1]!);
+  expect(agenda(paused.projects[0]!, '2027-02-01')).toHaveLength(1);
+  expect(transition(paused, 1, 'done')).toBe(paused);
+  expect(toggleReminder(paused, log(reminder)[1]!)).toBe(paused);
+  expect(agenda(toggleReminder(paused, log(paused)[1]!).projects[0]!, '2027-02-01')).toHaveLength(
+    2,
+  );
   const later = transition(reminder, 1, 'done');
   expect(log(later)[1]?.date).toBe('2027-02-08');
   expect(agenda(later.projects[0]!, '2027-02-01')).toHaveLength(1);

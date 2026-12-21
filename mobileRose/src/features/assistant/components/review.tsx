@@ -9,7 +9,7 @@ import { Share } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useWorkspace } from '@/shared/workspace/provider';
 import { conversationLog } from '@/shared/workspace/model';
-import { kinds, transition, type Entry } from '@/shared/workspace/agent';
+import { kinds, toggleReminder, transition, type Entry } from '@/shared/workspace/agent';
 import { Button } from '@/shared/ui/button';
 import { AppText } from '@/shared/ui/text';
 import { Card } from '@/shared/ui/card';
@@ -127,6 +127,25 @@ function Options({ entry, apply }: { entry: Entry; apply: (status: Entry['status
     </>
   );
 }
+function ReminderActions({ entry, done }: { entry: Entry; done: () => void }) {
+  const { commit } = useWorkspace();
+  const caption = () =>
+    entry.kind === 'equipo' ? 'Aceptar invitación local' : 'Marcar como hecho';
+  return (
+    <>
+      {entry.kind === 'aviso' && (
+        <Button
+          variant="quiet"
+          label={entry.suspended ? 'Reactivar aviso' : 'Pausar aviso'}
+          onPress={() => commit((s) => toggleReminder(s, entry))}
+        />
+      )}
+      {!entry.suspended && ['meta', 'aviso', 'equipo'].includes(entry.kind) && (
+        <Button label={caption()} onPress={done} />
+      )}
+    </>
+  );
+}
 function Controls({ entry, index }: Item) {
   const { commit } = useWorkspace();
   const [error, setError] = useState('');
@@ -137,8 +156,6 @@ function Controls({ entry, index }: Item) {
   }
   const review = entry.status === 'review';
 
-  const caption = () =>
-    entry.kind === 'equipo' ? 'Aceptar invitación local' : 'Marcar como hecho';
   const active = entry.status === 'confirmed';
   return (
     <Stack>
@@ -155,9 +172,7 @@ function Controls({ entry, index }: Item) {
         />
       )}
       {entry.status === 'paused' && <Button label="Retomar" onPress={() => apply('review')} />}
-      {active && ['meta', 'aviso', 'equipo'].includes(entry.kind) && (
-        <Button label={caption()} onPress={() => apply('done')} />
-      )}
+      {active && <ReminderActions entry={entry} done={() => apply('done')} />}
       {active && entry.kind === 'informe' && (
         <Button
           label="Compartir informe"
@@ -166,7 +181,7 @@ function Controls({ entry, index }: Item) {
           }
         />
       )}
-      <Options key={entry.status} entry={entry} apply={apply} />
+      {!entry.suspended && <Options key={entry.status} entry={entry} apply={apply} />}
     </Stack>
   );
 }
@@ -211,7 +226,7 @@ export function Review({ entry, index }: Item) {
         <AppText variant="label" tone="muted">
           {kinds[entry.kind]} · {project.tasks[entry.task]?.title}
         </AppText>
-        <Badge>{labels[entry.status]}</Badge>
+        <Badge>{entry.suspended ? 'En pausa' : labels[entry.status]}</Badge>
         {entry.kind === 'equipo' && (
           <AppText>Solo en este dispositivo. No se envía una invitación externa.</AppText>
         )}
@@ -222,7 +237,8 @@ export function Review({ entry, index }: Item) {
         )}
         {entry.kind === 'aviso' && entry.status === 'confirmed' && (
           <AppText>
-            Próximo aviso · {dateLabel(entry.date)} {entry.time}
+            {entry.suspended ? 'Fecha programada' : 'Próximo aviso'} · {dateLabel(entry.date)}{' '}
+            {entry.time}
           </AppText>
         )}
         <Controls entry={entry} index={index} />
@@ -253,7 +269,13 @@ export function History({
   );
   const sources = scope === 'Historial completo' ? history : pending;
   const log = sources.filter(({ item }) =>
-    [project.tasks[item.task]!.title, item.prompt, item.body, kinds[item.kind], labels[item.status]]
+    [
+      project.tasks[item.task]!.title,
+      item.prompt,
+      item.body,
+      kinds[item.kind],
+      item.suspended ? 'En pausa' : labels[item.status],
+    ]
       .join(' ')
       .toLocaleLowerCase()
       .includes(term),
@@ -291,7 +313,7 @@ export function History({
           detail={[
             project.tasks[item.task]!.title,
             kinds[item.kind],
-            labels[item.status],
+            item.suspended ? 'En pausa' : labels[item.status],
             dateLabel(item.created),
           ].join(' · ')}
           onPress={() => select(index)}
