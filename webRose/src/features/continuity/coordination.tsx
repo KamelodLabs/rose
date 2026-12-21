@@ -39,9 +39,7 @@ function closeForm(e: FormEvent) {
   sheet.open = false;
   sheet.querySelector('summary')?.focus();
 }
-export function Team({ project, update, member, switchTo }: Access) {
-  const members = project.members ?? [];
-  const [name, set] = useState('');
+function useAssignments(project: Access['project']) {
   const [query, search] = useState('');
   const page = usePage(
     project.tasks.filter((t) =>
@@ -50,6 +48,13 @@ export function Team({ project, update, member, switchTo }: Access) {
     'Páginas de asignaciones',
     query,
   );
+  return { query, search, page };
+}
+
+export function Team({ project, update, member, switchTo }: Access) {
+  const members = project.members ?? [];
+  const [name, set] = useState('');
+  const { query, search, page } = useAssignments(project);
   const [company, companyName] = useState('');
   const [trade, relationship] = useState<Member['trade']>('Interno');
   const [role, choose] = useState<Member['role']>('reader');
