@@ -1,3 +1,4 @@
+import { MoveFiles } from './move-files';
 import { PhotoGrid } from './photo-grid';
 import { originalBytes } from '@/shared/workspace/storage';
 import { usePage } from '@/shared/ui/pages';
@@ -219,6 +220,7 @@ export function Documents({
       ) : null}
       {showFolders &&
         folders.map((f) => <Row key={f} icon="folder" label={f} onPress={() => select(f)} />)}
+      <MoveFiles items={shown} go={select} />
       {page.controls}
       {filter.kind === 'Fotos' ? (
         <PhotoGrid items={page.items} all={all} selected={selected} inspect={inspect} />

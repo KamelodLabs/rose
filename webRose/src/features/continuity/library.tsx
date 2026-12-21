@@ -1,3 +1,4 @@
+import { MoveFiles } from './move-files';
 import { usePage, useViewValue } from './window';
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
@@ -284,6 +285,18 @@ export function Library(props: ProgramProps) {
           folder={filters.folder}
           task={filters.task}
           add={add}
+        />
+      )}
+      {!readOnly && (
+        <MoveFiles
+          key={'move-' + project.id}
+          project={project}
+          update={update}
+          items={files}
+          go={(folder) => {
+            set({ ...reset, folder });
+            limit(false);
+          }}
         />
       )}
       <p role="status" className="text-sm text-muted">
