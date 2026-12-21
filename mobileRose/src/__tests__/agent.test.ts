@@ -1,6 +1,15 @@
-import { agenda, propose, transition, entries, nextDate } from '@/shared/workspace/agent';
+import {
+  upcoming,
+  intent,
+  agenda,
+  propose,
+  transition,
+  entries,
+  nextDate,
+} from '@/shared/workspace/agent';
 import { reviewReport, assignName, assign, organize } from '@/shared/workspace/operations';
 import {
+  answer,
   finish,
   attach,
   createProject,
@@ -79,4 +88,21 @@ it('reuses local team identities and respects pending invitations and read-only 
   expect(assignName(restricted, 'Carlos')).toBe(restricted);
   const pending = transition(propose(start, 'equipo', 'Ana'), 0, 'confirmed');
   expect(assignName(pending, 'ana')).toBe(pending);
+});
+
+it('separates reminder questions from creation and orders future work by time', () => {
+  const later = transition(propose(start, 'aviso', 'Revisar losa'), 0, 'confirmed', {
+    date: '2027-02-01',
+    time: '14:00',
+  });
+  const earlier = transition(propose(later, 'aviso', 'Revisar cimbra'), 1, 'confirmed', {
+    date: '2027-02-01',
+    time: '08:30',
+  });
+  const site = earlier.projects[0]!;
+  expect(upcoming(site, '2027-01-31').map((row) => row.index)).toEqual([1, 0]);
+  expect(upcoming(site, '2027-02-01')).toHaveLength(0);
+  expect(intent('¿Qué recordatorios tengo?')).toBe('consulta');
+  expect(intent('Crear recordatorio de losa')).toBe('aviso');
+  expect(answer(site, 'Mis recordatorios')).toMatch(/Losa.*08:30.*cimbra\n.*14:00.*losa/);
 });

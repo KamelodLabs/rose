@@ -1,4 +1,5 @@
 'use client';
+import { Agenda } from './agenda';
 import { usePage } from './window';
 
 import { displayDate, measure, reviewState } from '@/shared/continuity/display';
@@ -9,7 +10,7 @@ import { Incident, Reports } from './workday-actions';
 import { Library } from './library';
 import { ReportPhotos } from '@/shared/continuity/report-photos';
 import { Preview } from './files';
-import type { FieldReport, SharedProject } from '@/shared/continuity/project';
+import type { FieldReport } from '@/shared/continuity/project';
 import { Button } from '@/shared/ui/button';
 
 import { Program } from './program';
@@ -204,12 +205,6 @@ function Records({ project, update, section, member }: Access & { section: strin
     </>
   );
 }
-function toggleReminder(r: NonNullable<SharedProject['reminders']>[number]) {
-  if (!r.interval || r.done) return { ...r, done: !r.done };
-  const next = new Date(r.date);
-  next.setUTCDate(next.getUTCDate() + r.interval);
-  return { ...r, date: next.toISOString().slice(0, 10) };
-}
 function Assignments({ project, member }: Pick<Access, 'project' | 'member'>) {
   const today = new Date().toLocaleDateString('sv-SE');
   const own = project.tasks.filter(
@@ -235,7 +230,6 @@ function Assignments({ project, member }: Pick<Access, 'project' | 'member'>) {
   );
 }
 function Alerts({ project, update, member }: Access) {
-  const reminders = project.reminders ?? [];
   return (
     <>
       {project.tasks
@@ -245,25 +239,7 @@ function Alerts({ project, update, member }: Access) {
             {t.title} · Bloqueada
           </Link>
         ))}
-      {reminders.map((r) => (
-        <label key={r.created} className={row}>
-          <input
-            type="checkbox"
-            disabled={!!member}
-            checked={r.done}
-            onChange={() =>
-              update({
-                ...project,
-                reminders: reminders.map((item) => (item === r ? toggleReminder(r) : item)),
-              })
-            }
-          />
-          {r.body}
-          <span className={muted}>
-            {displayDate(r.date)} {r.time}
-          </span>
-        </label>
-      ))}
+      <Agenda project={project} member={member} update={update} />
       {project.claims
         ?.filter((c) => c.status === 'En revisión')
         .map((c) => (

@@ -1,6 +1,6 @@
 import { decisions } from '@/shared/continuity/coordination';
 import type { SharedProject, Turn, Activity, FieldReport } from '@/shared/continuity/project';
-import { measure, latest, measured } from '@/shared/continuity/display';
+import { displayDate, measure, latest, measured } from '@/shared/continuity/display';
 import { reviseDates } from './plan';
 import { holds, impact } from '@/shared/continuity/workday';
 
@@ -22,7 +22,12 @@ function describe(p: SharedProject, task: Activity | undefined, query: string, l
     return (
       p.reminders
         ?.filter((r) => !r.done && (!task || r.taskId === task.id))
-        .map((r) => r.date + ' · ' + r.body)
+        .sort((a, b) => (a.date + (a.time || '24:00')).localeCompare(b.date + (b.time || '24:00')))
+        .map((r) =>
+          [p.tasks.find((t) => t.id === r.taskId)?.title, displayDate(r.date), r.time, r.body]
+            .filter(Boolean)
+            .join(' · '),
+        )
         .join('\n') || 'Sin recordatorios pendientes.'
     );
   return reportSummary(scope, last);
@@ -57,6 +62,7 @@ function isFollowUp(prompt: string) {
   return asksSource.test(words(prompt.normalize('NFD').replace(/\p{M}/gu, '')).trim());
 }
 function source(p: SharedProject, prompt: string, task?: Activity) {
+  if (/recordatorio|alerta/i.test(prompt)) return;
   if (isFollowUp(prompt)) {
     const prior = p.turns?.findLast((t) => !task || t.scope === 'project' || t.taskId === task.id);
     return p.reports.find((r) => r.id === prior?.reportId);

@@ -149,7 +149,23 @@ function Sources({ query, saved }: { query: string; saved?: Entry }) {
   );
 }
 
+function ReminderAnswer({ entry }: { entry: Entry }) {
+  const router = useRouter();
+  return (
+    <Stack>
+      <AppText variant="mono" tone="accent">
+        {entry.prompt}
+      </AppText>
+      <AppText accessibilityLiveRegion="polite" variant="heading">
+        {entry.body}
+      </AppText>
+      <Button variant="secondary" label="Ver agenda en Inicio" onPress={() => router.push('/')} />
+    </Stack>
+  );
+}
 function Reply({ entry, current }: { entry: Entry | undefined; current: number }) {
+  if (entry?.kind === 'consulta' && /recordatorio|alerta/i.test(entry.prompt))
+    return <ReminderAnswer entry={entry} />;
   return (
     <Reveal key={current}>
       {entry && entry.kind !== 'consulta' ? (

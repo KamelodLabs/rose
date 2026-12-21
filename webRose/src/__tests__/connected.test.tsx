@@ -556,3 +556,60 @@ it('keeps PDF attachments separate while moving between photos in one field reco
   fireEvent.click(screen.getByRole('button', { name: 'Foto 1' }));
   expect(screen.getByText('Descargar original').getAttribute('download')).toBe('a.png');
 });
+
+it('keeps reminder edits scoped to the activity and prevents overwriting a concurrent edit', () => {
+  const update = vi.fn();
+  const reminder = {
+    body: 'Revisar losa',
+    created: '2026-12-20T08:30:00Z',
+    date: '2027-02-01',
+    taskId: 'task-001',
+    time: '08:30',
+    interval: 0,
+    done: false,
+  };
+  const site = { ...project, reminders: [reminder] };
+  const view = render(<Workday project={site} section="alertas" update={update} />);
+  const reply = respond(site, 'Resumen de recordatorios de Colado', '');
+  expect(reply.body).toMatch(/Colado.*08:30.*Revisar losa/);
+  expect(reply.reportId).toBeUndefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+  fireEvent.change(screen.getByLabelText('Hora local'), { target: { value: '09:15' } });
+  view.rerender(
+    <Workday
+      project={{ ...site, reminders: [{ ...reminder, time: '10:00' }] }}
+      section="alertas"
+      update={update}
+    />,
+  );
+  expect(screen.getByRole('alert').textContent).toContain('cambió');
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar aviso' }));
+  expect(update).not.toHaveBeenCalled();
+});
+it('creates a scheduled reminder in the chosen activity and limits editing to the personal profile', () => {
+  const update = vi.fn();
+  const view = render(<Workday project={project} section="alertas" update={update} />);
+  fireEvent.click(screen.getByText('Nuevo recordatorio'));
+  fireEvent.change(screen.getByLabelText('Recordatorio'), { target: { value: 'Revisar losa' } });
+  fireEvent.change(screen.getByLabelText('Actividad'), { target: { value: 'task-002' } });
+  fireEvent.change(screen.getByLabelText('Hora local'), { target: { value: '09:15' } });
+  fireEvent.click(screen.getByText('Guardar aviso'));
+  const next = update.mock.calls[0]![0];
+  expect(next.reminders[0]).toMatchObject({
+    taskId: 'task-002',
+    time: '09:15',
+    body: 'Revisar losa',
+    done: false,
+  });
+  view.rerender(
+    <Workday
+      project={next}
+      member={{ name: 'Ana', role: 'reader' }}
+      section="alertas"
+      update={update}
+    />,
+  );
+  expect(screen.queryByText('Editar')).toBeNull();
+  expect(screen.queryByText('Nuevo recordatorio')).toBeNull();
+  expect(screen.getByRole('checkbox').hasAttribute('disabled')).toBe(true);
+});

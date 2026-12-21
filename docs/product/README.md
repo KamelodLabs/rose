@@ -84,3 +84,11 @@ El visor conserva la actividad, la nota, el autor y la fecha del registro. En we
 las flechas para recorrer las fotos y Escape para volver al hilo. En móvil, usa los
 controles de aumento, arrastra la toma y vuelve con «Cerrar foto». Los PDF se abren
 por separado en la ficha del reporte.
+
+### Agenda de obra
+
+En Alertas, el perfil personal puede crear un aviso, vincularlo con una actividad y cambiar
+su fecha, hora local o frecuencia. Si el aviso cambia mientras se edita, se conserva la
+versión recibida y el formulario avisa antes de guardar. Completar un aviso recurrente
+avanza una fecha de la serie. Los avisos futuros aparecen en Inicio móvil y Dosp puede
+consultar hora y actividad. Estos avisos se consultan dentro de la aplicación.

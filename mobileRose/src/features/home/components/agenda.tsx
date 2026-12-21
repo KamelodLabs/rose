@@ -1,7 +1,7 @@
 import { dateLabel } from '@/shared/ui/section';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
-import { agenda, kinds } from '@/shared/workspace/agent';
+import { agenda, kinds, upcoming } from '@/shared/workspace/agent';
 import { update } from '@/shared/workspace/model';
 import { useWorkspace } from '@/shared/workspace/provider';
 import { useTheme } from '@/shared/theme/theme-provider';
@@ -11,14 +11,25 @@ import { SectionTitle } from '@/shared/ui/section-title';
 import { Stack } from '@/shared/ui/screen';
 
 export function Agenda() {
+  const { project } = useWorkspace();
+  const pending = agenda(project);
+  const future = upcoming(project);
+  return (
+    <>
+      <AgendaGroup title="En tu agenda" rows={pending} />
+      <AgendaGroup title="Próximos avisos" rows={future} />
+    </>
+  );
+}
+function AgendaGroup({ title, rows }: { title: string; rows: ReturnType<typeof agenda> }) {
   const { project, commit, focus } = useWorkspace();
   const router = useRouter();
   const { colors, spacing } = useTheme();
-  const rows = agenda(project);
+
   if (!rows.length) return null;
   return (
     <Stack>
-      <SectionTitle title="En tu agenda" />
+      <SectionTitle title={title} />
       {rows.map(({ entry, index }) => (
         <Pressable
           key={entry.created}

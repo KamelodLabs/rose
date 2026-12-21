@@ -163,6 +163,11 @@ export function transition(
   return update(state, { history, tasks });
 }
 export function intent(value: string): Kind {
+  if (
+    /recordatorio/i.test(value) &&
+    /^(?:¿|qu[eé] |cu[aá]l|ver |mis |mostrar |lista |recordatorios\b)/i.test(value.trim())
+  )
+    return 'consulta';
   const options: [RegExp, Kind][] = [
     [/^reprogram|cambia la fecha/i, 'fecha'],
     [/^recuerda que|^memoriza/i, 'memoria'],
@@ -185,4 +190,15 @@ export function agenda(project: Project, date = today()) {
       return ['meta', 'memoria', 'equipo'].includes(entry.kind);
     })
     .reverse();
+}
+
+export function upcoming(project: Project, day = today()) {
+  return entries(project)
+    .map((entry, index) => ({ entry, index }))
+    .filter(({ entry: e }) => e.kind === 'aviso' && e.status === 'confirmed' && e.date > day)
+    .sort((a, b) =>
+      (a.entry.date + (a.entry.time || '24:00')).localeCompare(
+        b.entry.date + (b.entry.time || '24:00'),
+      ),
+    );
 }

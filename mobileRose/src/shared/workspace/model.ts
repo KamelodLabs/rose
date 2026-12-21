@@ -240,6 +240,7 @@ function blockingNote(project: Project, task: Task) {
 const progress = /avance|progreso|c[oó]mo (?:vamos|va\b|avanza)/i;
 const asksSource = /^[¿\s]*(?:de d[oó]nde (?:sale|viene)(?: eso)?|fuentes?|ver fuente)[?.\s]*$/i;
 export function sourceReports(p: Project, query: string) {
+  if (/recordatorio|alerta/i.test(query)) return [];
   if (asksSource.test(query)) {
     const prior = p.history?.findLast((e) => e.task === p.selected || e.scope === 'project');
     if (!prior?.sourceId) return [];
@@ -275,13 +276,7 @@ function worksiteAnswer(p: Project, query: string) {
   const scope = /\bobra\b/i.test(query) ? p.name : impactTask(p, query).title;
   if (/responsable|cargo/i.test(query))
     return p.tasks.map((t) => t.title + ' · ' + (t.owner || 'Sin responsable')).join('\n');
-  if (/recordatorio|alerta/i.test(query))
-    return (
-      p.history
-        ?.filter((e) => e.kind === 'aviso' && e.status === 'confirmed')
-        .map((e) => e.date + ' · ' + e.body)
-        .join('\n') || 'Sin recordatorios pendientes.'
-    );
+  if (/recordatorio|alerta/i.test(query)) return reminderSummary(p, query);
   if (scope !== p.name || /bloque|riesgo/i.test(query)) return;
   const last = sourceReports(p, query)[0];
   if (!last) return p.name + ' · Sin reportes para esta consulta.';
@@ -543,4 +538,32 @@ export function dateProposal(tasks: Task[], source: Task, due: string) {
   } catch (error) {
     return { error: (error as Error).message };
   }
+}
+
+function reminderSummary(p: Project, query: string) {
+  const task = impactTask(p, query);
+  const scoped = !/\bobra\b/i.test(query) && query.toLowerCase().includes(task.title.toLowerCase());
+  return (
+    p.history
+      ?.filter(
+        (e) =>
+          e.kind === 'aviso' && e.status === 'confirmed' && (!scoped || p.tasks[e.task] === task),
+      )
+      .sort((a, b) => (a.date + (a.time || '24:00')).localeCompare(b.date + (b.time || '24:00')))
+      .map((e) =>
+        [
+          p.tasks[e.task]?.title,
+          new Date(e.date + 'T12:00:00').toLocaleDateString('es-MX', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          }),
+          e.time,
+          e.body,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      )
+      .join('\n') || 'Sin recordatorios pendientes.'
+  );
 }
