@@ -18,6 +18,7 @@ import {
   MonitorReply,
   AuditReply,
   AuditRunner,
+  Maintenance,
   ResourceResult,
   useViewValue,
   ReportReply,
@@ -582,9 +583,12 @@ export function SharedSession({
       value={
         <>
           {!restricted && (
-            <Button size="sm" variant="secondary" onClick={() => memory.open({ text: '', task })}>
-              Mi memoria
-            </Button>
+            <>
+              <Button size="sm" variant="secondary" onClick={() => memory.open({ text: '', task })}>
+                Mi memoria
+              </Button>
+              <Maintenance key={project.id} project={project} />
+            </>
           )}
           <HistoryList ctx={ctx} turns={history} />
         </>

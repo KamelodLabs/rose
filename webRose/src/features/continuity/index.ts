@@ -20,3 +20,5 @@ export { AuditReply, AuditRunner } from './audit';
 export { useViewValue } from './window';
 
 export { ResourceResult } from './resources';
+
+export { Maintenance } from './maintenance';

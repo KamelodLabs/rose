@@ -1,3 +1,4 @@
+import { Maintenance } from './maintenance';
 import { asksResources } from '@rose/plan-review';
 import { ResourceResult } from '@/shared/ui/resources';
 import { AuditReply } from './audit';
@@ -351,9 +352,12 @@ function useTaskDraft(task: Project['tasks'][number]) {
 function historyLabel(count: number) {
   return count ? 'Historial · ' + count : 'Historial';
 }
+function toolKey(project: Project, index: number) {
+  return project.link?.id ?? index;
+}
 function LocalAgent() {
   const wide = useWideWorkspace();
-  const { project, task, commit, focus, focused } = useWorkspace();
+  const { project, task, commit, focus, focused, state } = useWorkspace();
   const { colors } = useTheme();
   const draft = useTaskDraft(task);
   const [history, set] = useState(false);
@@ -394,11 +398,14 @@ function LocalAgent() {
           subtitle={project.name + ' · ' + task.title}
           action={<Orb size={76} />}
         />
-        <Button
-          label="Resumen de toda la obra"
-          variant="quiet"
-          onPress={() => send('consulta', 'Resumen de la obra')}
-        />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+          <Maintenance key={toolKey(project, state.active)} />
+          <Button
+            label="Resumen de toda la obra"
+            variant="quiet"
+            onPress={() => send('consulta', 'Resumen de la obra')}
+          />
+        </View>
         <View
           style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
         >

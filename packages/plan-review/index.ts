@@ -427,3 +427,77 @@ export function resourceSummary(scan: ReturnType<typeof resourceScan>) {
       : issues.length + ' conflictos de recursos';
   return label + (missing.size ? ' · Sin fecha: ' + missing.size : '');
 }
+
+type Outage = { resource: string; from: string; due: string; line: number };
+function validDay(value: string) {
+  return (
+    /^\d{4}-\d\d-\d\d$/.test(value) &&
+    Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().startsWith(value)
+  );
+}
+export function maintenance(input: string) {
+  const periods: Outage[] = [];
+  const errors: string[] = [];
+  const lines = input.split(/\r?\n/);
+  if (lines.length > 100 || input.length > 8000)
+    return { periods, errors: ['Máximo 100 líneas y 8 000 caracteres.'] };
+  for (const [index, row] of lines.entries()) {
+    if (!row.trim()) continue;
+    const [resource = '', from = '', due = from, ...rest] = row
+      .split(/[;\t,]/)
+      .map((s) => s.trim());
+    if (!resource || rest.length || !validDay(from) || !validDay(due) || due < from) {
+      errors.push('Línea ' + (index + 1) + ' · Revisa equipo, inicio y fin.');
+    } else periods.push({ resource, from, due, line: index + 1 });
+  }
+  if (!periods.length && !errors.length) errors.push('Añade un periodo de mantenimiento.');
+  return { periods, errors };
+}
+export type ToolSession = { log: string[]; source?: string };
+export function authorize(source: string, session: ToolSession, now: string): ToolSession {
+  const { periods, errors } = maintenance(source);
+  if (source && errors.length) return session;
+  const event = source ? 'Lectura autorizada · ' + periodCount(periods.length) : 'Acceso retirado';
+  return { source: source || undefined, log: [now + ' · ' + event, ...session.log].slice(0, 20) };
+}
+export function periodCount(n: number) {
+  return n === 1 ? '1 periodo' : n + ' periodos';
+}
+function matchEquipment(groups: Map<string, Booking[]>, key: string) {
+  if (groups.has(key)) return { tasks: groups.get(key)!, note: '' };
+  const fold = (name: string) => name.normalize('NFD').replace(/\u0301/g, '');
+  const possible = [...groups.keys()].filter((k) => fold(k) === fold(key));
+  if (possible.length === 1)
+    return { tasks: groups.get(possible[0]!)!, note: 'Coincide con ' + possible[0] + ' · ' };
+  return {
+    tasks: [] as Booking[],
+    note: possible.length
+      ? 'Varios equipos. Escribe el nombre exacto.'
+      : 'Sin reservas pendientes con este nombre',
+  };
+}
+export function checkMaintenance(session: ToolSession, load: () => Booking[]) {
+  if (!session.source) return;
+  const { periods, errors } = maintenance(session.source);
+  if (errors.length) return;
+  const groups = calendarBookings(load());
+  return periods.map((period) => {
+    const key = period.resource.replace(/\s+/g, ' ').toLocaleLowerCase('es');
+    const { tasks, note } = matchEquipment(groups, key);
+    const matches = tasks.flatMap((task) => {
+      const date = sharedDay(task, { ...period, id: '', title: '' });
+      return date ? [{ id: task.id, title: task.title, date }] : [];
+    });
+    const unknown = tasks.filter((t) => !t.due).length;
+    return {
+      ...period,
+      matches,
+      detail: !tasks.length
+        ? note
+        : note +
+          (matches.length === 1 ? '1 cruce' : matches.length + ' cruces') +
+          (unknown ? ' · Sin fecha: ' + unknown : ''),
+    };
+  });
+}
