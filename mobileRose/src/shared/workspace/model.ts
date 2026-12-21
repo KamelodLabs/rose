@@ -1,3 +1,4 @@
+import { validMonitor } from './monitor';
 import { validReportDraft } from './report-range';
 import { zoneName, zones } from './zones';
 import { shiftText, asksShift, shiftAnswer, validShift, type Shift } from './shift';
@@ -612,6 +613,7 @@ function validEntry(e: Entry) {
     [e.body, e.prompt, e.created, e.date, e.original, e.reference].every(
       (v) => typeof v === 'string',
     ) &&
+    validMonitor(e.monitor) &&
     validSchedule(e) &&
     validReportDraft(e.reportDraft)
   );

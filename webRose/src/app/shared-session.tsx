@@ -5,6 +5,7 @@ import { ReportPhotos } from '@/shared/continuity/report-photos';
 import Link from 'next/link';
 import { Session, type ChatMessage } from '@/features/assistant';
 import {
+  MonitorReply,
   ReportReply,
   ReminderReply,
   FileAnswer,
@@ -198,6 +199,8 @@ function Response({ restricted, p, turn, update, records }: Context & { turn: Tu
   const [page, setPage] = useState(-1);
   const ids = citations(turn);
   const reports = ids.flatMap((id) => records.get(id) ?? []);
+  if (turn.kind === 'meta' && !restricted)
+    return <MonitorReply project={p} turn={turn} update={update} />;
   if (turn.kind === 'informe' && !restricted)
     return <ReportReply project={p} turn={turn} update={update} />;
   if (turn.kind === 'aviso')
@@ -491,11 +494,13 @@ export function SharedSession({
                 kind: 'consulta',
                 status: 'done',
                 body:
-                  turn.kind === 'informe'
-                    ? 'El perfil de gestión puede preparar informes.'
-                    : turn.kind === 'aviso'
-                      ? 'El perfil de gestión puede programar avisos.'
-                      : 'El perfil de gestión puede reprogramar actividades.',
+                  turn.kind === 'meta'
+                    ? 'El perfil de gestión puede activar seguimientos.'
+                    : turn.kind === 'informe'
+                      ? 'El perfil de gestión puede preparar informes.'
+                      : turn.kind === 'aviso'
+                        ? 'El perfil de gestión puede programar avisos.'
+                        : 'El perfil de gestión puede reprogramar actividades.',
               }
             : turn,
         ],

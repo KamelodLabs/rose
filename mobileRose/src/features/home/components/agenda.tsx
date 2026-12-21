@@ -1,3 +1,4 @@
+import { flagged } from '@/shared/workspace/monitor';
 import { useState } from 'react';
 import { Sheet } from '@/shared/ui/picker';
 import { Button } from '@/shared/ui/button';
@@ -5,8 +6,8 @@ import { zoneName } from '@/shared/workspace/zones';
 import { dateLabel } from '@/shared/ui/section';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
-import { agenda, kinds, upcoming } from '@/shared/workspace/agent';
-import { update } from '@/shared/workspace/model';
+import { type Entry, today, agenda, kinds, upcoming } from '@/shared/workspace/agent';
+import { type Project, update } from '@/shared/workspace/model';
 import { useWorkspace } from '@/shared/workspace/provider';
 import { useTheme } from '@/shared/theme/theme-provider';
 import { AppText } from '@/shared/ui/text';
@@ -17,6 +18,7 @@ import { Stack } from '@/shared/ui/screen';
 export function Agenda() {
   const { project, state } = useWorkspace();
   const pending = agenda(project, undefined, state.actor !== undefined);
+  const monitors = pending.filter(({ entry }) => entry.monitor && entry.status === 'confirmed');
   const proposals = pending.filter(
     ({ entry }) =>
       entry.kind === 'fecha' ||
@@ -31,8 +33,12 @@ export function Agenda() {
     );
   return (
     <>
+      <AgendaGroup title="En seguimiento con Dosp" rows={monitors} />
       <AgendaGroup title="Propuestas de Dosp" rows={proposals} />
-      <AgendaGroup title="En tu agenda" rows={pending.filter((row) => !proposals.includes(row))} />
+      <AgendaGroup
+        title="En tu agenda"
+        rows={pending.filter((row) => !proposals.includes(row) && !monitors.includes(row))}
+      />
       <AgendaGroup title="Próximos avisos" rows={future} />
       <AgendaGroup title="Avisos en pausa" rows={paused} />
     </>
@@ -90,7 +96,7 @@ function AgendaGroup({ title, rows }: { title: string; rows: ReturnType<typeof a
         >
           <View style={{ gap: 4, flex: 1 }}>
             <AppText variant="label" tone="accent">
-              {kinds[entry.kind]} ·{' '}
+              {entry.monitor ? 'Seguimiento' : kinds[entry.kind]} ·{' '}
               {entry.scope === 'project' ? project.name : project.tasks[entry.task]?.title}
             </AppText>
             <AppText numberOfLines={2}>
@@ -99,15 +105,7 @@ function AgendaGroup({ title, rows }: { title: string; rows: ReturnType<typeof a
                 : entry.body || 'Continuar propuesta'}
             </AppText>
             <AppText variant="small" tone="muted">
-              {entry.status === 'confirmed'
-                ? entry.kind === 'aviso'
-                  ? [dateLabel(entry.date), entry.time, entry.timeZone && zoneName(entry.timeZone)]
-                      .filter(Boolean)
-                      .join(' · ')
-                  : 'Activo'
-                : entry.status === 'paused'
-                  ? 'En pausa · Retomar'
-                  : 'Por revisar'}
+              {rowDetail(project, entry)}
             </AppText>
           </View>
           <Icon name="arrow-right" color={colors.focus} />
@@ -115,4 +113,20 @@ function AgendaGroup({ title, rows }: { title: string; rows: ReturnType<typeof a
       ))}
     </Stack>
   );
+}
+
+function rowDetail(p: Project, e: Entry) {
+  if (e.status === 'paused') return 'En pausa · Retomar';
+  if (e.status !== 'confirmed') return 'Por revisar';
+  if (e.monitor) {
+    const day = today();
+    const count = p.tasks.filter(
+      (a, i) => (e.scope === 'project' || e.task === i) && flagged(a, e.monitor!.rule, day),
+    ).length;
+    return count ? count + ' por atender' : 'Sin pendientes';
+  }
+  if (e.kind !== 'aviso') return 'Activo';
+  return [dateLabel(e.date), e.time, e.timeZone && zoneName(e.timeZone)]
+    .filter(Boolean)
+    .join(' · ');
 }

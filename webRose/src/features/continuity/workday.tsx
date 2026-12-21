@@ -1,6 +1,7 @@
 'use client';
 import { fields, keys, shiftText } from '@/shared/continuity/shift';
 import { PhotoLibrary } from './photo-library';
+import { Tracking, proposalLink } from './monitor';
 import { Agenda } from './agenda';
 import { usePage, useViewValue } from './window';
 
@@ -378,12 +379,14 @@ function Decisions({ project }: Pick<Access, 'project'>) {
         <Link
           key={t.created}
           className={row + ' last:border-0 last:pb-0 hover:underline'}
-          href={'/asistente?' + new URLSearchParams({ tarea: t.taskId, propuesta: t.created })}
+          href={proposalLink(t)}
         >
           <span className="grid grow gap-1">
             <strong>{t.prompt}</strong>
             <span className="text-sm text-muted">
-              {t.kind === 'informe' ? (
+              {t.monitor ? (
+                t.body
+              ) : t.kind === 'informe' ? (
                 'Informe de obra'
               ) : t.alarm ? (
                 'Aviso · ' + displayDate(t.alarm.date)
@@ -398,11 +401,13 @@ function Decisions({ project }: Pick<Access, 'project'>) {
           <span className="text-sm font-medium">
             {t.status === 'paused'
               ? 'Retomar'
-              : t.kind === 'informe'
-                ? 'Preparar'
-                : t.alarm
-                  ? 'Revisar aviso'
-                  : 'Revisar impacto'}{' '}
+              : t.monitor
+                ? 'Revisar seguimiento'
+                : t.kind === 'informe'
+                  ? 'Preparar'
+                  : t.alarm
+                    ? 'Revisar aviso'
+                    : 'Revisar impacto'}{' '}
             →
           </span>
         </Link>
@@ -429,7 +434,12 @@ function Alerts(props: Access) {
             {t.title} · Bloqueada
           </Link>
         ))}
-        {!member && <Decisions project={project} />}
+        {!member && (
+          <>
+            <Tracking project={project} />
+            <Decisions project={project} />
+          </>
+        )}
         {claims.controls}
         {claims.items.map((c) => (
           <Estimate key={c.id} {...props} claim={c} />

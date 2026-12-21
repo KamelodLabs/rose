@@ -45,6 +45,7 @@ function turns(p: Project) {
       (e) =>
         e.kind === 'consulta' ||
         e.kind === 'fecha' ||
+        !!e.monitor ||
         e.periodReport ||
         (e.kind === 'aviso' && e.sharedReminder),
     )
@@ -54,6 +55,7 @@ function turns(p: Project) {
       prompt: e.prompt,
       body: e.body,
       kind: e.kind,
+      ...(e.monitor ? { monitor: e.monitor } : {}),
       ...(e.reportDraft ? { reportDraft: e.reportDraft } : {}),
       alarm:
         e.kind === 'aviso'
@@ -228,6 +230,7 @@ function report(r: Payload['reports'][number], save: Files, old?: Report): Repor
 
 function conversationSchedule(turn: Payload['turns'][number]) {
   return {
+    monitor: turn.monitor,
     reportDraft: turn.reportDraft,
     periodReport: turn.kind === 'informe' || undefined,
     date: turn.created.slice(0, 10),

@@ -1,3 +1,4 @@
+import { MonitorReply } from './monitor';
 import { ReportBuilder } from '@/shared/ui/report-builder';
 import { asksFiles } from '@/shared/workspace/library';
 import { FileAnswer } from './file-answer';
@@ -294,7 +295,11 @@ function ReminderAnswer({ entry }: { entry: Entry }) {
   );
 }
 function Reply({ entry, current }: { entry: Entry | undefined; current: number }) {
+  if (entry?.monitor) return <MonitorReply entry={entry} key={entry.created} />;
   if (entry?.periodReport) return <ReportBuilder entry={entry} key={entry.created} />;
+  return <StandardReply entry={entry} current={current} />;
+}
+function StandardReply({ entry, current }: { entry?: Entry; current: number }) {
   if (entry?.kind === 'consulta' && /recordatorio|alerta/i.test(entry.prompt))
     return <ReminderAnswer entry={entry} />;
   return (

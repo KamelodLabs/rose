@@ -1,3 +1,4 @@
+import { monitorFor, watchIntent, type Monitor } from './monitor';
 import type { ReportDraft } from './report-range';
 import { zoneDay } from './zones';
 import { dateProposal } from './date-proposal';
@@ -45,6 +46,7 @@ export type Entry = {
   periodReport?: boolean;
   reportDraft?: ReportDraft;
   sharedReminder?: boolean;
+  monitor?: Monitor;
   timeZone?: string;
   suspended?: boolean;
   interval: number;
@@ -119,11 +121,15 @@ function reportScope(prompt: string, title: string) {
     ? 'task'
     : 'project';
 }
+function entryTask(site: Project, kind: Kind, prompt: string) {
+  return ['consulta', 'fecha', 'aviso', 'informe', 'meta'].includes(kind) &&
+    !/\bobra\b/i.test(prompt)
+    ? site.tasks.indexOf(impactTask(site, prompt))
+    : site.selected;
+}
 function makeEntry(site: Project, kind: Kind, prompt: string, body?: string): Entry {
-  const selected =
-    ['consulta', 'fecha', 'aviso', 'informe'].includes(kind) && !/\bobra\b/i.test(prompt)
-      ? site.tasks.indexOf(impactTask(site, prompt))
-      : site.selected;
+  const selected = entryTask(site, kind, prompt);
+  if (kind === 'meta' && watchIntent(prompt)) return watchEntry(site, selected, prompt);
   const p = { ...site, selected };
   const t = p.tasks[p.selected]!;
   if (kind === 'informe' && prompt.trim())
@@ -235,6 +241,7 @@ export function transition(
   return update(state, { history, tasks });
 }
 export function intent(value: string): Kind {
+  if (watchIntent(value)) return 'meta';
   if (
     /recordatorio/i.test(value) &&
     /^(?:¿|qu[eé] |cu[aá]l|ver |mis |mostrar |lista |recordatorios\b)/i.test(value.trim())
@@ -299,4 +306,23 @@ export function upcoming(project: Project, day = today()) {
         b.entry.date + (b.entry.time || '24:00'),
       ),
     );
+}
+
+function watchEntry(site: Project, task: number, prompt: string): Entry {
+  const monitor = monitorFor(prompt);
+  const title = site.tasks[task]!.title;
+  return {
+    kind: 'meta',
+    monitor,
+    body: monitor.rule,
+    task,
+    prompt,
+    created: new Date().toISOString(),
+    status: 'review',
+    scope: prompt.toLowerCase().includes(title.toLowerCase()) ? 'task' : 'project',
+    date: today(),
+    interval: 0,
+    original: '',
+    reference: '',
+  };
 }

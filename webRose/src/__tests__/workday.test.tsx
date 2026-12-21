@@ -1,6 +1,6 @@
 import { it, expect, vi } from 'vitest';
 import { screen, render, fireEvent } from '@testing-library/react';
-import { ReportReply, Workday, respond } from '@/features/continuity';
+import { MonitorReply, ReportReply, Workday, respond } from '@/features/continuity';
 import { correctPeriod, advance, period, reviewPeriod } from '@/shared/continuity/workday';
 import type { SharedProject } from '@/shared/continuity/project';
 const p: SharedProject = {
@@ -242,3 +242,33 @@ it('saves a Dosp report without publishing and detects another editor resuming i
   fireEvent.click(screen.getByText('Vista previa del informe'));
   expect(screen.getByDisplayValue('Desde el teléfono')).toBeTruthy();
 });
+
+it('only activates supported tracking after review and links the live program', () => {
+  const turn = respond(p, 'Avísame si se bloquea Acero', '');
+  expect(turn.kind).toBe('meta');
+  const update = vi.fn();
+  const view = render(
+    <MonitorReply project={{ ...p, turns: [turn] }} turn={turn} update={update} />,
+  );
+  expect(screen.getByText('1 por atender')).toBeTruthy();
+  expect(update).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Activar seguimiento'));
+  const active = update.mock.calls[0]![0];
+  expect(active.tasks).toBe(p.tasks);
+  expect(active.turns[0].monitor.log[0]).toMatchObject({
+    device: 'web',
+    count: 1,
+    status: 'confirmed',
+  });
+  const other = respond(p, 'Avísame si llueve', '');
+  view.rerender(<MonitorReply project={{ ...p, turns: [other] }} turn={other} update={update} />);
+  fireEvent.click(screen.getByText('Activar seguimiento'));
+  expect(update).toHaveBeenCalledTimes(1);
+});
+
+it.each(['cambia el responsable', 'se desbloquea Acero', 'hay bloqueos y retrasos'])(
+  'asks for clarification when %s',
+  (phrase) => {
+    expect(respond(p, 'Avísame si ' + phrase, '').monitor?.rule).toBe('Elige una condición');
+  },
+);

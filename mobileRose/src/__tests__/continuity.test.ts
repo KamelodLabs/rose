@@ -341,3 +341,18 @@ it('round trips a paused Dosp report draft without generating a digest', () => {
   });
   expect(again.digests).toBeUndefined();
 });
+
+it('keeps monitoring configuration across devices without sending private personal goals', () => {
+  const s = identify(createProject(initial, 'Puente', 'Apoyos'));
+  const privateGoal = propose(s, 'meta', 'Meta personal');
+  const plan = propose(privateGoal, 'meta', 'Vigila actividades sin responsable en la obra')
+    .projects[0]!;
+  const raw = publishable(plan, String);
+  expect(raw.turns).toHaveLength(1);
+  const copy = receive(undefined, { version: 1, project: raw }, String, String);
+  expect(copy.history?.[0]).toMatchObject({
+    kind: 'meta',
+    monitor: { rule: 'Sin responsable', log: [] },
+    status: 'review',
+  });
+});

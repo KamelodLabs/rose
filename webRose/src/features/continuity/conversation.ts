@@ -1,3 +1,4 @@
+import { monitorFor, watchIntent } from '@/shared/continuity/monitor';
 import { reminderProposal } from './reminder';
 import { zoneName } from '@/shared/continuity/zones';
 import { asksShift, shiftText, shiftAnswer } from '@/shared/continuity/shift';
@@ -218,7 +219,7 @@ export function respond(p: SharedProject, prompt: string, selected: string, memb
   if (/^(?:solo |sólo )?mi frente$/.test(words(prompt).trim()))
     return front(p, prompt, selected, member);
   const task = context(p, prompt, selected);
-  const proposal = reminderProposal(p, prompt, task);
+  const proposal = prepare(p, prompt, task);
   if (proposal) return proposal;
   if (
     /^(?:por favor[, ]+)?(?:prepara|genera|arma|crea|haz|redacta)\w*\b.*\b(?:informe|reporte)\b/i.test(
@@ -354,5 +355,21 @@ function reportRequest(p: SharedProject, prompt: string, task?: Activity): Turn 
     body: 'Revisar informe',
     created: new Date().toISOString(),
     original: new Date().toLocaleDateString('sv-SE'),
+  };
+}
+
+function prepare(p: SharedProject, prompt: string, task?: Activity): Turn | undefined {
+  if (!watchIntent(prompt)) return reminderProposal(p, prompt, task);
+  const monitor = monitorFor(prompt);
+  return {
+    kind: 'meta',
+    monitor,
+    status: 'review',
+    created: new Date().toISOString(),
+    body: monitor.rule,
+    taskId: task?.id ?? p.tasks[0]!.id,
+    prompt,
+    scope: task ? 'task' : 'project',
+    original: '',
   };
 }

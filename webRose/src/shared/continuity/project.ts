@@ -1,3 +1,4 @@
+import { validMonitor, type Monitor } from './monitor';
 import { validReportDraft, type ReportDraft } from './report-range';
 import { zones } from './zones';
 import { validShift, type Shift } from './shift';
@@ -78,7 +79,8 @@ export type Turn = {
   reportId?: string;
   sourceIds?: string[];
   dateChanges?: { id: string; before: string; after: string }[];
-  kind: 'consulta' | 'fecha' | 'aviso' | 'informe';
+  kind: 'consulta' | 'fecha' | 'aviso' | 'informe' | 'meta';
+  monitor?: Monitor;
   alarm?: { date: string; time?: string; timeZone?: string; interval: number };
   status: 'done' | 'review' | 'paused' | 'confirmed' | 'undone' | 'canceled';
 };
@@ -300,6 +302,7 @@ function validDates(rows: Turn['dateChanges']) {
   );
 }
 function validTurnKind(t: Turn) {
+  if (t.kind === 'meta') return !!t.monitor && validMonitor(t.monitor);
   if (t.kind !== 'aviso') return ['consulta', 'fecha', 'informe'].includes(t.kind);
   return (
     !!t.alarm &&

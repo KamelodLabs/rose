@@ -1,3 +1,4 @@
+export { MonitorReply } from './monitor';
 export { ReportReply } from './workday-actions';
 export { ReminderReply } from './agenda';
 export { Workday } from './workday';
