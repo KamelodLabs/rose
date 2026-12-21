@@ -4,7 +4,7 @@ type Price = {
   quantity: number;
   price: number;
   original?: number;
-  entries?: { kind: string; amount: number }[];
+  entries?: { kind: string; amount: number; reason: string; date: string }[];
 };
 type Line = {
   id: string;
@@ -102,4 +102,15 @@ export function budgetSummary(items: BudgetItem[]) {
     'Estimado aprobado ' + mxn(approved),
     'Compromisos en exceso ' + mxn(excess),
   ].join('\n');
+}
+
+export function costSnapshot(items: BudgetItem[], query: string) {
+  const filter = budgetFilter(query);
+  const rows = items.filter((row) => matchesBudget(row, filter));
+  return rows.length ? budgetSummary(rows) : emptyBudget(filter, '');
+}
+export function emptyBudget(filter: BudgetFilter, query: string) {
+  if (!query.trim() && filter === 'Sobre presupuesto')
+    return 'Ninguna partida con precio supera su presupuesto por compromisos.';
+  return 'Sin partidas con estos filtros.';
 }

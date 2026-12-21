@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState, useMemo } from 'react';
 import {
+  emptyBudget,
   budgetSummary,
   budgetFilter,
   filters,
@@ -36,7 +37,7 @@ export function BudgetResult({ prompt }: { prompt: string }) {
       <Button variant="secondary" label={'Partidas · ' + filter} onPress={() => set(true)} />
       <Input label="Buscar partida" value={query} onChangeText={search} />
       <AppText accessibilityLiveRegion="polite">
-        {rows.length ? budgetSummary(rows) : 'Sin partidas con estos filtros.'}
+        {rows.length ? budgetSummary(rows) : emptyBudget(filter, query)}
       </AppText>
       {open && (
         <Sheet title="Filtrar partidas" close={() => set(false)}>
@@ -79,7 +80,7 @@ export function BudgetResult({ prompt }: { prompt: string }) {
           </AppText>
           {item.rate?.entries?.map((e, i) => (
             <AppText key={i}>
-              {e.kind} · {mxn(e.amount)}
+              {dateLabel(e.date)} · {e.kind} · {mxn(e.amount)} · {e.reason}
             </AppText>
           ))}
           <BudgetSources id={item.id} close={() => select(undefined)} />

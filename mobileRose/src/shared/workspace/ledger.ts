@@ -1,4 +1,4 @@
-import { asksBudget, budgetReview, budgetSummary } from '@rose/plan-review/budget';
+import { asksBudget, budgetReview, costSnapshot } from '@rose/plan-review/budget';
 import type { Rate } from './coordination';
 import type { Project as Site } from './model';
 const unit = (s: string) => s.toLowerCase().trim().replace('²', '2').replace('³', '3');
@@ -118,7 +118,7 @@ function priceLine(p: Site, rate: Rate) {
 }
 export function costAnswer(p: Site, query: string, id?: string) {
   if (!asksBudget(query)) return;
-  if (!id && p.tasks.length > 1) return budgetSummary(budgetItems(p));
+  if (!id && p.tasks.length > 1) return costSnapshot(budgetItems(p), query);
   const rows = fieldRows(p).filter((row) => !id || row.id === id);
   return (
     rows

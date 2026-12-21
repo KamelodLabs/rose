@@ -1250,3 +1250,29 @@ it('blocks restoring a calendar range that would silently move its start', () =>
   expect(screen.queryByText('Revisar antes de aplicar')).toBeNull();
   expect(update).not.toHaveBeenCalled();
 });
+
+it('shows overcommitment and refuses stale approvals after budget revisions', () => {
+  const update = vi.fn();
+  const rate = { taskId: project.tasks[0]!.id, price: 10, quantity: 10, unit: 'm²' };
+  const renderCosts = (quantity: number) => (
+    <Workday
+      project={{ ...project, rates: [{ ...rate, quantity }] }}
+      section="costos"
+      update={update}
+    />
+  );
+  const view = render(renderCosts(10));
+  fireEvent.click(screen.getByText('Soportes y movimientos'));
+  fireEvent.change(screen.getByLabelText('Importe comprometido'), { target: { value: '120' } });
+  fireEvent.change(screen.getByLabelText('Orden o contrato'), { target: { value: 'ABC' } });
+  fireEvent.click(screen.getByText('Revisar movimiento'));
+  expect(screen.getByText(/Exceso sobre presupuesto/).textContent).toContain('20.00');
+  expect(update).not.toHaveBeenCalled();
+  view.rerender(renderCosts(11));
+  fireEvent.click(screen.getByText('Confirmar movimiento'));
+  expect(update).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Volver a editar'));
+  fireEvent.click(screen.getByText('Revisar movimiento'));
+  fireEvent.click(screen.getByText('Confirmar movimiento'));
+  expect(update.mock.calls[0]![0].rates[0].entries[0].amount).toBe(120);
+});

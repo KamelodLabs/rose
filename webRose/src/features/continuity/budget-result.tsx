@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import Link from 'next/link';
 import {
+  emptyBudget,
   budgetSummary,
   budgetFilter,
   filters,
@@ -62,7 +63,7 @@ export function BudgetResult({
         aria-live="polite"
         className="whitespace-pre-line rounded-control bg-raised p-3 leading-6 tabular-nums"
       >
-        {rows.length ? budgetSummary(rows) : 'Sin partidas con estos filtros.'}
+        {rows.length ? budgetSummary(rows) : emptyBudget(filter, query)}
       </p>
       <details>
         <summary className="cursor-pointer">Cómo se calculan los importes</summary>Solo se valora el
