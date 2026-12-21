@@ -1,6 +1,7 @@
-import { fieldRows, valued, percentage } from '@/shared/workspace/ledger';
+import { usePage } from '@/shared/ui/pages';
+import { fieldCount, fieldRows, valued, percentage } from '@/shared/workspace/ledger';
 import { fieldMember } from '@/shared/workspace/model';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Sheet } from '@/shared/ui/picker';
 import { Stack } from '@/shared/ui/screen';
 import { Button } from '@/shared/ui/button';
@@ -113,18 +114,32 @@ function counts(rows: number, pending: number) {
 export function Coordination() {
   const { project } = useWorkspace();
   const [selected, select] = useState('');
-  const items = [...(project.threads ?? []), ...(project.claims ?? [])];
+  const items = useMemo(() => [...(project.threads ?? []), ...(project.claims ?? [])], [project]);
   const active = items.find((t) => t.id === selected);
   const pending = items.filter((t) => ('events' in t ? !resolved(t) : t.status === 'En revisión'));
-  const rows = fieldRows(project).filter(
-    (row) => row.rate || row.approved !== '—' || row.pending !== '—',
+  const [query, setQuery] = useState('');
+  const count = useMemo(() => fieldCount(project), [project]);
+  const visible = selected === 'list';
+  const rows = useMemo(
+    () =>
+      visible
+        ? fieldRows(project).filter(
+            (row) => row.rate || row.approved !== '—' || row.pending !== '—',
+          )
+        : [],
+    [project, visible],
   );
-  if (!items.length && !rows.length) return null;
+  const parts = usePage(
+    rows.filter((r) => r.title.toLowerCase().includes(query.trim().toLowerCase())),
+    query,
+  );
+  const inbox = usePage(items, project.name);
+  if (!items.length && !count) return null;
   return (
     <>
       <Row
         label="Coordinación y costos"
-        detail={counts(rows.length, pending.length)}
+        detail={counts(count, pending.length)}
         onPress={() => select('list')}
       />
       {selected !== '' && (
@@ -136,7 +151,8 @@ export function Coordination() {
             </>
           ) : (
             <>
-              {items.map((t) => (
+              {inbox.controls}
+              {inbox.items.map((t) => (
                 <Row
                   key={t.id}
                   label={
@@ -159,7 +175,14 @@ export function Coordination() {
                 />
               ))}
               {rows.length > 0 && <AppText variant="heading">Partidas · MXN</AppText>}
-              {rows.map(({ id, title, approved, pending: waiting, rate: r }) => {
+              {rows.length > 24 && (
+                <Input label="Buscar partida" value={query} onChangeText={setQuery} />
+              )}
+              {rows.length > 0 && !parts.items.length && (
+                <AppText>Sin partidas con ese nombre.</AppText>
+              )}
+              {parts.controls}
+              {parts.items.map(({ id, title, approved, pending: waiting, rate: r }) => {
                 const summary = 'Campo aprobado · ' + approved + '\nPor validar · ' + waiting;
                 if (!r)
                   return (

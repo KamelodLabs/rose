@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { Input } from '@/shared/ui/input';
+import { Button } from '@/shared/ui/button';
+import { Sheet } from '@/shared/ui/picker';
+import { useState, useMemo } from 'react';
 import { Orb } from '@/shared/ui/orb';
 import { useTheme } from '@/shared/theme/theme-provider';
 import { useRouter } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
 import { Agenda } from './agenda';
 import { Screen, Stack } from '@/shared/ui/screen';
 import { AppText } from '@/shared/ui/text';
@@ -18,11 +21,12 @@ function Brief() {
   const { colors } = useTheme();
   const { project, task, projects, focus, commit } = useWorkspace();
   const router = useRouter();
+  const day = today();
   const pending = project.tasks.filter((t) => !t.done);
   const blocked = pending.find((t) => t.blocked);
   const current = task.done ? pending[0] : task;
   const overdue = project.tasks
-    .filter((t) => !t.done && t.due && t.due < today())
+    .filter((t) => !t.done && t.due && t.due < day)
     .sort((a, b) => a.due.localeCompare(b.due));
   const brief = blocked
     ? 'Revisa el bloqueo de ' + blocked.title
@@ -94,19 +98,116 @@ function period(task: Task, day: string, end: string) {
   return task.due <= end ? '7 días' : '';
 }
 
+type Entry = { t: Task; i: number };
+function normalize(value: string) {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+function Priorities({ work, day, title }: { work: Entry[]; day: string; title: string }) {
+  const { commit } = useWorkspace();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  function row({ t, i }: Entry) {
+    return (
+      <Row
+        key={i}
+        icon={t.blocked ? 'alert-triangle' : 'layers'}
+        label={t.title}
+        detail={[t.done ? 'Terminada' : t.blocked ? 'Bloqueada' : dateLabel(t.due), t.owner]
+          .filter(Boolean)
+          .join(' · ')}
+        alert={!t.done && (t.blocked || (!!t.due && t.due < day))}
+        end={
+          <AppText tone="primary" variant="label">
+            {taskAction(t)}
+          </AppText>
+        }
+        onPress={() => {
+          setOpen(false);
+          commit((s) => update(s, { selected: i }));
+          router.push(t.done ? '/programa' : '/campo');
+        }}
+      />
+    );
+  }
+  return (
+    <>
+      {work.slice(0, 3).map(row)}
+      {work.length > 3 && (
+        <Button
+          variant="secondary"
+          label={'Ver las ' + work.length + ' actividades'}
+          onPress={() => setOpen(true)}
+        />
+      )}
+      {open && (
+        <Sheet virtualized title={title} close={() => setOpen(false)}>
+          <WorkList work={work} row={row} />
+        </Sheet>
+      )}
+    </>
+  );
+}
+function WorkList({ work, row }: { work: Entry[]; row: (entry: Entry) => React.ReactElement }) {
+  const [query, set] = useState('');
+  const index = useMemo(
+    () =>
+      work.map((entry) => ({
+        ...entry,
+        text: normalize(entry.t.title + ' ' + (entry.t.owner ?? '')),
+      })),
+    [work],
+  );
+  const term = normalize(query);
+  const matches = index.filter((e) => e.text.includes(term));
+  return (
+    <>
+      <View>
+        <Input
+          label="Actividad o responsable"
+          value={query}
+          onChangeText={set}
+          returnKeyType="search"
+        />
+      </View>
+      <AppText tone="muted" accessibilityLiveRegion="polite">
+        {matches.length} de {work.length}
+      </AppText>
+      <FlatList
+        key={term}
+        data={matches}
+        renderItem={({ item }) => row(item)}
+        keyExtractor={(e) => String(e.i)}
+        keyboardShouldPersistTaps="handled"
+        initialNumToRender={9}
+        windowSize={5}
+        contentContainerStyle={{ paddingBottom: 48 }}
+        ListEmptyComponent={<AppText>Sin coincidencias. Prueba con otro nombre.</AppText>}
+      />
+    </>
+  );
+}
 export function HomeScreen() {
-  const { project, task, commit, openRecord } = useWorkspace();
+  const { project, task, openRecord } = useWorkspace();
   const router = useRouter();
   const [view, select] = useState('Pendientes');
   const day = today();
   const end = nextDate(day, 7);
-  const work = project.tasks
-    .map((t, i) => ({ t, i }))
-    .filter(({ t }) => period(t, day, end) === view)
-    .sort(
-      (a, b) =>
-        Number(b.t.blocked) - Number(a.t.blocked) || (a.t.due || 'z').localeCompare(b.t.due || 'z'),
-    );
+  const work = useMemo(
+    () =>
+      project.tasks
+        .map((t, i) => ({ t, i }))
+        .filter(({ t }) => period(t, day, end) === view)
+        .sort(
+          (a, b) =>
+            Number(b.t.blocked) - Number(a.t.blocked) ||
+            (a.t.due || 'z').localeCompare(b.t.due || 'z'),
+        ),
+    [project.tasks, day, end, view],
+  );
   return (
     <Screen>
       <Brief />
@@ -131,26 +232,7 @@ export function HomeScreen() {
           · {work.length}
         </AppText>
         {!work.length && <AppText tone="muted">Sin actividades en esta vista.</AppText>}
-        {work.map(({ t, i }) => (
-          <Row
-            key={i}
-            icon={t.blocked ? 'alert-triangle' : 'layers'}
-            label={t.title}
-            detail={[t.done ? 'Terminada' : t.blocked ? 'Bloqueada' : dateLabel(t.due), t.owner]
-              .filter(Boolean)
-              .join(' · ')}
-            alert={!t.done && (t.blocked || (!!t.due && t.due < day))}
-            end={
-              <AppText tone="primary" variant="label">
-                {taskAction(t)}
-              </AppText>
-            }
-            onPress={() => {
-              commit((s) => update(s, { selected: i }));
-              router.push(t.done ? '/programa' : '/campo');
-            }}
-          />
-        ))}
+        <Priorities key={view} work={work} day={day} title={view} />
       </View>
       <Coordination />
       <Agenda />

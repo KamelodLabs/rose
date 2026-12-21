@@ -109,6 +109,9 @@ function BridgeNotice({ status }: { status: string }) {
     </View>
   );
 }
+function opening(empty: boolean, switching: boolean, recovered: boolean, status: string) {
+  return empty && !switching && !recovered && status === 'Conectando…';
+}
 function LocalWorkspace({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState(restore);
   const current = useRef(snapshot?.state);
@@ -151,6 +154,24 @@ function LocalWorkspace({ children }: { children: ReactNode }) {
     commit(() => restoreProfile(next));
     setSwitching(false);
   }
+  if (opening(!project, switching, recovered, status))
+    return (
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 16,
+          backgroundColor: colors.surface,
+        }}
+      >
+        <Orb size={68} />
+        <AppText accessibilityLiveRegion="polite" variant="heading">
+          Abriendo tus obras…
+        </AppText>
+        <Button variant="quiet" label="Crear una obra local" onPress={() => setSwitching(true)} />
+      </View>
+    );
   if (!project || switching) return <ProjectEntry state={state} choose={choose} commit={commit} />;
   const value = {
     record,

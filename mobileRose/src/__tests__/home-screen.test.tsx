@@ -451,3 +451,28 @@ it('separates the review queue from approved reports without clearing a search',
   expect(screen.getByText(/Losa sur/)).toBeTruthy();
   expect(screen.queryByText(/Losa norte/)).toBeNull();
 });
+
+it('encuentra la última actividad de jornada por responsable y conserva su índice', async () => {
+  const state = createProject(initial, 'Norte', 'Colado');
+  const project = state.projects[0]!;
+  project.tasks = Array.from({ length: 5000 }, (_, i) => ({
+    ...project.tasks[0]!,
+    activityId: 't' + i,
+    title: 'Colado ' + i,
+    owner: i === 4999 ? 'María' : 'Ana',
+    due: '',
+    blocked: false,
+  }));
+  jest.mocked(load).mockReturnValueOnce({ state, recovered: false });
+  await render(
+    <WorkspaceProvider>
+      <HomeScreen />
+    </WorkspaceProvider>,
+  );
+  expect(screen.queryByText('Colado 3')).toBeNull();
+  await fireEvent.press(screen.getByText('Ver las 5000 actividades'));
+  await fireEvent.changeText(screen.getByLabelText('Actividad o responsable'), ' maria ');
+  expect(screen.getByText('1 de 5000')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Colado 4999'));
+  expect(screen.getByText('Continúa con Colado 4999')).toBeTruthy();
+});

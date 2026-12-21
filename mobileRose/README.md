@@ -35,3 +35,5 @@ Open the Dosp composer plus menu for task actions, or review a saved exchange in
 
 In Campo, Avance measures work. Incidencia records a blocking note; Evidencia requires an attachment. For compatibility with the web handoff, each non-measurement record counts as one incident or one evidence submission, never one physical work unit. Open a Plan row to change its owner or date, and Equipo for local role settings. Drive searches both journal entries and documents. Select a file before moving it.
 Progress, incident and evidence drafts are isolated per task. Older notes stay in the last selected capture mode; hidden measurements return to progress. Saved Dosp answers use the original report timestamp; historical answers without a reference open the journal, not an unrelated latest report.
+
+Jornada shows the first three activities in each period. Open the complete list to search by title or owner, including names with accents. Selecting a match opens Campo for pending work or Plan for completed work. Coordinación y costos paginates work items and supports searching large lists of cost items by title.

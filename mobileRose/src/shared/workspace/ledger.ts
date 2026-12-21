@@ -38,12 +38,22 @@ function measured(p: Site) {
 export function earnedQuantity(p: Site, r: Rate) {
   return measured(p).get(r.taskId)?.approved.get(unit(r.unit))?.value;
 }
+export function fieldCount(p: Site) {
+  const totals = measured(p);
+  const ids = new Set(p.rates?.map((r) => r.taskId));
+  return p.tasks.filter((t) => {
+    const id = t.activityId ?? '';
+    const group = totals.get(id);
+    return ids.has(id) || group?.approved.size || group?.pending.size;
+  }).length;
+}
+const quantityFormat = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 6 });
 function amounts(values?: Measures) {
   return (
     Array.from(
       values ?? [],
       ([name, reading]) =>
-        reading.value.toLocaleString('es-MX', { maximumFractionDigits: 6 }) +
+        quantityFormat.format(reading.value) +
         ' ' +
         name.replace(/^m2$/, 'm²').replace(/^m3$/, 'm³'),
     ).join(' · ') || '—'

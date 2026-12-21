@@ -9,11 +9,13 @@ import { Reveal } from './reveal';
 
 export function Sheet({
   title,
+  virtualized = false,
   closeLabel = 'Listo',
   close,
   children,
 }: {
   title: string;
+  virtualized?: boolean;
   closeLabel?: string;
   close: () => void;
   children: ReactNode;
@@ -35,6 +37,7 @@ export function Sheet({
           accessibilityViewIsModal
           style={{
             maxHeight: '90%',
+            height: virtualized ? '90%' : undefined,
             width: '100%',
             maxWidth: 620,
             alignSelf: 'center',
@@ -57,15 +60,19 @@ export function Sheet({
             </AppText>
             <Button variant="quiet" label={closeLabel} onPress={close} />
           </View>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            automaticallyAdjustKeyboardInsets
-            contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
-          >
-            <Reveal>
-              <View style={{ gap: 14 }}>{children}</View>
-            </Reveal>
-          </ScrollView>
+          {virtualized ? (
+            <View style={{ flex: 1, padding: 16, gap: 10 }}>{children}</View>
+          ) : (
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
+              contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
+            >
+              <Reveal>
+                <View style={{ gap: 14 }}>{children}</View>
+              </Reveal>
+            </ScrollView>
+          )}
         </View>
       </KeyboardAvoidingView>
     </Modal>
