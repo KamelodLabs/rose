@@ -200,6 +200,7 @@ export function Library(props: ProgramProps) {
           <option value="">Todos los tipos</option>
           <option>Imagen</option>
           <option>PDF</option>
+          <option>Otros formatos</option>
         </select>
         <input type="date" aria-label="Fecha del archivo" {...bind('date')} />
         <Button
@@ -220,6 +221,10 @@ export function Library(props: ProgramProps) {
       {!readOnly && (
         <details className="action-sheet">
           <summary>Agregar documento</summary>
+          <p className="text-sm text-muted">
+            Imágenes, PDF, hojas de cálculo, planos, modelos, programas, presupuestos, multimedia y
+            ZIP. Se conserva el original. La vista previa depende del formato.
+          </p>
           <p className="my-2 text-sm">
             Destino: {project.tasks.find((t) => t.id === filters.task)?.title ?? 'Obra'}. Conserva
             el nombre original, la carpeta y la actividad para subir otra versión.
@@ -232,13 +237,12 @@ export function Library(props: ProgramProps) {
               aria-label="Carpeta de destino"
               placeholder="Carpeta nueva o existente"
             />
-            <Upload key={destination + filters.task} label="Subir archivo" select={add} />
+            <Upload documents key={destination + filters.task} label="Subir archivo" select={add} />
           </div>
         </details>
       )}
       <p className="text-sm text-muted">
-        {files.length} de {all.length} · Imágenes y PDF en esta sesión. Vista previa sin
-        interpretación ni edición del original.
+        {files.length} de {all.length} · Archivos de obra · Hasta 10 MB por archivo.
       </p>
       {page.controls}
       {!files.length && <p>No hay archivos en esta vista.</p>}

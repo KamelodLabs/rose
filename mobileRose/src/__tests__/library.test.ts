@@ -7,6 +7,7 @@ import {
   decode,
 } from '@/shared/workspace/model';
 import {
+  compareBytes,
   fileResults,
   fileTerms,
   fileChange,
@@ -61,4 +62,20 @@ it('finds files by activity and accent insensitive folder and filters PDFs', () 
   const q = fileTerms('Busca PDF de cimentacion en Colado', 'Colado');
   expect(fileResults(project, 'task-001', q, true).map((r) => r.file.uri)).toEqual(['file:///b']);
   expect(fileResults(project, undefined, q, true)).toHaveLength(2);
+});
+
+it('keeps CAD originals outside the PDF filter', () => {
+  const base = s.projects[0]!;
+  const [item] = indexFiles({
+    ...base,
+    documents: [{ name: 'Ruta.DWG', uri: 'file:///ruta.dwg', image: false }],
+  });
+  expect(matches(item!, { ...allFilters, kind: 'Otros' })).toBe(true);
+  expect(matches(item!, { ...allFilters, kind: 'PDF' })).toBe(false);
+});
+
+it('distinguishes file contents even when original names and sizes agree', () => {
+  expect(compareBytes(Uint8Array.of(4, 8), Uint8Array.of(4, 8))).toContain('idéntico');
+  expect(compareBytes(Uint8Array.of(4, 8), Uint8Array.of(8, 4))).toContain('distinto');
+  expect(compareBytes(Uint8Array.of(), Uint8Array.of())).toContain('Faltan');
 });

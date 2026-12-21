@@ -374,7 +374,7 @@
   border-radius: 0.75rem;
 }
 .document-library article > button:first-child:not(:has(img))::before {
-  content: 'PDF';
+  content: attr(data-format);
   font-size: 1.4rem;
   letter-spacing: -0.04em;
   color: var(--chart-financial);

@@ -1,0 +1,188 @@
+import { useMemo, useState } from 'react';
+import { cellReference, readWorkbook, type Sheet } from '@/shared/lib/xlsx';
+import type { FileRef } from '@/shared/continuity/project';
+import { technical } from './formats';
+import { usePage } from './window';
+
+function inspect(file: FileRef) {
+  try {
+    const format = technical(file.name);
+    if (format === 'dwg') {
+      const version = atob(file.data.slice(0, 8));
+      return /^AC\d{4}$/.test(version)
+        ? 'Cabecera DWG · ' +
+            version +
+            '. Para consultar capas, geometría y medidas, descarga el original y ábrelo en un visor CAD.'
+        : 'Cabecera DWG no reconocida. Verifica el archivo con quien lo entregó.';
+    }
+    if (format === 'xlsx')
+      return readWorkbook(Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0))).sheets;
+    if (['csv', 'xer', 'bc3', 'dxf', 'ifc', 'xml'].includes(format))
+      return {
+        text: new TextDecoder().decode(
+          Uint8Array.from(atob(file.data.slice(0, 65536)), (c) => c.charCodeAt(0)),
+        ),
+      };
+    return (
+      'Original ' +
+      format.toUpperCase() +
+      ' guardado sin vista previa. Descárgalo para abrirlo en una aplicación compatible.'
+    );
+  } catch {
+    return 'No se pudo leer el archivo. Conservamos el original para que puedas recuperarlo.';
+  }
+}
+function tableData(sheet: Sheet | undefined, query: string) {
+  const populated = sheet?.cells.filter((c) => c.value !== null) ?? [];
+  const rows = new Set<number>(),
+    columns = new Set<number>();
+  const term = query.trim().toLocaleLowerCase();
+  for (const c of populated) {
+    if (String(c.value).toLocaleLowerCase().includes(term)) rows.add(c.row);
+    columns.add(c.col);
+  }
+  return {
+    count: populated.length,
+    rows: Array.from(rows).sort((a, b) => a - b),
+    columns: Array.from(columns).sort((a, b) => a - b),
+  };
+}
+function display(value: unknown) {
+  return typeof value === 'number'
+    ? value.toLocaleString('es-MX', { maximumFractionDigits: 8 })
+    : String(value ?? '');
+}
+function Grid({ sheet, rows, columns }: { sheet: Sheet; rows: number[]; columns: number[] }) {
+  return (
+    <div
+      className="max-h-[56dvh] min-w-0 overflow-auto rounded-control border border-line"
+      tabIndex={0}
+      role="region"
+      aria-label="Valores del libro"
+    >
+      <table className="w-full border-separate border-spacing-0 text-left text-sm tabular-nums">
+        <thead className="sticky top-0 z-10 bg-raised">
+          <tr>
+            <th className="sticky left-0 min-w-12 bg-raised p-2">Fila</th>
+            {columns.map((col) => (
+              <th
+                className="min-w-28 border-l border-line p-2"
+                style={{ minWidth: col === columns[0] ? 240 : 112 }}
+                key={col}
+              >
+                {cellReference(1, col).slice(0, -1)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row} className="hover:bg-raised">
+              <th
+                scope="row"
+                className="sticky left-0 border-t border-line bg-canvas p-2 text-muted"
+              >
+                {row}
+              </th>
+              {columns.map((col) => (
+                <td
+                  key={col}
+                  className="max-w-64 border-l border-t border-line p-2 align-top wrap-anywhere"
+                  title={cellReference(row, col)}
+                >
+                  {display(sheet.cell(row, col)?.value)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+function SheetReader({ sheets }: { sheets: Sheet[] }) {
+  const [index, select] = useState(0);
+  const [query, set] = useState('');
+  const sheet = sheets[index];
+  const { rows, columns, count } = useMemo(() => tableData(sheet, query), [sheet, query]);
+  const [start, move] = useState(0);
+  const offset = start < columns.length ? start : 0;
+  const page = usePage(rows, 'Celdas del libro', JSON.stringify([index, query]));
+  return (
+    <section className="grid grid-cols-1 gap-3">
+      <div className="flex flex-wrap gap-2">
+        <select
+          aria-label="Hoja de cálculo"
+          value={index}
+          onChange={(e) => {
+            select(Number(e.target.value));
+            move(0);
+          }}
+          className="max-w-full rounded-control border border-line bg-canvas p-2"
+        >
+          {sheets.map((s, i) => (
+            <option key={s.name} value={i}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+        <input
+          type="search"
+          aria-label="Buscar valor"
+          placeholder="Buscar valor"
+          value={query}
+          onChange={(e) => set(e.target.value)}
+          className="min-w-0 flex-1 rounded-control border border-line bg-canvas p-2"
+        />
+      </div>
+      <p role="status">
+        {rows.length} filas visibles · {count} celdas con valor · Sin recalcular fórmulas.
+      </p>
+      {columns.length > 32 && (
+        <div className="flex gap-3">
+          <button
+            type="button"
+            className="rounded-control border border-line px-3 py-2 disabled:opacity-50"
+            disabled={!offset}
+            onClick={() => move(offset - 32)}
+          >
+            Columnas anteriores
+          </button>
+          <button
+            type="button"
+            className="rounded-control border border-line px-3 py-2 disabled:opacity-50"
+            disabled={offset + 32 >= columns.length}
+            onClick={() => move(offset + 32)}
+          >
+            Columnas siguientes
+          </button>
+        </div>
+      )}
+      {page.controls}
+      {sheet && rows.length > 0 ? (
+        <Grid sheet={sheet} rows={page.items} columns={columns.slice(offset, offset + 32)} />
+      ) : (
+        <p>Sin coincidencias.</p>
+      )}
+    </section>
+  );
+}
+export function TechnicalPreview({ file }: { file: FileRef }) {
+  const data = useMemo(() => inspect(file), [file]);
+  return (
+    <div className="w-[min(76vw,48rem)] text-sm">
+      {typeof data === 'string' ? (
+        <p>{data}</p>
+      ) : Array.isArray(data) ? (
+        <SheetReader sheets={data} />
+      ) : (
+        <>
+          <p>Texto del archivo · Primeros 48 KB en UTF-8</p>
+          <pre className="mt-3 max-h-[55dvh] overflow-auto rounded-control border border-line p-3">
+            {data.text}
+          </pre>
+        </>
+      )}
+    </div>
+  );
+}

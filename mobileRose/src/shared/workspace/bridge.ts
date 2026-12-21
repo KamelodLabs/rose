@@ -1,3 +1,4 @@
+import { technical } from './formats';
 import { Platform } from 'react-native';
 import { useEffect, useRef, useState } from 'react';
 import { File, Paths } from 'expo-file-system';
@@ -20,7 +21,8 @@ const enabled =
 const headers = { 'x-duspine': 'continuity-v1', 'Content-Type': 'application/json' };
 const read = (uri: string) => new File(uri).base64Sync();
 function write(data: string, name: string) {
-  const ext = name.match(/\.(png|jpe?g|webp|pdf|heic)$/i)?.[0] ?? '.bin';
+  const type = technical(name);
+  const ext = type ? '.' + type : (name.match(/\.(png|jpe?g|webp|pdf|heic)$/i)?.[0] ?? '.bin');
   const file = new File(Paths.document, 'duspine-' + identity() + ext);
   file.writeSync(data, { encoding: 'base64' });
   return file.uri;

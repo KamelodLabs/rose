@@ -1,3 +1,4 @@
+import { technical } from './formats';
 import {
   sameTask,
   update,
@@ -52,7 +53,7 @@ function references(p: Project, r: Report) {
 export type Indexed = ReturnType<typeof describe>;
 export const allFilters = { kind: 'Todo', owner: '', activity: '', date: '', recent: false };
 export function matches(item: Indexed, f: typeof allFilters) {
-  if (f.kind !== 'Todo' && f.kind !== (item.file.image ? 'Fotos' : 'PDF')) return false;
+  if (f.kind !== 'Todo' && f.kind !== category(item.file)) return false;
   if (f.owner && !item.owners.includes(f.owner)) return false;
   if (f.activity && item.task?.title !== f.activity) return false;
   return !f.date || new Date(item.date).toLocaleDateString('sv-SE') === f.date;
@@ -135,4 +136,22 @@ export function fileResults(p: Project, task: string | undefined, query: string,
     const text = simplify(item.terms);
     return terms.every((term) => text.includes(term));
   });
+}
+
+function category(file: Attachment) {
+  if (file.image) return 'Fotos';
+  return technical(file.name) ? 'Otros' : 'PDF';
+}
+
+export function compareBytes(a: Uint8Array, b: Uint8Array) {
+  if (!a.length || !b.length) return 'Faltan datos para comparar los archivos.';
+  const equal = a.length === b.length && a.every((value, i) => value === b[i]);
+  if (equal) return 'Contenido idéntico · ' + a.length.toLocaleString('es-MX') + ' bytes';
+  return (
+    'Contenido distinto · ' +
+    a.length.toLocaleString('es-MX') +
+    ' y ' +
+    b.length.toLocaleString('es-MX') +
+    ' bytes'
+  );
 }

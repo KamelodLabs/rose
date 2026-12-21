@@ -1,4 +1,5 @@
-import { File, Paths } from 'expo-file-system';
+import { technical } from './formats';
+import { Directory, File, Paths } from 'expo-file-system';
 import { decode, initial, type Attachment, type Workspace } from './model';
 
 const sandbox = process.env.EXPO_PUBLIC_DUSPINE_SANDBOX;
@@ -32,14 +33,21 @@ export function save(state: Workspace) {
   checked = data;
 }
 
-export async function pick(photoUri?: string): Promise<Attachment | null> {
+export async function pick(photoUri?: string, documents = false): Promise<Attachment | null> {
   if (photoUri) return persist(new File(photoUri));
-  const selected = await File.pickFileAsync({ mimeTypes: ['image/*', 'application/pdf'] });
+  const selected = await File.pickFileAsync({
+    mimeTypes: documents ? ['*/*'] : ['image/*', 'application/pdf'],
+  });
   if (selected.canceled) return null;
-  return persist(selected.result);
+  return persist(selected.result, documents);
 }
-async function persist(source: File): Promise<Attachment> {
+async function persist(source: File, documents = false): Promise<Attachment> {
   if (source.size > 10 * 1024 * 1024) throw new Error('Attachment too large');
+  const format = documents ? sourceFormat(source) : '';
+  if (format) return copyOriginal(source, format);
+  return persistMedia(source);
+}
+async function persistMedia(source: File) {
   const types: Record<string, string> = {
     'image/png': 'png',
     'image/jpeg': 'jpg',
@@ -59,6 +67,7 @@ async function persist(source: File): Promise<Attachment> {
 export async function preview(file: Attachment) {
   const local = new File(file.uri);
   if (file.image) return file.uri;
+  if (technical(file.name)) throw new Error('Original only');
   if (!local.exists || !(await local.canPreview())) throw new Error('No viewer');
   await local.preview();
   return null;
@@ -72,4 +81,61 @@ export function preserve() {
     const source = snapshot(name);
     if (source.exists) source.copySync(snapshot(name + '-recovery-' + Date.now()));
   }
+}
+
+async function copyOriginal(source: File, extension: string) {
+  const copy = new File(Paths.document, prefix + Date.now() + '.' + extension);
+  await source.copy(copy);
+  if (!copy.exists || !copy.size || copy.size !== source.size)
+    throw new Error('Incomplete attachment');
+  const name = sourceName(source.name);
+  return {
+    name: technical(name) ? name : 'Documento-' + Date.now() + '.' + extension,
+    uri: copy.uri,
+    image: false,
+  };
+}
+
+function sourceName(name: string) {
+  try {
+    return (
+      decodeURIComponent(name)
+        .split(/[\\/:]/)
+        .at(-1) ?? ''
+    );
+  } catch {
+    return name;
+  }
+}
+function sourceFormat(source: File) {
+  const known: Record<string, string> = {
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+    'application/vnd.ms-excel': 'xls',
+    'image/vnd.dwg': 'dwg',
+    'application/acad': 'dwg',
+    'image/vnd.dxf': 'dxf',
+    'text/csv': 'csv',
+    'application/zip': 'zip',
+  };
+  return technical(sourceName(source.name)) || known[source.type];
+}
+export async function saveCopy(file: Attachment) {
+  const name = sourceName(file.name);
+  if (!technical(name)) throw new Error('Unsupported file');
+  const data = await new File(file.uri).bytes();
+  if (!data.length) throw new Error('Empty file');
+  const folder = await Directory.pickDirectoryAsync();
+  if (folder.list().some((item) => sourceName(item.name).toLowerCase() === name.toLowerCase()))
+    return 'Ya hay un archivo con ese nombre. Elige otra carpeta.';
+  const dest = folder.createFile(name, 'application/octet-stream');
+  await dest.write(data);
+  const saved = await dest.bytes();
+  if (saved.length !== data.length || !saved.every((byte, i) => byte === data[i]))
+    throw new Error('Incomplete copy');
+  return 'Copia guardada en la carpeta elegida.';
+}
+
+export async function originalBytes(uri: string) {
+  return new File(uri).bytes();
 }

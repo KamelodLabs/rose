@@ -80,7 +80,7 @@ export function DriveScreen() {
     setBusy(true);
     setMessage('');
     try {
-      const file = await pick();
+      const file = await pick(undefined, true);
       if (file) {
         if (!commit(attach(state, { ...file, folder }, 'project')))
           setMessage('El archivo no se guardó. Revisa el estado de la obra.');
@@ -88,7 +88,7 @@ export function DriveScreen() {
       } else setMessage('No se agregó ningún archivo.');
     } catch {
       setMessage(
-        'No se pudo copiar el archivo. Elige una imagen o PDF de hasta 10 MB y revisa el espacio disponible.',
+        'No se pudo copiar el archivo. Elige un archivo compatible de hasta 10 MB y revisa el espacio disponible.',
       );
     } finally {
       setBusy(false);

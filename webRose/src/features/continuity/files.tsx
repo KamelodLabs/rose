@@ -3,17 +3,25 @@ import { useState, useRef, useEffect } from 'react';
 import { AttachmentPhoto, fileURL, mime } from '@/shared/continuity/attachment';
 import type { FileRef } from '@/shared/continuity/project';
 
+import { technical, technicalTypes } from './formats';
+import { TechnicalPreview } from './technical-preview';
 import { Button } from '@/shared/ui/button';
 
 export function Preview({ file, label = file.name }: { file: FileRef; label?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [show, setShow] = useState(false);
   const url = fileURL(file);
   return (
     <>
       <button
         type="button"
+        aria-label={label}
+        data-format={technical(file.name).toUpperCase() || 'PDF'}
         className="grid max-w-48 gap-1 text-left text-sm font-medium"
-        onClick={() => ref.current?.showModal()}
+        onClick={() => {
+          setShow(true);
+          ref.current?.showModal();
+        }}
       >
         {file.image && (
           <AttachmentPhoto file={file} className="h-32 w-full rounded-lg object-cover" />
@@ -22,6 +30,7 @@ export function Preview({ file, label = file.name }: { file: FileRef; label?: st
       </button>
       <dialog
         ref={ref}
+        onClose={() => setShow(false)}
         aria-label={'Vista previa: ' + label}
         className="m-auto max-h-[90dvh] max-w-[94vw] rounded-xl bg-canvas p-4 text-ink backdrop:bg-black/50"
       >
@@ -34,7 +43,9 @@ export function Preview({ file, label = file.name }: { file: FileRef; label?: st
             Cerrar
           </Button>
         </div>
-        {file.image ? (
+        {technical(file.name) ? (
+          show && <TechnicalPreview file={file} />
+        ) : file.image ? (
           <AttachmentPhoto
             file={file}
             alt="Vista ampliada"
@@ -48,11 +59,13 @@ export function Preview({ file, label = file.name }: { file: FileRef; label?: st
   );
 }
 export function Upload({
+  documents = false,
   select,
   camera,
   label,
   loading,
 }: {
+  documents?: boolean;
   select: (file: FileRef) => void;
   label: string;
   camera?: boolean;
@@ -69,9 +82,14 @@ export function Upload({
   }, [select]);
   function read(file?: File) {
     if (!file) return;
-    const type = mime(file.name);
+    const type =
+      mime(file.name) ?? (documents && technical(file.name) ? 'application/octet-stream' : '');
     if (!type || !file.size || file.size > 10485760) {
-      setError('Usa una imagen o un PDF de hasta 10 MB.');
+      setError(
+        documents
+          ? 'Elige un archivo compatible de hasta 10 MB.'
+          : 'Usa una imagen o un PDF de hasta 10 MB.',
+      );
       return;
     }
     set(true);
@@ -101,7 +119,7 @@ export function Upload({
           className="sr-only"
           disabled={busy}
           capture={camera ? 'environment' : undefined}
-          accept={camera ? 'image/*' : '.jpeg,.jpg,.png,.webp,.pdf'}
+          accept={camera ? 'image/*' : accepted(documents)}
           onChange={(e) => {
             read(e.target.files?.[0]);
             e.target.value = '';
@@ -111,4 +129,9 @@ export function Upload({
       {error && <p role="alert">{error}</p>}
     </div>
   );
+}
+
+function accepted(documents: boolean) {
+  const media = '.jpeg,.jpg,.png,.webp,.heic,.pdf';
+  return documents ? media + ',.' + technicalTypes.join(',.') : media;
 }

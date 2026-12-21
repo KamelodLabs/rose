@@ -1,10 +1,11 @@
+import { technical } from '@/shared/workspace/formats';
 import { useEffect, useState } from 'react';
 import { Image } from 'react-native';
 import { Button } from '@/shared/ui/button';
 import { AppText } from '@/shared/ui/text';
 import { Stack } from '@/shared/ui/screen';
 import type { Attachment } from '@/shared/workspace/model';
-import { preview, release } from '@/shared/workspace/storage';
+import { preview, release, saveCopy } from '@/shared/workspace/storage';
 export function Document({ file, label = file.name }: { file: Attachment; label?: string }) {
   const [error, setError] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -26,6 +27,7 @@ export function Document({ file, label = file.name }: { file: Attachment; label?
       setError(true);
     }
   }
+  if (technical(file.name)) return <Original file={file} label={label} />;
   return (
     <Stack>
       <Button
@@ -44,6 +46,37 @@ export function Document({ file, label = file.name }: { file: Attachment; label?
         />
       )}
       {error && <AppText tone="danger">Archivo no disponible o sin visor compatible.</AppText>}
+    </Stack>
+  );
+}
+
+function Original({ file, label }: { file: Attachment; label: string }) {
+  const [message, tell] = useState('');
+  const [saving, set] = useState(false);
+  async function save() {
+    set(true);
+    tell('');
+    try {
+      tell(await saveCopy(file));
+    } catch {
+      tell('No se confirmó la copia. El original sigue en Drive.');
+    } finally {
+      set(false);
+    }
+  }
+  return (
+    <Stack>
+      <AppText variant="heading">{label}</AppText>
+      <AppText tone="muted">
+        Original {technical(file.name).toUpperCase()} · Sin vista previa en este dispositivo.
+      </AppText>
+      <Button
+        variant="secondary"
+        label={saving ? 'Guardando…' : 'Guardar una copia'}
+        disabled={saving}
+        onPress={save}
+      />
+      {!!message && <AppText accessibilityLiveRegion="polite">{message}</AppText>}
     </Stack>
   );
 }

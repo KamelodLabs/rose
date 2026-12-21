@@ -1,13 +1,17 @@
 import { createProject, initial, changeTask } from '@/shared/workspace/model';
-import { load, save, pick } from '@/shared/workspace/storage';
+import { load, save, pick, saveCopy } from '@/shared/workspace/storage';
 
 jest.mock('expo-file-system', () => {
   const files = new Map<string, string>();
   return {
     Paths: { document: 'app' },
+    Directory: { pickDirectoryAsync: jest.fn() },
     File: class {
       static pickFileAsync = jest.fn();
       size = 10;
+      async bytes() {
+        return new Uint8Array([1, 2, 3]);
+      }
       get uri() {
         return 'file:///' + this.name;
       }
@@ -60,4 +64,29 @@ it('uses provider MIME metadata for Android document identifiers without extensi
   const attachment = await pick();
   expect(attachment?.image).toBe(true);
   expect(attachment?.uri).toMatch(/\.png$/);
+});
+
+it('keeps the original technical filename and verifies exported bytes without replacing files', async () => {
+  const { File, Directory } = jest.requireMock('expo-file-system');
+  File.pickFileAsync.mockResolvedValue({
+    canceled: false,
+    result: {
+      size: 10,
+      name: 'primary%3ADocuments%2FRuta%20A.dwg',
+      copy: (to: { writeSync: (s: string) => void }) => to.writeSync('AC1032'),
+    },
+  });
+  const file = await pick(undefined, true);
+  expect(file?.name).toBe('Ruta A.dwg');
+  const write = jest.fn();
+  const createFile = jest.fn(() => ({ write, bytes: async () => new Uint8Array([1, 2, 3]) }));
+  Directory.pickDirectoryAsync.mockResolvedValueOnce({
+    list: () => [{ name: 'Ruta A.dwg' }],
+    createFile,
+  });
+  expect(await saveCopy(file!)).toContain('Ya hay');
+  expect(createFile).not.toHaveBeenCalled();
+  Directory.pickDirectoryAsync.mockResolvedValueOnce({ list: () => [], createFile });
+  expect(await saveCopy(file!)).toContain('Copia guardada');
+  expect(write).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]));
 });

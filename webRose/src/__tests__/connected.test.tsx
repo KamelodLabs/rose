@@ -680,3 +680,17 @@ it('opens the live file catalog by activity and narrows PDF versions without mix
   });
   expect(screen.getByText(/Sin coincidencias/)).toBeTruthy();
 });
+
+it('reads a CAD header on demand and retains the original for download', () => {
+  const file = { name: 'Ruta.DWG', image: false, data: btoa('AC1032test') };
+  render(
+    <Workday section="archivos" project={{ ...project, documents: [file] }} update={vi.fn()} />,
+  );
+  const dialog = document.querySelector<HTMLDialogElement>(
+    'dialog[aria-label="Vista previa: Ruta.DWG"]',
+  )!;
+  dialog.showModal = () => dialog.setAttribute('open', '');
+  fireEvent.click(screen.getByRole('button', { name: 'Ruta.DWG' }));
+  expect(screen.getByText(/Cabecera DWG · AC1032/)).toBeTruthy();
+  expect(dialog.querySelector('a[download]')?.getAttribute('href')).toContain(file.data);
+});

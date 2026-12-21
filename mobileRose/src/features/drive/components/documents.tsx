@@ -1,6 +1,7 @@
+import { originalBytes } from '@/shared/workspace/storage';
 import { usePage } from '@/shared/ui/pages';
 import { Image } from 'react-native';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { Row, Choices } from '@/shared/ui/section';
 import { Sheet, DayPicker } from '@/shared/ui/picker';
 import { Input } from '@/shared/ui/input';
@@ -9,6 +10,7 @@ import { Stack } from '@/shared/ui/screen';
 import { AppText } from '@/shared/ui/text';
 import { useWorkspace } from '@/shared/workspace/provider';
 import {
+  compareBytes,
   allFilters,
   indexFiles,
   matches,
@@ -39,7 +41,7 @@ function Narrow({
   return (
     <>
       <Choices
-        options={['Todo', 'Fotos', 'PDF']}
+        options={['Todo', 'Fotos', 'PDF', 'Otros']}
         value={filter.kind}
         select={(kind) => set({ ...filter, kind })}
       />
@@ -130,6 +132,18 @@ function Tile({ item, open }: { item: Indexed; open: () => void }) {
     />
   );
 }
+function hasFilters(filter: Filters) {
+  return (
+    filter.kind !== allFilters.kind ||
+    Boolean(filter.activity || filter.owner || filter.date || filter.recent)
+  );
+}
+function folderView(search: string, filter: Filters, folder: string, folders: string[]) {
+  const global = !!search.trim() || hasFilters(filter);
+  const showFolders = !global && !folder;
+  const empty = !showFolders || !folders.length;
+  return { global, showFolders, empty };
+}
 export function Documents({
   search,
   folder,
@@ -148,7 +162,7 @@ export function Documents({
     () => [...new Set(all.map((i) => i.file.folder).filter((f): f is string => !!f))],
     [all],
   );
-  const global = !!search || filter !== allFilters;
+  const { global, showFolders, empty } = folderView(search, filter, folder, folders);
   const query = search.trim().toLowerCase();
   const results = useMemo(
     () =>
@@ -169,14 +183,13 @@ export function Documents({
       {!global && folder ? (
         <Button variant="quiet" label={'Volver · ' + folder} onPress={() => select('')} />
       ) : null}
-      {!global &&
-        !folder &&
+      {showFolders &&
         folders.map((f) => <Row key={f} icon="folder" label={f} onPress={() => select(f)} />)}
       {page.controls}
       {page.items.map((item) => (
         <Tile key={item.file.uri} item={item} open={() => inspect(item.file.uri)} />
       ))}
-      {!shown.length && <AppText tone="muted">Sin archivos en esta vista.</AppText>}
+      {empty && !shown.length && <AppText tone="muted">Sin archivos en esta vista.</AppText>}
       {active && (
         <Sheet title="Documento" close={close}>
           <FileInfo item={active} close={close} />
@@ -191,11 +204,16 @@ function FileInfo({ item, close }: { item: Indexed; close: () => void }) {
   const older = report ? undefined : previous(project, file);
   return (
     <Stack>
+      {older && (
+        <AppText variant="label">
+          Actual · v{file.version ?? 1} ·{' '}
+          {file.added && new Date(file.added).toLocaleString('es-MX')}
+        </AppText>
+      )}
       <Document file={file} />
       <AppText>{[task?.title, ...owners].filter(Boolean).join(' · ')}</AppText>
       <AppText tone="muted">
-        Copia local · {file.image ? 'Vista previa' : 'Visor del dispositivo'}. No se interpreta ni
-        se modifica el original.
+        Copia local · Los cambios de la ficha conservan el archivo original.
       </AppText>
       {report && (
         <Button
@@ -237,25 +255,53 @@ function Comparison({ file, older }: { file: Attachment; older: Attachment }) {
         label={show ? 'Cerrar comparación' : 'Comparar con v' + (older.version ?? 1)}
         onPress={() => toggle(!show)}
       />
-      {show &&
-        [file, older].map((f) => (
-          <Stack key={f.uri}>
-            <AppText>
-              v{f.version ?? 1} · {f.added && new Date(f.added).toLocaleString('es-MX')}
-            </AppText>
-            {f.image ? (
-              <Image
-                source={{ uri: f.uri }}
-                accessibilityLabel={f.name}
-                resizeMode="contain"
-                style={{ width: '100%', height: 176 }}
-              />
-            ) : (
-              <Document file={f} />
-            )}
-          </Stack>
-        ))}
+      {show && <Difference file={file} older={older} />}
     </>
+  );
+}
+function Difference({ file, older }: { file: Attachment; older: Attachment }) {
+  const [status, set] = useState('Comparando archivos…');
+  useEffect(() => {
+    let active = true;
+    Promise.all([originalBytes(file.uri), originalBytes(older.uri)])
+      .then(([a, b]) => {
+        if (active) set(compareBytes(a, b));
+      })
+      .catch(() => {
+        if (active) set('No se pudieron leer ambas versiones.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [file.uri, older.uri]);
+  return (
+    <Stack>
+      <AppText accessibilityLiveRegion="polite" variant="heading">
+        {status}
+      </AppText>
+      {file.image && (
+        <Image
+          source={{ uri: file.uri }}
+          accessibilityLabel={'Actual · ' + file.name}
+          resizeMode="contain"
+          style={{ width: '100%', height: 176 }}
+        />
+      )}
+      <AppText variant="label">
+        Anterior · v{older.version ?? 1} ·{' '}
+        {older.added && new Date(older.added).toLocaleString('es-MX')}
+      </AppText>
+      {older.image ? (
+        <Image
+          source={{ uri: older.uri }}
+          accessibilityLabel={'Anterior · ' + older.name}
+          resizeMode="contain"
+          style={{ width: '100%', height: 176 }}
+        />
+      ) : (
+        <Document file={older} />
+      )}
+    </Stack>
   );
 }
 function Edit({ file, close }: { file: Attachment; close: () => void }) {

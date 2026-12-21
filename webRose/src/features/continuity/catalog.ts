@@ -1,3 +1,4 @@
+import { technical } from './formats';
 import type { FileRef, SharedProject, FieldReport, Filing } from '@/shared/continuity/project';
 
 type Source = { file: FileRef; report?: FieldReport; date: string; task?: string };
@@ -52,7 +53,7 @@ export const reset: Filters = { text: '', folder: '', kind: '', owner: '', date:
 
 function matchesFile(item: Item, f: Filters) {
   if (f.folder && (item.file.folder || '') !== f.folder) return false;
-  return !f.kind || f.kind === (item.file.image ? 'Imagen' : 'PDF');
+  return !f.kind || f.kind === category(item.file);
 }
 export function filterFiles(all: Item[], f: Filters) {
   return all.filter((item) => {
@@ -139,4 +140,9 @@ export function fileResults(
     const text = simplify(item.terms);
     return terms.every((term) => text.includes(term));
   });
+}
+
+function category(file: FileRef) {
+  if (file.image) return 'Imagen';
+  return technical(file.name) ? 'Otros formatos' : 'PDF';
 }

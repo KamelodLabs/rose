@@ -205,3 +205,17 @@ solo la más reciente de cada grupo. «Último avance» consulta un único regis
 en el espacio personal. Sin selección ni perfil, la web pide precisar el frente.
 «¿De dónde sale?» recupera los identificadores citados aunque entren nuevos partes.
 Los enlaces abren los registros actuales, cuyo estado de revisión puede haber cambiado.
+
+## Drive y consultas de archivos
+
+La consulta de archivos de Dosp usa el catálogo actual de la obra o actividad. Permite
+buscar por nombres, etiquetas, carpeta y autor, filtrar PDF y volver al reporte de origen.
+La búsqueda no inspecciona el interior de los adjuntos.
+
+Drive conserva originales de hasta 10 MB por archivo. La captura en Campo mantiene su
+selector de fotos y PDF. En web, el visor XLSX permite buscar valores guardados sin ejecutar
+fórmulas ni macros. Omite las filas y columnas sin valores y conserva las coordenadas.
+Para DWG se inspecciona la cabecera sin extraer geometría. CSV, XER, BC3, DXF, IFC y XML
+tienen una lectura inicial de texto en UTF-8 de hasta 48 KiB, sin ejecutar contenido.
+La descarga conserva los bytes originales. En móvil, los formatos técnicos se recuperan
+como copias en una carpeta elegida por el usuario.
