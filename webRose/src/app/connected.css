@@ -1497,3 +1497,24 @@ button.cost-row[aria-expanded='true'] {
     padding: 0.75rem;
   }
 }
+
+@media print {
+  body:has(.photo-proof[open]) > :not(.photo-proof) {
+    display: none !important;
+  }
+  body:has(.photo-proof[open]),
+  html:has(.photo-proof[open]),
+  dialog.photo-proof[open] {
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    background: white !important;
+    color: black !important;
+  }
+  dialog.photo-proof::backdrop {
+    background: transparent;
+  }
+}

@@ -1,4 +1,5 @@
 'use client';
+import { PhotoLibrary } from './photo-library';
 import { Agenda } from './agenda';
 import { usePage, useViewValue } from './window';
 
@@ -220,9 +221,14 @@ function Records({ project, update, section, member }: Access & { section: strin
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [query, search] = useViewValue(project.id, section + '-query', '');
   const [status, select] = useViewValue(project.id, section + '-status', 'Todos');
+  const [album, setAlbum] = useViewValue(
+    project.id,
+    'photo-library',
+    project.reports.filter((r) => r.files.some((f) => f.image)).length > 1,
+  );
   const records = project.reports
     .filter((r) =>
-      [r.title, r.note, r.unit, ...r.files.map((f) => f.name)]
+      [r.title, r.note, r.unit, r.authorName, ...r.files.map((f) => f.name)]
         .join(' ')
         .toLowerCase()
         .includes(query.toLowerCase()),
@@ -236,26 +242,20 @@ function Records({ project, update, section, member }: Access & { section: strin
     (r) => r.id,
   );
   const { gallery, queue, current, shown } = presentation(section, page);
-  if (!project.reports.length)
-    return (
-      <p>
-        Todavía no hay reportes.{' '}
-        {member ? null : (
-          <>
-            <Link className="underline" href="/campo">
-              Registrar avance
-            </Link>
-          </>
-        )}
-      </p>
-    );
+  const photos = gallery && album && !page.anchor;
+  const [keys, setKeys] = useState<string[]>([]);
+  if (!project.reports.length) return <EmptyReports member={member} />;
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="grow font-semibold">
-          {gallery ? 'Galería de obra' : section === 'control' ? 'Cola de revisión' : 'Bitácora'} ·{' '}
-          {records.length}
-        </h2>
+        <RecordsTitle
+          gallery={gallery}
+          total={records.length}
+          photos={photos}
+          section={section}
+          anchor={page.anchor}
+          setAlbum={setAlbum}
+        />
         <input
           className={input}
           type="search"
@@ -275,23 +275,35 @@ function Records({ project, update, section, member }: Access & { section: strin
           ))}
         </select>
       </div>
-      {page.controls}
-      {!records.length && <p>No hay reportes que coincidan.</p>}
-      <div className={queue ? 'review-desk' : gallery ? 'site-gallery' : 'report-feed'}>
-        {queue && current && <Queue rows={page.items} active={current.id} />}
-        {shown.map((r) => (
-          <RecordCard
-            key={r.id}
-            project={project}
-            update={update}
-            member={member}
-            r={r}
-            section={section}
-            note={drafts[r.id] ?? ''}
-            setNote={(value) => setDrafts((previous) => ({ ...previous, [r.id]: value }))}
-          />
-        ))}
-      </div>
+      {photos ? (
+        <PhotoLibrary
+          keys={keys}
+          set={setKeys}
+          project={project}
+          records={records}
+          editor={(r) => photoEditor({ member, project, update }, r)}
+        />
+      ) : (
+        <>
+          {page.controls}
+          {!records.length && <p>No hay reportes que coincidan.</p>}
+          <div className={queue ? 'review-desk' : gallery ? 'site-gallery' : 'report-feed'}>
+            {queue && current && <Queue rows={page.items} active={current.id} />}
+            {shown.map((r) => (
+              <RecordCard
+                key={r.id}
+                project={project}
+                update={update}
+                member={member}
+                r={r}
+                section={section}
+                note={drafts[r.id] ?? ''}
+                setNote={(value) => setDrafts((previous) => ({ ...previous, [r.id]: value }))}
+              />
+            ))}
+          </div>
+        </>
+      )}
     </>
   );
 }
@@ -422,5 +434,68 @@ export function Workday({
       {section === 'costos' && <Costs {...props} />}
       {records && <Records key={recordKey(section, props)} {...props} section={section} />}
     </section>
+  );
+}
+function EmptyReports({ member }: Pick<Access, 'member'>) {
+  return (
+    <p>
+      Todavía no hay reportes.{' '}
+      {member ? null : (
+        <>
+          <Link className="underline" href="/campo">
+            Registrar avance
+          </Link>
+        </>
+      )}
+    </p>
+  );
+}
+function RecordsTitle({
+  gallery,
+  photos,
+  total,
+  section,
+  anchor,
+  setAlbum,
+}: {
+  gallery: boolean;
+  photos: boolean;
+  total: number;
+  section: string;
+  anchor: string;
+  setAlbum: (v: boolean) => void;
+}) {
+  return (
+    <h2 className="grow font-semibold">
+      {gallery ? (
+        <span className="inline-flex rounded-control border border-line p-1 text-sm">
+          {['Fotos', 'Reportes'].map((name, i) => (
+            <button
+              type="button"
+              key={name}
+              className="rounded-control px-4 py-2 aria-pressed:bg-ink aria-pressed:text-canvas"
+              aria-pressed={photos === (i === 0)}
+              onClick={() => {
+                if (anchor) {
+                  window.history.replaceState(
+                    window.history.state,
+                    '',
+                    location.pathname + location.search,
+                  );
+                  window.dispatchEvent(new Event('hashchange'));
+                }
+                setAlbum(i === 0);
+              }}
+            >
+              {name}
+            </button>
+          ))}
+        </span>
+      ) : section === 'control' ? (
+        'Cola de revisión · ' + total
+      ) : (
+        'Bitácora · ' + total
+      )}
+    </h2>
   );
 }

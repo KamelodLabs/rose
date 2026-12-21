@@ -152,3 +152,5 @@ trabajador local. Muestra el lienzo y permite consultar texto por página.
 Dosp busca en los archivos del alcance elegido y abre la primera página
 coincidente por documento. Las páginas de imagen sin capa de texto requieren
 lectura visual. No se ejecutan formularios, scripts ni enlaces de los documentos.
+
+Evidencia agrupa las fotos por fecha local de registro. La selección se mantiene entre filtros y reportes de la misma obra. El informe de impresión usa los originales sin marcas en orden de selección, con autor, fecha, estado y referencia al reporte.

@@ -171,15 +171,17 @@ export function ReportPhotos({
   editor,
   report,
   compact = false,
+  tile,
 }: {
   report: FieldReport;
   compact?: boolean;
+  tile?: number;
   editor?: MarkEditor;
 }) {
   const photos = report.files.filter((f) => f.image);
   const [position, choose] = useState<number | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const first = photos[0];
+  const first = photos[tile ?? 0];
   if (!first) return null;
   const index = Math.min(position ?? 0, photos.length - 1);
   const file = photos[index]!;
@@ -188,31 +190,17 @@ export function ReportPhotos({
   }
   return (
     <>
-      <button
-        type="button"
-        className={
-          compact
-            ? 'relative shrink-0'
-            : 'relative w-full overflow-hidden rounded-control bg-raised'
-        }
-        aria-label={'Ver fotos de ' + report.title + ' · ' + photos.length}
-        onClick={() => {
-          choose(0);
+      <PhotoTrigger
+        tile={tile}
+        title={report.title}
+        count={photos.length}
+        first={first}
+        compact={compact}
+        open={() => {
+          choose(tile ?? 0);
           dialog.current?.showModal();
         }}
-      >
-        <AttachmentPhoto
-          file={first}
-          className={
-            compact ? 'h-14 w-16 rounded-control object-cover' : 'h-48 w-full object-contain'
-          }
-        />
-        {photos.length > 1 && (
-          <span className="absolute right-1 bottom-1 rounded-control bg-ink px-2 py-1 text-xs text-canvas">
-            +{photos.length - 1}
-          </span>
-        )}
-      </button>
+      />
       <dialog
         ref={dialog}
         aria-label={'Fotografías de ' + report.title}
@@ -280,5 +268,57 @@ export function ReportPhotos({
         )}
       </dialog>
     </>
+  );
+}
+function PhotoTrigger({
+  tile,
+  title,
+  count,
+  first,
+  compact,
+  open,
+}: {
+  tile: number | undefined;
+  title: string;
+  count: number;
+  first: FileRef;
+  compact: boolean;
+  open: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={
+        tile !== undefined
+          ? 'relative block w-full overflow-hidden rounded-control bg-raised'
+          : compact
+            ? 'relative shrink-0'
+            : 'relative w-full overflow-hidden rounded-control bg-raised'
+      }
+      aria-label={
+        tile !== undefined
+          ? 'Ver ' + first.name + ' · ' + title
+          : 'Ver fotos de ' + title + ' · ' + count
+      }
+      onClick={() => {
+        open();
+      }}
+    >
+      <AttachmentPhoto
+        file={first}
+        className={
+          tile !== undefined
+            ? 'aspect-[4/3] w-full object-cover'
+            : compact
+              ? 'h-14 w-16 rounded-control object-cover'
+              : 'h-48 w-full object-contain'
+        }
+      />
+      {tile === undefined && count > 1 && (
+        <span className="absolute right-1 bottom-1 rounded-control bg-ink px-2 py-1 text-xs text-canvas">
+          +{count - 1}
+        </span>
+      )}
+    </button>
   );
 }

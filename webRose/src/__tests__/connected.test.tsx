@@ -829,3 +829,29 @@ it('restores the query for the same history entry and isolates other projects', 
   render(<Workday {...props} project={{ ...project, id: 'obra-otra' }} />);
   expect(screen.getByLabelText('Buscar actividades')).toHaveProperty('value', '');
 });
+
+it('keeps a cross-report photo selection through filters but isolates workspaces', () => {
+  const r = project.reports[0]!;
+  const site = {
+    ...project,
+    reports: [
+      r,
+      {
+        ...r,
+        id: 'second',
+        title: 'Pilas',
+        files: [{ image: true, name: 'pila.jpg', data: 'Yg==' }],
+      },
+    ],
+  };
+  const { rerender } = render(<Workday project={site} update={vi.fn()} section="evidencia" />);
+  fireEvent.click(screen.getByLabelText('Seleccionar a.png'));
+  fireEvent.change(screen.getByLabelText('Buscar reportes'), { target: { value: 'Pilas' } });
+  fireEvent.click(screen.getByLabelText('Seleccionar pila.jpg'));
+  expect(screen.getByText('2 en selección')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Reportes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Fotos' }));
+  expect(screen.getByText('2 en selección')).toBeTruthy();
+  rerender(<Workday project={{ ...site, id: 'other' }} update={vi.fn()} section="evidencia" />);
+  expect(screen.queryByText('2 en selección')).toBeNull();
+});
