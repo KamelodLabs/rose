@@ -22,7 +22,11 @@ export function BudgetResult({
   prompt: string;
   created: string;
 }) {
-  const all = useMemo(() => budgetItems(project), [project]);
+  const { tasks, reports, claims, rates, id, name, documents } = project;
+  const all = useMemo(
+    () => budgetItems({ tasks, reports, claims, rates, id, name, documents }),
+    [tasks, reports, claims, rates, id, name, documents],
+  );
   const [filter, choose] = useViewValue<BudgetFilter>(
     project.id,
     'cost-filter:' + created,

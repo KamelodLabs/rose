@@ -1,7 +1,7 @@
 'use client';
 import { zoneName } from '@/shared/continuity/zones';
 import { useAccess, EntryScreen, GuestBar } from './workspace-access';
-import { useState, type ReactNode, type FormEvent } from 'react';
+import { useMemo, useState, type ReactNode, type FormEvent } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { PairedSurface } from './route-outlet';
 import { AgentChat, DospNotch } from '@/features/assistant';
@@ -71,8 +71,11 @@ function canCapture(member?: Member) {
 function Opening({ project, member }: { project: SharedProject; member?: Member }) {
   const scope = useScope();
   const task = project.tasks.find((t) => t.id === scope);
-  const reports = task ? project.reports.filter((r) => r.taskId === scope) : project.reports;
-  const report = latest(reports);
+  const report = useMemo(
+    () => latest(task ? project.reports.filter((r) => r.taskId === scope) : project.reports),
+    [task, project.reports, scope],
+  );
+  const replies = useMemo(() => answers(project), [project]);
   const tasks = task ? [task] : project.tasks;
   const focus = [...tasks].sort(
     (a, b) =>
@@ -88,7 +91,7 @@ function Opening({ project, member }: { project: SharedProject; member?: Member 
           key={project.id}
           greeting="Dosp"
           intro=""
-          replies={answers(project)}
+          replies={replies}
           opening={
             <>
               <h1>{task?.title ?? project.name}</h1>

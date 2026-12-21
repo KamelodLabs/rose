@@ -21,6 +21,7 @@ import {
   AuditRunner,
   Maintenance,
   BudgetResult,
+  ScopePicker,
   ResourceResult,
   useViewValue,
   ReportReply,
@@ -53,21 +54,25 @@ export function Scope({ project }: { project: SharedProject }) {
   const { task, select } = useContext(Selection);
   return (
     <div className="dosp-scope">
-      <label className="mx-auto mb-4 flex max-w-[46rem] items-center gap-2 text-sm text-muted">
-        Consultar
-        <select
-          className="rounded-control border border-line bg-canvas p-2 text-ink"
-          value={task}
-          onChange={(e) => select(e.target.value)}
-        >
-          <option value="">Toda la obra</option>
-          {project.tasks.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.title}
-            </option>
-          ))}
-        </select>
-      </label>
+      {project.tasks.length > 60 ? (
+        <ScopePicker tasks={project.tasks} task={task} select={select} />
+      ) : (
+        <label className="mx-auto mb-4 flex max-w-[46rem] items-center gap-2 text-sm text-muted">
+          Consultar
+          <select
+            className="rounded-control border border-line bg-canvas p-2 text-ink"
+            value={task}
+            onChange={(e) => select(e.target.value)}
+          >
+            <option value="">Toda la obra</option>
+            {project.tasks.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {useContext(History)}
     </div>
   );
@@ -485,7 +490,7 @@ function HistoryList({ ctx, turns }: { ctx: Context; turns: Turn[] }) {
             </div>
             <div className="min-w-0 space-y-2" key={selected.created}>
               <p className="font-semibold">{selected.prompt}</p>
-              <Response {...ctx} turn={selected} />
+              <PastResponse ctx={ctx} turn={selected} expanded={expanded} />
             </div>
           </div>
         )}
@@ -671,4 +676,9 @@ function showBudget(t: Turn) {
   return (
     t.kind === 'consulta' && t.scope === 'project' && asksBudget(t.prompt) && !asksFiles(t.prompt)
   );
+}
+
+function PastResponse({ ctx, turn, expanded }: { ctx: Context; turn: Turn; expanded: boolean }) {
+  if (!expanded && showBudget(turn)) return null;
+  return <Response {...ctx} turn={turn} />;
 }

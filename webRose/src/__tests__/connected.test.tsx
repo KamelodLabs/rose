@@ -1276,3 +1276,29 @@ it('shows overcommitment and refuses stale approvals after budget revisions', ()
   fireEvent.click(screen.getByText('Confirmar movimiento'));
   expect(update.mock.calls[0]![0].rates[0].entries[0].amount).toBe(120);
 });
+
+it('finds the final scope by owner and front without mounting thousands of options', () => {
+  const site = {
+    ...project,
+    id: 'large-scope',
+    tasks: Array.from({ length: 5000 }, (_, i) => ({
+      id: 'job-' + i,
+      blocked: false,
+      title: 'Colado ' + i,
+      due: '',
+      owner: i === 4999 ? 'María' : 'José',
+      plan: { front: 'Eje B' },
+    })),
+  };
+  render(
+    <SharedSession project={site} update={vi.fn()}>
+      <Scope project={site} />
+    </SharedSession>,
+  );
+  expect(screen.queryAllByRole('option')).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Consultar · Toda la obra' }));
+  const input = screen.getByLabelText('Buscar actividad, frente o responsable');
+  fireEvent.change(input, { target: { value: 'maria eje' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(screen.getByRole('button', { name: 'Consultar · Colado 4999' })).toBeTruthy();
+});

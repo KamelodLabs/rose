@@ -26,21 +26,26 @@ function cache(paired: boolean, write?: Replica) {
   });
 }
 const revisions = new WeakMap<Replica, number>();
-async function exchange(state: Replica) {
+export async function exchange(state: Replica) {
   const since = revisions.get(state);
   const response = await fetch(since === undefined ? '/dev-sync' : '/dev-sync?since=' + since, {
     headers,
     signal: AbortSignal.timeout(10000),
   });
   if (!response.ok || response.headers.get('x-duspine') !== 'continuity-v1') throw Error();
-  if (response.status === 204) return state;
-  const { projects, revision }: { projects: Snapshot[]; revision: number } = await response.json();
   const change = state.pending[0];
   if (!change) {
+    if (response.status === 204) return state;
+    const { projects, revision }: { projects: Snapshot[]; revision: number } =
+      await response.json();
     const snapshot = { projects, pending: state.pending };
     if (Number.isInteger(revision)) revisions.set(snapshot, revision);
     return snapshot;
   }
+  if (response.body) await response.body.cancel();
+  return sendPending(state, change);
+}
+async function sendPending(state: Replica, change: Change) {
   const result = await fetch('/dev-sync', {
     method: 'POST',
     headers,
@@ -48,8 +53,9 @@ async function exchange(state: Replica) {
     signal: AbortSignal.timeout(15000),
   });
   if (result.status === 409) return null;
-  if (!result.ok) throw Error();
+  if (!result.ok || result.headers.get('x-duspine') !== 'continuity-v1') throw Error();
   const { version } = await result.json();
+  if (version !== change.base + 1) throw Error();
   return {
     projects: state.projects.map((s) =>
       s.project.id === change.project.id ? { ...s, version } : s,
@@ -69,18 +75,21 @@ function copyReplica({ projects, pending }: Replica): Replica {
     ],
   };
 }
-function enqueue(replica: Replica, project: SharedProject, paired: boolean): Replica {
+export function enqueue(replica: Replica, project: SharedProject, paired: boolean): Replica {
   const { projects, pending } = replica;
   const previous = projects.find((s) => s.project.id === project.id);
   const version = previous?.version ?? 0;
   const base = version + pending.filter((p) => p.project.id === project.id).length;
   const change = { operation: crypto.randomUUID(), base, project };
-  return {
+  const next = {
     projects: previous
       ? projects.map((s) => (s === previous ? { version, project } : s))
       : [...projects, { version, project }],
     pending: paired ? [...pending, change] : [],
   };
+  const since = revisions.get(replica);
+  if (since !== undefined) revisions.set(next, since);
+  return next;
 }
 export function useProjects(paired: boolean) {
   const [replica, setReplica] = useState<Replica>({ projects: [], pending: [] });
