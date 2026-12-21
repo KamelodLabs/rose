@@ -134,3 +134,11 @@ it('separates scheduling details from the reminder title and preserves the city'
     time: '09:00',
   });
 });
+
+it('shows invited profiles confirmed notices without personal memory or unconfirmed drafts', () => {
+  const privateMemory = transition(propose(start, 'memoria', 'Acceso interno'), 0, 'confirmed');
+  const draft = propose(privateMemory, 'aviso', 'Revisión');
+  expect(agenda(draft.projects[0]!, '2027-12-31', true)).toEqual([]);
+  const published = transition(draft, 1, 'confirmed', { date: '2026-12-21' });
+  expect(agenda(published.projects[0]!, '2026-12-21', true).map((r) => r.index)).toEqual([1]);
+});

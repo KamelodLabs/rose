@@ -243,10 +243,14 @@ export function toggleReminder(s: Workspace, expected: Entry) {
   history[index] = { ...item, suspended: !item.suspended };
   return update(s, { history });
 }
-export function agenda(project: Project, date = today()) {
+export function sharedNotices(p: Project) {
+  return entries(p).filter((e) => e.kind === 'aviso' && e.status === 'confirmed');
+}
+export function agenda(project: Project, date = today(), guest = false) {
   return entries(project)
     .map((entry, index) => ({ entry, index }))
     .filter(({ entry }) => {
+      if (guest && (entry.kind !== 'aviso' || entry.status !== 'confirmed')) return false;
       if (['review', 'paused'].includes(entry.status)) return true;
       if (entry.status !== 'confirmed') return false;
       if (entry.kind === 'aviso')

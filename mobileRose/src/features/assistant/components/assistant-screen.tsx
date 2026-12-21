@@ -9,6 +9,7 @@ import { Sheet } from '@/shared/ui/picker';
 import { Reveal } from '@/shared/ui/reveal';
 import { History, Review } from './review';
 import {
+  sharedNotices,
   consultation,
   entries,
   propose,
@@ -57,7 +58,11 @@ function MemberBrief() {
     if (kind === 'consulta')
       choose(
         consultation(
-          { ...project, selected: saved?.task ?? project.selected, history: saved ? [saved] : [] },
+          {
+            ...project,
+            selected: saved?.task ?? project.selected,
+            history: [...sharedNotices(project), ...(saved ? [saved] : [])],
+          },
           value,
           name,
         ),
@@ -86,6 +91,7 @@ function MemberBrief() {
         {[
           'Resumen',
           'Solo mi frente',
+          'Recordatorios',
           'Último avance',
           'Evidencias',
           'Bloqueos',

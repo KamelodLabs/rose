@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { Sheet } from '@/shared/ui/picker';
+import { Button } from '@/shared/ui/button';
 import { zoneName } from '@/shared/workspace/zones';
 import { dateLabel } from '@/shared/ui/section';
 import { useRouter } from 'expo-router';
@@ -12,8 +15,8 @@ import { SectionTitle } from '@/shared/ui/section-title';
 import { Stack } from '@/shared/ui/screen';
 
 export function Agenda() {
-  const { project } = useWorkspace();
-  const pending = agenda(project);
+  const { project, state } = useWorkspace();
+  const pending = agenda(project, undefined, state.actor !== undefined);
   const proposals = pending.filter(
     ({ entry }) => entry.kind === 'fecha' || (entry.sharedReminder && entry.status !== 'confirmed'),
   );
@@ -33,7 +36,9 @@ export function Agenda() {
   );
 }
 function AgendaGroup({ title, rows }: { title: string; rows: ReturnType<typeof agenda> }) {
-  const { project, commit, focus } = useWorkspace();
+  const { project, commit, focus, state } = useWorkspace();
+  const [id, open] = useState('');
+  const active = rows.find((r) => r.entry.created === id)?.entry;
   const router = useRouter();
   const { colors, spacing } = useTheme();
 
@@ -41,11 +46,31 @@ function AgendaGroup({ title, rows }: { title: string; rows: ReturnType<typeof a
   return (
     <Stack>
       <SectionTitle title={title} />
+      {active && (
+        <Sheet title="Aviso de obra" close={() => open('')}>
+          <Stack>
+            <AppText variant="heading">{active.body}</AppText>
+            <AppText>{project.tasks[active.task]?.title}</AppText>
+            <AppText>
+              {dateLabel(active.date)} {active.time} · {zoneName(active.timeZone)}
+            </AppText>
+            <Button
+              label="Ver en el plan"
+              onPress={() => {
+                commit((s) => update(s, { selected: active.task }));
+                open('');
+                router.push('/programa');
+              }}
+            />
+          </Stack>
+        </Sheet>
+      )}
       {rows.map(({ entry, index }) => (
         <Pressable
           key={entry.created}
           accessibilityRole="button"
           onPress={() => {
+            if (state.actor !== undefined) return open(entry.created);
             commit((s) => update(s, { selected: entry.task }));
             focus(index);
             router.push('/asistente');

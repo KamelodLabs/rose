@@ -638,6 +638,19 @@ function matchesReport(r: FieldReport, term: string) {
     searchTerm([r.title, r.note, r.authorName, queueDetail(r), measure(r)].join(' ')).includes(term)
   );
 }
+function priorityOrder(active: Thread[], members?: Member[], member?: Member) {
+  const directed = member ? active.filter((t) => addressed(t, members, member.name)) : [];
+  const priority = new Set(directed);
+  const ordered = directed.length
+    ? [...directed, ...active.filter((t) => !priority.has(t))]
+    : active;
+  return { directed, priority, ordered };
+}
+function matchesLabel(count: number, mode: string, term: string) {
+  return mode === 'mentions' && !count && !term
+    ? 'No tienes menciones pendientes.'
+    : count + ' coincidencias';
+}
 export function Inbox({ project: p, member, update }: Access) {
   const [query, set] = useState('');
   const [mode, filter] = useState('');
@@ -645,9 +658,9 @@ export function Inbox({ project: p, member, update }: Access) {
   const pending = p.reports.filter(needsAttention);
   const active = p.threads?.filter((t) => !closed(t)) ?? [];
   const list = pending.filter((r) => (!mode || r.mode === mode) && matchesReport(r, term));
-  const directed = member ? active.filter((t) => addressed(t, p.members, member.name)) : [];
+  const { directed, priority, ordered } = priorityOrder(active, p.members, member);
   const titles = new Map(p.tasks.map((t) => [t.id, t.title]));
-  const controls = (mode === 'mentions' ? directed : active).filter(
+  const controls = (mode === 'mentions' ? directed : ordered).filter(
     (t) =>
       (!mode || mode === 'control' || mode === 'mentions') &&
       searchTerm(
@@ -688,15 +701,13 @@ export function Inbox({ project: p, member, update }: Access) {
       )}
       {(mode || term) && (
         <p className="text-sm text-muted" role="status">
-          {controls.length + list.length} coincidencias
+          {matchesLabel(controls.length + list.length, mode, term)}
         </p>
       )}
       {threads.controls}
       {threads.items.map((t) => (
         <div className="space-y-2" key={t.id}>
-          {directed.includes(t) && (
-            <p className="text-sm font-semibold text-primary">Te mencionaron</p>
-          )}
+          {priority.has(t) && <p className="text-sm font-semibold text-primary">Te mencionaron</p>}
           <Link href={review + '#' + t.id} className="font-medium underline">
             {t.kind + ' · ' + t.events[0]!.note}
           </Link>

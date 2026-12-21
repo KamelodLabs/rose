@@ -1113,3 +1113,46 @@ it('routes only whole mentions and clears attention after a reply in the same th
     ),
   ).toBeUndefined();
 });
+
+it('keeps personal history and deep-linked proposals out of invited sessions', () => {
+  const turn = respond(project, 'Recuérdame revisar el contrato mañana', 'task-001');
+  const site = { ...project, turns: [turn] };
+  function LiveGuest() {
+    const session = useContext(Session)!;
+    return <div role="log">{session.messages.map((m) => m.text)}</div>;
+  }
+  render(
+    <SharedSession project={site} restricted member="Ana" proposal={turn.created} update={vi.fn()}>
+      <Scope project={site} />
+      <LiveGuest />
+    </SharedSession>,
+  );
+  expect(screen.getByRole('log').textContent).toBe('');
+  expect(screen.queryByText(/Historial/)).toBeNull();
+});
+
+it('removes the answered mention without closing the underlying request', () => {
+  const member = { name: 'Ana', role: 'field' as const };
+  const thread = {
+    id: 'thread-mention',
+    kind: 'Consulta' as const,
+    taskId: 'task-001',
+    owner: 'Ana',
+    events: [
+      { action: 'Abrir' as const, note: '@Ana confirma', author: 'Oficina', date: '2026-12-21' },
+      { action: 'Comentar' as const, note: 'Confirmado', author: 'Ana', date: '2026-12-22' },
+    ],
+  };
+  render(
+    <Workday
+      project={{ ...project, reports: [], members: [member], threads: [thread] }}
+      member={member}
+      section="alertas"
+      update={vi.fn()}
+    />,
+  );
+  expect(screen.getByText('Confirmado')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Tipo de pendiente'), { target: { value: 'mentions' } });
+  expect(screen.getByText('No tienes menciones pendientes.')).toBeTruthy();
+  expect(screen.queryByText(/@Ana confirma/)).toBeNull();
+});

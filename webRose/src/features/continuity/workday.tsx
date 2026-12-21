@@ -347,15 +347,6 @@ function Assignments({ project, member }: Pick<Access, 'project' | 'member'>) {
   const page = usePage(own, 'Actividades por atender');
   return (
     <section>
-      {member &&
-        project.threads
-          ?.filter((t) => t.events.some((e) => e.note.includes('@' + member.name)))
-          .map((t) => (
-            <Link key={t.id} className={row} href={'/resumen?vista=control#' + t.id}>
-              Mención · {t.events.find((e) => e.note.includes('@' + member.name))?.note}
-            </Link>
-          ))}
-
       {own.length > 0 && <h2 className="font-semibold">Actividades por atender · {own.length}</h2>}
       {page.controls}
       {page.items.map((t) => (

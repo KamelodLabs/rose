@@ -470,7 +470,7 @@ export function SharedSession({
   const extra = restricted ? (local[project.id] ?? []) : [];
   const ctx = {
     records,
-    p: { ...project, turns: [...(project.turns ?? []), ...extra] },
+    p: { ...project, turns: restricted ? extra : (project.turns ?? []) },
     update,
     restricted,
   };
