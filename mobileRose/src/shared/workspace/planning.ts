@@ -1,3 +1,4 @@
+import { accepted, compareProgress } from '@rose/plan-review/progress';
 import { dateConflict, type DateWindow } from '@rose/plan-review';
 import { frontPath } from '@rose/plan-review';
 import type { Project as Site, Task, Report } from './model';
@@ -82,24 +83,15 @@ function fraction(t: Dates, first: string, end: string, today: string) {
   }
   return total ? Math.round((100 * elapsed) / total) : null;
 }
-const normalize = (u: string) => u.trim().toLowerCase().replace('²', '2').replace('³', '3');
 export function progress(p: Site, t: Task, today: string) {
   const rate = p.rates?.find((r) => r.taskId === id(t));
   const target = t.plan?.quantity ? t.plan : rate;
   const unit = target?.unit ?? '';
-  const approved = p.reports.filter(
-    (r) =>
-      linked(r, t) &&
-      (!r.mode || r.mode === 'Avance') &&
-      r.reviews?.[0]?.status === 'Aprobado' &&
-      normalize(unit) === normalize(r.unit),
-  );
-  const quantity = approved.reduce(
-    (sum, r) => sum + Math.max(0, Number(r.quantity.replace(',', '.')) || 0),
-    0,
-  );
-  const actual =
-    approved.length && target?.quantity ? Math.round((100 * quantity) / target.quantity) : null;
+  const { actual, quantity } = accepted(
+    p.reports.filter((r) => linked(r, t)),
+    today,
+    target,
+  ) ?? { actual: null, quantity: 0 };
   return { actual, planned: planned(t, today), quantity, unit };
 }
 export function delayAtEnd(tasks: Task[], source: Task, delay: number) {
@@ -138,4 +130,11 @@ export function booking(t: Task) {
 export function windowError(task: Task, due = task.due) {
   const next = { ...task, due };
   return dateConflict(next, () => start(next));
+}
+export function progressAt(project: Site, day: string) {
+  return compareProgress(project, day, {
+    task: id,
+    source: (r) => r.activityId ?? r.title,
+    planned,
+  });
 }

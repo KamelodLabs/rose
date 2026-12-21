@@ -1,7 +1,8 @@
 'use client';
 import { addressed, mentions } from '@/shared/continuity/mentions';
 import { usePage } from './window';
-import { Brief, DigestRow } from './brief';
+import { ProgressBoard } from './progress-board';
+import { Brief } from './brief';
 import { Followup } from './followup';
 import type { FieldReport } from '@/shared/continuity/project';
 import { displayDate, measure, reviewState } from '@/shared/continuity/display';
@@ -730,8 +731,6 @@ export function Inbox({ project: p, member, update }: Access) {
   );
 }
 export function Overview({ project: p }: ProgramProps) {
-  const page = usePage(p.tasks, 'Páginas de avance');
-  const today = new Date().toLocaleDateString('sv-SE');
   const totals = [
     [
       'Programa',
@@ -766,21 +765,8 @@ export function Overview({ project: p }: ProgramProps) {
           </Link>
         ))}
       </div>
+      <ProgressBoard project={p} />
       <Brief project={p} />
-      <h2 className="font-semibold">Avance por actividad</h2>
-      {page.controls}
-      {page.items.map((t) => (
-        <div className={line} key={t.id}>
-          <DigestRow project={p} task={t} today={today} />
-          {p.reports
-            .filter((r) => r.taskId === t.id)
-            .map((r) => (
-              <Link className="work-reference" key={r.id} href={'/evidencia#' + r.id}>
-                {measure(r)} · {reviewState(r)}
-              </Link>
-            ))}
-        </div>
-      ))}
     </>
   );
 }
