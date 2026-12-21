@@ -120,7 +120,7 @@ export function ProgressBoard({ project }: { project: SharedProject }) {
     JSON.stringify([front, focus, day]),
   );
   return (
-    <section className="grid min-w-0 gap-4">
+    <section id="avance" className="grid min-w-0 scroll-mt-24 gap-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <h2 className="text-lg font-semibold">Avance por actividad</h2>
         <div className="flex flex-wrap gap-3 text-sm">

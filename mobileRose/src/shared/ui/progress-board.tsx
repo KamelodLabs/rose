@@ -12,13 +12,13 @@ import { today } from '@/shared/workspace/agent';
 import { progressAt } from '@/shared/workspace/planning';
 import { percentage } from '@/shared/workspace/ledger';
 import { useTheme } from '@/shared/theme/theme-provider';
-import { Sheet, DayPicker } from '@/shared/ui/picker';
-import { Input } from '@/shared/ui/input';
-import { Button } from '@/shared/ui/button';
-import { AppText } from '@/shared/ui/text';
-import { Stack } from '@/shared/ui/screen';
-import { Row, dateLabel } from '@/shared/ui/section';
-import { usePage } from '@/shared/ui/pages';
+import { Sheet, DayPicker } from './picker';
+import { Input } from './input';
+import { Button } from './button';
+import { AppText } from './text';
+import { Stack } from './screen';
+import { Row, dateLabel } from './section';
+import { usePage } from './pages';
 
 type Metric = ReturnType<typeof progressAt>[number];
 function Result({ metric: m, close }: { metric: Metric; close: () => void }) {

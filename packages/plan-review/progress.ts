@@ -39,9 +39,10 @@ function relevant(r: Reading, day: string, unit: string) {
   });
   return review?.status === 'Aprobado';
 }
-export function accepted(rows: Reading[], day: string, target: Target | undefined) {
+export function accepted<R extends Reading>(rows: R[], day: string, target: Target | undefined) {
   if (!target?.unit || !target.quantity || target.quantity <= 0) return null;
   let quantity: number | null = null;
+  const sources: R[] = [];
   let latest = -Infinity;
   for (const r of rows) {
     if (localDay(r.date) > day || !relevant(r, day, target.unit)) continue;
@@ -50,14 +51,18 @@ export function accepted(rows: Reading[], day: string, target: Target | undefine
     if (target.unit.trim() === '%') {
       const time = Date.parse(r.date);
       if (time > latest) {
+        sources.splice(0, sources.length, r);
         latest = time;
         quantity = value;
       }
-    } else quantity = (quantity ?? 0) + value;
+    } else {
+      sources.push(r);
+      quantity = (quantity ?? 0) + value;
+    }
   }
   return quantity === null
     ? null
-    : { quantity, actual: Math.round((quantity * 100) / target.quantity) };
+    : { sources, quantity, actual: Math.round((quantity * 100) / target.quantity) };
 }
 export function compareProgress<T extends Work, R extends Reading>(
   project: Plan<T, R>,
@@ -79,7 +84,8 @@ export function compareProgress<T extends Work, R extends Reading>(
       const id = keys.task(task);
       const rows = byId.get(id) ?? [];
       const target = task.plan?.quantity ? task.plan : prices.get(id);
-      const actual = accepted(rows, day, target)?.actual ?? null;
+      const reading = accepted(rows, day, target);
+      const actual = reading?.actual ?? null;
       const planned = keys.planned(task, day);
       const delta = actual === null || planned === null ? null : actual - planned;
       const front =
@@ -88,7 +94,7 @@ export function compareProgress<T extends Work, R extends Reading>(
           .map((v) => v.trim())
           .filter(Boolean)
           .join(' / ') || 'Sin frente';
-      return { task, id, front, planned, actual, delta, rows };
+      return { task, id, front, planned, actual, delta, rows, sources: reading?.sources ?? [] };
     })
     .sort(
       (a, b) => (a.delta ?? 0) - (b.delta ?? 0) || Number(b.task.blocked) - Number(a.task.blocked),
@@ -106,4 +112,44 @@ export function includesProgress(row: Progress, filter: Focus) {
 export function difference(delta: number | null) {
   if (delta === null) return 'Sin comparación';
   return (delta > 0 ? '+' : '') + delta + ' pp';
+}
+
+export function comparesPlan(prompt: string) {
+  return (
+    /(?:avance|progreso).*(?:contra|frente al|con el|vs\.?|respecto al) plan|actividades.*(?:atrasadas|retrasadas|con retraso)/i.test(
+      prompt,
+    ) && !/costo|presupuesto|informe|av[ií]same|rec[uú]erdame/i.test(prompt)
+  );
+}
+export function planAnswer<R>(
+  metrics: (Progress & { planned: number | null; actual: number | null; sources: R[] })[],
+  day: string,
+) {
+  const late = metrics.filter((m) => includesProgress(m, 'Con retraso'));
+  const missing = metrics.filter((m) => m.delta === null);
+  const visible = (late.length ? late : metrics).slice(0, 5);
+  const lines = visible.map((m) =>
+    m.delta === null
+      ? m.task.title + ' · Sin comparación'
+      : m.task.title +
+        ' · ' +
+        difference(m.delta) +
+        ' · ' +
+        m.actual +
+        ' % aprobado · ' +
+        m.planned +
+        ' % previsto' +
+        (m.task.blocked ? ' · Bloqueada' : ''),
+  );
+  const body = [
+    'Corte ' +
+      day +
+      ' · ' +
+      metrics.length +
+      (metrics.length === 1 ? ' actividad' : ' actividades'),
+    'Con retraso · ' + late.length + '   Sin comparación · ' + missing.length,
+    ...lines,
+    'Diferencia en puntos porcentuales.',
+  ].join('\n');
+  return { body, sources: visible.flatMap((m) => m.sources) };
 }

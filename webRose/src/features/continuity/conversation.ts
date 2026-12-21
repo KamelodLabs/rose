@@ -1,3 +1,5 @@
+import { comparesPlan, planAnswer } from '@rose/plan-review/progress';
+import { progressAt } from '@/shared/continuity/calendar';
 import { booking } from '@/shared/continuity/calendar';
 import {
   resourceSummary,
@@ -147,15 +149,22 @@ function breakdown(rows: FieldReport[]) {
   const detail = detailLine(recent, ids.length > groups.size);
   return { body: body + detail, sourceIds: ids, reportId: ids[0] };
 }
+function comparison(p: SharedProject, base: Turn, task?: Activity): Turn {
+  const day = new Date().toLocaleDateString('sv-SE');
+  const { body, sources } = planAnswer(progressAt(task ? { ...p, tasks: [task] } : p, day), day);
+  return { ...base, body, sourceIds: sources.map((r) => r.id), reportId: sources[0]?.id };
+}
+function followUp(p: SharedProject, base: Turn, task?: Activity): Turn {
+  const prior = p.turns?.findLast((t) => !task || t.scope === 'project' || t.taskId === task.id);
+  if (!prior?.sourceIds?.length) return base;
+  const byId = new Map(p.reports.map((r) => [r.id, r]));
+  const rows = prior.sourceIds.flatMap((id) => byId.get(id) ?? []);
+  if (!rows.length) return base;
+  return { ...base, taskId: prior.taskId, scope: prior.scope, ...breakdown(rows) };
+}
 function analysis(p: SharedProject, base: Turn, task?: Activity): Turn {
-  if (isFollowUp(base.prompt)) {
-    const prior = p.turns?.findLast((t) => !task || t.scope === 'project' || t.taskId === task.id);
-    if (!prior?.sourceIds?.length) return base;
-    const byId = new Map(p.reports.map((r) => [r.id, r]));
-    const rows = prior.sourceIds.flatMap((id) => byId.get(id) ?? []);
-    if (!rows.length) return base;
-    return { ...base, taskId: prior.taskId, scope: prior.scope, ...breakdown(rows) };
-  }
+  if (comparesPlan(base.prompt)) return comparison(p, base, task);
+  if (isFollowUp(base.prompt)) return followUp(p, base, task);
   if (
     !progress.test(base.prompt) ||
     /últim|ultim|foto|evidencia|recordatorio|alerta/i.test(base.prompt)

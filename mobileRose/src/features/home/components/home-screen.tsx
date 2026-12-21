@@ -1,4 +1,4 @@
-import { ProgressBoard } from './progress-board';
+import { ProgressBoard } from '@/shared/ui/progress-board';
 import { Input } from '@/shared/ui/input';
 import { Button } from '@/shared/ui/button';
 import { Sheet } from '@/shared/ui/picker';

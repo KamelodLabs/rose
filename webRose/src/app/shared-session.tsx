@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { measure, displayDate, reviewState } from '@/shared/continuity/display';
 import { ReportPhotos } from '@/shared/continuity/report-photos';
+import { comparesPlan } from '@rose/plan-review/progress';
 import Link from 'next/link';
 import { Session, type ChatMessage } from '@/features/assistant';
 import {
@@ -230,6 +231,19 @@ function Response(props: Context & { turn: Turn }) {
     return <AuditReply project={props.p} turn={props.turn} update={props.update} />;
   return <RegularResponse {...props} />;
 }
+function AnswerText({ turn }: { turn: Turn }) {
+  return (
+    <>
+      {' '}
+      <p className="whitespace-pre-wrap">{turn.body}</p>
+      {comparesPlan(turn.prompt) && (
+        <Link href="/resumen#avance" className="inline-flex min-h-11 items-center underline">
+          Ver avance por actividad →
+        </Link>
+      )}
+    </>
+  );
+}
 function RegularResponse({ restricted, p, turn, update, records }: Context & { turn: Turn }) {
   const [page, setPage] = useState(-1);
   const ids = citations(turn);
@@ -245,7 +259,7 @@ function RegularResponse({ restricted, p, turn, update, records }: Context & { t
     return <ScheduleReply restricted={restricted} p={p} turn={turn} update={update} />;
   return (
     <article tabIndex={-1} className="studio-result space-y-2">
-      <p className="whitespace-pre-wrap">{turn.body}</p>
+      <AnswerText turn={turn} />
       {reports.length < ids.length && <p>Hay fuentes que ya no están disponibles.</p>}
       <ReviewNotice created={turn.created} reports={reports} />
       <SourcePages page={page} change={setPage} count={reports.length} />

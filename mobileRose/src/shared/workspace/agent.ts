@@ -1,4 +1,5 @@
-import { booking } from './planning';
+import { comparesPlan, planAnswer } from '@rose/plan-review/progress';
+import { progressAt, booking } from './planning';
 import {
   resourceSummary,
   resourceScan,
@@ -153,6 +154,22 @@ function entryTask(site: Project, kind: Kind, prompt: string) {
     ? site.tasks.indexOf(impactTask(site, prompt))
     : site.selected;
 }
+function replyDetails(p: Project, kind: Kind, prompt: string, body?: string) {
+  if (kind !== 'consulta' || !comparesPlan(prompt))
+    return { body: body ?? draft(p, kind, prompt), ...citations(p, kind, prompt) };
+  const day = today();
+  const comparison = planAnswer(
+    progressAt(/\bobra\b/i.test(prompt) ? p : { ...p, tasks: [p.tasks[p.selected]!] }, day),
+    day,
+  );
+  return {
+    body: comparison.body,
+    sourceIds: comparison.sources.flatMap((r) => r.reportId ?? []),
+    sourceId: comparison.sources[0]?.reportId,
+    sourceCount: comparison.sources.length,
+    reference: comparison.sources[0]?.date ?? '',
+  };
+}
 function makeEntry(site: Project, kind: Kind, prompt: string, body?: string): Entry {
   const selected = entryTask(site, kind, prompt);
   if (kind === 'meta' && watchIntent(prompt)) return watchEntry(site, selected, prompt);
@@ -177,13 +194,12 @@ function makeEntry(site: Project, kind: Kind, prompt: string, body?: string): En
     scope: /\bobra\b/i.test(prompt) ? 'project' : 'task',
     kind,
     prompt,
-    body: body ?? draft(p, kind, prompt),
+    ...replyDetails(p, kind, prompt, body),
     status: kind === 'consulta' ? 'done' : 'review',
     task: p.selected,
     created: new Date().toISOString(),
     original: t.due,
     ...(kind === 'aviso' ? reminder(prompt, today()) : { date: today(), interval: 0 }),
-    ...citations(p, kind, prompt),
   };
   return item;
 }

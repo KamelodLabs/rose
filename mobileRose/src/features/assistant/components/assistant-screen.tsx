@@ -1,3 +1,5 @@
+import { comparesPlan } from '@rose/plan-review/progress';
+import { ProgressBoard } from '@/shared/ui/progress-board';
 import { asksBudget } from '@rose/plan-review/budget';
 import { BudgetResult } from './budget-result';
 import { Maintenance } from './maintenance';
@@ -237,6 +239,13 @@ function PersonalNotes({ saved }: { saved?: Entry }) {
     </Stack>
   );
 }
+function canCapture(state: Parameters<typeof fieldMember>[0], project: Project, query: string) {
+  return (
+    !comparesPlan(query) &&
+    (state.actor === undefined || fieldMember(state)) &&
+    impactTask(project, query) === project.tasks[project.selected]
+  );
+}
 function FieldSources({ query, saved }: { query: string; saved?: Entry }) {
   const router = useRouter();
   const { project, task, openRecord, commit, state } = useWorkspace();
@@ -245,8 +254,7 @@ function FieldSources({ query, saved }: { query: string; saved?: Entry }) {
   const evidence = /evidencia|foto|documento/i.test(query);
   const rows = additional(project, saved, query);
   const source = citation(project, saved, blocked, query);
-  const showCapture =
-    (state.actor === undefined || fieldMember(state)) && impactTask(project, query) === task;
+  const showCapture = canCapture(state, project, query);
   const action = captureAction(evidence, task.blocked);
   return (
     <Stack>
@@ -332,7 +340,10 @@ function StandardReply({ entry, current }: { entry?: Entry; current: number }) {
       {entry && entry.kind !== 'consulta' ? (
         <Review entry={entry} index={current} />
       ) : (
-        <Sources query={entry?.prompt || 'Resumen'} saved={entry} />
+        <Stack>
+          <Sources query={entry?.prompt || 'Resumen'} saved={entry} />
+          {entry && comparesPlan(entry.prompt) && <ProgressBoard />}
+        </Stack>
       )}
     </Reveal>
   );
