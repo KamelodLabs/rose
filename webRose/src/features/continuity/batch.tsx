@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Activity } from '@/shared/continuity/project';
 import { shift, type Scenario } from '@/shared/continuity/calendar';
 import { Button } from '@/shared/ui/button';
-import { reviseDates } from './plan';
+import { calculate, iso, reviseDates } from './plan';
 import type { ProgramProps } from './program';
 const input = 'min-w-0 max-w-full rounded-control border border-line bg-canvas px-3 py-2 text-sm';
 type Props = ProgramProps & {
@@ -52,6 +52,29 @@ export function Comparison({ tasks, next }: { tasks: Activity[]; next: Activity[
         </div>
       ))}
     </div>
+  );
+}
+export function ScenarioImpact({ tasks, next }: { tasks: Activity[]; next: Activity[] }) {
+  const before = calculate(tasks),
+    after = calculate(next);
+  const changed = next.filter((t, i) => t.due !== tasks[i]?.due);
+  const entered = next.filter((t) => after.critical.has(t.id) && !before.critical.has(t.id));
+  const left = tasks.filter((t) => before.critical.has(t.id) && !after.critical.has(t.id));
+  if (!changed.length) return null;
+  return (
+    <section className="rounded-control bg-raised p-3" aria-label="Impacto del escenario">
+      <strong>
+        {changed.length === 1
+          ? '1 actividad con cambio de fecha'
+          : changed.length + ' actividades con cambio de fecha'}
+      </strong>
+      <p>
+        Fin de obra: {before.critical.size ? iso(before.end) : 'Sin fecha'} →{' '}
+        {after.critical.size ? iso(after.end) : 'Sin fecha'}
+      </p>
+      {!!entered.length && <p>Entran en ruta crítica: {entered.map((t) => t.title).join(', ')}</p>}
+      {!!left.length && <p>Salen de ruta crítica: {left.map((t) => t.title).join(', ')}</p>}
+    </section>
   );
 }
 function SaveScenario({
@@ -200,7 +223,12 @@ export function Batch(props: Props) {
             </div>
           )}
           {error && <p role="alert">{error}</p>}
-          {next && <Comparison tasks={project.tasks} next={next} />}
+          {next && (
+            <>
+              <ScenarioImpact tasks={project.tasks} next={next} />
+              <Comparison tasks={project.tasks} next={next} />
+            </>
+          )}
           <div>
             <Button size="sm" disabled={!changed} onClick={apply}>
               {snapshot ? 'Aplicar fechas del escenario' : 'Aplicar a ' + selected.length}

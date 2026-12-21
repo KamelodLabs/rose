@@ -1,5 +1,6 @@
 'use client';
 import { TimelineBar, Ruler } from './timeline';
+import { Connectors, LinkTools, useLinks } from './links';
 import { usePage } from './window';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -7,7 +8,7 @@ import Link from 'next/link';
 import { start } from '@/shared/continuity/calendar';
 import { Settings, Predecessors, Progress, groups, Views, useHistory } from './planning';
 import { ContextThreads, type Access } from './coordination';
-import { Batch, Comparison } from './batch';
+import { Batch, Comparison, ScenarioImpact } from './batch';
 import { Button } from '@/shared/ui/button';
 import type { Activity, SharedProject } from '@/shared/continuity/project';
 import { calculate, iso, lengthOf, reviseDates, importRows } from './plan';
@@ -342,6 +343,7 @@ function Grid({
 }) {
   return (
     <div className="schedule-scroll overflow-x-auto rounded-xl border border-line">
+      {gantt && <Connectors rows={rows} />}
       <table className="plan-rows schedule-table w-full text-left text-sm">
         <thead className="bg-raised text-xs text-muted">
           <tr>
@@ -504,6 +506,7 @@ export function Program(props: Access) {
   const [gantt, toggle] = useState(true);
   const [task, edit] = useState<Activity>();
   const { save, undo, redo } = useHistory(props);
+  const links = useLinks(tasks, save);
   const [selected, select] = useState<string[]>([]);
   const [today] = useState(() => new Date().toISOString().slice(0, 10));
   function check(id: string) {
@@ -511,6 +514,7 @@ export function Program(props: Access) {
   }
   const opener = useRef<HTMLElement | null>(null);
   function open(t: Activity, change?: Activity) {
+    links.close();
     stage(change);
     opener.current = document.activeElement as HTMLElement;
     edit(t);
@@ -532,7 +536,12 @@ export function Program(props: Access) {
     if ((t.owner ?? '') !== value) save(tasks.map((a) => (a === t ? { ...a, owner: value } : a)));
   }
   return (
-    <div className="space-y-4">
+    <div
+      className="space-y-4"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') links.close();
+      }}
+    >
       <div className="plan-tools relative flex flex-wrap items-center gap-2">
         <input
           className={control + ' min-w-0 grow'}
@@ -602,6 +611,7 @@ export function Program(props: Access) {
         ))}
       {!proposal && <TaskChat task={task} {...props} />}
       <Scale axis={axis} gantt={gantt} zoom={zoom} scale={scale} />
+      <DependencyReview links={links} tasks={tasks} hidden={props.readOnly || !!task} />
       {page.controls}
       <Grid
         project={project}
@@ -610,7 +620,7 @@ export function Program(props: Access) {
         readOnly={props.readOnly}
         rows={page.items}
         axis={axis}
-        edit={open}
+        edit={links.active && !props.readOnly ? links.choose : open}
         owner={owner}
         zoom={zoom}
         gantt={gantt}
@@ -625,6 +635,28 @@ export function Program(props: Access) {
   );
 }
 
+function DependencyReview({
+  links,
+  tasks,
+  hidden,
+}: {
+  links: ReturnType<typeof useLinks>;
+  tasks: Activity[];
+  hidden: boolean;
+}) {
+  if (hidden) return null;
+  return (
+    <div className="space-y-2">
+      <LinkTools links={links} />
+      {links.result?.next && (
+        <>
+          <ScenarioImpact tasks={tasks} next={links.result.next} />
+          <Comparison tasks={tasks} next={links.result.next} />
+        </>
+      )}
+    </div>
+  );
+}
 function PlanActions({
   actions,
   axis,

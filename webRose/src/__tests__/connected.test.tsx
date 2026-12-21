@@ -329,3 +329,64 @@ it('previews keyboard changes, cascades dates, and only publishes on save', () =
     '2026-12-12',
   ]);
 });
+
+it('reviews dependencies, rejects cycles and leaves cancellation unpublished', () => {
+  const tasks = [
+    { ...project.tasks[0]!, due: '2026-12-10' },
+    { ...project.tasks[1]!, due: '2026-12-09' },
+  ];
+  const update = vi.fn();
+  const view = render(
+    <Workday section="programa" project={{ ...project, tasks }} update={update} />,
+  );
+  const click = (name: string) => fireEvent.click(screen.getByText(name));
+  const pick = (name: string) => fireEvent.click(screen.getByLabelText('Editar fechas de ' + name));
+  click('Vincular actividades');
+  pick('Colado');
+  pick('Acero');
+  expect(screen.getByText(/^→ 2026-12-11 · Ana/)).toBeTruthy();
+  click('Cancelar vínculo');
+  expect(update).not.toHaveBeenCalled();
+  click('Vincular actividades');
+  pick('Colado');
+  pick('Acero');
+  click('Confirmar vínculo');
+  const changed = update.mock.calls[0]![0];
+  expect(changed.tasks[1].after).toEqual(['task-001']);
+  view.rerender(<Workday section="programa" project={changed} update={update} />);
+  click('Vincular actividades');
+  pick('Acero');
+  pick('Colado');
+  expect(screen.getByText(/Dependencia circular/)).toBeTruthy();
+  expect(screen.queryByText('Confirmar vínculo')).toBeNull();
+  click('Cancelar vínculo');
+  click('Vincular actividades');
+  pick('Colado');
+  pick('Acero');
+  click('Quitar vínculo');
+  expect(update.mock.calls[1]![0].tasks[1].after).toEqual([]);
+});
+it('compares the finish date and critical path without publishing an alternate schedule', () => {
+  const update = vi.fn();
+  const tasks = [
+    { ...project.tasks[0]!, due: '2026-12-10' },
+    { ...project.tasks[1]!, due: '2026-12-09' },
+  ];
+  const planning = {
+    scenarios: [
+      {
+        name: 'Alternativa',
+        created: '2026-12-01',
+        dates: [{ id: 'task-002', due: '2026-12-15' }],
+      },
+    ],
+  };
+  render(<Workday section="programa" project={{ ...project, tasks, planning }} update={update} />);
+  fireEvent.change(screen.getByLabelText('Comparar escenario'), {
+    target: { value: 'Alternativa' },
+  });
+  expect(screen.getByText(/Entran en ruta crítica: Acero/)).toBeTruthy();
+  expect(screen.getByText(/Salen de ruta crítica: Colado/)).toBeTruthy();
+  fireEvent.click(screen.getByText('Salir'));
+  expect(update).not.toHaveBeenCalled();
+});

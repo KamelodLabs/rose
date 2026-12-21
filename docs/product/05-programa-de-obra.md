@@ -204,3 +204,14 @@ en Dosp estima el impacto sin publicar cambios.
 La aplicación móvil abre la agenda por prioridad y fecha. En el detalle se puede revisar una
 fecha objetivo, comprobar las dependencias inmediatas y aplicar o descartar. Si la nueva
 fecha exige desplazar otras actividades, usa la vista previa del Gantt en la web.
+
+### Vínculos y escenarios
+
+Selecciona **Vincular actividades**, elige primero la predecesora y después la sucesora por
+nombre o barra. Revisa el fin de obra, la ruta crítica y las fechas afectadas antes de confirmar.
+Para quitar un vínculo elige el mismo par en el mismo orden. Escape cancela la selección.
+Las flechas del Gantt conectan las barras visibles en escritorio. El editor conserva la lista
+completa de predecesoras y los desfases aunque un filtro o la página oculte alguna barra.
+
+Desde **Escenarios de fechas** puedes comparar una alternativa con las dependencias y los
+calendarios vigentes. Selecciona **Salir** para volver sin sustituir las fechas del programa.
