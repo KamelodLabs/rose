@@ -1,3 +1,4 @@
+import { Orb } from '@/shared/ui/orb';
 import { restoreProfile } from './coordination';
 import { Mast, Row } from '@/shared/ui/section';
 import { Rescue } from './rescue';
@@ -191,9 +192,13 @@ function ProjectEntry({ state, choose }: { state: Workspace; choose: (state: Wor
   const duplicate = !!name.trim() && next === state;
   return (
     <Screen>
-      <Mast subtitle="DUSPINE" title={state.projects.length ? 'Mis obras' : 'Tu jornada de obra'} />
+      <Mast
+        subtitle="DUSPINE"
+        title={state.projects.length ? 'Mis obras' : 'Nueva obra'}
+        action={<Orb size={56} />}
+      />
       <AppText tone="muted">
-        Trabaja sin conexión. Tus registros y archivos quedan en este dispositivo.
+        Puedes registrar avances sin conexión y pedirle a Dosp que te muestre el último reporte.
       </AppText>
       {state.projects.map((p, i) => (
         <Row
@@ -211,12 +216,16 @@ function ProjectEntry({ state, choose }: { state: Workspace; choose: (state: Wor
         placeholder="Ej. Torre Norte"
       />
       <Input
-        label="Primera tarea"
+        label="Primera actividad"
         value={first}
         onChangeText={setFirst}
         placeholder="Opcional · General de obra"
       />
-      {duplicate && <AppText tone="danger">Ya existe una obra con ese nombre.</AppText>}
+      {duplicate && (
+        <AppText accessibilityRole="alert" tone="danger">
+          Ya existe una obra con ese nombre.
+        </AppText>
+      )}
       <Button
         label="Crear obra"
         icon="plus"

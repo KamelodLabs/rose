@@ -55,14 +55,14 @@ function MemberBrief() {
   );
 }
 
-function citation(project: Project, entry: Entry | undefined, blocked: boolean) {
-  const reports = sourceReports(project, entry?.prompt ?? 'Resumen');
+function citation(project: Project, entry: Entry | undefined, blocked: boolean, query: string) {
   const count = entry?.sourceCount ?? project.tasks.length;
   if (blocked) return { label: 'Plan de obra · Tareas: ' + count, date: '' };
-  const date = entry ? entry.reference : reports[0]?.date;
-  const valid = project.reports.find((r) =>
-    entry?.sourceId ? r.reportId === entry.sourceId : r.date === date,
-  );
+  const valid = entry
+    ? project.reports.find((r) =>
+        entry.sourceId ? r.reportId === entry.sourceId : r.date === entry.reference,
+      )
+    : sourceReports(project, query)[0];
   if (!valid) return { label: 'Bitácora · Sin reporte vinculado', date: 'journal' };
   return {
     label: valid.title + ' · ' + valid.files.length + ' adjuntos · ' + dateLabel(valid.date),
@@ -75,7 +75,7 @@ function Sources({ query, saved }: { query: string; saved?: Entry }) {
   const { colors, spacing } = useTheme();
   const blocked = /bloque|riesgo/i.test(query);
   const evidence = /evidencia|foto|documento/i.test(query);
-  const source = citation(project, saved, blocked);
+  const source = citation(project, saved, blocked, query);
   const action = evidence
     ? 'Adjuntar evidencia en campo'
     : task.blocked

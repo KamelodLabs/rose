@@ -8,6 +8,7 @@ import { Workday, useProjects, FindWork } from '@/features/continuity';
 import { readLinkedPlan } from './read-linked-plan';
 import type { SharedProject } from '@/shared/continuity/project';
 import { AppShell } from '@/shared/ui/app-shell';
+import { AgentOrb } from '@/shared/ui/agent-orb';
 import { Button } from '@/shared/ui/button';
 import Link from 'next/link';
 import { displayDate, measure, latest, measured } from '@/shared/continuity/display';
@@ -140,7 +141,12 @@ function NewProject({ create }: { create: (p: SharedProject) => void }) {
     const data = new FormData(e.currentTarget);
     const name = String(data.get('name')).trim();
     const title = String(data.get('activity')).trim() || 'General de obra';
-    if (!name) return;
+    if (!name) {
+      const input = e.currentTarget.querySelector('input');
+      input?.setCustomValidity('Escribe el nombre de la obra.');
+      input?.reportValidity();
+      return;
+    }
     create({
       id: crypto.randomUUID(),
       name,
@@ -152,24 +158,36 @@ function NewProject({ create }: { create: (p: SharedProject) => void }) {
   }
   return (
     <form onSubmit={submit} className="mx-auto grid max-w-lg gap-4 px-6 py-14">
-      <h1 className="text-2xl font-semibold">Nueva obra</h1>
+      <div className="flex items-center gap-3">
+        <AgentOrb size={56} label="" />
+        <h1 className="text-2xl font-semibold">Nueva obra</h1>
+      </div>
       <p className="text-sm text-muted">
-        Las obras de este espacio aparecen automáticamente al conectar el móvil.
+        Empieza con un nombre. Dosp podrá consultar tus avances y mostrarte el reporte de origen.
       </p>
-      <input
-        required
-        name="name"
-        aria-label="Nombre de obra"
-        placeholder="Nombre de obra"
-        className="rounded-control border border-line p-3"
-      />
-      <input
-        name="activity"
-        aria-label="Primera actividad"
-        placeholder="Primera actividad (opcional)"
-        className="rounded-control border border-line p-3"
-      />
+      <label className="grid gap-2 text-sm">
+        Nombre de la obra
+        <input
+          required
+          name="name"
+          onInput={(e) => e.currentTarget.setCustomValidity('')}
+          placeholder="Ej. Torre Norte"
+          className="rounded-control border border-line p-3"
+        />
+      </label>
+      <label className="grid gap-2 text-sm">
+        Primera actividad (opcional)
+        <input
+          name="activity"
+          placeholder="Ej. Colado"
+          className="rounded-control border border-line p-3"
+        />
+        <span className="text-muted">Si la dejas en blanco, se usará «General de obra».</span>
+      </label>
       <Button type="submit">Crear obra</Button>
+      <p className="text-sm text-muted">
+        Si ya creaste la obra en el móvil vinculado, aparecerá aquí al conectarse.
+      </p>
     </form>
   );
 }

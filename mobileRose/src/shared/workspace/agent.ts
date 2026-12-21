@@ -4,6 +4,7 @@ import {
   answer,
   update,
   sourceReports,
+  impactTask,
   dateAllowed,
   type Project,
   type Workspace,
@@ -93,7 +94,12 @@ function citations(p: Project, kind: Kind, prompt: string) {
   };
 }
 export function propose(state: Workspace, kind: Kind, prompt: string, body?: string) {
-  const p = state.projects[state.active]!;
+  const site = state.projects[state.active]!;
+  const selected =
+    kind === 'consulta' && !/\bobra\b/i.test(prompt)
+      ? site.tasks.indexOf(impactTask(site, prompt))
+      : site.selected;
+  const p = { ...site, selected };
   const t = p.tasks[p.selected]!;
   const item: Entry = {
     scope: /\bobra\b/i.test(prompt) ? 'project' : 'task',
@@ -107,7 +113,7 @@ export function propose(state: Workspace, kind: Kind, prompt: string, body?: str
     ...(kind === 'aviso' ? reminder(prompt, today()) : { date: today(), interval: 0 }),
     ...citations(p, kind, prompt),
   };
-  return update(state, { history: [...entries(p), item] });
+  return update(state, { selected, history: [...entries(p), item] });
 }
 const allowed: Record<Status, Status[]> = {
   review: ['review', 'paused', 'canceled', 'confirmed'],

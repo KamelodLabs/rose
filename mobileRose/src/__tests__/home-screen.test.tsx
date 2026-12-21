@@ -121,7 +121,7 @@ it('creates a standalone workspace, adds evidence and saves a field report', asy
     fireEvent.changeText(screen.getByLabelText(label), v);
   const press = async (name: string) => fireEvent.press(screen.getByRole('button', { name }));
   await type('Nombre de la obra', 'Torre');
-  await type('Primera tarea', 'Losa');
+  await type('Primera actividad', 'Losa');
   await press('Crear obra');
   expect(screen.getByText('Torre')).toBeTruthy();
   expect(screen.getByText('Jornada')).toBeTruthy();
@@ -161,7 +161,7 @@ it('adds a task, selects it and attaches a local document to Drive', async () =>
     fireEvent.changeText(screen.getByLabelText(label), v);
   const press = async (name: string) => fireEvent.press(screen.getByRole('button', { name }));
   await type('Nombre de la obra', 'Obra B');
-  await type('Primera tarea', 'Losa');
+  await type('Primera actividad', 'Losa');
   await press('Crear obra');
   await press('Crear tarea');
   await type('Nueva tarea', 'Columnas');
@@ -187,7 +187,7 @@ it('ties Dosp suggestions and next actions to the selected task', async () => {
     </WorkspaceProvider>,
   );
   await fireEvent.changeText(screen.getByLabelText('Nombre de la obra'), 'Torre');
-  await fireEvent.changeText(screen.getByLabelText('Primera tarea'), 'Losa');
+  await fireEvent.changeText(screen.getByLabelText('Primera actividad'), 'Losa');
   await fireEvent.press(screen.getByRole('button', { name: 'Crear obra' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Bloqueos' }));
   expect(screen.getByText('Fuente: Plan de obra · Tareas: 1')).toBeTruthy();
@@ -230,7 +230,7 @@ it('routes Dosp actions to their own draft and historical answers to the cited r
   const press = async (name: string) => fireEvent.press(screen.getByRole('button', { name }));
   const write = async (l: string, v: string) => fireEvent.changeText(screen.getByLabelText(l), v);
   await write('Nombre de la obra', 'Torre');
-  await write('Primera tarea', 'Acero');
+  await write('Primera actividad', 'Acero');
   await press('Crear obra');
   await press('Incidencia');
   await write('Nota de campo', 'Sin acceso');
@@ -272,7 +272,7 @@ it('switches activities inside field and finds its evidence directly in Drive', 
   const type = async (label: string, v: string) =>
     fireEvent.changeText(screen.getByLabelText(label), v);
   await type('Nombre de la obra', 'Obra');
-  await type('Primera tarea', 'Colado');
+  await type('Primera actividad', 'Colado');
   await press('Crear obra');
   await press('Crear tarea');
   await type('Nueva tarea', 'Muro');

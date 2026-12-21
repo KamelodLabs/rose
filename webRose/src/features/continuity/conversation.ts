@@ -51,10 +51,19 @@ function words(value: string) {
     ' '
   );
 }
+const progress = /avance|progreso|c[oó]mo (?:vamos|va\b|avanza)/i;
+const asksSource = /^(?:de donde (?:sale|viene)(?: eso)?|fuentes?|ver fuente)$/;
+function isFollowUp(prompt: string) {
+  return asksSource.test(words(prompt.normalize('NFD').replace(/\p{M}/gu, '')).trim());
+}
 function source(p: SharedProject, prompt: string, task?: Activity) {
-  if (!/avance|reporte|resumen|evidencia|foto|estado/i.test(prompt)) return;
+  if (isFollowUp(prompt)) {
+    const prior = p.turns?.findLast((t) => !task || t.scope === 'project' || t.taskId === task.id);
+    return p.reports.find((r) => r.id === prior?.reportId);
+  }
+  if (!progress.test(prompt) && !/reporte|resumen|evidencia|foto|estado/i.test(prompt)) return;
   const reports = task ? p.reports.filter((r) => r.taskId === task.id) : p.reports;
-  const eligible = /avance/i.test(prompt) ? reports.filter(measured) : reports;
+  const eligible = progress.test(prompt) ? reports.filter(measured) : reports;
   return latest(
     /foto|evidencia/i.test(prompt) ? eligible.filter((r) => r.files.length > 0) : eligible,
   );
@@ -64,23 +73,31 @@ function plan(task: Activity | undefined, prompt: string, base: Turn): Turn {
   const date = prompt.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? task.due;
   return { ...base, kind: 'fecha', status: 'review', body: date, original: task.due };
 }
-export function respond(p: SharedProject, prompt: string, selected: string): Turn {
-  const task = context(p, prompt, selected);
-  if (/impacto|consecuencia|retrasar|incidencia/i.test(prompt)) return assess(p, prompt, task);
+function responseText(p: SharedProject, prompt: string, subject?: Activity, last?: FieldReport) {
+  if (isFollowUp(prompt) && !last) return 'La respuesta anterior no tiene un reporte disponible.';
+  return decisions(p, prompt, subject?.id) ?? describe(p, subject, prompt, last);
+}
+function consultation(p: SharedProject, prompt: string, task?: Activity): Turn {
   const last = source(p, prompt, task);
-  const turn: Turn = {
+  const cited = isFollowUp(prompt);
+  const subject = cited && last ? p.tasks.find((t) => t.id === last.taskId) : task;
+  return {
     created: new Date().toISOString(),
     kind: 'consulta',
     status: 'done',
     prompt,
-    scope: task ? 'task' : 'project',
-    taskId: task?.id ?? p.tasks[0]!.id,
+    scope: subject ? 'task' : 'project',
+    taskId: subject?.id ?? p.tasks[0]!.id,
     original: '',
     reportId: last?.id,
-    body: decisions(p, prompt, task?.id) ?? describe(p, task, prompt, last),
+    body: responseText(p, prompt, subject, last),
   };
-  if (/reprogram|cambia la fecha/i.test(prompt)) return plan(task, prompt, turn);
-  return turn;
+}
+export function respond(p: SharedProject, prompt: string, selected: string): Turn {
+  const task = context(p, prompt, selected);
+  if (/impacto|consecuencia|retrasar|incidencia/i.test(prompt)) return assess(p, prompt, task);
+  const turn = consultation(p, prompt, task);
+  return /reprogram|cambia la fecha/i.test(prompt) ? plan(task, prompt, turn) : turn;
 }
 function assess(p: SharedProject, prompt: string, task?: Activity): Turn {
   const issue = latest(p.reports.filter((r) => holds(r) && (!task || task.id === r.taskId)));

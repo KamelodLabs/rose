@@ -1,7 +1,9 @@
 import { File, Paths } from 'expo-file-system';
 import { decode, initial, type Attachment, type Workspace } from './model';
 
-const snapshot = (name: string) => new File(Paths.document, 'duspine-' + name + '.json');
+const sandbox = process.env.EXPO_PUBLIC_DUSPINE_SANDBOX;
+const prefix = sandbox && /^[a-z0-9]+$/i.test(sandbox) ? 'duspine-' + sandbox + '-' : 'duspine-';
+const snapshot = (name: string) => new File(Paths.document, prefix + name + '.json');
 
 let checked: string | null = null;
 export function load() {
@@ -47,7 +49,7 @@ async function persist(source: File): Promise<Attachment> {
   };
   const extension = types[source.type] ?? source.name.split('.').pop()?.toLowerCase() ?? '';
   if (!/^(jpg|jpeg|png|webp|heic|pdf)$/.test(extension)) throw new Error('Unsupported attachment');
-  const copy = new File(Paths.document, 'duspine-' + Date.now() + '.' + extension);
+  const copy = new File(Paths.document, prefix + Date.now() + '.' + extension);
   await source.copy(copy);
   if (!copy.exists || !copy.size) throw new Error('Missing attachment');
   const name = /\.(jpe?g|png|webp|heic|pdf)$/i.test(source.name) ? source.name : copy.name;

@@ -52,3 +52,17 @@ it('uses the most recent dated source even when the replica order differs', () =
   expect(turn.reportId).toBe('report-002');
   expect(turn.body).toContain('45 m³');
 });
+
+it('keeps the cited measurement when asking where it came from', () => {
+  const first = respond(project, '¿Cómo vamos con Colado?', 'task-002');
+  expect(first.body).toContain('45 m²');
+  const newer = { ...project.reports[0]!, id: 'second', date: '2026-12-20', quantity: '60' };
+  const changed = { ...project, reports: [newer, ...project.reports], turns: [first] };
+  const source = respond(changed, '¿De dónde sale?', 'task-001');
+  expect(source.reportId).toBe('report-001');
+  expect(source.body).toContain('45 m²');
+  expect(respond(changed, '¿De dónde sale?', 'task-002').reportId).toBeUndefined();
+  expect(
+    respond({ ...changed, reports: [newer] }, '¿De dónde sale?', 'task-001').reportId,
+  ).toBeUndefined();
+});

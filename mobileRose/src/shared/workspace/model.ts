@@ -237,7 +237,14 @@ function blockingNote(project: Project, task: Task) {
   );
   return latest ? task.title + ': ' + latest.note : task.title;
 }
+const progress = /avance|progreso|c[oó]mo (?:vamos|va\b|avanza)/i;
+const asksSource = /^[¿\s]*(?:de d[oó]nde (?:sale|viene)(?: eso)?|fuentes?|ver fuente)[?.\s]*$/i;
 export function sourceReports(p: Project, query: string) {
+  if (asksSource.test(query)) {
+    const prior = p.history?.findLast((e) => e.task === p.selected || e.scope === 'project');
+    if (!prior?.sourceId) return [];
+    return p.reports.filter((r) => r.reportId === prior.sourceId);
+  }
   if (/impacto|consecuencia|retrasar|incidencia/i.test(query)) {
     const task = impactTask(p, query);
     return p.reports.filter((r) => sameTask(r, task) && holds(r));
@@ -245,14 +252,26 @@ export function sourceReports(p: Project, query: string) {
   const all = /\bobra\b/i.test(query);
   const target = impactTask(p, query);
   const rows = all ? p.reports : p.reports.filter((r) => sameTask(r, target));
-  const related = /avance/i.test(query) ? rows.filter(measured) : rows;
-  return /evidencia|foto|documento/i.test(query)
+  const related = progress.test(query) ? rows.filter(measured) : rows;
+  const eligible = /evidencia|foto|documento/i.test(query)
     ? related.filter((r) => r.files.length > 0)
     : related;
+  return newestFirst(eligible);
+}
+// Only the cited record and count are consumed. Avoid sorting the whole journal.
+function newestFirst(rows: Report[]) {
+  let index = 0;
+  let latest = -Infinity;
+  rows.forEach((row, i) => {
+    const time = Date.parse(row.date);
+    if (time > latest) {
+      latest = time;
+      index = i;
+    }
+  });
+  return index ? [rows[index]!, ...rows.slice(0, index), ...rows.slice(index + 1)] : rows;
 }
 function worksiteAnswer(p: Project, query: string) {
-  const reports = sourceReports(p, query);
-  const last = reports[0];
   const scope = /\bobra\b/i.test(query) ? p.name : impactTask(p, query).title;
   if (/responsable|cargo/i.test(query))
     return p.tasks.map((t) => t.title + ' · ' + (t.owner || 'Sin responsable')).join('\n');
@@ -264,13 +283,14 @@ function worksiteAnswer(p: Project, query: string) {
         .join('\n') || 'Sin recordatorios pendientes.'
     );
   if (scope !== p.name || /bloque|riesgo/i.test(query)) return;
+  const last = sourceReports(p, query)[0];
   if (!last) return p.name + ' · Sin reportes para esta consulta.';
   return p.name + ' · ' + last.title + ' · ' + last.quantity + ' ' + last.unit + ' · ' + last.note;
 }
 function measured(r: Report) {
   return r.mode ? r.mode === 'Avance' : !/^(incidencia|evidencia|resolución)$/i.test(r.unit);
 }
-function impactTask(p: Project, query: string) {
+export function impactTask(p: Project, query: string) {
   const words = ' ' + query.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ') + ' ';
   return (
     p.tasks
@@ -281,6 +301,12 @@ function impactTask(p: Project, query: string) {
   );
 }
 export function answer(p: Project, query: string) {
+  if (asksSource.test(query)) {
+    const record = sourceReports(p, query)[0];
+    return record
+      ? [record.title, record.quantity + ' ' + record.unit, record.note].filter(Boolean).join(' · ')
+      : 'La respuesta anterior no tiene un reporte disponible.';
+  }
   const decision = decisions(
     p,
     query,
@@ -304,7 +330,7 @@ function fieldAnswer(p: Project, query: string) {
   const summary = last
     ? 'Último reporte: ' + last.quantity + ' ' + last.unit + '. ' + last.note
     : 'Sin reportes registrados.';
-  if (/avance/i.test(query)) return context + '\n' + summary;
+  if (progress.test(query)) return context + '\n' + summary;
   if (/evidencia|foto|documento/i.test(query)) return context + '\n' + fileCount(p, t);
   if (/bloque|riesgo/i.test(query)) {
     return blockingSummary(p);

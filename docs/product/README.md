@@ -43,3 +43,16 @@ encargado del proyecto. Estado: 2026-12-07.
    el front sepa qué esperar.
 5. Si una pregunta abierta (Q-xx) bloquea tu trabajo, llévala al encargado del proyecto. No la
    resuelvas suponiendo.
+
+## Consultas de avance y fuentes de Dosp
+
+En el espacio vinculado, «¿Cómo vamos con Acero?» busca la última medición por fecha de esa
+actividad. No suma unidades ni toma una incidencia como avance. «¿De dónde sale?» vuelve al
+identificador del reporte de la respuesta anterior en ese contexto, aunque hayan llegado reportes
+nuevos. Si el reporte ya no está disponible, Dosp lo indica. El vínculo abre el registro actual,
+no una copia histórica del valor.
+
+Para ensayos locales, usa una carpeta nueva en `DUSPINE_LOCAL_DIR`, una ruta SQLite exclusiva
+en `DUSPINE_DB_PATH` y un identificador alfanumérico único en `EXPO_PUBLIC_DUSPINE_SANDBOX`.
+Este último separa los archivos de estado nativos. No sustituye el aislamiento del espacio web.
+Sin esa variable, la aplicación conserva las rutas habituales.

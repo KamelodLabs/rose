@@ -1,3 +1,4 @@
+import { propose } from '@/shared/workspace/agent';
 import {
   createProject,
   attach,
@@ -122,4 +123,34 @@ it('never stops work for an incident unless explicitly selected', () => {
   const second = finish(changeTask(first, { note: 'Pintura' }));
   expect(second.projects[0]?.tasks[0]?.blocked).toBe(false);
   expect(second.projects[0]?.reports.map((r) => r.issue?.blocks)).toEqual([false, false]);
+});
+
+it('keeps the named activity, measurement and source together across turns', () => {
+  const state = createProject(initial, 'Sur', 'Colado');
+  const p = state.projects[0]!;
+  const steel = { ...p.tasks[0]!, title: 'Acero', activityId: 'steel' };
+  p.tasks.push(steel);
+  p.reports = [
+    { ...steel, reportId: 'old', date: '2026-12-18', quantity: '5', unit: 'kg' },
+    { ...p.tasks[0]!, reportId: 'concrete', date: '2026-12-20', quantity: '45', unit: 'm²' },
+    { ...steel, reportId: 'steel12', date: '2026-12-19', quantity: '12', unit: 'kg' },
+  ];
+  const next = propose(state, 'consulta', '¿Cómo vamos con Acero?');
+  const site = next.projects[0]!;
+  expect(site.selected).toBe(1);
+  expect(site.history?.[0]).toMatchObject({
+    task: 1,
+    sourceId: 'steel12',
+    body: expect.stringContaining('12 kg'),
+  });
+  site.reports.unshift({
+    ...steel,
+    reportId: 'new',
+    date: '2026-12-21',
+    quantity: '18',
+    unit: 'kg',
+  });
+  const reply = propose(next, 'consulta', '¿De dónde sale?').projects[0]!.history?.at(-1);
+  expect(reply?.sourceId).toBe('steel12');
+  expect(reply?.body).toContain('12 kg');
 });
