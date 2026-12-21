@@ -1,14 +1,74 @@
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { entries, propose } from '@/shared/workspace/agent';
-import { selectProfile } from '@/shared/workspace/coordination';
-import { assign } from '@/shared/workspace/operations';
+import { selectProfile, team } from '@/shared/workspace/coordination';
+import { Input } from '@/shared/ui/input';
+
+import { assign, pendingInvite, matchingMember, assignName } from '@/shared/workspace/operations';
 import { changeTask } from '@/shared/workspace/model';
 import { useWorkspace } from '@/shared/workspace/provider';
 import { Row, Choices } from '@/shared/ui/section';
 import { Sheet } from '@/shared/ui/picker';
 import { Button } from '@/shared/ui/button';
 import { AppText } from '@/shared/ui/text';
+
+export function AssigneeInput({
+  value,
+  change,
+}: {
+  value: string;
+  change: (value: string) => void;
+}) {
+  const { project } = useWorkspace();
+  const people = team(project) ?? [];
+  const pending = pendingInvite(project, value);
+  const match = matchingMember(people, value);
+  const query = value.trim().toLocaleLowerCase('es');
+  const choices = people.filter((m) => m.name.toLocaleLowerCase('es').includes(query)).slice(0, 4);
+  return (
+    <>
+      <Input
+        label="Responsable de actividad"
+        placeholder="Nombre del responsable"
+        value={value}
+        onChangeText={change}
+        maxLength={80}
+      />
+      {pending && (
+        <AppText tone="danger">
+          Hay una invitación pendiente. Revísala en Dosp antes de asignar.
+        </AppText>
+      )}
+      {!!query && !match && !pending && (
+        <AppText tone="muted">
+          Se añadirá a {value.trim()} al equipo con rol de ejecución. No se enviará una invitación.
+        </AppText>
+      )}
+      {match && <AppText tone="muted">En el equipo · {match.name}</AppText>}
+      {!match &&
+        !!query &&
+        choices.map((m) => (
+          <Row key={m.name} label={m.name} detail={m.company} onPress={() => change(m.name)} />
+        ))}
+    </>
+  );
+}
+function AddOwner({ close }: { close: () => void }) {
+  const { commit, project } = useWorkspace();
+  const [name, set] = useState('');
+  return (
+    <>
+      <AssigneeInput value={name} change={set} />
+      <Button
+        label="Asignar responsable"
+        disabled={!name.trim() || pendingInvite(project, name)}
+        onPress={() => {
+          if (commit((s) => assignName(s, name))) close();
+        }}
+      />
+    </>
+  );
+}
 
 function roleCode(value: string) {
   if (value === 'Ejecución') return 'field';
@@ -64,8 +124,8 @@ export function Team({ close, settings = false }: { close: () => void; settings?
       {settings ? (
         <>
           <AppText tone="muted">
-            Selecciona un perfil para probar sus permisos. Si eliges otro rol, se guardará en la
-            obra compartida. No concede acceso remoto.
+            Elige con qué perfil trabajar. Cambiar su rol modifica los permisos en la obra
+            compartida. No concede acceso remoto.
           </AppText>
           {members.length > 0 && (
             <Choices
@@ -100,6 +160,7 @@ export function Team({ close, settings = false }: { close: () => void; settings?
           onPress={() => choose(i)}
         />
       ))}
+      {!settings && <AddOwner close={close} />}
       <Button label="Preparar invitación en Dosp" icon="plus" variant="quiet" onPress={invite} />
     </>
   );

@@ -1,5 +1,5 @@
 import { agenda, propose, transition, entries, nextDate } from '@/shared/workspace/agent';
-import { reviewReport, assign, organize } from '@/shared/workspace/operations';
+import { reviewReport, assignName, assign, organize } from '@/shared/workspace/operations';
 import {
   finish,
   attach,
@@ -67,4 +67,16 @@ it('shows confirmed memory, pending reviews and due reminders without canceled d
   const later = transition(reminder, 1, 'done');
   expect(log(later)[1]?.date).toBe('2027-02-08');
   expect(agenda(later.projects[0]!, '2027-02-01')).toHaveLength(1);
+});
+
+it('reuses local team identities and respects pending invitations and read-only profiles', () => {
+  const first = assignName(start, ' Ana  Vega ');
+  const second = assignName(decode(JSON.stringify(first)), 'ana vega');
+  expect(second.projects[0]?.members).toEqual(first.projects[0]?.members);
+  expect(second.projects[0]?.tasks[0]?.owner).toBe('Ana Vega');
+  expect(log(second)).toHaveLength(1);
+  const restricted = { ...second, actor: 0, role: 'reader' as const };
+  expect(assignName(restricted, 'Carlos')).toBe(restricted);
+  const pending = transition(propose(start, 'equipo', 'Ana'), 0, 'confirmed');
+  expect(assignName(pending, 'ana')).toBe(pending);
 });

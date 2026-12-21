@@ -73,3 +73,8 @@ Tras guardar, «Abrir en bitácora» recupera el reporte por su identificador. E
 avance permite guardar un registro nuevo. En ambas plataformas, la fuente de Dosp muestra
 el estado actual de revisión del registro vinculado. Una medición pendiente puede aparecer
 en el resumen antes de que la apruebe un revisor.
+
+En Plan móvil, puedes asignar a un responsable al crear la actividad o desde su ficha.
+El nombre de una persona existente conserva su perfil. Un nombre nuevo crea un perfil de
+ejecución en la obra sin enviar mensajes. Si hay una invitación pendiente con ese nombre,
+resuélvela en Dosp antes de asignar.

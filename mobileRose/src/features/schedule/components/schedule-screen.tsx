@@ -22,12 +22,14 @@ import {
 import { impact } from '@/shared/workspace/workday';
 import { frontOf, visible } from '@/shared/workspace/planning';
 import { Filters, PlanningInfo, reset } from './filters';
-import { Owner, Team } from './team';
+import { assignName, pendingInvite } from '@/shared/workspace/operations';
+import { Owner, Team, AssigneeInput } from './team';
 import { ImportSchedule } from './import';
 
 function NewTask({ close }: { close: () => void }) {
-  const { state, commit } = useWorkspace();
+  const { state, commit, project } = useWorkspace();
   const [title, set] = useState('');
+  const [owner, choose] = useState('');
   const [date, pick] = useState('');
   const invalid = addTask(state, title, date) === state;
   return (
@@ -41,12 +43,20 @@ function NewTask({ close }: { close: () => void }) {
       {invalid && !!title.trim() && (
         <AppText tone="danger">Ya existe una tarea con ese nombre.</AppText>
       )}
+      <AssigneeInput value={owner} change={choose} />
       <DayPicker optional label="Fecha objetivo" value={date} onChange={pick} />
       <Button
         label="Agregar tarea"
-        disabled={invalid}
+        disabled={invalid || pendingInvite(project, owner)}
         onPress={() => {
-          if (commit((s) => addTask(s, title, date))) close();
+          if (
+            commit((s) => {
+              if (pendingInvite(s.projects[s.active]!, owner)) return s;
+              const next = addTask(s, title, date);
+              return next === s ? s : assignName(next, owner);
+            })
+          )
+            close();
         }}
       />
       <ImportSchedule />

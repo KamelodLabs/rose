@@ -1,7 +1,40 @@
 import { fileChange } from './library';
-import { canReview } from './coordination';
+import { canReview, includeTeam, team, type Member } from './coordination';
 import { entries } from './agent';
-import { applyPatch, changeTask, type Workspace } from './model';
+import { applyPatch, changeTask, type Project, type Workspace } from './model';
+
+function nameKey(text: string) {
+  return text.trim().replace(/\s+/g, ' ').normalize('NFC').toLocaleLowerCase('es');
+}
+export function matchingMember(members: Member[], name: string) {
+  return members.find((m) => nameKey(m.name) === nameKey(name));
+}
+export function pendingInvite(project: Project, name: string) {
+  if (!name.trim()) return false;
+  return entries(project).some(
+    (e) =>
+      e.kind === 'equipo' &&
+      ['review', 'paused', 'confirmed'].includes(e.status) &&
+      nameKey(e.body) === nameKey(name),
+  );
+}
+
+export function assignName(s: Workspace, name: string) {
+  if (s.actor !== undefined || !name.trim()) return s;
+  const project = s.projects[s.active]!;
+  if (pendingInvite(project, name)) return s;
+  const members = team(project) ?? [];
+  const existing = matchingMember(members, name);
+  if (existing) return changeTask(s, { owner: existing.name });
+  const owner = name.trim().replace(/\s+/g, ' ');
+  const member: Member = {
+    name: owner,
+    role: 'field',
+    id: 'mobile-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2),
+  };
+  const history = includeTeam([...(project.history ?? [])], [member]);
+  return changeTask(applyPatch(s, { members: [...members, member], history }), { owner });
+}
 
 export function assign(s: Workspace, index: number) {
   const member = entries(s.projects[s.active]!)[index];

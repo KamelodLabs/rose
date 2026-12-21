@@ -169,10 +169,13 @@ it('adds a task, selects it and attaches a local document to Drive', async () =>
   await press('Crear obra');
   await press('Crear tarea');
   await type('Nueva tarea', 'Columnas');
+  await type('Responsable de actividad', 'Ana');
+  expect(screen.getByText(/Se añadirá a Ana/)).toBeTruthy();
   await press('Fecha objetivo');
   await press('Mañana');
   await press('Agregar tarea');
   expect(screen.getByText('Columnas')).toBeTruthy();
+  expect(screen.getByText(/· Ana/)).toBeTruthy();
   await press('Agregar archivo');
   expect(await screen.findByText('losa.pdf')).toBeTruthy();
   await press('losa.pdf');
