@@ -6,7 +6,8 @@ import { useState } from 'react';
 import { Share } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useWorkspace } from '@/shared/workspace/provider';
-import { entries, kinds, transition, type Entry } from '@/shared/workspace/agent';
+import { conversationLog } from '@/shared/workspace/model';
+import { kinds, transition, type Entry } from '@/shared/workspace/agent';
 import { Button } from '@/shared/ui/button';
 import { AppText } from '@/shared/ui/text';
 import { Card } from '@/shared/ui/card';
@@ -170,20 +171,12 @@ export function History({ select }: { select: (index: number) => void }) {
   const [expanded, setExpanded] = useState(false);
   const [query, search] = useState('');
   const term = query.trim().toLocaleLowerCase();
-  const log = entries(project)
-    .map((item, index) => ({ item, index }))
-    .filter(({ item }) =>
-      [
-        project.tasks[item.task]!.title,
-        item.prompt,
-        item.body,
-        kinds[item.kind],
-        labels[item.status],
-      ]
-        .join(' ')
-        .toLocaleLowerCase()
-        .includes(term),
-    );
+  const log = conversationLog(project).filter(({ item }) =>
+    [project.tasks[item.task]!.title, item.prompt, item.body, kinds[item.kind], labels[item.status]]
+      .join(' ')
+      .toLocaleLowerCase()
+      .includes(term),
+  );
 
   return (
     <Stack>

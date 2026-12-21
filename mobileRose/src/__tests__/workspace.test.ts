@@ -1,5 +1,7 @@
+import { includeTeam } from '@/shared/workspace/coordination';
 import { consultation, propose } from '@/shared/workspace/agent';
 import {
+  conversationLog,
   createProject,
   attach,
   finish,
@@ -187,4 +189,16 @@ it('keeps a private source for the assigned front without changing the project',
   expect(consultation({ ...p, history: [first] }, '¿De dónde sale?', 'Ana').sourceId).toBe('a');
   expect(consultation(p, 'Solo mi frente', 'Luis').sourceId).toBeUndefined();
   expect(p.history ?? []).toHaveLength(0);
+});
+
+it('orders conversations without moving profile indexes or treating imported members as replies', () => {
+  const p = createProject(initial, 'Torre', 'Losa').projects[0]!;
+  const older = consultation(p, 'Resumen');
+  const recent = { ...older, prompt: 'Avance', created: '2030-01-01T12:00:00Z' };
+  p.history = includeTeam(
+    [recent, { ...older, created: '2026-01-01T12:00:00Z' }],
+    [{ role: 'field', name: 'Ana' }],
+  );
+  expect(conversationLog(p).map((r) => r.index)).toEqual([1, 0]);
+  expect(p.history[2]?.body).toBe('Ana');
 });

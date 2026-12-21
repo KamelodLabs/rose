@@ -19,6 +19,7 @@ import { Keyboard, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useWorkspace } from '@/shared/workspace/provider';
 import {
+  conversationLog,
   answer,
   update,
   changeTask,
@@ -105,7 +106,13 @@ function sourceLabel(report: Report) {
         ? 'Abierta'
         : 'Cerrada'
       : (report.reviews?.[0]?.status ?? 'Pendiente de revisión');
-  return [report.title, status, report.authorName, dateLabel(report.date)]
+  return [
+    report.title,
+    status,
+    report.mode === 'Avance' ? report.quantity + ' ' + report.unit : undefined,
+    report.authorName,
+    dateLabel(report.date),
+  ]
     .filter(Boolean)
     .join(' · ');
 }
@@ -146,14 +153,17 @@ function MoreSources({ rows }: { rows: Report[] }) {
   return (
     <Stack>
       <Button
+        variant="quiet"
         label={expanded ? 'Ocultar registros' : 'Revisar ' + rows.length + ' registros'}
         onPress={() => toggle(!expanded)}
       />
       {expanded &&
         rows.slice(start, start + 6).map((r) => (
-          <Button
+          <Row
+            icon="file-text"
             key={r.reportId ?? r.date}
-            label={r.quantity + ' ' + r.unit + ' · ' + sourceLabel(r)}
+            label={r.quantity + ' ' + r.unit + ' · ' + (r.reviews?.[0]?.status ?? 'Pendiente')}
+            detail={[r.title, r.authorName, dateLabel(r.date)].filter(Boolean).join(' · ')}
             onPress={() => {
               openRecord(r.reportId ?? r.date);
               router.push('/drive');
@@ -286,9 +296,10 @@ function LocalAgent() {
   const { colors } = useTheme();
   const [history, set] = useState(false);
   const log = entries(project);
-  const thread = log
-    .map((item, index) => ({ item, index }))
-    .filter(({ item }) => item.task === project.selected || item.scope === 'project');
+  const conversations = conversationLog(project);
+  const thread = conversations.filter(
+    ({ item }) => item.task === project.selected || item.scope === 'project',
+  );
   const current = activeReply(project, focused, thread.at(-1)?.index ?? -1);
   const entry = log[current];
   function send(kind: Kind, value: string) {
@@ -324,7 +335,7 @@ function LocalAgent() {
           label="Historial"
           variant="quiet"
           icon="clock"
-          disabled={!log.length}
+          disabled={!conversations.length}
           onPress={() => set(true)}
         />
       </View>

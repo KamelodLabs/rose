@@ -254,8 +254,19 @@ function scopedReports(p: Project, query: string) {
   const target = impactTask(p, query);
   return all ? p.reports : p.reports.filter((r) => sameTask(r, target));
 }
+export function conversationLog(p: Project) {
+  return (p.history ?? [])
+    .map((item, index) => ({ item, index }))
+    .filter(
+      ({ item }) =>
+        !(item.kind === 'equipo' && item.prompt === 'Equipo de obra' && item.status === 'done'),
+    )
+    .sort((a, b) => Date.parse(a.item.created) - Date.parse(b.item.created));
+}
 function priorSources(p: Project) {
-  const prior = p.history?.findLast((e) => e.task === p.selected || e.scope === 'project');
+  const prior = conversationLog(p).findLast(
+    ({ item: e }) => e.task === p.selected || e.scope === 'project',
+  )?.item;
   if (prior?.sourceIds?.length) {
     const byId = new Map(p.reports.map((r) => [r.reportId, r]));
     return prior.sourceIds.flatMap((id) => byId.get(id) ?? []);
