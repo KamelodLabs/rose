@@ -23,6 +23,27 @@
     "plugins": [
       "expo-router",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Duspine usa la cámara para adjuntar fotos a tus registros de obra.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Duspine usa el micrófono solo cuando dictas una nota o consulta."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Duspine usa el micrófono solo cuando dictas una nota o consulta.",
+          "speechRecognitionPermission": "Convierte tu voz en texto editable antes de guardar o enviar."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#FFFFFF",

@@ -244,12 +244,9 @@ export function receive(
   read: (uri: string) => string,
 ): Project {
   const save = { save: write, read };
-  const tasks = project.tasks.map((t) =>
-    activity(
-      t,
-      old?.tasks.find((a) => a.activityId === t.id),
-    ),
-  );
+  const previousTasks = new Map(old?.tasks.map((t) => [t.activityId, t]));
+  const previousReports = new Map(old?.reports.map((r) => [r.reportId, r]));
+  const tasks = project.tasks.map((t) => activity(t, previousTasks.get(t.id)));
   if (!tasks.length || old?.tasks.some((t, i) => tasks[i]?.activityId !== t.activityId))
     throw Error('Incompatible activity order');
   const next: Project = {
@@ -258,13 +255,7 @@ export function receive(
     tasks,
     selected: old?.selected ?? 0,
     documents: importFiles(project.documents, save, old?.documents),
-    reports: project.reports.map((r) =>
-      report(
-        r,
-        save,
-        old?.reports.find((o) => o.reportId === r.id),
-      ),
-    ),
+    reports: project.reports.map((r) => report(r, save, previousReports.get(r.id))),
     members: project.members?.map(memberId),
     rates: project.rates,
     planning: project.planning,

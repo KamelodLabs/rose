@@ -1,4 +1,6 @@
 'use client';
+import { usePage } from './window';
+
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { start } from '@/shared/continuity/calendar';
@@ -442,6 +444,7 @@ export function Program(props: Access) {
       [t.title, t.owner, t.plan?.front].join(' ').toLowerCase().includes(query.toLowerCase()),
   );
 
+  const page = usePage(rows, 'Páginas del programa', JSON.stringify([query, filter]), true);
   function owner(t: Activity, value: string) {
     if ((t.owner ?? '') !== value) save(tasks.map((a) => (a === t ? { ...a, owner: value } : a)));
   }
@@ -508,12 +511,13 @@ export function Program(props: Access) {
           <Editor key={task.id} task={task} tasks={tasks} save={save} close={dismiss} />
         ))}
       <TaskChat task={task} {...props} />
+      {page.controls}
       <Grid
         project={project}
         today={today}
         selection={{ ids: selected, toggle: check }}
         readOnly={props.readOnly}
-        rows={rows}
+        rows={page.items}
         axis={axis}
         edit={open}
         owner={owner}

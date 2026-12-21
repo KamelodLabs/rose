@@ -24,12 +24,22 @@ function cache(write?: Replica) {
     };
   });
 }
+const revisions = new WeakMap<Replica, number>();
 async function exchange(state: Replica) {
-  const response = await fetch('/dev-sync', { headers, signal: AbortSignal.timeout(10000) });
+  const since = revisions.get(state);
+  const response = await fetch(since === undefined ? '/dev-sync' : '/dev-sync?since=' + since, {
+    headers,
+    signal: AbortSignal.timeout(10000),
+  });
   if (!response.ok || response.headers.get('x-duspine') !== 'continuity-v1') throw Error();
-  const { projects }: { projects: Snapshot[] } = await response.json();
+  if (response.status === 204) return state;
+  const { projects, revision }: { projects: Snapshot[]; revision: number } = await response.json();
   const change = state.pending[0];
-  if (!change) return { projects, pending: state.pending };
+  if (!change) {
+    const snapshot = { projects, pending: state.pending };
+    if (Number.isInteger(revision)) revisions.set(snapshot, revision);
+    return snapshot;
+  }
   const result = await fetch('/dev-sync', {
     method: 'POST',
     headers,
@@ -83,7 +93,7 @@ export function useProjects() {
           return;
         }
         setConflict(false);
-        if (JSON.stringify(before) !== JSON.stringify(next)) replace(next);
+        if (before !== next) replace(next);
         setStatus(next.pending.length ? 'Guardando' : 'Al día');
       } catch {
         if (!stopped) setStatus('Sin conexión · Cambios locales');

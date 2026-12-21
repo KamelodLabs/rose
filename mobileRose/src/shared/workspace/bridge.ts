@@ -26,20 +26,24 @@ function write(data: string, name: string) {
   return file.uri;
 }
 
-async function request(body?: string) {
+async function request(body?: string, revision?: number) {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 12000);
   try {
-    const response = await fetch(origin + '/dev-sync', {
-      method: body ? 'POST' : 'GET',
-      headers,
-      body,
-      signal: abort.signal,
-    });
+    const response = await fetch(
+      origin + '/dev-sync' + (revision === undefined ? '' : '?since=' + revision),
+      {
+        method: body ? 'POST' : 'GET',
+        headers,
+        body,
+        signal: abort.signal,
+      },
+    );
     if (response.status === 409 && response.headers.get('x-duspine') === 'continuity-v1')
       return null;
     if (!response.ok || response.headers.get('x-duspine') !== 'continuity-v1')
       throw Error('Unconfirmed workspace');
+    if (response.status === 204) return undefined;
     return await response.json();
   } finally {
     clearTimeout(timer);
@@ -89,10 +93,17 @@ function prepare(before: Workspace, commit: Commit) {
     return 'Guardando cambios';
   }
 }
+const revisions = new WeakMap<Workspace, number>();
 async function sync(state: Workspace, commit: Commit) {
-  const preparing = prepare(state, commit);
+  const revision = revisions.get(state);
+  const preparing = revision === undefined && prepare(state, commit);
   if (preparing) return preparing;
-  const { projects }: { projects: Remote[] } = await request();
+  const reply = await request(undefined, revision);
+  if (!reply) return describe(state.projects[state.active], false);
+  const { projects }: { projects: Remote[] } = reply;
+  return applyRemote(state, commit, projects, reply.revision);
+}
+async function applyRemote(state: Workspace, commit: Commit, projects: Remote[], revision: number) {
   const local = [...state.projects];
   let conflict = false;
   const p = local[state.active];
@@ -112,7 +123,7 @@ async function sync(state: Workspace, commit: Commit) {
     const next = { ...state, projects: local };
     decode(JSON.stringify(next));
     commit((s) => (s === state ? next : acknowledge(s, state, local)));
-  }
+  } else if (!conflict) revisions.set(state, revision);
   return describe(p, conflict);
 }
 

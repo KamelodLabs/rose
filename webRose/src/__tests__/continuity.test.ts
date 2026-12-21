@@ -35,6 +35,20 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+it('isolates local voice requests from the ledger and rejects foreign origins', async () => {
+  vi.stubEnv('DUSPINE_VOICE_DIR', '');
+  const url = origin + '/dev-sync?voice=es';
+  const headers = request().headers;
+  expect((await GET(new NextRequest(url, { headers }))).status).toBe(503);
+  const denied = request(undefined, 'https://other.invalid').headers;
+  expect((await GET(new NextRequest(url, { headers: denied }))).status).toBe(404);
+  expect(
+    (await POST(new NextRequest(url, { headers, method: 'POST', body: JSON.stringify(first) })))
+      .status,
+  ).toBe(503);
+  expect(await (await GET(request())).json()).toEqual({ revision: 0, projects: [] });
+});
+
 it('keeps a durable revision and rejects stale writes without clobbering other devices', async () => {
   expect((await POST(request(first))).status).toBe(200);
   const changed = { ...project, name: 'Torre Norte II' };

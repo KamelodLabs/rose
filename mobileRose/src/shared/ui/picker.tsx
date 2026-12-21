@@ -9,10 +9,12 @@ import { Reveal } from './reveal';
 
 export function Sheet({
   title,
+  closeLabel = 'Listo',
   close,
   children,
 }: {
   title: string;
+  closeLabel?: string;
   close: () => void;
   children: ReactNode;
 }) {
@@ -53,7 +55,7 @@ export function Sheet({
             <AppText accessibilityRole="header" variant="title" style={{ flex: 1 }}>
               {title}
             </AppText>
-            <Button variant="quiet" label="Listo" onPress={close} />
+            <Button variant="quiet" label={closeLabel} onPress={close} />
           </View>
           <ScrollView
             keyboardShouldPersistTaps="handled"

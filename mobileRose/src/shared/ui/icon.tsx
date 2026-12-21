@@ -1,6 +1,8 @@
 import { Image } from 'expo-image';
 
 const icons = {
+  camera: require('../assets/icons/camera.svg'),
+  mic: require('../assets/icons/mic.svg'),
   slab: require('../assets/icons/slab.svg'),
   dashboard: require('../assets/icons/dashboard.svg'),
   layers: require('../assets/icons/layers.svg'),

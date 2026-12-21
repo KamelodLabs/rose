@@ -12,6 +12,25 @@ import { createProject, initial } from '@/shared/workspace/model';
 import { includeTeam, selectProfile } from '@/shared/workspace/coordination';
 import { load } from '@/shared/workspace/storage';
 
+jest.mock('@/shared/ui/local-dictation', () => ({
+  recordLocal: async (listener: { result: (s: string) => void }) => ({
+    stop: () => listener.result('losa terminada'),
+    cancel: jest.fn(),
+  }),
+}));
+jest.mock('expo-camera', () => {
+  const React = require('react');
+  return {
+    useCameraPermissions: () => [{ granted: true }, jest.fn()],
+    CameraView: ({ ref, onCameraReady }: { ref: unknown; onCameraReady: () => void }) => {
+      React.useImperativeHandle(ref, () => ({
+        takePictureAsync: async () => ({ uri: 'file:///cam.jpg' }),
+      }));
+      React.useEffect(onCameraReady, [onCameraReady]);
+      return null;
+    },
+  };
+});
 jest.mock('expo-router', () => ({
   useFocusEffect: jest.fn(),
   useRouter: () => ({ push: jest.fn() }),
@@ -35,7 +54,10 @@ jest.mock('react-native-safe-area-context', () => {
 jest.mock('@/shared/workspace/storage', () => ({
   load: jest.fn(() => ({ state: { version: 1, active: 0, projects: [] }, recovered: false })),
   save: jest.fn(),
-  pick: async () => ({ name: 'losa.pdf', uri: 'file:///losa.pdf', image: false }),
+  pick: async (uri?: string) =>
+    uri
+      ? { name: 'cam.jpg', uri, image: true }
+      : { name: 'losa.pdf', uri: 'file:///losa.pdf', image: false },
 }));
 
 it('keeps execution and read-only permissions consistent in Dosp', async () => {
@@ -76,6 +98,21 @@ it('creates a standalone workspace, adds evidence and saves a field report', asy
   await type('Cantidad', '5');
   await press('m²');
   await type('Nota de campo', 'Turno completo');
+  await press('Dictar nota');
+  await press('Iniciar dictado');
+  await press('Detener dictado');
+  expect(screen.getByLabelText('Revisar dictado').props.value).toBe('losa terminada');
+  expect(screen.getByLabelText('Nota de campo').props.value).toBe('Turno completo');
+  await type('Revisar dictado', 'losa lista');
+  await press('Insertar texto');
+  expect(screen.getByLabelText('Nota de campo').props.value).toBe('Turno completo losa lista');
+  await press('Tomar foto');
+  await press('Capturar');
+  await press('Repetir');
+  expect(screen.queryByText('cam.jpg')).toBeNull();
+  await press('Capturar');
+  await press('Usar foto');
+  expect(await screen.findByText('cam.jpg')).toBeTruthy();
   await press('Adjuntar foto o PDF');
   expect(await screen.findByText('losa.pdf')).toBeTruthy();
   await press('Guardar reporte');

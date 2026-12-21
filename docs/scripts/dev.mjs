@@ -341,7 +341,13 @@ async function start(flags) {
   const webPid = spawnDetached(
     'web',
     `pnpm --filter @rose/webRose exec next dev -H 127.0.0.1 -p ${webPort}`,
-    emulator ? { ...baseEnv, DUSPINE_LOCAL_ORIGIN: webUrl } : baseEnv,
+    emulator
+      ? {
+          ...baseEnv,
+          DUSPINE_LOCAL_ORIGIN: webUrl,
+          DUSPINE_VOICE_DIR: path.join(stateDir, 'voice'),
+        }
+      : baseEnv,
   );
   const mobilePid = spawnDetached(
     'mobile',

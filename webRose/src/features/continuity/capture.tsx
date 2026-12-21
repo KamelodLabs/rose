@@ -1,4 +1,5 @@
 'use client';
+import { useDictation } from '@/shared/ui/use-dictation';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/shared/ui/button';
 import type { Activity, FieldReport, FileRef } from '@/shared/continuity/project';
@@ -73,12 +74,38 @@ function record(task: Activity, mode: Mode, data: FormData, files: FileRef[]): F
     files,
   };
 }
-function Entry({ project, update, task, mode, member }: Selection & { mode: Mode }) {
+function VoiceNote({ note, change }: { note: string; change: (s: string) => void }) {
+  const { supported, listening, problem, start, stop } = useDictation(change);
+  if (!supported) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={() => (listening ? stop() : start(note))}
+      >
+        {listening ? 'Detener dictado' : 'Dictar nota'}
+      </Button>
+      {problem ?? 'El navegador puede procesar la voz en línea. Revisa la nota antes de guardar.'}
+    </div>
+  );
+}
+function Entry({
+  project,
+  update,
+  task,
+  mode,
+  member,
+  active,
+}: Selection & { mode: Mode; active: boolean }) {
+  const [note, change] = useState('');
   const [files, set] = useState<FileRef[]>([]);
   const [reading, busy] = useState(false);
   const [message, tell] = useState('');
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (note.length > 1200) return;
     const r = record(task, mode, new FormData(e.currentTarget), files);
     r.authorName = member?.name ?? 'Supervisión web';
     r.authorId = member ? (member.id ?? 'legacy:' + member.name) : 'personal-web';
@@ -92,6 +119,7 @@ function Entry({ project, update, task, mode, member }: Selection & { mode: Mode
       tasks: project.tasks.map((t) => (t.id === task.id ? { ...t, blocked: r.blocked } : t)),
     });
     e.currentTarget.reset();
+    change('');
     set([]);
     tell('Registro añadido a la bitácora de ' + task.title + '.');
   }
@@ -107,11 +135,15 @@ function Entry({ project, update, task, mode, member }: Selection & { mode: Mode
       <textarea
         required={mode !== 'Evidencia'}
         name="note"
+        value={note}
+        onChange={(e) => change(e.target.value)}
         maxLength={1200}
         aria-label="Nota de campo"
         className={input + ' min-h-20'}
         placeholder={mode === 'Incidencia' ? 'Describe la incidencia' : '¿Qué cambió en obra?'}
       />
+      {active && <VoiceNote key={message} note={note} change={change} />}
+      {note.length > 1200 && <p role="alert">Acorta la nota en {note.length - 1200} caracteres.</p>}
       <div className="flex flex-wrap gap-3">
         {files.map((f, i) => (
           <div key={i}>
@@ -193,7 +225,7 @@ export function Capture({ taskId, ...props }: ProgramProps & { taskId?: string; 
         .flatMap((t) =>
           modes.map((m) => (
             <div key={t.id + m} hidden={m !== mode || task.id !== t.id}>
-              <Entry {...props} task={t} mode={m} />
+              <Entry active={m === mode && task.id === t.id} {...props} task={t} mode={m} />
             </div>
           )),
         )}

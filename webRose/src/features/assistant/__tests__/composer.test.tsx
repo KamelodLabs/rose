@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentChat } from '..';
-import type { Recognition } from '../hooks/use-dictation';
+import type { Recognition } from '@/shared/ui/use-dictation';
 
 type Heard = { transcript: string }[] & { isFinal?: boolean };
 

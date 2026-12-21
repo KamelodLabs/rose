@@ -30,10 +30,13 @@ export function save(state: Workspace) {
   checked = data;
 }
 
-export async function pick(): Promise<Attachment | null> {
+export async function pick(photoUri?: string): Promise<Attachment | null> {
+  if (photoUri) return persist(new File(photoUri));
   const selected = await File.pickFileAsync({ mimeTypes: ['image/*', 'application/pdf'] });
   if (selected.canceled) return null;
-  const source = selected.result;
+  return persist(selected.result);
+}
+async function persist(source: File): Promise<Attachment> {
   if (source.size > 10 * 1024 * 1024) throw new Error('Attachment too large');
   const types: Record<string, string> = {
     'image/png': 'png',

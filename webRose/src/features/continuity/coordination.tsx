@@ -1,3 +1,5 @@
+'use client';
+import { usePage } from './window';
 import { Brief, DigestRow } from './brief';
 import { Followup } from './followup';
 import type { FieldReport } from '@/shared/continuity/project';
@@ -468,6 +470,7 @@ export function Inbox({ project: p, member, update }: Access) {
   );
 }
 export function Overview({ project: p }: ProgramProps) {
+  const page = usePage(p.tasks, 'Páginas de avance');
   const today = new Date().toLocaleDateString('sv-SE');
   const totals = [
     [
@@ -505,7 +508,8 @@ export function Overview({ project: p }: ProgramProps) {
       </div>
       <Brief project={p} />
       <h2 className="font-semibold">Avance por actividad</h2>
-      {p.tasks.map((t) => (
+      {page.controls}
+      {page.items.map((t) => (
         <div className={line} key={t.id}>
           <DigestRow project={p} task={t} today={today} />
           {p.reports

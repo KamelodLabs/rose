@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View, Pressable, TextInput } from 'react-native';
 import { useTheme } from '@/shared/theme/theme-provider';
 import { Icon } from '@/shared/ui/icon';
+import { Dictate } from '@/shared/ui/dictate';
 import { AppText } from '@/shared/ui/text';
 import { Row } from '@/shared/ui/section';
 import { Sheet } from '@/shared/ui/picker';
@@ -99,6 +100,7 @@ export function Composer({
             color: charcoal.ink,
           }}
         />
+        <Dictate value={text} limit={1200} onChange={write} tint={charcoal.muted} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Consultar"

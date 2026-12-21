@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loudness, transcript } from '../hooks/use-dictation';
+import { loudness, transcript } from '@/shared/ui/use-dictation';
 import {
   HINT_SHARE,
   hintGrains,

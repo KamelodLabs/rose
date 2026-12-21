@@ -64,15 +64,17 @@ async function blob(key: string, source?: File): Promise<Blob> {
   }
 }
 
-export async function pick(): Promise<Attachment | null> {
+export async function pick(photoUri?: string): Promise<Attachment | null> {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = 'image/jpeg,image/png,image/webp,application/pdf';
-  const file = await new Promise<File | null>((resolve) => {
-    input.onchange = () => resolve(input.files?.[0] ?? null);
-    input.oncancel = () => resolve(null);
-    input.click();
-  });
+  const file = photoUri?.startsWith('data:image/jpeg')
+    ? new File([await (await fetch(photoUri)).blob()], 'foto.jpg', { type: 'image/jpeg' })
+    : await new Promise<File | null>((resolve) => {
+        input.onchange = () => resolve(input.files?.[0] ?? null);
+        input.oncancel = () => resolve(null);
+        input.click();
+      });
   if (!file) return null;
   if (!file.size || file.size > 10 * 1024 * 1024 || !input.accept.split(',').includes(file.type))
     throw new Error('Invalid attachment');

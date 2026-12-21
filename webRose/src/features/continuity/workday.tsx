@@ -1,4 +1,6 @@
 'use client';
+import { usePage } from './window';
+
 import { displayDate, measure, reviewState } from '@/shared/continuity/display';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -90,6 +92,7 @@ function Records({ project, update, section, member }: Access & { section: strin
     )
     .filter((r) => status === 'Todos' || reviewState(r) === status)
     .sort((a, b) => b.date.localeCompare(a.date));
+  const page = usePage(records, 'Páginas de reportes', JSON.stringify([query, status]), true);
   const gallery = section === 'evidencia';
   if (!project.reports.length)
     return (
@@ -130,9 +133,10 @@ function Records({ project, update, section, member }: Access & { section: strin
           ))}
         </select>
       </div>
+      {page.controls}
       {!records.length && <p>No hay reportes que coincidan.</p>}
       <div className={gallery ? 'site-gallery' : 'report-feed'}>
-        {records.map((r) => (
+        {page.items.map((r) => (
           <article
             tabIndex={-1}
             id={r.id}

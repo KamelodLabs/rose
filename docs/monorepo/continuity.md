@@ -137,3 +137,41 @@ To exercise offline recovery without changing a real site, use a separate QA pro
 only the paired web origin while keeping Metro available. Save a uniquely identifiable quantity
 as an execution profile, check the web list is unchanged, restore the connection, and reload
 twice. Check the source ID, author and quantity, not just the report count.
+
+## Field capture and large projects
+
+- On mobile, open Campo → Tomar foto. Permission is requested only on demand.
+  Camera switching, preview and retake do not attach a file. Usar foto copies
+  the selected frame to the draft. Cancelar leaves the original draft intact.
+- Dictar nota and the microphone in Dosp open a review sheet. Recording starts
+  separately, lasts at most 30 seconds and stops on backgrounding. Only Insertar
+  texto appends to the draft. A standalone build uses the system's on-device
+  recognizer and requires a compatible Spanish speech pack. Web uses the
+  browser speech API when available; the browser may process speech online.
+- Expo Go lacks the native speech extension. In paired development only, the
+  emulator can send one M4A recording (at most 1 MiB) over adb reverse to the
+  Next loopback process. Install ffmpeg on PATH and prepare the local worker
+  before starting the paired services. No cloud token or Go changes are needed.
+
+From the repository root on Windows (Python 3.13):
+
+```powershell
+python -m venv .dev/voice/venv
+.dev/voice/venv/Scripts/python.exe -m pip install vosk==0.3.45
+$url = 'https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip'
+Invoke-WebRequest $url -OutFile .dev/voice/spanish.zip
+if ((Get-FileHash .dev/voice/spanish.zip).Hash -ne '09B239888F633EF2F0B4E09736E3D9936ACFD810BC65D53FAD45261762C6511F') { throw 'Unexpected model' }
+Expand-Archive .dev/voice/spanish.zip .dev/voice
+```
+
+The worker decodes a pipe, never writes a transcript or audio file, and
+rejects overlapping requests. Expo removes the temporary recording after
+processing or cancellation. Missing tools do not disable typed notes.
+
+Volume regressions use isolated data: the web test reverses a 5,000-activity
+dependency chain, reschedules it, finds the critical path and closes a cycle.
+The mobile test receives 5,000 activities and 10,000 reports twice, persists
+and decodes a correction at the tail. Run each with the corresponding app's
+test runner and the volume.test.ts filter. Filtering precedes pagination.
+A revision is only reused for the same immutable state; an edit, project
+switch or pending upload invalidates that shortcut.

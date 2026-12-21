@@ -1,3 +1,4 @@
+import { voice } from '@/shared/continuity/voice';
 import { validChange } from '@/shared/continuity/project';
 import { publish, readLedger } from '@/shared/continuity/store';
 
@@ -18,6 +19,7 @@ const headers = { 'cache-control': 'no-store', 'x-duspine': 'continuity-v1' };
 
 export async function GET(request: Request) {
   if (!allowed(request)) return new Response(null, { status: 404 });
+  if (new URL(request.url).searchParams.get('voice') === 'es') return voice(request, headers);
   const { revision, projects } = readLedger();
   if (new URL(request.url).searchParams.get('since') === String(revision))
     return new Response(null, { status: 204, headers });
@@ -26,6 +28,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   if (!allowed(request)) return new Response(null, { status: 404 });
+  if (new URL(request.url).searchParams.get('voice') === 'es') return voice(request, headers);
   const change = await request.json().catch(() => null);
   if (!validChange(change)) return new Response(null, { status: 400 });
   const version = publish(change);

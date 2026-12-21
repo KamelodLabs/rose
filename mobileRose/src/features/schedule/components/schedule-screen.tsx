@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { Mast, Choices, Row, dateLabel } from '@/shared/ui/section';
 import { DayPicker, Sheet } from '@/shared/ui/picker';
+import { usePage } from '@/shared/ui/pages';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { AppText } from '@/shared/ui/text';
@@ -131,18 +132,20 @@ function Activities({
     );
   if (agenda) rows.sort((a, b) => group(a.t) - group(b.t) || a.t.due.localeCompare(b.t.due));
   else rows.sort((a, b) => frontOf(a.t).localeCompare(frontOf(b.t), 'es', { numeric: true }));
+  const page = usePage(rows, JSON.stringify([filter, agenda, project.name]));
   const header = agenda ? status : frontOf;
   return (
     <View>
       {!rows.length && <AppText tone="muted">No hay actividades con este filtro.</AppText>}
-      {rows.map(({ t, i }, index) => {
+      {page.controls}
+      {page.items.map(({ t, i }, index) => {
         const late = status(t) === 'Vencida';
         const detail = [t.milestone ? 'Hito' : '', status(t), t.due && dateLabel(t.due), t.owner]
           .filter(Boolean)
           .join(' · ');
         return (
           <View key={t.activityId ?? i}>
-            {(!index || header(rows[index - 1]!.t) !== header(t)) && (
+            {(!index || header(page.items[index - 1]!.t) !== header(t)) && (
               <AppText variant="label" tone="muted" style={{ marginTop: 16 }}>
                 {header(t)}
               </AppText>

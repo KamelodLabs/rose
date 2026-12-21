@@ -1,0 +1,235 @@
+import { useState, useEffect, useRef } from 'react';
+import { AppState, Pressable } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
+import type { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
+import { Button } from './button';
+import { AppText } from './text';
+import { Input } from './input';
+import { Sheet } from './picker';
+import { Icon } from './icon';
+import { recordLocal } from './local-dictation';
+
+type Props = { value: string; limit: number; onChange: (value: string) => void; tint?: string };
+type Stage = 'ready' | 'starting' | 'listening' | 'processing' | 'review';
+export type Session = { cancel: () => void; stop: () => void };
+export type Listener = {
+  result: (text: string) => void;
+  error: (text: string) => void;
+  partial: (text: string) => void;
+};
+type Speech = typeof ExpoSpeechRecognitionModule;
+const speech = requireOptionalNativeModule<Speech>('ExpoSpeechRecognition');
+const unclear = 'No se distinguieron palabras. Vuelve a intentar o escribe la nota.';
+
+async function recognize(
+  engine: Speech,
+  listener: Listener,
+  signal: AbortSignal,
+): Promise<Session> {
+  const permission = await engine.requestPermissionsAsync();
+  if (!permission.granted)
+    throw Error('Permite el micrófono y el reconocimiento de voz para dictar.');
+  if (!engine.isRecognitionAvailable() || !engine.supportsOnDeviceRecognition())
+    throw Error(
+      'Instala el reconocimiento de voz en español sin conexión en los ajustes del dispositivo.',
+    );
+  if (signal.aborted) throw Error();
+  let phrase = '';
+  const subs = [
+    engine.addListener('result', (e) => {
+      phrase = e.results[0]?.transcript ?? '';
+      listener.partial(phrase);
+      if (e.isFinal) listener.result(phrase);
+    }),
+    engine.addListener('end', () => listener.result(phrase)),
+    engine.addListener('error', () =>
+      listener.error('No se pudo reconocer la voz. Comprueba el idioma español sin conexión.'),
+    ),
+  ];
+  function cancel() {
+    subs.forEach((s) => s.remove());
+    engine.abort();
+  }
+  signal.addEventListener('abort', cancel, { once: true });
+  engine.start({
+    lang: 'es-MX',
+    requiresOnDeviceRecognition: true,
+    interimResults: true,
+    continuous: false,
+  });
+  return { stop: () => engine.stop(), cancel: () => signal.removeEventListener('abort', cancel) };
+}
+
+function useListener() {
+  const [stage, phase] = useState<Stage>('ready');
+  const [text, write] = useState('');
+  const [error, fail] = useState('');
+  const job = useRef<AbortController | null>(null);
+  const active = useRef<Session | null>(null);
+  function cancel() {
+    job.current?.abort();
+    job.current = null;
+    active.current?.cancel();
+    active.current = null;
+  }
+  function stop() {
+    if (!active.current) return;
+    phase('processing');
+    active.current.stop();
+  }
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'background' && job.current) {
+        cancel();
+        phase('ready');
+        write('');
+        fail('Dictado interrumpido.');
+      }
+    });
+    return () => {
+      sub.remove();
+      cancel();
+    };
+  }, []);
+  useEffect(() => {
+    if (stage === 'listening' || stage === 'processing') {
+      const id = setTimeout(() => {
+        if (stage === 'listening') stop();
+        else {
+          cancel();
+          phase('ready');
+          fail('La transcripción tardó demasiado.');
+        }
+      }, 30000);
+      return () => clearTimeout(id);
+    }
+  }, [stage]);
+  async function start() {
+    if (job.current) return;
+    const controller = new AbortController();
+    job.current = controller;
+    phase('starting');
+    write('');
+    fail('');
+    function finish(result: string, problem = '') {
+      if (controller.signal.aborted) return;
+      cancel();
+      write(result.trim());
+      phase(result.trim() ? 'review' : 'ready');
+      fail(result.trim() ? '' : problem || unclear);
+    }
+    const listener: Listener = {
+      result: (s) => finish(s),
+      partial: (s) => {
+        if (!controller.signal.aborted) write(s);
+      },
+      error: (e) => finish('', e),
+    };
+    try {
+      const session = await (speech
+        ? recognize(speech, listener, controller.signal)
+        : recordLocal(listener, controller.signal));
+      if (controller.signal.aborted) {
+        session.cancel();
+        return;
+      }
+      active.current = session;
+      phase('listening');
+    } catch (e) {
+      finish('', e instanceof Error ? e.message : 'No se pudo iniciar el dictado.');
+    }
+  }
+  return { stage, text, write, error, start, stop };
+}
+
+function hint(listening: boolean) {
+  if (listening) return 'Escuchando · hasta 30 segundos';
+  return speech
+    ? 'Reconocimiento en este dispositivo.'
+    : 'Audio de hasta 30 segundos. Se procesa en el equipo local vinculado, sin servicios externos.';
+}
+function VoicePanel({ value, limit, onChange }: Props) {
+  const { stage, text, write, error, start, stop } = useListener();
+  const combined = [value.trimEnd(), text.trim()].filter(Boolean).join(' ');
+  const invalid = !text.trim() || combined.length > limit;
+  const review = stage === 'review';
+  const listening = stage === 'listening';
+  const labels = {
+    ready: 'Iniciar dictado',
+    starting: 'Preparando…',
+    listening: 'Detener dictado',
+    processing: 'Transcribiendo…',
+    review: 'Volver a dictar',
+  };
+  return (
+    <>
+      <AppText accessibilityLiveRegion="polite" tone="muted">
+        {hint(listening)}
+      </AppText>
+      {review ? (
+        <Input
+          label="Revisar dictado"
+          value={text}
+          onChangeText={write}
+          multiline
+          maxLength={limit}
+        />
+      ) : (
+        !!text && <AppText>{text}</AppText>
+      )}
+      {!!error && (
+        <AppText accessibilityRole="alert" tone="danger">
+          {error}
+        </AppText>
+      )}
+      {combined.length > limit && (
+        <AppText tone="danger">Acorta el dictado en {combined.length - limit} caracteres.</AppText>
+      )}
+      {review && (
+        <Button label="Insertar texto" disabled={invalid} onPress={() => onChange(combined)} />
+      )}
+      <Button
+        label={labels[stage]}
+        variant={review ? 'quiet' : 'primary'}
+        icon="mic"
+        disabled={stage === 'starting' || stage === 'processing'}
+        onPress={listening ? stop : () => void start()}
+      />
+    </>
+  );
+}
+
+export function Dictate(props: Props) {
+  const [visible, show] = useState(false);
+  return (
+    <>
+      {props.tint ? (
+        <Pressable
+          accessibilityLabel="Dictar consulta"
+          accessibilityRole="button"
+          onPress={() => show(true)}
+          style={{ padding: 12 }}
+        >
+          <Icon name="mic" color={props.tint} />
+        </Pressable>
+      ) : (
+        <Button label="Dictar nota" variant="quiet" icon="mic" onPress={() => show(true)} />
+      )}
+      {visible && (
+        <Sheet
+          closeLabel="Cancelar"
+          title={props.tint ? 'Dictar consulta' : 'Dictar nota'}
+          close={() => show(false)}
+        >
+          <VoicePanel
+            {...props}
+            onChange={(s) => {
+              props.onChange(s);
+              show(false);
+            }}
+          />
+        </Sheet>
+      )}
+    </>
+  );
+}

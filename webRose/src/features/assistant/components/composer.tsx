@@ -15,7 +15,7 @@ import {
 } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { Icon } from '@/shared/ui/icon';
-import { useDictation } from '../hooks/use-dictation';
+import { useDictation } from '@/shared/ui/use-dictation';
 import type { ChatFile } from '../model/conversation';
 import { ComposerGrain, type GrainRelease } from './composer-grain';
 import { FileChip } from './file-chip';

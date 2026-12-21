@@ -1,8 +1,11 @@
 import { Quantity } from './quantity';
+import { CapturePhoto } from '@/shared/ui/capture-photo';
+import { Dictate } from '@/shared/ui/dictate';
 import { Mast, Choices, Row } from '@/shared/ui/section';
 import { useState } from 'react';
 import { Keyboard, View, Image } from 'react-native';
 import { Sheet } from '@/shared/ui/picker';
+import { usePage } from '@/shared/ui/pages';
 import { Button } from '@/shared/ui/button';
 import { Screen } from '@/shared/ui/screen';
 import { Input } from '@/shared/ui/input';
@@ -92,10 +95,10 @@ function ReportEditor() {
     setMessage('');
     commit((s) => changeTask(s, patch));
   }
-  async function chooseFile() {
+  async function chooseFile(uri?: string) {
     setBusy(true);
     try {
-      const file = await pick();
+      const file = await pick(uri);
       if (file) {
         setMessage('');
         if (!commit(attach(state, file, 'task')))
@@ -147,6 +150,7 @@ function ReportEditor() {
         value={task.note}
         onChangeText={(note) => edit({ note })}
       />
+      <Dictate value={task.note} limit={1200} onChange={(note) => edit({ note })} />
       <AppText variant="small" tone="muted">
         {labels.hint} Borrador local automático.
       </AppText>
@@ -167,12 +171,13 @@ function ReportEditor() {
           />
         </View>
       ))}
+      <CapturePhoto context={task.title} disabled={busy} accept={(uri) => void chooseFile(uri)} />
       <Button
         label="Adjuntar foto o PDF"
         icon="upload"
         variant="secondary"
         disabled={busy}
-        onPress={chooseFile}
+        onPress={() => void chooseFile()}
       />
       <Button label={labels.title} disabled={busy || !canSubmit(task)} onPress={submit} />
       {!!message && <AppText accessibilityLiveRegion="polite">{message}</AppText>}
@@ -186,6 +191,7 @@ function ActivityPicker({ busy }: { busy: boolean }) {
   const tasks = project.tasks.filter((t) =>
     [t.title, t.owner].join(' ').toLowerCase().includes(query.toLowerCase()),
   );
+  const page = usePage(tasks, query);
   return (
     <>
       <Button label="Cambiar" disabled={busy} variant="secondary" onPress={() => show(true)} />
@@ -193,7 +199,8 @@ function ActivityPicker({ busy }: { busy: boolean }) {
         <Sheet title="Actividad de campo" close={() => show(false)}>
           <Input label="Buscar actividad o responsable" value={query} onChangeText={search} />
           {!tasks.length && <AppText tone="muted">No hay coincidencias.</AppText>}
-          {tasks.map((t) => (
+          {page.controls}
+          {page.items.map((t) => (
             <Row
               key={t.activityId ?? t.title}
               name={'Seleccionar ' + t.title}
