@@ -11,7 +11,7 @@ const expoDir = path.join(mobileRoot, '.expo');
 const metadataPath = path.join(expoDir, 'rose-dev.json');
 const qrPath = path.join(expoDir, 'expo-go-qr.png');
 const firstPort = 8081;
-import { expoWait as readyTimeoutMs } from '../../docs/scripts/readiness.mjs';
+import { expoPort, expoWait as readyTimeoutMs } from '../../docs/scripts/readiness.mjs';
 
 const virtualInterface =
   /(vmware|virtualbox|vEthernet|hyper-v|wsl|docker|loopback|tailscale|zerotier|hamachi)/i;
@@ -57,13 +57,6 @@ function probePort(port) {
       server.close(() => resolve(true));
     });
   });
-}
-
-async function findFreePort(start) {
-  for (let port = start; port < start + 100; port += 1) {
-    if (await probePort(port)) return port;
-  }
-  throw new Error(`No free TCP port found from ${start} to ${start + 99}.`);
 }
 
 async function writeQr(url) {
@@ -157,7 +150,7 @@ function killTree(pid) {
 async function main() {
   const mode = process.argv.includes('--localhost') ? 'localhost' : 'lan';
   const host = mode === 'localhost' ? '127.0.0.1' : pickLanHost();
-  const port = await findFreePort(firstPort);
+  const port = await expoPort(firstPort, probePort, process.env.ROSE_RESERVED_API_PORT);
   const expoGoUrl = `exp://${host}:${port}`;
 
   await mkdir(expoDir, { recursive: true });

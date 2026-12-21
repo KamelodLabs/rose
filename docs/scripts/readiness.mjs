@@ -26,3 +26,10 @@ export async function pairedSite(origin, request = fetch) {
     return false;
   }
 }
+
+export async function expoPort(start, probePort, reserved) {
+  for (let port = start; port < start + 100; port += 1) {
+    if (port !== Number(reserved) && (await probePort(port))) return port;
+  }
+  throw new Error(`No free TCP port found from ${start} to ${start + 99}.`);
+}

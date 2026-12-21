@@ -354,7 +354,11 @@ async function start(flags) {
     emulator
       ? 'pnpm --filter @rose/mobileRose start:localhost'
       : 'pnpm --filter @rose/mobileRose start',
-    emulator ? { ...baseEnv, EXPO_PUBLIC_DUSPINE_ORIGIN: webUrl } : baseEnv,
+    {
+      ...baseEnv,
+      ROSE_RESERVED_API_PORT: String(apiPort),
+      ...(emulator ? { EXPO_PUBLIC_DUSPINE_ORIGIN: webUrl } : {}),
+    },
   );
 
   const registry = {

@@ -108,7 +108,7 @@ pnpm promote release-1 --resume --yes --self-reviewed  # maintainer after self-r
 
 `pnpm dev` still runs the services in the foreground through Turborepo. `dev:start` is the detached
 alternative: it writes `.dev/services.json`, logs to `.dev/logs/<service>.out.log` and
-`.err.log`, and picks free ports starting at 8080 (api), 3000 (web), and 8081 (mobile). Mobile
+`.err.log`, and picks free ports starting at 8080 (api), 3000 (web), and 8081 (mobile). Expo skips the reserved API port even while the API is starting. Mobile
 readiness comes from `mobileRose/.expo/rose-dev.json` and its `expoGoUrl` uses the `exp://` scheme.
 
 ## JSON output

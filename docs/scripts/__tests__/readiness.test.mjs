@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { matchesPair, expoWait, launcherWait, pairedSite } from '../readiness.mjs';
+import { expoPort, matchesPair, expoWait, launcherWait, pairedSite } from '../readiness.mjs';
 test('permits slow cold starts but rejects stale or mismatched launch metadata', async () => {
   assert.ok(expoWait > 90_000 && launcherWait > expoWait);
   const origin = 'http://127.0.0.1:3100';
@@ -22,4 +22,10 @@ test('permits slow cold starts but rejects stale or mismatched launch metadata',
     ),
     true,
   );
+});
+
+test('reserves the pending API port before the API process binds', async () => {
+  const free = async (port) => port !== 8182;
+  assert.equal(await expoPort(8181, free, '8181'), 8183);
+  assert.equal(await expoPort(8181, free), 8181);
 });
