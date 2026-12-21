@@ -3,7 +3,7 @@ import { exchangeQueue } from './exchange-queue';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Change, SharedProject, Snapshot } from '@/shared/continuity/project';
 
-type Replica = { projects: Snapshot[]; pending: Change[] };
+type Replica = { session?: string; projects: Snapshot[]; pending: Change[] };
 const headers = { 'x-duspine': 'continuity-v1', 'Content-Type': 'application/json' };
 function cache(paired: boolean, write?: Replica) {
   return new Promise<Replica>((resolve, reject) => {
@@ -26,21 +26,59 @@ function cache(paired: boolean, write?: Replica) {
   });
 }
 const revisions = new WeakMap<Replica, number>();
+function syncHeaders(state: Replica) {
+  if (!state.session) return headers;
+  const scoped = { ...headers, 'x-duspine-session': state.session };
+  const known = Object.fromEntries(state.projects.map((s) => [s.project.id, s.version]));
+  const encoded = encodeURIComponent(JSON.stringify(known));
+  return encoded.length <= 4096 ? { ...scoped, 'x-duspine-known': encoded } : scoped;
+}
+
+type Update = { projects: Snapshot[]; revision: number; unchanged?: string[]; order?: string[] };
+function mergeProjects(state: Replica, update: Update) {
+  if (!update.unchanged) return update.projects;
+  const kept = new Set(update.unchanged);
+  const byId = new Map(
+    state.projects.filter((s) => kept.has(s.project.id)).map((s) => [s.project.id, s]),
+  );
+  for (const s of update.projects) byId.set(s.project.id, s);
+  if (
+    !update.order ||
+    update.order.length !== byId.size ||
+    new Set(update.order).size !== byId.size
+  )
+    throw Error('Incomplete workspace');
+  return update.order.map((id) => {
+    const snapshot = byId.get(id);
+    if (!snapshot) throw Error('Missing project');
+    return snapshot;
+  });
+}
+
+async function pull(state: Replica, response: Response) {
+  const update: Update = await response.json();
+  const projects = mergeProjects(state, update);
+  const session = response.headers.get('x-duspine-session') ?? undefined;
+  const same =
+    session === state.session &&
+    projects.length === state.projects.length &&
+    projects.every((s, i) => s === state.projects[i]);
+  const next = same ? state : { projects, pending: state.pending, session };
+  if (Number.isInteger(update.revision)) revisions.set(next, update.revision);
+  return next;
+}
+
 export async function exchange(state: Replica) {
   const since = revisions.get(state);
   const response = await fetch(since === undefined ? '/dev-sync' : '/dev-sync?since=' + since, {
-    headers,
+    headers: syncHeaders(state),
     signal: AbortSignal.timeout(10000),
   });
   if (!response.ok || response.headers.get('x-duspine') !== 'continuity-v1') throw Error();
   const change = state.pending[0];
   if (!change) {
     if (response.status === 204) return state;
-    const { projects, revision }: { projects: Snapshot[]; revision: number } =
-      await response.json();
-    const snapshot = { projects, pending: state.pending };
-    if (Number.isInteger(revision)) revisions.set(snapshot, revision);
-    return snapshot;
+    return pull(state, response);
   }
   if (response.body) await response.body.cancel();
   return sendPending(state, change);
@@ -57,6 +95,7 @@ async function sendPending(state: Replica, change: Change) {
   const { version } = await result.json();
   if (version !== change.base + 1) throw Error();
   return {
+    session: state.session,
     projects: state.projects.map((s) =>
       s.project.id === change.project.id ? { ...s, version } : s,
     ),
@@ -82,6 +121,7 @@ export function enqueue(replica: Replica, project: SharedProject, paired: boolea
   const base = version + pending.filter((p) => p.project.id === project.id).length;
   const change = { operation: crypto.randomUUID(), base, project };
   const next = {
+    session: replica.session,
     projects: previous
       ? projects.map((s) => (s === previous ? { version, project } : s))
       : [...projects, { version, project }],

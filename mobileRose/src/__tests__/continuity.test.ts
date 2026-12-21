@@ -11,6 +11,7 @@ import {
 } from '@/shared/workspace/model';
 import {
   identify,
+  knownVersions,
   publishable,
   receive,
   reconcile,
@@ -378,4 +379,21 @@ it('resumes a program audit from the shared timeline', () => {
   expect(
     receive(undefined, { version: 1, project: raw }, String, String).history?.[0]?.audit,
   ).toEqual(raw.turns[0]?.audit);
+});
+
+it('asks for complete data for new, private and pending projects', () => {
+  const s = identify(createProject(initial, 'Torre', 'Colado'));
+  expect(knownVersions(s)).toEqual({});
+  const p = receive(
+    undefined,
+    { version: 2, project: publishable(s.projects[0]!, String) },
+    String,
+    String,
+  );
+  expect(knownVersions({ ...s, projects: [p] })).toEqual({
+    'x-duspine-known': encodeURIComponent(JSON.stringify({ [p.link!.id]: 2 })),
+  });
+  expect(knownVersions({ ...s, projects: [stageUpload(p), { ...p, privateCopy: true }] })).toEqual(
+    {},
+  );
 });

@@ -84,3 +84,27 @@ it('keeps the local interpreter unavailable in production even when called direc
   vi.stubEnv('NODE_ENV', 'production');
   expect((await voice(request(), {})).status).toBe(404);
 });
+
+it('omits only confirmed matching versions while keeping new and changed projects', async () => {
+  await POST(request(first));
+  const second = { ...project, id: 'tower-002' };
+  await POST(request({ ...first, project: second, operation: 'publish-002' }));
+  const client = request();
+  client.headers.set(
+    'x-duspine-known',
+    encodeURIComponent(JSON.stringify({ [project.id]: 1, [second.id]: 2 })),
+  );
+  expect(await (await GET(client)).json()).toEqual({
+    revision: 2,
+    unchanged: [project.id],
+    order: [project.id, second.id],
+    projects: [{ version: 1, project: second }],
+  });
+  client.headers.set('x-duspine-session', 'another-session');
+  expect((await (await GET(client)).json()).projects).toHaveLength(2);
+  client.headers.delete('x-duspine-session');
+  for (const malformed of ['%', '[]', 'a'.repeat(4100)]) {
+    client.headers.set('x-duspine-known', malformed);
+    expect((await (await GET(client)).json()).projects).toHaveLength(2);
+  }
+});

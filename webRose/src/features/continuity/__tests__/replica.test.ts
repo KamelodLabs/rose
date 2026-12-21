@@ -41,3 +41,25 @@ it('leaves the original pending operation available after a version conflict', a
   expect(await exchange(pending)).toBeNull();
   expect(pending.pending).toHaveLength(1);
 });
+
+it('keeps unchanged snapshots by identity and restores server order without stale projects', async () => {
+  const local = { version: 1, project };
+  const stale = { version: 1, project: { ...project, id: 'stale' } };
+  const next = { version: 3, project: { ...project, id: 'new' } };
+  const response = (order: string[]) =>
+    Response.json(
+      { revision: 4, projects: [next], unchanged: ['p'], order },
+      { headers: { ...headers, 'x-duspine-session': 'local' } },
+    );
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(response(['new', 'p']))
+    .mockResolvedValueOnce(response(['missing', 'p']));
+  vi.stubGlobal('fetch', fetch);
+  const state = { projects: [local, stale], pending: [], session: 'local' };
+  const result = await exchange(state);
+  expect(result?.projects).toEqual([next, local]);
+  expect(result?.projects[1]).toBe(local);
+  expect(fetch.mock.calls[0]![1].headers['x-duspine-session']).toBe('local');
+  await expect(exchange(state)).rejects.toThrow('Missing project');
+});

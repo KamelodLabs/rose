@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { File, Paths } from 'expo-file-system';
 import {
   identify,
+  knownVersions,
   identity,
   stageUpload,
   ackUpload,
@@ -30,7 +31,7 @@ function write(data: string, name: string) {
   return file.uri;
 }
 
-async function request(body?: string, revision?: number) {
+async function request(body?: string, revision?: number, state?: Workspace) {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 12000);
   try {
@@ -38,7 +39,7 @@ async function request(body?: string, revision?: number) {
       origin + '/dev-sync' + (revision === undefined ? '' : '?since=' + revision),
       {
         method: body ? 'POST' : 'GET',
-        headers,
+        headers: state ? { ...headers, ...knownVersions(state) } : headers,
         body,
         signal: abort.signal,
       },
@@ -102,16 +103,23 @@ async function sync(state: Workspace, commit: Commit) {
   const revision = revisions.get(state);
   const preparing = revision === undefined && prepare(state, commit);
   if (preparing) return preparing;
-  const reply = await request(undefined, revision);
+  const reply = await request(undefined, revision, state);
   if (!reply) return describe(state.projects[state.active], false);
-  const { projects }: { projects: Remote[] } = reply;
-  return applyRemote(state, commit, projects, reply.revision);
+  return applyRemote(state, commit, reply);
 }
-async function applyRemote(state: Workspace, commit: Commit, projects: Remote[], revision: number) {
+async function applyRemote(
+  state: Workspace,
+  commit: Commit,
+  {
+    projects,
+    revision,
+    unchanged = [],
+  }: { projects: Remote[]; revision: number; unchanged?: string[] },
+) {
   const local = [...state.projects];
   let conflict = false;
   const p = local[state.active];
-  if (p && !p.privateCopy) {
+  if (p && !p.privateCopy && !unchanged.includes(p.link!.id)) {
     const next = await exchange(
       p,
       projects.find((r) => r.project.id === p.link!.id),

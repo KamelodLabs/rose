@@ -344,3 +344,15 @@ export function refreshInactive(
   if (remote.version <= old.link.version || reconcile(old, remote.version) !== 'pull') return old;
   return receive(old, remote, write, read);
 }
+
+// A pending upload must still see its remote snapshot, even if the base version matches.
+export function knownVersions(state: Workspace) {
+  const entries = state.projects.flatMap((p) =>
+    p.link && p.link.version > 0 && !p.privateCopy && !p.outbox
+      ? [[p.link.id, p.link.version] as const]
+      : [],
+  );
+  if (!entries.length) return {};
+  const value = encodeURIComponent(JSON.stringify(Object.fromEntries(entries)));
+  return value.length <= 4096 ? { 'x-duspine-known': value } : {};
+}
