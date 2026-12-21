@@ -30,6 +30,7 @@ export function usePage<T>(items: T[], label: string, filter = '', anchorId?: (i
   const jump = (offset: number) => select({ key, offset });
   return {
     anchor,
+    offset,
     items: items.slice(offset, offset + size),
     controls: last > 0 && (
       <nav aria-label={label} className="flex flex-wrap items-center gap-2 text-sm">
