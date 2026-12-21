@@ -40,7 +40,17 @@ function recoverDraft(state: Workspace, key: string) {
     return state;
   }
 }
-export function load() {
+export async function loadStartup() {
+  const file = snapshot('workspace');
+  if (!file.exists) return load();
+  try {
+    const raw = await file.text();
+    return load(raw);
+  } catch {
+    return load();
+  }
+}
+export function load(raw?: string) {
   const main = snapshot('workspace');
   const backup = snapshot('backup');
   checked = undefined;
@@ -49,7 +59,7 @@ export function load() {
   if (!main.exists && !backup.exists) return { state: initial, recovered: false };
   let parsed: ReturnType<typeof unpack>;
   try {
-    parsed = unpack(main.textSync());
+    parsed = unpack(raw ?? main.textSync());
   } catch {
     return { state: unpack(backup.textSync()).state, recovered: true };
   }

@@ -1,5 +1,5 @@
 import { createProject, initial, changeTask } from '@/shared/workspace/model';
-import { load, save, pick, saveCopy } from '@/shared/workspace/storage';
+import { loadStartup, load, save, pick, saveCopy } from '@/shared/workspace/storage';
 
 jest.mock('expo-file-system', () => {
   const files = new Map<string, string>();
@@ -25,6 +25,9 @@ jest.mock('expo-file-system', () => {
       writeSync(value: string) {
         files.set(this.name, value);
       }
+      async text() {
+        return this.textSync();
+      }
       textSync() {
         return files.get(this.name);
       }
@@ -37,15 +40,17 @@ jest.mock('expo-file-system', () => {
   };
 });
 
-it('restores a draft and recovers the previous valid snapshot after corruption', () => {
+it('restores a draft and recovers the previous valid snapshot after corruption', async () => {
   expect(load().state).toEqual(initial);
   const state = createProject(initial, 'Proyecto', 'Losa');
   const draft = changeTask(state, { note: 'Avance de turno' });
   save(state);
   save(draft);
+  expect((await loadStartup()).state).toEqual(draft);
   expect(load().state).toEqual(draft);
   const { files } = jest.requireMock('expo-file-system');
   files.set('duspine-workspace.json', '{');
+  expect(await loadStartup()).toEqual({ state, recovered: true });
   expect(load()).toEqual({ state, recovered: true });
   files.set('duspine-backup.json', '{');
   expect(load).toThrow();

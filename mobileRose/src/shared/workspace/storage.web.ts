@@ -113,3 +113,7 @@ export async function saveCopy(file: Attachment) {
 export async function originalBytes(uri: string) {
   return new Uint8Array(await (await blob(uri)).arrayBuffer());
 }
+
+export async function loadStartup() {
+  return load();
+}

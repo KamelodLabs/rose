@@ -194,6 +194,7 @@ export function useBridge(
   dirty: boolean,
 ) {
   const state = source?.state;
+  const available = !!state;
   const paused = dirty || !!source?.recovered;
   const [status, setStatus] = useState(enabled ? 'Conectando…' : '');
   const latest = useRef({ state, commit, paused });
@@ -201,7 +202,7 @@ export function useBridge(
     latest.current = { state, commit, paused };
   }, [state, commit, paused]);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !available) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     async function tick() {
@@ -220,6 +221,6 @@ export function useBridge(
       stopped = true;
       clearTimeout(timer);
     };
-  }, []);
+  }, [available]);
   return status;
 }

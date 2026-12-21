@@ -62,6 +62,7 @@ jest.mock('react-native-safe-area-context', () => {
 });
 
 jest.mock('@/shared/workspace/storage', () => ({
+  loadStartup: async () => jest.requireMock('@/shared/workspace/storage').load(),
   load: jest.fn(() => ({ state: { version: 1, active: 0, projects: [] }, recovered: false })),
   save: jest.fn(),
   pick: async (uri?: string) =>

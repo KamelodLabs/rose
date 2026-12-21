@@ -5,14 +5,7 @@ import { endSession, restoreProfile, validInvitation } from './coordination';
 import { Mast } from '@/shared/ui/section';
 import { SiteList } from './site-list';
 import { Rescue } from './rescue';
-import {
-  useSyncExternalStore,
-  createContext,
-  useContext,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useEffect, createContext, useContext, useRef, useState, type ReactNode } from 'react';
 import { View, Keyboard } from 'react-native';
 import { Screen } from '@/shared/ui/screen';
 import { Button } from '@/shared/ui/button';
@@ -28,7 +21,7 @@ import {
   type Task,
   type Workspace,
 } from './model';
-import { load, save, preserve } from './storage';
+import { load, loadStartup, save, preserve } from './storage';
 import { useBridge, preserveCopy } from './bridge';
 
 type Session = {
@@ -50,26 +43,57 @@ export function useWorkspace() {
   return value;
 }
 
-function restore() {
-  try {
-    const loaded = load();
-    if (!validInvitation(loaded.state)) return { ...loaded, state: endSession(loaded.state) };
-    return loaded;
-  } catch {
-    return null;
+type Snapshot = ReturnType<typeof load>;
+async function restore() {
+  const loaded = await loadStartup();
+  if (!validInvitation(loaded.state)) return { ...loaded, state: endSession(loaded.state) };
+  return loaded;
+}
+function useSnapshot() {
+  const [snapshot, setSnapshot] = useState<Snapshot | null>();
+  const current = useRef<Workspace | undefined>(undefined);
+  useEffect(() => {
+    let active = true;
+    void restore().then(
+      (value) => {
+        if (active) {
+          current.current = value.state;
+          setSnapshot(value);
+        }
+      },
+      () => {
+        if (active) setSnapshot(null);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+  function replaceSnapshot(value: Snapshot) {
+    current.current = value.state;
+    setSnapshot(value);
   }
+  return { snapshot, replaceSnapshot, read: () => current.current! };
 }
-
-const subscribe = () => () => {};
-export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const mounted = useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false,
+function Opening() {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={{
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 16,
+        backgroundColor: colors.surface,
+      }}
+    >
+      <Orb size={68} />
+      <AppText accessibilityLiveRegion="polite" variant="heading">
+        Abriendo tus obras…
+      </AppText>
+    </View>
   );
-  return mounted ? <LocalWorkspace>{children}</LocalWorkspace> : null;
 }
-
 function Recovery({ restoreState }: { restoreState: (state: ReturnType<typeof load>) => void }) {
   const [error, setError] = useState('');
   function recover(fresh: boolean) {
@@ -124,32 +148,23 @@ function BridgeNotice({ status }: { status: string }) {
 function opening(empty: boolean, switching: boolean, recovered: boolean, status: string) {
   return empty && !switching && !recovered && status === 'Conectando…';
 }
-function LocalWorkspace({ children }: { children: ReactNode }) {
-  const [snapshot, setSnapshot] = useState(restore);
-  const current = useRef(snapshot?.state);
+export function WorkspaceProvider({ children }: { children: ReactNode }) {
+  const { snapshot, replaceSnapshot, read } = useSnapshot();
   const [focused, focus] = useState<number | null>(null);
   const [record, openRecord] = useState('');
   const [switching, setSwitching] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const status = useBridge(snapshot, commit, dirty);
+  const status = useBridge(snapshot ?? null, commit, dirty);
   const { colors } = useTheme();
-  if (!snapshot)
-    return (
-      <Recovery
-        restoreState={(next) => {
-          current.current = next.state;
-          setSnapshot(next);
-        }}
-      />
-    );
+  if (snapshot === undefined) return <Opening />;
+  if (!snapshot) return <Recovery restoreState={replaceSnapshot} />;
   const { state, recovered } = snapshot;
   const project = state.projects[state.active];
   function commit(change: (s: Workspace) => Workspace, textEdit = false) {
-    const before = current.current!;
+    const before = read();
     const next = change(before);
     if (next === before) return false;
-    current.current = next;
-    setSnapshot({ state: next, recovered: false });
+    replaceSnapshot({ state: next, recovered: false });
     try {
       save(next, textEdit ? before : undefined);
       setDirty(false);
