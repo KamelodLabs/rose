@@ -296,7 +296,14 @@ it('renders exactly one work surface in the active route segment', () => {
 });
 it('indexes field photos without copying and filters their tracked metadata', () => {
   const update = vi.fn();
-  const v = render(<Workday project={project} update={update} section="archivos" />);
+  const sample = {
+    ...project,
+    reports: project.reports.map((r) => ({ ...r, authorName: 'Clara' })),
+    tasks: project.tasks.map((t) => ({ ...t, owner: 'Mario' })),
+  };
+  const v = render(<Workday project={sample} update={update} section="archivos" />);
+  expect(screen.getByText('Registró · Clara')).toBeTruthy();
+  expect(screen.getByText('Responsable · Mario')).toBeTruthy();
   expect(screen.getByText(/Ver registro/).closest('a')?.hash).toBe('#report-001');
   fireEvent.click(screen.getByText('Organizar'));
   fireEvent.change(screen.getByLabelText('Etiquetas'), { target: { value: 'losa, revisión' } });
@@ -317,6 +324,12 @@ it('indexes field photos without copying and filters their tracked metadata', ()
     />,
   );
   expect(screen.queryByText('Organizar')).toBeNull();
+  fireEvent.click(screen.getByText('Filtros'));
+  fireEvent.change(screen.getByLabelText('Tipo de archivo'), { target: { value: 'PDF' } });
+  fireEvent.click(screen.getByText('Cerrar filtros'));
+  expect(screen.queryByAltText('a.png')).toBeNull();
+  fireEvent.click(screen.getByLabelText('Quitar filtro PDF'));
+  expect(screen.getByAltText('a.png')).toBeTruthy();
   const search = screen.getByLabelText('Buscar archivos');
   fireEvent.change(search, { target: { value: 'junta' } });
   expect(screen.getByAltText('a.png')).toBeTruthy();

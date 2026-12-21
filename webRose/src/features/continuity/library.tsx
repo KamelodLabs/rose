@@ -94,9 +94,18 @@ function Compare({ item: { report, file }, project }: Props) {
 function documentAnchor({ project, item }: Props) {
   return item.report ? undefined : 'document-' + project.documents.indexOf(item.file);
 }
+function Credit({ item: { date, report, activity } }: { item: Item }) {
+  return (
+    <p className="text-muted">
+      {displayDate(date)}
+      {report?.authorName && <span className="block">Registró · {report.authorName}</span>}
+      {activity?.owner && <span className="block">Responsable · {activity.owner}</span>}
+    </p>
+  );
+}
 function Details(props: Props) {
   const { item, readOnly } = props;
-  const { file, activity, authors, turns, report, date } = item;
+  const { file, activity, turns, report } = item;
   const edits = file.filing ?? [];
 
   return (
@@ -111,9 +120,7 @@ function Details(props: Props) {
         {activity?.title ?? 'Obra'} · {file.folder || 'General'}{' '}
         {file.version ? ' · v' + file.version : ''}
       </p>
-      <p className="text-muted">
-        {authors.join(' · ')} {displayDate(date)}
-      </p>
+      <Credit item={item} />
       {report && (
         <Link className="source-link" href={'/evidencia#' + report.id}>
           Ver registro · {report.mode ?? 'Campo'} →
@@ -137,9 +144,44 @@ function Details(props: Props) {
     </article>
   );
 }
+function ActiveFilters({
+  filters,
+  clear,
+  project,
+}: {
+  filters: typeof reset;
+  clear: (key: keyof typeof reset) => void;
+  project: ProgramProps['project'];
+}) {
+  const active = (Object.keys(filters) as (keyof typeof reset)[]).filter(
+    (k) => k !== 'text' && filters[k],
+  );
+  if (!active.length) return null;
+  return (
+    <div className="flex flex-wrap gap-2 sm:hidden">
+      {active.map((k) => {
+        const label =
+          k === 'task'
+            ? (project.tasks.find((t) => t.id === filters.task)?.title ?? 'Actividad no disponible')
+            : filters[k];
+        return (
+          <button
+            key={k}
+            className="max-w-full truncate rounded-control bg-raised px-3 min-h-11 text-sm"
+            aria-label={'Quitar filtro ' + label}
+            onClick={() => clear(k)}
+          >
+            {label} ×
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 export function Library(props: ProgramProps) {
   const { project, update, readOnly } = props;
   const all = catalog(project);
+  const [expanded, toggle] = useState(false);
   const [filters, set] = useViewValue(project.id, 'files-filter', reset);
   const [recent, limit] = useViewValue(project.id, 'files-recent', false);
 
@@ -165,26 +207,43 @@ export function Library(props: ProgramProps) {
     };
   }
   return (
-    <div className="document-library space-y-5">
+    <div className="document-library space-y-3 sm:space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <input
           type="search"
-          className="grow"
+          className="min-w-0 w-full sm:w-auto grow"
           aria-label="Buscar archivos"
-          placeholder="Nombre, actividad, nota o etiqueta"
+          placeholder="Buscar archivos, actividades o etiquetas"
           {...bind('text')}
         />
         <Button variant="secondary" aria-pressed={recent} onClick={() => limit(!recent)}>
           {recent ? 'Ver todos' : '10 recientes'}
         </Button>
+        <button
+          type="button"
+          className="min-h-11 text-sm font-medium sm:hidden"
+          aria-expanded={expanded}
+          aria-controls="file-filters"
+          onClick={() => toggle(!expanded)}
+        >
+          {expanded ? 'Cerrar filtros' : 'Filtros'}
+        </button>
+      </div>
+      <ActiveFilters
+        filters={filters}
+        project={project}
+        clear={(key) => set({ ...filters, [key]: '' })}
+      />
+      <div
+        id="file-filters"
+        className={'flex-wrap gap-3 text-sm sm:flex ' + (expanded ? 'flex' : 'hidden')}
+      >
         <select aria-label="Carpeta" {...bind('folder')}>
           <option value="">Todas las carpetas</option>
           {folders.map((f) => (
             <option key={f}>{f}</option>
           ))}
         </select>
-      </div>
-      <div className="flex flex-wrap gap-3 text-sm">
         <select aria-label="Actividad vinculada" {...bind('task')}>
           <option value="">Toda la obra</option>
           {project.tasks.map((t) => (
@@ -230,8 +289,8 @@ export function Library(props: ProgramProps) {
           add={add}
         />
       )}
-      <p className="text-sm text-muted">
-        {files.length} de {all.length} · Archivos de obra · Hasta 10 MB por archivo.
+      <p role="status" className="text-sm text-muted">
+        {files.length} de {all.length} archivos
       </p>
       {page.controls}
       {!files.length && <p>No hay archivos en esta vista.</p>}
