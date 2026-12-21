@@ -3,7 +3,7 @@ import { Share } from 'react-native';
 import { today, type Entry } from '../workspace/agent';
 import { applyPatch, type Workspace } from '../workspace/model';
 import { narrative, period, previewLines, profile, type Digest } from '../workspace/workday';
-import { reportRange } from '../workspace/report-range';
+import { combinedNotes, type ReportDraft, reportRange } from '../workspace/report-range';
 import { useWorkspace } from '../workspace/provider';
 import { usePage } from './pages';
 import { Button } from './button';
@@ -42,7 +42,12 @@ function publish(
   const history = preview.request
     ? project.history?.map((e) =>
         e.created === preview.request && e.periodReport
-          ? { ...e, status: 'done' as const, body: 'Informe · v' + next.digests![0]!.version }
+          ? {
+              ...e,
+              reportDraft: undefined,
+              status: 'done' as const,
+              body: 'Informe · v' + next.digests![0]!.version,
+            }
           : e,
       )
     : project.history;
@@ -108,18 +113,86 @@ export function ReportBuilder({ entry }: { entry?: Entry }) {
   if (entry?.status === 'canceled') return <AppText>Informe descartado</AppText>;
   return <Builder entry={entry} />;
 }
+function storeDraft(s: Workspace, entry: Entry, draft: ReportDraft) {
+  const project = s.projects[s.active]!;
+  const prior = project.history?.find((e) => e.created === entry.created && e.periodReport);
+  if (
+    !prior ||
+    s.actor !== undefined ||
+    prior.reportDraft?.at !== entry.reportDraft?.at ||
+    !['review', 'paused'].includes(prior.status)
+  )
+    return s;
+  return applyPatch(s, {
+    history: project.history?.map((e) =>
+      e === prior ? { ...e, status: 'paused', reportDraft: draft } : e,
+    ),
+  });
+}
+function useDraft(entry?: Entry) {
+  const { commit } = useWorkspace();
+  const [stamp, accept] = useState(entry?.reportDraft?.at);
+  const stale = stamp !== entry?.reportDraft?.at;
+  function pause(value: Omit<ReportDraft, 'at'>) {
+    if (!entry || stale) return false;
+    const at = new Date().toISOString();
+    if (!commit((s) => storeDraft(s, entry, { ...value, at }))) return false;
+    accept(at);
+    return true;
+  }
+  return { stale, pause, accept };
+}
+function Conflict({
+  entry,
+  local,
+  restore,
+}: {
+  entry?: Entry;
+  local: string;
+  restore: (text: string) => void;
+}) {
+  const draft = entry?.reportDraft;
+  if (!draft) return <AppText tone="danger">El borrador ya no está disponible.</AppText>;
+  const combined = combinedNotes(draft.summary, local);
+  return (
+    <Stack>
+      <AppText variant="heading">El borrador cambió en otro dispositivo</AppText>
+      <AppText>
+        Al retomar se usarán las fuentes del {dateLabel(draft.from)} al {dateLabel(draft.to)}.
+      </AppText>
+      <AppText variant="label">Última versión</AppText>
+      <AppText>{draft.summary}</AppText>
+      <AppText variant="label">Tu edición</AppText>
+      <AppText>{local}</AppText>
+      {combined && <Button label="Conservar ambas notas" onPress={() => restore(combined)} />}
+      <Button
+        label="Cargar última versión"
+        variant="secondary"
+        onPress={() => restore(draft.summary)}
+      />
+    </Stack>
+  );
+}
 function Builder({ entry }: { entry?: Entry }) {
   const { project, commit } = useWorkspace();
+  const { stale, pause, accept } = useDraft(entry);
   const task = project.tasks[entry ? entry.task : project.selected]!;
   const [range, set] = useState(() => {
+    if (entry?.reportDraft) return { from: entry.reportDraft.from, to: entry.reportDraft.to };
     if (entry) return reportRange(entry.prompt, entry.original || today());
     const dates = project.reports.map((r) => r.date.slice(0, 10)).sort();
     return { from: dates[0] ?? today(), to: dates.at(-1) ?? today() };
   });
-  const [single, choose] = useState(entry?.scope === 'task');
-  const focusTask = single ? (task.activityId ?? task.title) : undefined;
-  const [summary, edit] = useState('');
-  const [edited, mark] = useState(false);
+  const [focusTask, choose] = useState(() =>
+    entry?.reportDraft
+      ? entry.reportDraft.focusTask
+      : entry?.scope === 'task'
+        ? (task.activityId ?? task.title)
+        : undefined,
+  );
+  const [summary, edit] = useState(() => entry?.reportDraft?.summary ?? '');
+  const [edited, mark] = useState(() => !!entry?.reportDraft);
+  const selected = project.tasks.find((t) => (t.activityId ?? t.title) === focusTask) ?? task;
   const [snapshot, preview] = useState<Digest['lines']>();
   const [message, tell] = useState('');
   function review() {
@@ -128,8 +201,23 @@ function Builder({ entry }: { entry?: Entry }) {
     if (!edited) edit(narrative(project, lines));
     preview(lines.length ? lines : undefined);
   }
+  function saveDraft() {
+    const ok = pause({ ...range, summary, focusTask });
+    tell(ok ? 'Borrador guardado en Dosp.' : 'No se pudo actualizar el borrador.');
+  }
+  function restore(text: string) {
+    const draft = entry?.reportDraft;
+    if (!draft) return;
+    accept(draft.at);
+    set({ from: draft.from, to: draft.to });
+    edit(text);
+    choose(draft.focusTask);
+    mark(true);
+    preview(undefined);
+    tell('');
+  }
   function save() {
-    if (!snapshot) return;
+    if (!snapshot || stale) return;
     const ok = commit((s) =>
       publish(s, range, { summary, lines: snapshot, focusTask, request: entry?.created }),
     );
@@ -161,14 +249,15 @@ function Builder({ entry }: { entry?: Entry }) {
         }}
       />
       <Choices
-        options={['Toda la obra', task.title]}
-        value={single ? task.title : 'Toda la obra'}
+        options={['Toda la obra', selected.title]}
+        value={focusTask ? selected.title : 'Toda la obra'}
         select={(v) => {
-          choose(v === task.title);
+          choose(v === selected.title ? (selected.activityId ?? selected.title) : undefined);
           preview(undefined);
         }}
       />
       {!!message && <AppText accessibilityLiveRegion="polite">{message}</AppText>}
+      {stale && <Conflict entry={entry} local={summary} restore={restore} />}
       {snapshot ? (
         <>
           <AppText variant="heading">Vista previa · {snapshot.length} registros</AppText>
@@ -182,8 +271,16 @@ function Builder({ entry }: { entry?: Entry }) {
             multiline
             maxLength={8000}
           />
+          {entry && (
+            <Button
+              label="Guardar borrador en Dosp"
+              variant="secondary"
+              disabled={stale}
+              onPress={saveDraft}
+            />
+          )}
           <ReportSources lines={snapshot} />
-          <Button label="Enviar a revisión" onPress={save} />
+          <Button label="Enviar a revisión" disabled={stale} onPress={save} />
           <Button label="Volver al periodo" variant="quiet" onPress={() => preview(undefined)} />
         </>
       ) : (
@@ -196,13 +293,14 @@ function Builder({ entry }: { entry?: Entry }) {
       {entry && (
         <Button
           label="Descartar propuesta"
+          disabled={stale}
           variant="quiet"
           onPress={() =>
             commit((s) => {
               const p = s.projects[s.active]!;
               return applyPatch(s, {
                 history: p.history?.map((e) =>
-                  e.created === entry.created && e.status === 'review'
+                  e.created === entry.created && ['review', 'paused'].includes(e.status)
                     ? { ...e, status: 'canceled' }
                     : e,
                 ),

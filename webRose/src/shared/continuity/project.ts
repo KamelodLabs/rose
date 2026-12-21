@@ -1,3 +1,4 @@
+import { validReportDraft, type ReportDraft } from './report-range';
 import { zones } from './zones';
 import { validShift, type Shift } from './shift';
 import type { Digest, Issue } from './workday';
@@ -67,6 +68,7 @@ export type FieldReport = {
   reviews?: Review[];
 };
 export type Turn = {
+  reportDraft?: ReportDraft;
   created: string;
   prompt: string;
   body: string;
@@ -316,6 +318,7 @@ function validTurns(turns: Turn[] | undefined, tasks: Set<string>) {
       validSources(t.sourceIds) &&
       validDates(t.dateChanges) &&
       validTurnKind(t) &&
+      validReportDraft(t.reportDraft) &&
       ['done', 'review', 'paused', 'confirmed', 'undone', 'canceled'].includes(t.status) &&
       [t.body, t.prompt, t.original, t.created].every((v) => typeof v === 'string') &&
       Number.isFinite(Date.parse(t.created)),

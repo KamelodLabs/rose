@@ -1,3 +1,4 @@
+import { validReportDraft } from './report-range';
 import { zoneName, zones } from './zones';
 import { shiftText, asksShift, shiftAnswer, validShift, type Shift } from './shift';
 import { costAnswer } from './ledger';
@@ -611,7 +612,8 @@ function validEntry(e: Entry) {
     [e.body, e.prompt, e.created, e.date, e.original, e.reference].every(
       (v) => typeof v === 'string',
     ) &&
-    validSchedule(e)
+    validSchedule(e) &&
+    validReportDraft(e.reportDraft)
   );
 }
 function validRole(role: string) {

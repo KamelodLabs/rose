@@ -319,3 +319,25 @@ it('routes only whole mentions and clears attention after a reply in the same th
     ),
   ).toBeUndefined();
 });
+
+it('round trips a paused Dosp report draft without generating a digest', () => {
+  const s = identify(createProject(initial, 'Puente', 'Apoyos'));
+  const plan = propose(s, 'informe', 'Prepara el informe para el viernes').projects[0]!;
+  const draft = {
+    at: '2026-12-21T14:00:00Z',
+    from: '2026-12-18',
+    to: '2026-12-25',
+    summary: 'Revisar apoyos',
+  };
+  const saved = publishable(
+    { ...plan, history: [{ ...plan.history![0]!, reportDraft: draft, status: 'paused' }] },
+    String,
+  );
+  const again = receive(undefined, { version: 2, project: saved }, String, String);
+  expect(again.history![0]).toMatchObject({
+    reportDraft: draft,
+    periodReport: true,
+    status: 'paused',
+  });
+  expect(again.digests).toBeUndefined();
+});

@@ -206,3 +206,39 @@ it('revalidates the source snapshot before creating a version through Dosp', () 
     version: 1,
   });
 });
+
+it('saves a Dosp report without publishing and detects another editor resuming it', () => {
+  const turn = respond(p, 'Prepara el informe del 2026-12-20', 'task-01');
+  const update = vi.fn();
+  const element = (t: typeof turn) => (
+    <ReportReply project={{ ...p, turns: [t] }} turn={t} update={update} />
+  );
+  const view = render(element(turn));
+  fireEvent.click(screen.getByText('Vista previa del informe'));
+  fireEvent.change(screen.getByLabelText('Síntesis del informe'), {
+    target: { value: 'Pendiente de campo' },
+  });
+  fireEvent.click(screen.getByText('Guardar borrador en Dosp'));
+  const site = update.mock.calls[0]![0];
+  expect(site.digests).toBeUndefined();
+  expect(site.turns[0]).toMatchObject({
+    status: 'paused',
+    reportDraft: { from: '2026-12-20', summary: 'Pendiente de campo', focusTask: 'task-01' },
+  });
+  view.rerender(
+    element({
+      ...site.turns[0],
+      reportDraft: {
+        ...site.turns[0].reportDraft,
+        at: '2027-04-03T09:00:00Z',
+        summary: 'Desde el teléfono',
+      },
+    }),
+  );
+  fireEvent.click(screen.getByText('Enviar a revisión'));
+  expect(update).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('Conservar ambas notas')).toBeTruthy();
+  fireEvent.click(screen.getByText('Cargar última versión'));
+  fireEvent.click(screen.getByText('Vista previa del informe'));
+  expect(screen.getByDisplayValue('Desde el teléfono')).toBeTruthy();
+});

@@ -54,6 +54,7 @@ function turns(p: Project) {
       prompt: e.prompt,
       body: e.body,
       kind: e.kind,
+      ...(e.reportDraft ? { reportDraft: e.reportDraft } : {}),
       alarm:
         e.kind === 'aviso'
           ? { date: e.date, time: e.time, timeZone: e.timeZone, interval: e.interval }
@@ -227,6 +228,7 @@ function report(r: Payload['reports'][number], save: Files, old?: Report): Repor
 
 function conversationSchedule(turn: Payload['turns'][number]) {
   return {
+    reportDraft: turn.reportDraft,
     periodReport: turn.kind === 'informe' || undefined,
     date: turn.created.slice(0, 10),
     interval: 0,

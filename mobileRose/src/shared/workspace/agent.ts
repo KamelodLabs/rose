@@ -1,3 +1,4 @@
+import type { ReportDraft } from './report-range';
 import { zoneDay } from './zones';
 import { dateProposal } from './date-proposal';
 import { asksFiles } from './library';
@@ -42,6 +43,7 @@ export type Entry = {
   date: string;
   time?: string;
   periodReport?: boolean;
+  reportDraft?: ReportDraft;
   sharedReminder?: boolean;
   timeZone?: string;
   suspended?: boolean;

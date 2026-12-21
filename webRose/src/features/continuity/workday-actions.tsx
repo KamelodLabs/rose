@@ -16,7 +16,7 @@ import {
   impact,
   type Digest,
 } from '@/shared/continuity/workday';
-import { reportRange } from '@/shared/continuity/report-range';
+import { combinedNotes, reportRange } from '@/shared/continuity/report-range';
 import { usePage } from './window';
 import type { Turn, FieldReport } from '@/shared/continuity/project';
 import { displayDate } from '@/shared/continuity/display';
@@ -360,19 +360,135 @@ export function ReportReply({ turn, ...props }: Access & { turn: Turn }) {
   );
 }
 function initialRange(project: Access['project'], turn?: Turn) {
+  if (turn?.reportDraft) return turn.reportDraft;
   const dates = project.reports.map((r) => r.date.slice(0, 10)).sort();
   const base = turn?.original || new Date().toLocaleDateString('sv-SE');
   return turn
     ? reportRange(turn.prompt, base)
     : { from: dates[0] ?? base, to: dates.at(-1) ?? base };
 }
+function reportTask(turn?: Turn) {
+  if (turn?.reportDraft) return turn.reportDraft.focusTask ?? '';
+  return turn?.scope === 'task' ? turn.taskId : '';
+}
+function validRange(from: string, to: string) {
+  return !!from && !!to && from <= to;
+}
+function draftStamp(turn?: Turn) {
+  return turn?.reportDraft?.at;
+}
+function ReportFields({
+  project,
+  selection,
+  controls,
+}: {
+  project: Access['project'];
+  selection: { from: string; to: string; task: string };
+  controls: {
+    start: (v: string) => void;
+    end: (v: string) => void;
+    pick: (v: string) => void;
+    preview: (v: undefined) => void;
+  };
+}) {
+  const { from, to, task } = selection;
+  const { start, end, pick, preview } = controls;
+  return (
+    <div className={line}>
+      <label className="grid gap-1">
+        Desde
+        <input
+          className={input}
+          type="date"
+          value={from}
+          onChange={(e) => {
+            start(e.target.value);
+            preview(undefined);
+          }}
+        />
+      </label>
+      <label className="grid gap-1">
+        Hasta
+        <input
+          className={input}
+          type="date"
+          value={to}
+          onChange={(e) => {
+            end(e.target.value);
+            preview(undefined);
+          }}
+        />
+      </label>
+      <label className="grid min-w-0 gap-1">
+        Alcance
+        <select
+          className={input}
+          aria-label="Alcance"
+          value={task}
+          onChange={(e) => {
+            pick(e.target.value);
+            preview(undefined);
+          }}
+        >
+          <option value="">Toda la obra</option>
+          {project.tasks.map((t) => (
+            <option value={t.id} key={t.id}>
+              {t.title}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+function Conflict({
+  turn,
+  local,
+  restore,
+}: {
+  turn?: Turn;
+  local: string;
+  restore: (text: string) => void;
+}) {
+  const draft = turn?.reportDraft;
+  if (!draft) return <p role="alert">El borrador ya no está disponible.</p>;
+  const combined = combinedNotes(draft.summary, local);
+  return (
+    <section
+      role="alert"
+      className="grid min-w-0 gap-3 rounded-control border border-line bg-raised p-4"
+    >
+      <strong>El borrador cambió en otro dispositivo</strong>
+      <p>
+        Al retomar se usarán las fuentes del {displayDate(draft.from)} al {displayDate(draft.to)}.
+        Revisa la síntesis antes de guardar.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <strong>Última versión</strong>
+          <p className="whitespace-pre-wrap wrap-anywhere">{draft.summary}</p>
+        </div>
+        <div>
+          <strong>Tu edición</strong>
+          <p className="whitespace-pre-wrap wrap-anywhere">{local}</p>
+        </div>
+      </div>
+      {combined && <Button onClick={() => restore(combined)}>Conservar ambas notas</Button>}
+      <Button variant="secondary" onClick={() => restore(draft.summary)}>
+        Cargar última versión
+      </Button>
+    </section>
+  );
+}
 function ReportBuilder({ project, update, turn }: Access & { turn?: Turn }) {
   const [initial] = useState(() => initialRange(project, turn));
   const [from, start] = useState(initial.from);
   const [to, end] = useState(initial.to);
-  const [task, pick] = useState(turn?.scope === 'task' ? turn.taskId : '');
-  const [summary, set] = useState('');
-  const [edited, mark] = useState(false);
+  const [task, pick] = useState(() => reportTask(turn));
+  const [summary, set] = useState(() => turn?.reportDraft?.summary ?? '');
+  const [edited, mark] = useState(() => !!turn?.reportDraft);
+  const [stamp, accept] = useState(() => turn?.reportDraft?.at);
+  const stale = stamp !== draftStamp(turn);
   const [snapshot, preview] = useState<Digest['lines']>();
   const [error, warn] = useState('');
   const [saved, remember] = useState('');
@@ -385,8 +501,32 @@ function ReportBuilder({ project, update, turn }: Access & { turn?: Turn }) {
     preview(lines.length ? lines : undefined);
     remember('');
   }
+  function pause() {
+    if (!turn || stale) return;
+    const at = new Date().toISOString();
+    const reportDraft = { from, to, focusTask: task || undefined, summary, at };
+    update({
+      ...project,
+      turns: project.turns?.map((t) => (t === turn ? { ...t, reportDraft, status: 'paused' } : t)),
+    });
+    accept(at);
+    remember('Borrador guardado en Dosp. Puedes retomarlo desde Alertas.');
+  }
+  function restore(text: string) {
+    const draft = turn?.reportDraft;
+    if (!draft) return;
+    accept(draft.at);
+    start(draft.from);
+    end(draft.to);
+    pick(draft.focusTask ?? '');
+    set(text);
+    mark(true);
+    preview(undefined);
+    remember('');
+    warn('');
+  }
   function submit() {
-    if (!snapshot) return;
+    if (!snapshot || stale) return;
     const next = period(project, from, to, {
       focusTask: task || undefined,
       lines: snapshot,
@@ -400,7 +540,14 @@ function ReportBuilder({ project, update, turn }: Access & { turn?: Turn }) {
     }
     const digest = next.digests![0]!;
     const turns = next.turns?.map((t) =>
-      t === turn ? { ...t, status: 'done' as const, body: 'Informe · v' + digest.version } : t,
+      t === turn
+        ? {
+            ...t,
+            reportDraft: undefined,
+            status: 'done' as const,
+            body: 'Informe · v' + digest.version,
+          }
+        : t,
     );
     update({ ...next, turns });
     mark(false);
@@ -410,55 +557,17 @@ function ReportBuilder({ project, update, turn }: Access & { turn?: Turn }) {
   }
   return (
     <div className="grid min-w-0 gap-3 text-sm">
-      <div className={line}>
-        <label className="grid gap-1">
-          Desde
-          <input
-            className={input}
-            type="date"
-            value={from}
-            onChange={(e) => {
-              start(e.target.value);
-              preview(undefined);
-            }}
-          />
-        </label>
-        <label className="grid gap-1">
-          Hasta
-          <input
-            className={input}
-            type="date"
-            value={to}
-            onChange={(e) => {
-              end(e.target.value);
-              preview(undefined);
-            }}
-          />
-        </label>
-        <label className="grid min-w-0 gap-1">
-          Alcance
-          <select
-            className={input}
-            value={task}
-            onChange={(e) => {
-              pick(e.target.value);
-              preview(undefined);
-            }}
-          >
-            <option value="">Toda la obra</option>
-            {project.tasks.map((t) => (
-              <option value={t.id} key={t.id}>
-                {t.title}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <ReportFields
+        project={project}
+        selection={{ from, to, task }}
+        controls={{ start, end, pick, preview }}
+      />
       {turn && (
         <p>Se incluyen los registros disponibles a la fecha. No se proyectan avances futuros.</p>
       )}
       {error && <p role="alert">{error}</p>}
       {saved && <p role="status">{saved}</p>}
+      {stale && <Conflict turn={turn} local={summary} restore={restore} />}
       {snapshot ? (
         <>
           <strong>{snapshot.length} registros · Vista previa</strong>
@@ -476,20 +585,28 @@ function ReportBuilder({ project, update, turn }: Access & { turn?: Turn }) {
               placeholder="Decisiones, riesgos y próximos pasos"
             />
           </label>
+          {turn && (
+            <Button variant="secondary" disabled={stale} onClick={pause}>
+              Guardar borrador en Dosp
+            </Button>
+          )}
           <Sources lines={snapshot} />
-          <Button onClick={submit}>Enviar a revisión</Button>
+          <Button disabled={stale} onClick={submit}>
+            Enviar a revisión
+          </Button>
           <Button variant="secondary" onClick={() => preview(undefined)}>
             Volver al periodo
           </Button>
         </>
       ) : (
-        <Button disabled={!from || !to || to < from} onClick={review}>
+        <Button disabled={!validRange(from, to)} onClick={review}>
           Vista previa del informe
         </Button>
       )}
       {turn && (
         <Button
           variant="secondary"
+          disabled={stale}
           onClick={() =>
             update({
               ...project,
