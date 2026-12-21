@@ -150,7 +150,13 @@ function BridgeNotice({ status }: { status: string }) {
 function opening(empty: boolean, switching: boolean, recovered: boolean, status: string) {
   return empty && !switching && !recovered && status === 'Conectando…';
 }
-export function WorkspaceProvider({ children }: { children: ReactNode }) {
+export function WorkspaceProvider({
+  children,
+  ready = true,
+}: {
+  children: ReactNode;
+  ready?: boolean;
+}) {
   const { snapshot, replaceSnapshot, read } = useSnapshot();
   const [focused, focus] = useState<number | null>(null);
   const [record, setRecord] = useState('');
@@ -165,8 +171,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }
   const [switching, setSwitching] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const status = useBridge(snapshot ?? null, commit, dirty);
+  const status = useBridge(ready ? snapshot : null, commit, dirty);
   const { colors } = useTheme();
+  if (!ready) return null;
   if (snapshot === undefined) return <Opening />;
   if (!snapshot) return <Recovery restoreState={replaceSnapshot} />;
   const { state, recovered } = snapshot;

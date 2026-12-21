@@ -16,7 +16,7 @@ import {
   signature,
   type Remote,
 } from './continuity';
-import { decode, type Workspace, type Project } from './model';
+import { assertWorkspace, type Workspace, type Project } from './model';
 
 const origin = process.env.EXPO_PUBLIC_DUSPINE_ORIGIN;
 const enabled =
@@ -135,7 +135,7 @@ async function applyRemote(
   const pending = refreshPortfolio(local, projects, state.active);
   if (local.some((p, i) => p !== state.projects[i])) {
     const next = refreshProfile(state, { ...state, projects: local });
-    decode(JSON.stringify(next));
+    assertWorkspace(next);
     commit((s) => (s === state ? next : acknowledge(s, state, local)));
   } else if (!conflict && !pending) revisions.set(state, revision);
   if (pending && !conflict) return 'Hay obras pendientes de actualizar';
@@ -181,7 +181,7 @@ export async function preserveCopy(commit: Commit, id?: string) {
     };
     const items = state.projects.map((p, i) => (i === state.active ? shared : p));
     const next = { ...state, projects: [...items, copy], actor: undefined, role: undefined };
-    decode(JSON.stringify(next));
+    assertWorkspace(next);
     return next;
   });
 }
@@ -202,7 +202,7 @@ function acknowledge(s: Workspace, before: Workspace, remote: Project[]) {
   };
 }
 export function useBridge(
-  source: { state: Workspace; recovered: boolean } | null,
+  source: { state: Workspace; recovered: boolean } | null | undefined,
   commit: Commit,
   dirty: boolean,
 ) {
@@ -229,9 +229,17 @@ export function useBridge(
       }
       if (!stopped) timer = setTimeout(tick, 3000);
     }
-    void tick();
+    // A local project is usable immediately. Let the first frame take priority over serialization.
+    const idle =
+      latest.current.state?.projects.length &&
+      typeof requestIdleCallback === 'function' &&
+      typeof cancelIdleCallback === 'function'
+        ? requestIdleCallback(() => void tick(), { timeout: 800 })
+        : undefined;
+    if (idle === undefined) void tick();
     return () => {
       stopped = true;
+      if (idle !== undefined) cancelIdleCallback(idle);
       clearTimeout(timer);
     };
   }, [available]);

@@ -28,9 +28,11 @@ function Brief() {
   const pending = project.tasks.filter((t) => !t.done);
   const blocked = pending.find((t) => t.blocked);
   const current = task.done ? pending[0] : task;
-  const overdue = project.tasks
-    .filter((t) => !t.done && t.due && t.due < day)
-    .sort((a, b) => a.due.localeCompare(b.due));
+  const overdue = pending.filter((t) => t.due && t.due < day);
+  const earliest = overdue.reduce<Task | undefined>(
+    (first, t) => (!first || t.due < first.due ? t : first),
+    undefined,
+  );
   const brief = blocked
     ? 'Revisa el bloqueo de ' + blocked.title
     : overdue.length
@@ -64,7 +66,7 @@ function Brief() {
         accessibilityRole="button"
         accessibilityLabel="Consultar a Dosp"
         onPress={() => {
-          const target = blocked ?? overdue[0] ?? current ?? task;
+          const target = blocked ?? earliest ?? current ?? task;
           commit((s) => update(s, { selected: project.tasks.indexOf(target) }));
           focus(-1);
           router.push('/asistente');
@@ -106,6 +108,12 @@ function period(task: Task, day: string, end: string) {
 }
 
 type Entry = { t: Task; i: number };
+function compareWork(a: Entry, b: Entry) {
+  if (a.t.blocked !== b.t.blocked) return a.t.blocked ? -1 : 1;
+  const left = a.t.due || 'z';
+  const right = b.t.due || 'z';
+  return left === right ? 0 : left < right ? -1 : 1;
+}
 function normalize(value: string) {
   return value
     .normalize('NFD')
@@ -208,11 +216,7 @@ export function HomeScreen() {
       project.tasks
         .map((t, i) => ({ t, i }))
         .filter(({ t }) => period(t, day, end) === view)
-        .sort(
-          (a, b) =>
-            Number(b.t.blocked) - Number(a.t.blocked) ||
-            (a.t.due || 'z').localeCompare(b.t.due || 'z'),
-        ),
+        .sort(compareWork),
     [project.tasks, day, end, view],
   );
   const latest = useMemo(() => recentReports(project.reports), [project.reports]);

@@ -12,6 +12,7 @@ import { WorkspaceProvider } from '@/shared/workspace/provider';
 import { FieldScreen } from '@/features/field';
 import { HomeScreen } from '@/features/home';
 import {
+  assertWorkspace,
   addTask,
   update,
   recentReports,
@@ -76,6 +77,23 @@ jest.mock('@/shared/workspace/storage', () => ({
       : { name: 'losa.pdf', uri: 'file:///losa.pdf', image: false },
 }));
 
+it('loads once while fonts are pending and reveals the validated project when ready', async () => {
+  const site = createProject(initial, 'Torre', 'Losa');
+  expect(() => assertWorkspace({ ...site, active: 1 })).toThrow('Invalid workspace');
+  const read = jest.mocked(load).mockClear().mockReturnValueOnce({ state: site, recovered: false });
+  const app = (ready: boolean) => (
+    <WorkspaceProvider ready={ready}>
+      <HomeScreen />
+    </WorkspaceProvider>
+  );
+  const view = await render(app(false));
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('Torre')).toBeNull();
+  await view.rerender(app(true));
+  expect(screen.getByText('Torre')).toBeTruthy();
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
 it('searches beyond the first journal window and opens the right record', async () => {
   const site = finish(
     changeTask(createProject(initial, 'Torre', 'Losa'), {
@@ -101,6 +119,18 @@ it('searches beyond the first journal window and opens the right record', async 
   expect(screen.getByText('1–24 de 10000')).toBeTruthy();
   await fireEvent.press(screen.getByText('Siguiente'));
   expect(screen.getByText('25–48 de 10000')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Pág. 2 / 417'));
+  const input = screen.getByLabelText('Página del 1 al 417');
+  for (const invalid of ['0', '418', '1.5', '2e2']) {
+    await fireEvent.changeText(input, invalid);
+    expect(screen.getByRole('button', { name: 'Ir' })).toBeDisabled();
+  }
+  await fireEvent.changeText(input, '21');
+  await fireEvent.press(screen.getByText('Ir'));
+  expect(screen.getByText('481–504 de 10000')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Pág. 21 / 417'));
+  await fireEvent.press(screen.getByText('Última'));
+  expect(screen.getByText('9985–10000 de 10000')).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText('Buscar en la obra'), '  folio 9999  ');
   await fireEvent.press(screen.getByText(/Folio 9999/));
   expect(screen.getByText('Reporte')).toBeTruthy();

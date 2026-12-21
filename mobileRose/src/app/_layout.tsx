@@ -103,12 +103,10 @@ export default function RootLayout() {
     }
   }, [loaded, error]);
 
-  if (!loaded && !error) return null;
-
   return (
     <ThemeProvider>
       <SystemStatusBar />
-      <WorkspaceProvider>
+      <WorkspaceProvider ready={loaded || !!error}>
         <TabsLayout />
       </WorkspaceProvider>
     </ThemeProvider>

@@ -682,8 +682,7 @@ function migrateDraft(task: Task): Task {
   return { ...task, quantity: '', unit: '', drafts: { Avance: { ...blank, quantity, unit } } };
 }
 
-export function decode(source: string): Workspace {
-  const parsed: Workspace = JSON.parse(source);
+export function assertWorkspace(parsed: Workspace) {
   if (
     parsed.version !== 1 ||
     !list(parsed.projects, validProject) ||
@@ -691,6 +690,11 @@ export function decode(source: string): Workspace {
     !parsed.projects[parsed.active]
   )
     throw new Error('Invalid workspace');
+}
+
+export function decode(source: string): Workspace {
+  const parsed: Workspace = JSON.parse(source);
+  assertWorkspace(parsed);
   for (const project of parsed.projects) project.tasks = project.tasks.map(migrateDraft);
   return parsed;
 }

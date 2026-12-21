@@ -3,7 +3,7 @@ import { useTheme } from '@/shared/theme/theme-provider';
 import { ReviewOptions, riskLabels } from './versions';
 import { useWeek, WeekHeader, WeekRow } from './week';
 import { Discussion } from '@/shared/ui/discussion';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { Mast, Choices, Row, dateLabel } from '@/shared/ui/section';
@@ -200,19 +200,17 @@ function Detail({ close }: { close: () => void }) {
   );
 }
 
-function status(t: Task) {
+function status(t: Task, day = today()) {
   if (t.done) return 'Terminada';
   if (t.blocked) return 'Bloqueada';
   if (!t.due) return 'Sin fecha';
-  if (t.due === today()) return 'Hoy';
-  return t.due < today() ? 'Vencida' : 'Próxima';
+  if (t.due === day) return 'Hoy';
+  return t.due < day ? 'Vencida' : 'Próxima';
 }
 function needsReview(t: Task) {
   return riskLabels(t).length > 0;
 }
-function group(t: Task) {
-  return ['Bloqueada', 'Vencida', 'Hoy', 'Próxima', 'Sin fecha', 'Terminada'].indexOf(status(t));
-}
+const priority = ['Bloqueada', 'Vencida', 'Hoy', 'Próxima', 'Sin fecha', 'Terminada'];
 function taskDescription(t: Task, agenda: boolean) {
   return [
     t.milestone ? 'Hito' : '',
@@ -224,23 +222,23 @@ function taskDescription(t: Task, agenda: boolean) {
     .filter(Boolean)
     .join(' · ');
 }
-function filteredRows(tasks: Task[], view: string, filter: typeof reset) {
+function filteredRows(tasks: Task[], view: string, filter: typeof reset, day: string) {
   return tasks
     .map((t, i) => ({ t, i }))
     .filter(
       ({ t }) =>
         (view !== 'Revisión' || needsReview(t)) &&
         visible(t, filter) &&
-        (filter.status === 'Todas' || status(t) === filter.status),
+        (filter.status === 'Todas' || status(t, day) === filter.status),
     );
 }
 const fronts = new Intl.Collator('es', { numeric: true });
-function sortTasks(rows: ReturnType<typeof filteredRows>, view: string) {
+function sortTasks(rows: ReturnType<typeof filteredRows>, view: string, day: string) {
   if (view === 'Semana') return rows;
   if (view === 'Frentes') return rows.sort((a, b) => fronts.compare(frontOf(a.t), frontOf(b.t)));
   return rows
-    .map((row) => ({ ...row, rank: group(row.t) }))
-    .sort((a, b) => a.rank - b.rank || a.t.due.localeCompare(b.t.due));
+    .map((row) => ({ ...row, rank: priority.indexOf(status(row.t, day)) }))
+    .sort((a, b) => a.rank - b.rank || (a.t.due === b.t.due ? 0 : a.t.due < b.t.due ? -1 : 1));
 }
 function Summary({ p, toggle, closed }: { p: Phase; toggle: () => void; closed: boolean }) {
   const date = p.first ? dateLabel(p.first) + ' – ' + dateLabel(p.last) : 'Sin fecha';
@@ -342,7 +340,9 @@ function Activities({
   open,
   view,
   filter,
+  rows,
 }: {
+  rows: ReturnType<typeof filteredRows>;
   children: ReactNode;
   open: () => void;
   view: string;
@@ -353,7 +353,6 @@ function Activities({
   const week = useWeek();
   const timeline = view === 'Semana';
   const agenda = view !== 'Frentes';
-  const rows = sortTasks(filteredRows(project.tasks, view, filter), view);
   const page = usePage(rows, JSON.stringify([filter, view, project.name]), wide);
   if (!agenda)
     return (
@@ -431,7 +430,11 @@ export function ScheduleScreen() {
   const view = planView(mode, wide);
   const [panel, show] = useState('');
   const [filter, select] = useState(reset);
-  const total = filteredRows(project.tasks, view, filter).length;
+  const day = today();
+  const rows = useMemo(() => {
+    const result = sortTasks(filteredRows(project.tasks, view, filter, day), view, day);
+    return result;
+  }, [project.tasks, view, filter, day]);
   function close() {
     show('');
   }
@@ -444,7 +447,7 @@ export function ScheduleScreen() {
         </View>
       }
     >
-      <Activities view={view} filter={filter} open={() => show(wide ? '' : 'detail')}>
+      <Activities rows={rows} view={view} filter={filter} open={() => show(wide ? '' : 'detail')}>
         <Mast
           destination
           title="Plan de obra"
@@ -458,7 +461,7 @@ export function ScheduleScreen() {
           value={view}
           select={set}
         />
-        <PlanSearch filter={filter} select={select} total={total} show={show} />
+        <PlanSearch filter={filter} select={select} total={rows.length} show={show} />
         {view === 'Revisión' && <ReviewOptions open={() => show(wide ? '' : 'detail')} />}
         {panel === 'filters' && <Filters filter={filter} select={select} close={close} />}
         {panel === 'new' && <NewTask close={close} />}
