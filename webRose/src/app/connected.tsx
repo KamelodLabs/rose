@@ -1,4 +1,5 @@
 'use client';
+import { useAccess, EntryScreen, GuestBar } from './workspace-access';
 import { useState, type ReactNode, type FormEvent } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { PairedSurface } from './route-outlet';
@@ -57,6 +58,9 @@ function answers(p: SharedProject) {
   ];
 }
 
+function canCapture(member?: Member) {
+  return !member || member.role === 'field';
+}
 function Opening({ project, member }: { project: SharedProject; member?: Member }) {
   const scope = useScope();
   const task = project.tasks.find((t) => t.id === scope);
@@ -119,9 +123,9 @@ function Opening({ project, member }: { project: SharedProject; member?: Member 
               </span>
               <Link
                 className="source-link"
-                href={member || t.done ? '/programa#' + t.id : '/campo?tarea=' + t.id}
+                href={!canCapture(member) || t.done ? '/programa#' + t.id : '/campo?tarea=' + t.id}
               >
-                {member || t.done ? 'Ver actividad' : 'Registrar avance'} →
+                {!canCapture(member) || t.done ? 'Ver actividad' : 'Registrar avance'} →
               </Link>
             </div>
           </div>
@@ -236,37 +240,17 @@ function WorkspaceTools({ project, status }: { project?: SharedProject; status: 
     </div>
   );
 }
-export function Connected({
-  children,
-  localShell,
-  paired,
-  readPlan,
-}: {
+type ConnectedProps = {
   children: ReactNode;
   localShell: ReactNode;
   paired: boolean;
   readPlan: typeof readLinkedPlan;
-}) {
-  const { projects, update, status, conflict, preserveCopy, ready } = useProjects(paired);
-  const [active, setActive] = useState(() =>
-    typeof window === 'undefined' ? '' : (sessionStorage.getItem('duspine-project') ?? ''),
-  );
-  const [local, setLocal] = useState(false);
-  const { section, taskId, proposal, project, choice } = useView(projects, active);
-  const [actors, setActors] = useState<Record<string, string>>(() => {
-    if (typeof window === 'undefined') return {};
-    try {
-      return JSON.parse(localStorage.getItem('duspine.profiles') || '{}') ?? {};
-    } catch {
-      return {};
-    }
-  });
-  function selectActor(projectId: string, name: string) {
-    const next = { ...actors, [projectId]: name };
-    setActors(next);
-    localStorage.setItem('duspine.profiles', JSON.stringify(next));
-  }
-  const member = activeMember(project, actors);
+};
+export function Connected(props: ConnectedProps) {
+  const { paired, children } = props;
+  const source = useProjects(paired);
+  const { ready, projects } = source;
+  const access = useAccess(projects);
   if (!ready)
     return (
       <PairedSurface.Provider
@@ -279,6 +263,46 @@ export function Connected({
         {children}
       </PairedSurface.Provider>
     );
+  if (access.closed)
+    return (
+      <PairedSurface.Provider value={<EntryScreen projects={projects} access={access} />}>
+        {children}
+      </PairedSurface.Provider>
+    );
+
+  return (
+    <OpenWorkspace
+      key={JSON.stringify(access.guest) ?? 'personal'}
+      {...props}
+      source={source}
+      access={access}
+    />
+  );
+}
+function OpenWorkspace({
+  children,
+  localShell,
+  paired,
+  readPlan,
+  source,
+  access,
+}: ConnectedProps & {
+  source: ReturnType<typeof useProjects>;
+  access: ReturnType<typeof useAccess>;
+}) {
+  const { projects, update, status, conflict, preserveCopy } = source;
+  const {
+    local,
+    setLocal,
+    setActive,
+    section,
+    taskId,
+    proposal,
+    project,
+    choice,
+    member,
+    selectActor,
+  } = useWorkspaceSelection(projects, access);
   if (local)
     return (
       <>
@@ -292,8 +316,11 @@ export function Connected({
         {localShell}
       </>
     );
-  const choose = (
+  const choose = access.member ? (
+    <GuestBar access={access} name={project!.name} />
+  ) : (
     <ProjectPicker
+      signOut={access.signOut}
       manage={update}
       restricted={!!member}
       active={choice}
@@ -327,9 +354,7 @@ export function Connected({
       <AppShell
         projectSwitcher={choose}
         notifications={<WorkspaceTools project={project} status={status} />}
-        agent={
-          project && !creating ? <DospNotch key={project.id} replies={answers(project)} /> : null
-        }
+        agent={project ? <DospNotch key={project.id} replies={answers(project)} /> : null}
       >
         {conflict && (
           <div role="alert" className="p-4">
@@ -356,7 +381,7 @@ export function Connected({
                 key={project.id + ':' + (member?.name ?? '')}
                 project={project}
                 member={member}
-                switchTo={(name) => selectActor(project.id, name)}
+                switchTo={access.member ? undefined : (name) => selectActor(project.id, name)}
                 update={(next) => {
                   if (member?.role !== 'reader') update(next);
                 }}
@@ -385,7 +410,7 @@ function Surface({
   section: string;
   member?: Member;
   readPlan: typeof readLinkedPlan;
-  switchTo: (name: string) => void;
+  switchTo?: (name: string) => void;
   update: (p: SharedProject) => void;
   taskId?: string;
 }) {
@@ -401,4 +426,45 @@ function Surface({
       readPlan={readPlan}
     />
   );
+}
+
+function useWorkspaceSelection(
+  projects: ReturnType<typeof useProjects>['projects'],
+  access: ReturnType<typeof useAccess>,
+) {
+  const [active, setActive] = useState(() =>
+    typeof window === 'undefined' ? '' : (sessionStorage.getItem('duspine-project') ?? ''),
+  );
+  const [local, setLocal] = useState(false);
+  const { section, taskId, proposal, project, choice } = useView(
+    projects,
+    access.guest?.project ?? active,
+  );
+  const [actors, setActors] = useState<Record<string, string>>(() => {
+    if (typeof window === 'undefined') return {};
+    try {
+      return JSON.parse(localStorage.getItem('duspine.profiles') || '{}') ?? {};
+    } catch {
+      return {};
+    }
+  });
+  function selectActor(projectId: string, name: string) {
+    const next = { ...actors, [projectId]: name };
+    setActors(next);
+    localStorage.setItem('duspine.profiles', JSON.stringify(next));
+  }
+  const member = access.member ?? activeMember(project, actors);
+
+  return {
+    local,
+    setLocal,
+    setActive,
+    section,
+    taskId,
+    proposal,
+    project,
+    choice,
+    member,
+    selectActor,
+  };
 }

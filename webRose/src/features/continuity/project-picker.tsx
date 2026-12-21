@@ -6,6 +6,7 @@ import { matchRanges } from '@/shared/ui/search-select';
 import type { SharedProject } from '@/shared/continuity/project';
 
 type Props = {
+  signOut?: () => void;
   restricted?: boolean;
   manage?: (project: SharedProject) => void;
   projects: { project: SharedProject }[];
@@ -126,7 +127,14 @@ function emptyMessage(query: string, archived: boolean, count: number) {
   if (archived) return 'No hay obras archivadas.';
   return count ? 'Todas las obras están archivadas.' : 'Crea tu primera obra para empezar.';
 }
-export function ProjectPicker({ projects, active, choose, manage: action, restricted }: Props) {
+export function ProjectPicker({
+  projects,
+  active,
+  choose,
+  signOut,
+  manage: action,
+  restricted,
+}: Props) {
   const manage = restricted ? undefined : action;
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -249,11 +257,7 @@ export function ProjectPicker({ projects, active, choose, manage: action, restri
                   }}
                 />
               </label>
-              {warning && (
-                <p role="alert" className="px-4 text-sm">
-                  Tus favoritas solo se conservarán mientras este selector siga abierto.
-                </p>
-              )}
+              {warning && <FavoriteWarning />}
               <SiteRows
                 results={results}
                 favorites={favorites}
@@ -262,7 +266,7 @@ export function ProjectPicker({ projects, active, choose, manage: action, restri
                 active={active}
                 empty={emptyMessage(query, archived, projects.length)}
               />
-              <SiteActions select={select} />
+              <SiteActions select={select} signOut={signOut} />
             </>
           )}
         </div>
@@ -310,7 +314,7 @@ function SiteRows({
   );
 }
 
-function SiteActions({ select }: { select: Props['choose'] }) {
+function SiteActions({ select, signOut }: { select: Props['choose']; signOut?: () => void }) {
   return (
     <div className="grid gap-1 border-t border-line px-4 py-2 text-sm">
       <button
@@ -323,6 +327,19 @@ function SiteActions({ select }: { select: Props['choose'] }) {
       <button onClick={() => select('local')} className="min-h-11 text-left text-muted">
         Abrir obras anteriores de este navegador
       </button>
+      {signOut && (
+        <button className="min-h-11 text-left font-medium" onClick={signOut}>
+          Cerrar sesión
+        </button>
+      )}
     </div>
+  );
+}
+
+function FavoriteWarning() {
+  return (
+    <p role="alert" className="px-4 text-sm">
+      Tus favoritas solo se conservarán mientras este selector siga abierto.
+    </p>
   );
 }

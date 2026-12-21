@@ -1,5 +1,6 @@
 import { Orb } from '@/shared/ui/orb';
-import { restoreProfile } from './coordination';
+import { LocalEntry } from './local-entry';
+import { endSession, restoreProfile, validInvitation } from './coordination';
 import { Mast } from '@/shared/ui/section';
 import { SiteList } from './site-list';
 import { Rescue } from './rescue';
@@ -50,7 +51,9 @@ export function useWorkspace() {
 
 function restore() {
   try {
-    return load();
+    const loaded = load();
+    if (!validInvitation(loaded.state)) return { ...loaded, state: endSession(loaded.state) };
+    return loaded;
   } catch {
     return null;
   }
@@ -162,6 +165,7 @@ function LocalWorkspace({ children }: { children: ReactNode }) {
     commit(() => restoreProfile(next));
     setSwitching(false);
   }
+  if (state.access === 'closed') return <LocalEntry state={state} choose={choose} dirty={dirty} />;
   if (opening(!project, switching, recovered, status))
     return (
       <View
@@ -196,21 +200,7 @@ function LocalWorkspace({ children }: { children: ReactNode }) {
   return (
     <Context.Provider key={state.active} value={value}>
       <BridgeNotice status={status} />
-      {(dirty || recovered) && (
-        <View style={{ paddingTop: 36, paddingHorizontal: 16, backgroundColor: colors.warningBg }}>
-          <AppText accessibilityRole="alert" tone="warning">
-            {dirty
-              ? 'Cambios sin guardar. No cierres la aplicación. Revisa el espacio disponible y si hay otra pestaña abierta.'
-              : 'Se recuperó la última copia legible. Revisa los cambios.'}
-          </AppText>
-          {dirty && (
-            <>
-              <Button label="Reintentar guardado" onPress={() => commit((s) => ({ ...s }))} />
-              <Rescue state={state} />
-            </>
-          )}
-        </View>
-      )}
+      <StorageNotice dirty={dirty} recovered={recovered} commit={commit} state={state} />
       {children}
     </Context.Provider>
   );
@@ -226,6 +216,18 @@ function ProjectEntry({
   commit: Session['commit'];
 }) {
   const [creating, create] = useState(false);
+  if (state.access === 'guest')
+    return (
+      <Screen>
+        <Mast
+          title={state.projects[state.active]!.name}
+          subtitle="INVITACIÓN"
+          action={<Button label="Volver" variant="quiet" onPress={() => choose(state)} />}
+        />
+        <AppText>{state.profiles?.[state.active]} · Acceso a esta obra</AppText>
+        <Button label="Cerrar sesión" onPress={() => choose(endSession(state))} />
+      </Screen>
+    );
   if (state.projects.length && !creating)
     return <SiteList state={state} choose={choose} commit={commit} create={() => create(true)} />;
   return <NewSite state={state} choose={choose} cancel={() => create(false)} />;
@@ -276,5 +278,35 @@ function NewSite({
         <Button label="Volver a mis obras" variant="quiet" onPress={cancel} />
       )}
     </Screen>
+  );
+}
+
+function StorageNotice({
+  dirty,
+  recovered,
+  commit,
+  state,
+}: {
+  dirty: boolean;
+  recovered: boolean;
+  commit: Session['commit'];
+  state: Workspace;
+}) {
+  const { colors } = useTheme();
+  if (!dirty && !recovered) return null;
+  return (
+    <View style={{ paddingTop: 36, paddingHorizontal: 16, backgroundColor: colors.warningBg }}>
+      <AppText accessibilityRole="alert" tone="warning">
+        {dirty
+          ? 'Cambios sin guardar. No cierres la aplicación. Revisa el espacio disponible y si hay otra pestaña abierta.'
+          : 'Se recuperó la última copia legible. Revisa los cambios.'}
+      </AppText>
+      {dirty && (
+        <>
+          <Button label="Reintentar guardado" onPress={() => commit((s) => ({ ...s }))} />
+          <Rescue state={state} />
+        </>
+      )}
+    </View>
   );
 }

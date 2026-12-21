@@ -51,6 +51,10 @@ function useAssignments(project: Access['project']) {
   return { query, search, page };
 }
 
+function profileLabel(member: Member) {
+  if (member.role === 'field') return 'Ejecución';
+  return member.role === 'reviewer' ? 'Revisión y decisiones' : 'Lectura';
+}
 export function Team({ project, update, member, switchTo }: Access) {
   const members = project.members ?? [];
   const [name, set] = useState('');
@@ -79,8 +83,12 @@ export function Team({ project, update, member, switchTo }: Access) {
         Los perfiles permiten revisar permisos en esta obra. No se envían invitaciones.
       </p>
       <div className={line}>
-        <strong className="grow">Perfil personal · Gestión</strong>
-        {member && <Button onClick={() => switchTo?.('')}>Volver al perfil personal</Button>}
+        <strong className="grow">
+          {member ? member.name + ' · ' + profileLabel(member) : 'Perfil personal · Gestión'}
+        </strong>
+        {member && switchTo && (
+          <Button onClick={() => switchTo('')}>Volver al perfil personal</Button>
+        )}
       </div>
       {members.map((m) => (
         <div
@@ -100,12 +108,8 @@ export function Team({ project, update, member, switchTo }: Access) {
               </p>
             )}
             <p className="text-sm text-muted">
-              {m.role === 'field'
-                ? 'Ejecución'
-                : m.role === 'reader'
-                  ? 'Lectura'
-                  : 'Revisión y decisiones'}{' '}
-              · Actividades: {project.tasks.filter((t) => t.owner === m.name).length}
+              {profileLabel(m)} · Actividades:{' '}
+              {project.tasks.filter((t) => t.owner === m.name).length}
             </p>
           </div>
           <Button variant="secondary" disabled={!!member} onClick={() => switchTo?.(m.name)}>

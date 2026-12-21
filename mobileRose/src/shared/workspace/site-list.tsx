@@ -1,5 +1,6 @@
 import { SiteDetails } from './site-details';
 
+import { endSession } from './coordination';
 import { useState } from 'react';
 
 import { useTheme } from '@/shared/theme/theme-provider';
@@ -117,6 +118,7 @@ export function SiteList({ state, choose, create, commit }: Props) {
           }}
         >
           <Button label="Nueva obra" icon="plus" onPress={create} />
+          <Button variant="quiet" label="Cerrar sesión" onPress={() => choose(endSession(state))} />
         </View>
       }
     >

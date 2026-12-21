@@ -1,5 +1,6 @@
 import { drawRange } from '@/shared/continuity/calendar';
 import { RouteOutlet, PairedSurface } from '@/app/route-outlet';
+import { useAccess, EntryScreen } from '@/app/workspace-access';
 import { useContext } from 'react';
 import { Session } from '@/features/assistant';
 import { SharedSession, Scope } from '@/app/shared-session';
@@ -986,4 +987,31 @@ it('archives a project from its own details and filters the shared portfolio', (
   expect(screen.getByLabelText('Favorita · ' + project.name)).toBeTruthy();
   fireEvent.click(screen.getByText('Activas'));
   expect(screen.queryByLabelText('Favorita · ' + project.name)).toBeNull();
+});
+
+it('opens only the chosen local invitation and stops when the identity changes', () => {
+  const original = { ...project, members: [{ id: 'ana-a', name: 'Ana', role: 'field' as const }] };
+  function Test({ id }: { id: string }) {
+    const rows = [{ project: { ...original, members: [{ ...original.members[0]!, id }] } }];
+    const access = useAccess(rows);
+    return access.closed ? (
+      <EntryScreen projects={rows} access={access} />
+    ) : (
+      <button onClick={access.signOut}>{access.member?.name ?? 'Personal'}</button>
+    );
+  }
+  try {
+    const view = render(<Test id="ana-a" />);
+    fireEvent.click(screen.getByText('Personal'));
+    fireEvent.click(screen.getByText('Entrar por invitación'));
+    fireEvent.click(screen.getByText('Ana · ' + project.name));
+    expect(screen.getByText('Ana')).toBeTruthy();
+    view.rerender(<Test id="ana-b" />);
+    expect(screen.getByText(/invitación anterior/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Recuperar acceso'));
+    fireEvent.click(screen.getByText('Recuperar perfil personal'));
+    expect(screen.getByText('Personal')).toBeTruthy();
+  } finally {
+    localStorage.removeItem('duspine.local.session');
+  }
 });

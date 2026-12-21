@@ -117,6 +117,9 @@ export type Project = Coordination & {
   documents: Attachment[];
 };
 export type Workspace = {
+  access?: 'closed' | 'guest';
+  invitationEnded?: boolean;
+  personalSite?: number;
   favorites?: number[];
   recent?: number[];
   profiles?: Record<number, string>;

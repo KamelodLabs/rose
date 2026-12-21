@@ -10,6 +10,10 @@ import {
 } from '@/shared/workspace/model';
 import { identify, publishable, receive } from '@/shared/workspace/continuity';
 import {
+  validInvitation,
+  enterInvitation,
+  enterPersonal,
+  endSession,
   refreshProfile,
   personalProfile,
   respondToItem,
@@ -151,4 +155,38 @@ it('keeps unsubmitted field details and photos private across local profiles and
   const sent = finish(selectProfile(home, 0, 'field')).projects[0]!.reports[0];
   expect(sent?.note).toBe('nota Ana');
   expect(JSON.stringify(sent)).not.toMatch(/privada|nota personal|Eje 22/);
+});
+
+it('restores the personal site after closing a local guest session in another project', () => {
+  const home = identify(createProject(initial, 'Casa', 'Patio'));
+  const site = identify(createProject(initial, 'Torre', 'Colado')).projects[0]!;
+  const joined = receive(
+    undefined,
+    {
+      version: 1,
+      project: {
+        ...publishable(site, String),
+        members: [{ id: 'ana-123', name: 'Ana', role: 'field' }],
+      },
+    },
+    String,
+    String,
+  );
+  const closed = endSession({ ...home, projects: [...home.projects, joined] });
+  expect(enterInvitation(closed, 1, 'missing')).toBe(closed);
+  const guest = enterInvitation(decode(JSON.stringify(closed)), 1, 'ana-123');
+  expect(guest).toMatchObject({ active: 1, role: 'field', access: 'guest' });
+  expect(validInvitation(decode(JSON.stringify(guest)))).toBe(true);
+  const removed = {
+    ...guest,
+    projects: [home.projects[0]!, { ...guest.projects[1]!, members: [] }],
+  };
+  expect(validInvitation(removed)).toBe(false);
+  const denied = refreshProfile(guest, removed);
+  expect(denied.access).toBe('closed');
+  expect(enterInvitation(denied, 1, 'ana-123')).toBe(denied);
+  expect(publishable(denied.projects[1]!, String).members).toBeUndefined();
+  const restored = enterPersonal(endSession(guest));
+  expect(restored.active).toBe(0);
+  expect(restored.actor).toBeUndefined();
 });

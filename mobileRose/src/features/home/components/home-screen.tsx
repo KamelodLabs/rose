@@ -19,6 +19,7 @@ import { recentReports, update, type Task } from '@/shared/workspace/model';
 import { Coordination } from './coordination';
 function Brief() {
   const { colors } = useTheme();
+  const title = useSessionTitle();
   const { project, task, projects, focus, commit } = useWorkspace();
   const router = useRouter();
   const day = today();
@@ -48,7 +49,7 @@ function Brief() {
           style={{ minHeight: 44, justifyContent: 'center', padding: 8 }}
         >
           <AppText variant="label" style={{ color: colors.focus }}>
-            Obras
+            {title}
           </AppText>
         </Pressable>
       }
@@ -281,4 +282,9 @@ export function HomeScreen() {
       <Screen>{priorities}</Screen>
     </WorkspacePanes>
   );
+}
+
+function useSessionTitle() {
+  const { state } = useWorkspace();
+  return state.access === 'guest' ? (state.profiles?.[state.active] ?? 'Mi perfil') : 'Obras';
 }

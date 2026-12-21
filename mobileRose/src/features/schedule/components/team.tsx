@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { entries, propose } from '@/shared/workspace/agent';
-import { personalProfile, selectProfile, team } from '@/shared/workspace/coordination';
+import { endSession, personalProfile, selectProfile, team } from '@/shared/workspace/coordination';
 import { Input } from '@/shared/ui/input';
 
 import { assign, pendingInvite, matchingMember, assignName } from '@/shared/workspace/operations';
@@ -110,9 +110,9 @@ export function Team({ close, settings = false }: { close: () => void; settings?
               entries(project)[state.actor]?.body}
         </AppText>
         <Button
-          label="Volver al perfil personal"
+          label={state.access === 'guest' ? 'Cerrar sesión' : 'Volver al perfil personal'}
           onPress={() => {
-            commit(personalProfile);
+            commit(state.access === 'guest' ? endSession : personalProfile);
             close();
           }}
         />

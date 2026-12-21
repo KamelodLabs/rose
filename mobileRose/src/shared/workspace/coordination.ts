@@ -60,7 +60,12 @@ export function memberId(m: Member) {
 export function team(project: Project) {
   const list: Member[] = (project.members ?? []).map(memberId);
   for (const e of project.history ?? []) {
-    if (e.kind === 'equipo' && e.status === 'done' && !list.some((m) => m.name === e.body))
+    if (
+      e.kind === 'equipo' &&
+      (e.prompt !== 'Equipo de obra' || project.members === undefined) &&
+      e.status === 'done' &&
+      !list.some((m) => m.name === e.body)
+    )
       list.push({ id: 'mobile-' + e.created, name: e.body, role: 'reader' });
   }
   return list.length ? list : undefined;
@@ -187,7 +192,9 @@ export function selectProfile(s: Workspace, index: number, role: Member['role'])
   const p = s.projects[s.active]!;
   const entry = p.history?.[index];
   if (entry?.kind !== 'equipo' || entry.status !== 'done') return s;
-  const members = team(p)!.map((m) =>
+  const available = team(p);
+  if (!available?.some((m) => m.name === entry.body)) return s;
+  const members = available.map((m) =>
     m.name === entry.body ? { ...m, id: m.id ?? 'mobile-' + entry.created, role } : m,
   );
   return switchDrafts(s, {
@@ -208,7 +215,10 @@ export function refreshProfile(before: Workspace, next: Workspace) {
   ) {
     const from = before.projects[before.active]!.draftOwner ?? inputOwner(before);
     const tasks = p.tasks.map((task) => switchInputs(task, from, 'revoked'));
-    return applyPatch({ ...next, role: 'reader' }, { tasks, draftOwner: 'revoked' });
+    const restricted = applyPatch({ ...next, role: 'reader' }, { tasks, draftOwner: 'revoked' });
+    return before.access === 'guest'
+      ? { ...endSession(restricted), invitationEnded: true }
+      : restricted;
   }
   return { ...next, role: person.role };
 }
@@ -225,6 +235,44 @@ export function restoreProfile(s: Workspace): Workspace {
   if (actor < 0) return name ? personalProfile(s) : { ...s, actor: undefined, role: undefined };
   if (p.draftOwner && p.draftOwner !== inputOwner(s)) return { ...s, actor, role: 'reader' };
   return { ...s, actor, role: member?.role ?? 'reader' };
+}
+export function endSession(state: Workspace): Workspace {
+  const s = personalProfile(state);
+  return { ...s, access: 'closed', personalSite: state.personalSite ?? state.active };
+}
+export function enterPersonal(state: Workspace): Workspace {
+  const active = state.personalSite ?? state.active;
+  return personalProfile({
+    ...state,
+    active,
+    access: undefined,
+    personalSite: undefined,
+    invitationEnded: undefined,
+  });
+}
+export function validInvitation(state: Workspace) {
+  if (state.access !== 'guest') return true;
+  const p = state.projects[state.active]!;
+  const name = state.profiles?.[state.active];
+  const member = p.members?.find((m) => m.name === name);
+  return (
+    !!member &&
+    member.role === state.role &&
+    state.actor === profileIndex(p, name) &&
+    p.draftOwner === inputOwner(state)
+  );
+}
+export function enterInvitation(state: Workspace, active: number, id: string): Workspace {
+  const p = state.projects[active];
+  if (!p || state.access !== 'closed') return state;
+  const member = team(p)?.find((m) => m.id === id);
+  if (!member) return state;
+  const index = profileIndex(p, member.name);
+  if (index < 0) return state;
+  const s = personalProfile({ ...state, active });
+  const next = selectProfile(s, index, member.role);
+  if (next.actor === undefined) return state;
+  return { ...next, access: 'guest', invitationEnded: undefined };
 }
 export function canReview(s: Workspace) {
   if (s.actor === undefined || s.role !== 'reviewer') return false;

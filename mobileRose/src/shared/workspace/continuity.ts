@@ -261,6 +261,10 @@ function reminders(old: Project | undefined, project: Payload, tasks: Task[]) {
   }
   return history;
 }
+// A synced roster is authoritative. Only older local workspaces infer profiles from history.
+function syncedTeam(project: Payload) {
+  return project.members?.map(memberId) ?? [];
+}
 export function receive(
   old: Project | undefined,
   { project, version }: Remote,
@@ -281,7 +285,7 @@ export function receive(
     selected: old?.selected ?? 0,
     documents: importFiles(project.documents, save, old?.documents),
     reports: project.reports.map((r) => report(r, save, previousReports.get(r.id))),
-    members: project.members?.map(memberId),
+    members: syncedTeam(project),
     rates: project.rates,
     planning: project.planning,
     digests: project.digests,
