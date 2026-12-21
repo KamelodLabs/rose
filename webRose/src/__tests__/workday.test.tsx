@@ -1,7 +1,7 @@
 import { it, expect, vi } from 'vitest';
 import { screen, render, fireEvent } from '@testing-library/react';
 import { Workday, respond } from '@/features/continuity';
-import { advance, period, reviewPeriod } from '@/shared/continuity/workday';
+import { correctPeriod, advance, period, reviewPeriod } from '@/shared/continuity/workday';
 import type { SharedProject } from '@/shared/continuity/project';
 const p: SharedProject = {
   name: 'Torre',
@@ -159,4 +159,20 @@ it('only links evidence with files from this activity', () => {
   expect(result.body).toContain('Cerrada · Luis · Verificado');
   expect(result.body).toContain('Revisión de evidencia: Pendiente');
   expect(respond(closed, 'Impacto Acero', '').reportId).toBeUndefined();
+});
+
+it('retains the returned report and attributes one correction to its reviewer', () => {
+  const first = period(p, '2026-12-19', '2026-12-21');
+  const id = first.digests![0]!.id;
+  expect(correctPeriod(first, id, supervisor)).toBe(first);
+  const returned = reviewPeriod(first, id, 'Devuelto', supervisor);
+  expect(correctPeriod(returned, id, { ...supervisor, role: 'reader' })).toBe(returned);
+  const corrected = correctPeriod(returned, id, supervisor);
+  expect(corrected.digests![0]?.correction).toMatchObject({
+    source: id,
+    version: 1,
+    note: supervisor.reason,
+  });
+  expect(corrected.digests![1]).toBe(returned.digests![0]);
+  expect(correctPeriod(corrected, id, supervisor)).toBe(corrected);
 });

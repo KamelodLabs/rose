@@ -135,9 +135,20 @@ function validIssue(issue?: Issue) {
     )
   );
 }
+function validCorrection(c: Digest['correction']) {
+  return (
+    !c ||
+    (validId(c.source) &&
+      Number.isInteger(c.version) &&
+      typeof c.note === 'string' &&
+      typeof c.author === 'string' &&
+      typeof c.authorId === 'string')
+  );
+}
 function validDigest(d: Digest, ids: Set<string>) {
   return (
     validId(d?.id) &&
+    validCorrection(d.correction) &&
     Number.isInteger(d.version) &&
     Number.isFinite(Date.parse(d.from)) &&
     Number.isFinite(Date.parse(d.to)) &&

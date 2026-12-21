@@ -26,6 +26,7 @@ type Decision = Who & {
 };
 export type Issue = { blocks: boolean; events: (Decision & { step: Step; date: string })[] };
 export type Digest = {
+  correction?: { source: string; version: number; author: string; authorId: string; note: string };
   id: string;
   version: number;
   from: string;
@@ -111,6 +112,36 @@ export function period(p: Site, from: string, to: string): Site {
   const version = digests.filter((d) => d.from === from && d.to === to).length + 1;
   const digest = { id: newId(), version, from, to, created: new Date().toISOString(), lines };
   return { ...p, digests: [digest, ...digests] };
+}
+export function revisable(p: Site, d: Digest) {
+  return (
+    d.decision?.status === 'Devuelto' &&
+    !p.digests?.some(
+      (other) => other.from === d.from && other.to === d.to && other.version > d.version,
+    )
+  );
+}
+export function correctPeriod(p: Site, id: string, d: Decision): Site {
+  const source = p.digests?.find((row) => row.id === id);
+  if (
+    !source ||
+    !revisable(p, source) ||
+    !d.reason.trim() ||
+    d.role === 'reader' ||
+    d.role === 'field'
+  )
+    return p;
+  const next = period(p, source.from, source.to);
+  if (next === p) return p;
+  const [updated, ...older] = next.digests!;
+  const correction = {
+    source: id,
+    version: source.version,
+    author: d.author,
+    authorId: d.authorId,
+    note: d.reason.trim(),
+  };
+  return { ...next, digests: [{ ...updated!, correction }, ...older] };
 }
 export function reviewPeriod(
   p: Site,

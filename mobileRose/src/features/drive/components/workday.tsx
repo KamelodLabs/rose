@@ -13,6 +13,8 @@ import {
   proofOptions,
   advance,
   period,
+  correctPeriod,
+  revisable,
   reviewPeriod,
   profile,
   steps,
@@ -172,6 +174,35 @@ function Timeline({ report }: { report: Report }) {
     </Stack>
   );
 }
+function Correction({ digest }: { digest: Digest }) {
+  const { project, state, commit } = useWorkspace();
+  const [note, set] = useState('');
+  if (
+    (state.actor !== undefined && profile(state).role !== 'reviewer') ||
+    !revisable(project, digest)
+  )
+    return null;
+  return (
+    <Stack>
+      <Input label="¿Cómo se atendió la devolución?" multiline value={note} onChangeText={set} />
+      <AppText tone="muted">
+        Se incluirán los registros actuales del período. La versión devuelta se conservará.
+      </AppText>
+      <Button
+        disabled={!note.trim()}
+        label="Crear versión corregida"
+        onPress={() =>
+          commit((s) =>
+            change(
+              s,
+              correctPeriod(s.projects[s.active]!, digest.id, { ...profile(s), reason: note }),
+            ),
+          )
+        }
+      />
+    </Stack>
+  );
+}
 function Version({ digest }: { digest: Digest }) {
   const { state, commit, openRecord } = useWorkspace();
   const [expanded, toggle] = useState(false);
@@ -191,11 +222,22 @@ function Version({ digest }: { digest: Digest }) {
     <Stack>
       <Row
         label={'Informe · v' + digest.version + ' · ' + (digest.decision?.status ?? 'En revisión')}
-        detail={digest.from + ' – ' + digest.to}
+        detail={
+          digest.from === digest.to
+            ? dateLabel(digest.from)
+            : dateLabel(digest.from) + ' – ' + dateLabel(digest.to)
+        }
         onPress={() => toggle(!expanded)}
       />
       {expanded && (
         <>
+          {digest.correction && (
+            <AppText>
+              Corrección de v{digest.correction.version} · {digest.correction.author}
+              {'\n'}
+              {digest.correction.note}
+            </AppText>
+          )}
           {digest.lines.map((l) => (
             <Row
               key={l.source}
@@ -226,6 +268,7 @@ function Version({ digest }: { digest: Digest }) {
               </>
             )
           )}
+          <Correction digest={digest} />
         </>
       )}
     </Stack>

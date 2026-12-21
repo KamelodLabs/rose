@@ -7,6 +7,8 @@ import {
   proofOptions,
   advance,
   period,
+  correctPeriod,
+  revisable,
   reviewPeriod,
   steps,
   impact,
@@ -189,6 +191,34 @@ export function Incident(props: Access & { report: FieldReport }) {
     </section>
   );
 }
+function Correction({ project, member, update, digest }: Access & { digest: Digest }) {
+  const [note, set] = useState('');
+  if ((member && member.role !== 'reviewer') || !revisable(project, digest)) return null;
+  return (
+    <div className="grid gap-3 rounded-control border border-line bg-canvas p-4">
+      <label className="grid gap-2 font-semibold">
+        ¿Cómo se atendió la devolución?
+        <textarea
+          className={input}
+          value={note}
+          onChange={(e) => set(e.target.value)}
+          placeholder="Explica la corrección o aclara los registros del período"
+        />
+      </label>
+      <p className="text-sm text-muted">
+        Se incluirán los registros actuales del período. La versión devuelta se conservará.
+      </p>
+      <Button
+        disabled={!note.trim()}
+        onClick={() =>
+          update(correctPeriod(project, digest.id, { ...actor(member), reason: note }))
+        }
+      >
+        Crear versión corregida
+      </Button>
+    </div>
+  );
+}
 function Version({ project, member, update, digest }: Access & { digest: Digest }) {
   const [reason, set] = useState('');
   function decide(status: 'Aprobado' | 'Devuelto') {
@@ -197,12 +227,21 @@ function Version({ project, member, update, digest }: Access & { digest: Digest 
   return (
     <details className="border-b border-line py-3" id={digest.id}>
       <summary className="cursor-pointer font-semibold">
-        Informe · v{digest.version} · {digest.from} – {digest.to} ·{' '}
+        Informe · v{digest.version} · {displayDate(digest.from)}
+        {digest.from !== digest.to && ' – ' + displayDate(digest.to)} ·{' '}
         {digest.decision?.status ?? 'En revisión'}
       </summary>
       <p className="py-2 text-sm text-muted">
         {project.name} · {displayDate(digest.created)} · {digest.lines.length} registros
       </p>
+      {digest.correction && (
+        <div className="my-3 border-l-2 border-line pl-3">
+          <a className="text-sm underline" href={'#' + digest.correction.source}>
+            Corrección de v{digest.correction.version} · {digest.correction.author}
+          </a>
+          <p>{digest.correction.note}</p>
+        </div>
+      )}
       {digest.lines.map((l) => (
         <Link className={line + ' hover:bg-raised'} key={l.source} href={'/evidencia#' + l.source}>
           <span className="text-xs text-muted">{displayDate(l.date)}</span>
@@ -238,6 +277,7 @@ function Version({ project, member, update, digest }: Access & { digest: Digest 
           </div>
         )
       )}
+      <Correction project={project} member={member} update={update} digest={digest} />
     </details>
   );
 }

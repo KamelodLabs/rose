@@ -98,3 +98,5 @@ consultar hora y actividad. Estos avisos se consultan dentro de la aplicación.
 Al atender una incidencia, el responsable puede vincular un registro con foto o PDF de la misma actividad. El motivo se conserva con la autoría y la referencia al registro original. Supervisión puede abrirlo desde el historial antes de verificar y cerrar. El vínculo no duplica el archivo ni aprueba el reporte. Una incidencia que vuelve a abrirse conserva los ciclos anteriores.
 
 Dosp distingue el estado de una incidencia del cálculo hipotético de impacto. La consulta de estado cita primero los bloqueos vigentes, muestra la última decisión y separa la revisión del registro vinculado. Al reabrir, la evidencia del ciclo anterior permanece en el historial.
+
+En Informes, una devolución permite crear una versión corregida del mismo período con una aclaración obligatoria. La nueva versión incorpora los registros actuales y conserva la referencia a la anterior, su decisión y sus fuentes. Cada versión se revisa por separado.

@@ -16,7 +16,7 @@ import {
   sourceReports,
 } from '@/shared/workspace/model';
 import { selectProfile } from '@/shared/workspace/coordination';
-import { advance, period, impact } from '@/shared/workspace/workday';
+import { correctPeriod, reviewPeriod, advance, period, impact } from '@/shared/workspace/workday';
 import { reviewReport } from '@/shared/workspace/operations';
 const start = identify(createProject(initial, 'Torre Norte', 'Acero'));
 it('backfills legacy identity consistently and isolates same-time reviews', () => {
@@ -84,6 +84,24 @@ it('keeps decisions and source ids on mobile and exposes missing dates', () => {
   expect(answer(again, 'Incidencia en Acero')).toContain('En verificación · Ana · Recibido');
   expect(sourceReports(again, 'Incidencia en Acero')[0]?.reportId).toBe(id);
   expect(again.digests![0]!.lines[0]!.source).toBe(id);
+  const source = again.digests![0]!.id;
+  const reviewer = {
+    author: 'Luis',
+    authorId: 'luis-001',
+    role: 'reviewer' as const,
+    reason: 'Aclarar entrega',
+  };
+  const returned = reviewPeriod(again, source, 'Devuelto', reviewer);
+  expect(correctPeriod(returned, source, decision)).toBe(returned);
+  const corrected = correctPeriod(returned, source, { ...reviewer, reason: 'Entrega completada' });
+  const copy = receive(
+    undefined,
+    { version: 3, project: publishable(corrected, String) },
+    String,
+    String,
+  );
+  expect(copy.digests![0]?.correction?.source).toBe(source);
+  expect(copy.digests![1]?.decision?.reason).toBe('Aclarar entrega');
   expect(impact(again.tasks, again.tasks[0]!, 'Impacto')).toContain('No puedo calcular');
 });
 it('replays the exact operation after losing its response and retains later work', () => {
