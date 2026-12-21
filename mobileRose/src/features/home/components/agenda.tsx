@@ -2,7 +2,7 @@ import { flagged } from '@/shared/workspace/monitor';
 import { useState } from 'react';
 import { Sheet } from '@/shared/ui/picker';
 import { Button } from '@/shared/ui/button';
-import { zoneName } from '@/shared/workspace/zones';
+import { zoneName, zoneDay } from '@/shared/workspace/zones';
 import { dateLabel } from '@/shared/ui/section';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
@@ -15,6 +15,56 @@ import { Icon } from '@/shared/ui/icon';
 import { SectionTitle } from '@/shared/ui/section-title';
 import { Stack } from '@/shared/ui/screen';
 
+const windows = [
+  { label: 'Hoy', days: 1 },
+  { label: '7 días', days: 7 },
+  { label: '30 días', days: 30 },
+  { label: 'Todo', days: 0 },
+];
+function Future({ rows }: { rows: ReturnType<typeof upcoming> }) {
+  const { project, state, commit } = useWorkspace();
+  const key = JSON.stringify([project.link?.id ?? state.active, state.actor ?? null]);
+  const [open, set] = useState(false);
+  const days = windows.find((w) => w.days === state.agendaWindows?.[key])?.days ?? 0;
+  const day = today();
+  const visible = rows.filter(
+    ({ entry: e }) =>
+      !days || Date.parse(e.date) - Date.parse(zoneDay(e.timeZone, day)) < days * 86400000,
+  );
+  if (!rows.length) return null;
+  return (
+    <Stack>
+      <Button
+        variant="secondary"
+        label={'Agenda · ' + windows.find((w) => w.days === days)!.label}
+        onPress={() => set(true)}
+      />
+      {open && (
+        <Sheet title="Periodo de agenda" close={() => set(false)}>
+          <AppText>
+            Solo para este perfil en este dispositivo. Los vencidos y los avisos de hoy siguen
+            visibles.
+          </AppText>
+          {windows.map((w) => (
+            <Button
+              key={w.label}
+              label={w.label}
+              variant={days === w.days ? 'primary' : 'quiet'}
+              onPress={() => {
+                commit((s) => ({ ...s, agendaWindows: { ...s.agendaWindows, [key]: w.days } }));
+                set(false);
+              }}
+            />
+          ))}
+        </Sheet>
+      )}
+      {rows.length > visible.length && (
+        <AppText tone="muted">Avisos posteriores · {rows.length - visible.length}</AppText>
+      )}
+      <AgendaGroup title="Próximos avisos" rows={visible} />
+    </Stack>
+  );
+}
 export function Agenda() {
   const { project, state } = useWorkspace();
   const pending = agenda(project, undefined, state.actor !== undefined);
@@ -39,7 +89,7 @@ export function Agenda() {
         title="En tu agenda"
         rows={pending.filter((row) => !proposals.includes(row) && !monitors.includes(row))}
       />
-      <AgendaGroup title="Próximos avisos" rows={future} />
+      <Future rows={future} />
       <AgendaGroup title="Avisos en pausa" rows={paused} />
     </>
   );

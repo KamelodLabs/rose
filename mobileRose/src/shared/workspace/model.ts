@@ -121,6 +121,7 @@ export type Project = Coordination & {
   documents: Attachment[];
 };
 export type Workspace = {
+  agendaWindows?: Record<string, number>;
   access?: 'closed' | 'guest';
   invitationEnded?: boolean;
   personalSite?: number;

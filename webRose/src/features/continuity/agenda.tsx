@@ -278,23 +278,89 @@ function Card({
     </div>
   );
 }
+
+const windows = ['Hoy', '7 días', '30 días', 'Todo'] as const;
+type WindowSize = (typeof windows)[number];
+function readWindow(key: string): WindowSize {
+  try {
+    return windows.find((value) => value === localStorage.getItem(key)) ?? 'Todo';
+  } catch {
+    return 'Todo';
+  }
+}
+function withinWindow(r: Reminder, day: string, value: WindowSize) {
+  const offset = { Hoy: 0, '7 días': 6, '30 días': 29, Todo: Infinity }[value];
+  return (Date.parse(r.date) - Date.parse(zoneDay(r.timeZone, day))) / 86400000 <= offset;
+}
+function Horizon({
+  value,
+  choose,
+  hidden,
+  temporary,
+}: {
+  value: WindowSize;
+  choose: (next: WindowSize) => void;
+  hidden: number;
+  temporary: boolean;
+}) {
+  return (
+    <div className="grid gap-2">
+      <div
+        role="group"
+        aria-label="Periodo de agenda"
+        className="flex flex-wrap gap-1 rounded-control bg-raised p-1"
+      >
+        {windows.map((w) => (
+          <Button
+            key={w}
+            size="sm"
+            variant={w === value ? 'primary' : 'ghost'}
+            className="grow"
+            aria-pressed={w === value}
+            onClick={() => choose(w)}
+          >
+            {w}
+          </Button>
+        ))}
+      </div>
+      <p className="text-xs text-muted" role="status">
+        {temporary ? 'Solo en esta sesión.' : 'Preferencia de este perfil en este navegador.'}{' '}
+        {hidden > 0 && (
+          <button className="underline" onClick={() => choose('Todo')}>
+            Ver avisos posteriores · {hidden}
+          </button>
+        )}
+      </p>
+    </div>
+  );
+}
 export function Agenda(access: Access) {
+  const key = JSON.stringify([
+    'duspine.agenda',
+    access.project.id,
+    access.member?.id ?? access.member?.name ?? null,
+  ]);
+  return <Schedule key={key} access={access} storage={key} />;
+}
+function Schedule({ access, storage }: { access: Access; storage: string }) {
+  const [range, setRange] = useState(() => readWindow(storage));
+  const [temporary, warn] = useState(false);
+  function choose(value: WindowSize) {
+    setRange(value);
+    try {
+      localStorage.setItem(storage, value);
+      warn(false);
+    } catch {
+      warn(true);
+    }
+  }
+
   const { project, update, member } = access;
   const [editing, edit] = useState<Reminder>();
 
   const [notice, notify] = useState('');
   const day = new Date().toLocaleDateString('sv-SE');
-  const list = project.reminders ?? [];
-  const sorted = list
-    .filter((r) => !r.done && !r.suspended)
-    .sort((a, b) => (a.date + (a.time || '24:00')).localeCompare(b.date + (b.time || '24:00')));
-  const done = list.filter((r) => r.done);
-  const groups = [
-    ['Atrasados', sorted.filter((r) => r.date < zoneDay(r.timeZone, day))],
-    ['Hoy', sorted.filter((r) => r.date === zoneDay(r.timeZone, day))],
-    ['Próximos', sorted.filter((r) => r.date > zoneDay(r.timeZone, day))],
-    ['En pausa', list.filter((r) => r.suspended && !r.done)],
-  ] as const;
+  const { list, sorted, done, future, upcoming, groups } = agendaGroups(project, day, range);
   function replace(r: Reminder) {
     if (member) return;
     const existing = list.some((i) => i.created === r.created);
@@ -339,6 +405,14 @@ export function Agenda(access: Access) {
           </Button>
         )}
       </div>
+      {future.length > 0 && (
+        <Horizon
+          value={range}
+          choose={choose}
+          hidden={future.length - upcoming.length}
+          temporary={temporary}
+        />
+      )}
       {!member && editing && (
         <Editor
           key={editing.created}
@@ -380,4 +454,21 @@ export function Agenda(access: Access) {
       )}
     </section>
   );
+}
+
+function agendaGroups(project: SharedProject, day: string, range: WindowSize) {
+  const { reminders: list = [] } = project;
+  const sorted = list
+    .filter((r) => !r.done && !r.suspended)
+    .sort((a, b) => (a.date + (a.time || '24:00')).localeCompare(b.date + (b.time || '24:00')));
+  const done = list.filter((r) => r.done);
+  const future = sorted.filter((r) => r.date > zoneDay(r.timeZone, day));
+  const upcoming = future.filter((r) => withinWindow(r, day, range));
+  const groups = [
+    ['Atrasados', sorted.filter((r) => r.date < zoneDay(r.timeZone, day))],
+    ['Hoy', sorted.filter((r) => r.date === zoneDay(r.timeZone, day))],
+    ['Próximos', upcoming],
+    ['En pausa', list.filter((r) => r.suspended && !r.done)],
+  ] as const;
+  return { list, sorted, done, future, upcoming, groups };
 }

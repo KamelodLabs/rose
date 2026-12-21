@@ -1302,3 +1302,32 @@ it('finds the final scope by owner and front without mounting thousands of optio
   fireEvent.keyDown(input, { key: 'Enter' });
   expect(screen.getByRole('button', { name: 'Consultar · Colado 4999' })).toBeTruthy();
 });
+
+it('remembers the alert horizon without muting overdue reminders or changing the shared site', () => {
+  const update = vi.fn();
+  const site = {
+    ...project,
+    id: 'alerts-window',
+    reminders: ['2020-01-01', '2099-01-01'].map((date, i) => ({
+      date,
+      taskId: project.tasks[0]!.id,
+      created: date,
+      body: 'Horizonte ' + i,
+      done: false,
+      interval: 0,
+      time: '',
+    })),
+  };
+  const view = () => <Workday section="alertas" project={site} update={update} />;
+  const rendered = render(view());
+  fireEvent.click(
+    within(screen.getByRole('group', { name: 'Periodo de agenda' })).getByText('Hoy'),
+  );
+  rendered.unmount();
+  render(view());
+  expect(screen.getByText('Horizonte 0')).toBeTruthy();
+  expect(screen.queryByText('Horizonte 1')).toBeNull();
+  fireEvent.click(screen.getByText(/Ver avisos posteriores/));
+  expect(screen.getByText('Horizonte 1')).toBeTruthy();
+  expect(update).not.toHaveBeenCalled();
+});
