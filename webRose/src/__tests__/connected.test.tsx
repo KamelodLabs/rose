@@ -305,3 +305,25 @@ it('compares only revisions belonging to the same folder and task', () => {
   fireEvent.click(screen.getByText('Comparar con v1'));
   expect(screen.getByText('Contenido distinto')).toBeTruthy();
 });
+
+it('previews keyboard changes, cascades dates, and only publishes on save', () => {
+  const update = vi.fn();
+  const tasks = [
+    { ...project.tasks[0]!, due: '2026-12-10', duration: 2 },
+    { ...project.tasks[1]!, due: '2026-12-11', after: ['task-001'] },
+  ];
+  render(<Workday project={{ ...project, tasks }} update={update} section="programa" />);
+  const bar = screen.getByLabelText('Editar fechas de Colado');
+  fireEvent.keyDown(bar, { key: 'ArrowRight' });
+  expect(screen.getByText(/1 sucesora/)).toBeTruthy();
+  expect(update).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Cancelar'));
+  expect(update).not.toHaveBeenCalled();
+  fireEvent.keyDown(bar, { key: 'ArrowRight', shiftKey: true });
+  expect((screen.getByLabelText('Duración en días') as HTMLInputElement).value).toBe('3');
+  fireEvent.click(screen.getByText('Guardar actividad'));
+  expect(update.mock.calls[0]![0].tasks.map((t: { due: string }) => t.due)).toEqual([
+    '2026-12-11',
+    '2026-12-12',
+  ]);
+});

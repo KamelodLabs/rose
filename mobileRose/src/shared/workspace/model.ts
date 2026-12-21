@@ -245,7 +245,7 @@ export function sourceReports(p: Project, query: string) {
     if (!prior?.sourceId) return [];
     return p.reports.filter((r) => r.reportId === prior.sourceId);
   }
-  if (/impacto|consecuencia|retrasar|incidencia/i.test(query)) {
+  if (/impacto|consecuencia|retras[ao]|incidencia/i.test(query)) {
     const task = impactTask(p, query);
     return p.reports.filter((r) => sameTask(r, task) && holds(r));
   }
@@ -320,7 +320,7 @@ function fileCount(p: Project, t: Task) {
   return files.length + label + t.files.length + ' en borrador.';
 }
 function fieldAnswer(p: Project, query: string) {
-  if (/impacto|consecuencia|retrasar|incidencia/i.test(query))
+  if (/impacto|consecuencia|retras[ao]|incidencia/i.test(query))
     return impact(p.tasks, impactTask(p, query), query);
   const broader = worksiteAnswer(p, query);
   if (broader) return broader;

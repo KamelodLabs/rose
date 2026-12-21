@@ -92,3 +92,9 @@ it('lets Ana log a field incident, not approve it or change dates; survives an a
   const changed = receive(undefined, { project, version: 3 }, String, String);
   expect(sourceReports(changed, 'estado')[0]?.note).toBe('Grúa detenida');
 });
+
+it('interprets a two-day delay in a Dosp question', () => {
+  const t = { ...start.projects[0]!.tasks[0]!, due: '2026-12-22' };
+  expect(impact([t], t, 'Si Acero se retrasa dos días')).toContain('se retrasa 2 d');
+  expect(t.due).toBe('2026-12-22');
+});

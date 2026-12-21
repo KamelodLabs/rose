@@ -126,11 +126,32 @@ function slack(tasks: Task[], source: Task) {
   const free = visit(source);
   return { free, affected: [...margins.keys()].filter((t) => t !== source) };
 }
+function delayDays(query: string) {
+  const words = [
+    'cero',
+    'un',
+    'dos',
+    'tres',
+    'cuatro',
+    'cinco',
+    'seis',
+    'siete',
+    'ocho',
+    'nueve',
+    'diez',
+  ];
+  const amount = query.toLowerCase().match(/\b(\d+|[a-z]+)\s*d[ií]as?\b/)?.[1];
+  if (!amount) return /retras|seman|meses|horas/i.test(query) ? null : 1;
+  const days = /^\d+$/.test(amount) ? Number(amount) : words.indexOf(amount);
+  return days >= 0 && days <= 999 ? days : null;
+}
 export function impact(tasks: Task[], source: Task, query: string) {
   const { free, affected } = slack(tasks, source);
   if (!Number.isFinite(free) || free < 0)
     return source.title + ' · No puedo calcular la holgura. Revisa fechas y dependencias.';
-  const delay = Number(query.match(/(\d{1,3})\s*d[ií]as?/i)?.[1] ?? 1);
+  const delay = delayDays(query);
+  if (delay === null)
+    return source.title + ' · Indica el retraso en días naturales, por ejemplo «3 días».';
   const slip = delayAtEnd(tasks, source, delay);
   const downstream = affected.length
     ? 'Sucesoras: ' + affected.map((a) => a.title).join(', ') + '.'

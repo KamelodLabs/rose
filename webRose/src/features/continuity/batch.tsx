@@ -36,7 +36,7 @@ function preview(tasks: Activity[], selection: Selection, snapshot?: Scenario) {
 }
 const display = (t: Activity) =>
   [t.due || 'Sin fecha', t.owner, t.plan?.front].filter(Boolean).join(' · ');
-function Comparison({ tasks, next }: { tasks: Activity[]; next: Activity[] }) {
+export function Comparison({ tasks, next }: { tasks: Activity[]; next: Activity[] }) {
   const changes = next.flatMap((t, i) =>
     display(t) !== display(tasks[i]!) ? [{ before: tasks[i]!, after: t }] : [],
   );

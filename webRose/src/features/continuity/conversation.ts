@@ -95,7 +95,7 @@ function consultation(p: SharedProject, prompt: string, task?: Activity): Turn {
 }
 export function respond(p: SharedProject, prompt: string, selected: string): Turn {
   const task = context(p, prompt, selected);
-  if (/impacto|consecuencia|retrasar|incidencia/i.test(prompt)) return assess(p, prompt, task);
+  if (/impacto|consecuencia|retras[ao]|incidencia/i.test(prompt)) return assess(p, prompt, task);
   const turn = consultation(p, prompt, task);
   return /reprogram|cambia la fecha/i.test(prompt) ? plan(task, prompt, turn) : turn;
 }

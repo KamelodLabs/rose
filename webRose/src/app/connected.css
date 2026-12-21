@@ -399,3 +399,242 @@
   letter-spacing: -0.04em;
   color: var(--chart-financial);
 }
+
+.schedule-heading,
+.schedule-heading [role='group'],
+.schedule-key {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.schedule-heading {
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.schedule-heading strong {
+  font-size: 1rem;
+  color: var(--ink);
+}
+.schedule-heading [role='group'] {
+  margin-left: auto;
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+.schedule-heading button {
+  padding: 0.5rem 0.85rem;
+}
+.schedule-heading [aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--canvas);
+}
+.schedule-key {
+  gap: 0.4rem;
+}
+.schedule-key:before {
+  content: '';
+  width: 1rem;
+  height: 0.6rem;
+  border-radius: 3px;
+  background: var(--chart-financial);
+}
+.schedule-key.ordinary:before {
+  background: var(--muted);
+}
+.schedule-scroll {
+  max-height: 65dvh;
+  scroll-padding-top: 3rem;
+}
+.schedule-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.schedule-table th {
+  position: sticky;
+  top: 0;
+  background: var(--raised);
+  z-index: 3;
+}
+.schedule-table td {
+  border-top: 1px solid var(--line);
+}
+.schedule-table .schedule-name {
+  padding: 0.55rem 0.65rem;
+  gap: 0.1rem;
+  overflow-wrap: anywhere;
+}
+.schedule-name > span:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.schedule-table .schedule-name strong {
+  font-size: 0.92rem;
+}
+.schedule-table tr:has(input:checked) {
+  background: var(--raised);
+}
+.schedule-ruler {
+  position: relative;
+  height: 2.7rem;
+  overflow: hidden;
+}
+.schedule-ruler span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding-left: 0.3rem;
+  border-left: 1px solid var(--line);
+  white-space: nowrap;
+}
+.schedule-track {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  position: relative;
+  overflow: hidden;
+  background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px var(--step));
+  font-variant-numeric: tabular-nums;
+}
+.schedule-track [data-bar] {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 1.4rem;
+  min-width: 5px;
+  background: var(--muted);
+  border-radius: 4px;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.schedule-track [data-critical='true'] {
+  background: var(--chart-financial);
+}
+.schedule-track [data-blocked='true'] {
+  background-image: repeating-linear-gradient(
+    120deg,
+    transparent 0 5px,
+    color-mix(in srgb, var(--canvas) 38%, transparent) 5px 8px
+  );
+}
+.schedule-track [data-milestone='true'] {
+  width: 0.94rem;
+  height: 0.94rem;
+  transform: translate(0, -50%) rotate(45deg);
+  border-radius: 2px;
+}
+.schedule-track [data-end] {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: min(35%, 15px);
+  cursor: ew-resize;
+  border-right: 3px solid color-mix(in srgb, var(--canvas) 50%, transparent);
+}
+.schedule-base {
+  position: absolute;
+  bottom: 2px;
+  width: 12px;
+  height: 3px;
+  background: var(--ink);
+  transform: translateX(-100%);
+}
+.schedule-tip {
+  position: relative;
+  background: var(--ink);
+  color: var(--canvas);
+  border-radius: 4px;
+  padding: 0.25rem 0.5rem;
+  pointer-events: none;
+}
+@container (min-width:48.01rem) {
+  table.schedule-table {
+    display: table;
+  }
+  .schedule-table td:first-child,
+  .schedule-table th:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--canvas);
+    z-index: 2;
+    width: 14rem;
+  }
+  .schedule-table th:first-child {
+    background: var(--raised);
+    z-index: 4;
+  }
+  .schedule-table td:nth-child(2) {
+    width: 8.5rem;
+  }
+  .schedule-table td:nth-child(3) {
+    width: 5rem;
+  }
+  .schedule-table td:last-child {
+    width: 6rem;
+  }
+}
+@container (max-width:48rem) {
+  .schedule-heading [role='group'],
+  .schedule-key {
+    display: none;
+  }
+  .schedule-table td {
+    border: 0;
+  }
+  .schedule-table .schedule-name {
+    padding: 0;
+  }
+  .schedule-table .schedule-name > span:last-child {
+    font-size: 0.7rem;
+    gap: 0.25rem;
+  }
+  .schedule-table .plan-bar {
+    display: block;
+  }
+}
+.workday .schedule-table td {
+  padding: 0 0.4rem;
+}
+.workday .schedule-table th {
+  padding: 0.3rem 0.5rem;
+}
+.workday .schedule-table .schedule-name {
+  padding: 0.38rem 0.45rem;
+  gap: 0;
+}
+.schedule-name > span:last-child {
+  gap: 0.25rem;
+}
+.schedule-table .schedule-track {
+  min-height: 65px;
+}
+.schedule-table tbody th {
+  position: static;
+}
+@container (min-width:48.01rem) {
+  .workday .schedule-table :is(th, td):first-child {
+    width: 15.5rem;
+  }
+  .workday .schedule-table .plan-bar {
+    padding: 0 0.5rem;
+  }
+}
+@container (max-width:48rem) {
+  .workday .schedule-table td {
+    padding: 0;
+  }
+  .workday .schedule-table tr {
+    padding: 0.5rem 0.75rem;
+  }
+  .workday .schedule-table .schedule-name {
+    padding: 0;
+  }
+  .schedule-table .schedule-track {
+    min-height: 40px;
+  }
+}

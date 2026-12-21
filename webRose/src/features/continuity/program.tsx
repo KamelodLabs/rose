@@ -1,4 +1,5 @@
 'use client';
+import { TimelineBar, Ruler } from './timeline';
 import { usePage } from './window';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -6,10 +7,10 @@ import Link from 'next/link';
 import { start } from '@/shared/continuity/calendar';
 import { Settings, Predecessors, Progress, groups, Views, useHistory } from './planning';
 import { ContextThreads, type Access } from './coordination';
-import { Batch } from './batch';
+import { Batch, Comparison } from './batch';
 import { Button } from '@/shared/ui/button';
 import type { Activity, SharedProject } from '@/shared/continuity/project';
-import { calculate, iso, startOf, ordinal, lengthOf, reviseDates, importRows } from './plan';
+import { calculate, iso, lengthOf, reviseDates, importRows } from './plan';
 
 export type ProgramProps = {
   readOnly?: boolean;
@@ -90,6 +91,11 @@ function Import({ project, update, readPlan }: ProgramProps) {
               {rows.map((t) => (
                 <li key={t.id}>
                   {t.title} · {date(t.due)}
+                  {t.due && (
+                    <span className="block text-xs text-muted">
+                      {t.milestone ? 'Hito' : lengthOf(t) + ' d'}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
@@ -122,18 +128,41 @@ function draftRows(tasks: Activity[], draft: Activity, original: Activity) {
     return { error: (e as Error).message };
   }
 }
+function Impact({ tasks, next, task }: { tasks: Activity[]; next: Activity[]; task: Activity }) {
+  const result = next.find((t) => t.id === task.id)!;
+  const count = next.filter((t, i) => t.id !== task.id && tasks[i]?.due !== t.due).length;
+  const before = calculate(tasks),
+    after = calculate(next);
+  return (
+    <div className="sm:col-span-3">
+      <strong>Revisar cambio · {task.title}</strong>
+      <p>
+        Fin previsto: {date(task.due)} → {date(result.due)} ·{' '}
+        {count === 1 ? '1 sucesora afectada' : count + ' sucesoras afectadas'}
+      </p>
+      {after.critical.size > 0 && (
+        <p>
+          Fin de obra: {date(iso(before.end))} → {date(iso(after.end))}
+        </p>
+      )}
+      <Comparison tasks={tasks} next={next} />
+    </div>
+  );
+}
 function Editor({
+  proposal,
   task,
   tasks,
   save,
   close,
 }: {
+  proposal?: Activity;
   task: Activity;
   tasks: Activity[];
   save: (rows: Activity[]) => void;
   close: () => void;
 }) {
-  const [draft, set] = useState(task);
+  const [draft, set] = useState(proposal ?? task);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     const target = form.current?.querySelector<HTMLInputElement>('input:not([readonly])');
@@ -162,6 +191,7 @@ function Editor({
       onSubmit={submit}
       className="grid gap-4 rounded-xl border border-line bg-raised p-5 sm:grid-cols-3"
     >
+      {proposal && next && <Impact tasks={tasks} next={next} task={task} />}
       <label className={label}>
         Actividad
         <input
@@ -223,7 +253,7 @@ function Editor({
       </div>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
         <span className="grow text-sm text-muted" role="status">
-          {error || shifted.map((t) => t.title + ' → ' + date(t.due)).join(' · ')}
+          {error || (!proposal && shifted.map((t) => t.title + ' → ' + date(t.due)).join(' · '))}
         </span>
         <Button variant="ghost" onClick={close}>
           Cancelar
@@ -236,31 +266,6 @@ function Editor({
   );
 }
 type Axis = ReturnType<typeof calculate>;
-function Bar({ task, axis }: { task: Activity; axis: Axis }) {
-  if (!task.due) return <span className="text-xs text-muted">Asignar fechas</span>;
-  const left = ((startOf(task) - axis.start) / axis.span) * 100;
-  const width = ((ordinal(task.due) - startOf(task) + 1) / axis.span) * 100;
-  const base = task.baseline ? ((ordinal(task.baseline) - axis.start + 1) / axis.span) * 100 : null;
-  return (
-    <span className="relative block h-8 overflow-hidden rounded bg-raised">
-      {base !== null && (
-        <span
-          title={'Base: ' + date(task.baseline!)}
-          className="absolute inset-y-0 border-l-2 border-muted"
-          style={{ left: base + '%' }}
-        />
-      )}
-      <span
-        className={
-          'absolute top-2 h-4 rounded transition-[width,left] motion-reduce:transition-none ' +
-          (task.milestone ? 'w-4 rotate-45 ' : '') +
-          (axis.critical.has(task.id) ? 'bg-primary' : 'bg-muted')
-        }
-        style={{ left: left + '%', width: task.milestone ? undefined : width + '%' }}
-      />
-    </span>
-  );
-}
 function matches(t: Activity, filter: string, critical: Set<string>) {
   switch (filter) {
     case 'Ruta crítica':
@@ -290,6 +295,7 @@ function Grid({
   edit,
   owner,
   gantt,
+  zoom,
 }: {
   readOnly?: boolean;
   project: SharedProject;
@@ -297,23 +303,22 @@ function Grid({
   selection: { ids: string[]; toggle: (id: string) => void };
   rows: Activity[];
   axis: Axis;
-  edit: (t: Activity) => void;
+  edit: (t: Activity, proposal?: Activity) => void;
   owner: (t: Activity, value: string) => void;
   gantt: boolean;
+  zoom: number;
 }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-line">
-      <table className="plan-rows w-full text-left text-sm">
+    <div className="schedule-scroll overflow-x-auto rounded-xl border border-line">
+      <table className="plan-rows schedule-table w-full text-left text-sm">
         <thead className="bg-raised text-xs text-muted">
           <tr>
             <th className="p-4">Actividad</th>
             <th>Responsable</th>
             <th>Fin</th>
             {gantt && (
-              <th className="min-w-52 px-3">
-                {axis.critical.size
-                  ? date(iso(axis.start)) + ' — ' + date(iso(axis.end))
-                  : 'Calendario'}
+              <th className="px-3">
+                <Ruler axis={axis} zoom={zoom} />
               </th>
             )}
             <th className="p-3">Campo</th>
@@ -345,7 +350,10 @@ function Grid({
                         onChange={() => selection.toggle(t.id)}
                       />
                     )}
-                    <button className="grid min-w-40 gap-1 p-4 text-left" onClick={() => edit(t)}>
+                    <button
+                      className="schedule-name grid min-w-40 gap-1 p-4 text-left"
+                      onClick={() => edit(t)}
+                    >
                       <strong>{t.title}</strong>
                       <span className="text-xs text-muted">
                         {status(t)}
@@ -369,17 +377,24 @@ function Grid({
                 <td>
                   <button className="min-w-20 text-left tabular-nums" onClick={() => edit(t)}>
                     {date(t.due)}
+                    {t.due && (
+                      <span className="block text-xs text-muted">
+                        {t.milestone ? 'Hito' : lengthOf(t) + ' d'}
+                      </span>
+                    )}
                   </button>
                 </td>
                 {gantt && (
-                  <td className="plan-bar px-3">
-                    <button
-                      className="w-full"
-                      aria-label={'Editar fechas de ' + t.title}
-                      onClick={() => edit(t)}
-                    >
-                      <Bar task={t} axis={axis} />
-                    </button>
+                  <td
+                    className="plan-bar px-3"
+                    style={
+                      {
+                        '--step':
+                          (100 * Math.max(1, Math.ceil(axis.span / (6 * zoom)))) / axis.span + '%',
+                      } as React.CSSProperties
+                    }
+                  >
+                    <TimelineBar task={t} axis={axis} edit={edit} readOnly={readOnly} />
                   </td>
                 )}
                 <td className="plan-action px-3">
@@ -415,9 +430,43 @@ function TaskChat({ task, ...props }: Access & { task?: Activity }) {
   if (!task || !props.project.tasks.some((t) => t.id === task.id)) return null;
   return <ContextThreads key={'chat' + task.id} {...props} taskId={task.id} />;
 }
+function Scale({
+  axis,
+  gantt,
+  zoom,
+  scale,
+}: {
+  axis: Axis;
+  gantt: boolean;
+  zoom: number;
+  scale: (value: number) => void;
+}) {
+  if (!gantt || !axis.critical.size) return null;
+  return (
+    <div className="schedule-heading">
+      <strong>
+        {date(iso(axis.start))} — {date(iso(axis.end))} {iso(axis.end).slice(0, 4)}
+      </strong>
+      <span>
+        {axis.span} días · {axis.critical.size} en ruta crítica
+      </span>
+      <span className="schedule-key">Crítica</span>
+      <span className="schedule-key ordinary">Actividad</span>
+      <div role="group" aria-label="Escala temporal">
+        {[1, 2, 4].map((n) => (
+          <button key={n} aria-pressed={zoom === n} onClick={() => scale(n)}>
+            {n === 1 ? 'Ajustar' : n + '×'}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 export function Program(props: Access) {
   const { project } = props;
   const { tasks } = project;
+  const [zoom, scale] = useState(1);
+  const [proposal, stage] = useState<Activity>();
   const [query, search] = useState('');
   const [filter, choose] = useState('Todas');
   const [gantt, toggle] = useState(true);
@@ -429,7 +478,8 @@ export function Program(props: Access) {
     select((s) => (s.includes(id) ? s.filter((v) => v !== id) : [...s, id]));
   }
   const opener = useRef<HTMLElement | null>(null);
-  function open(t: Activity) {
+  function open(t: Activity, change?: Activity) {
+    stage(change);
     opener.current = document.activeElement as HTMLElement;
     edit(t);
   }
@@ -508,9 +558,17 @@ export function Program(props: Access) {
         (props.readOnly ? (
           detail(project.tasks.find((t) => t.id === task.id)!)
         ) : (
-          <Editor key={task.id} task={task} tasks={tasks} save={save} close={dismiss} />
+          <Editor
+            proposal={proposal}
+            key={task.id + JSON.stringify(proposal)}
+            task={task}
+            tasks={tasks}
+            save={save}
+            close={dismiss}
+          />
         ))}
       <TaskChat task={task} {...props} />
+      <Scale axis={axis} gantt={gantt} zoom={zoom} scale={scale} />
       {page.controls}
       <Grid
         project={project}
@@ -521,43 +579,66 @@ export function Program(props: Access) {
         axis={axis}
         edit={open}
         owner={owner}
+        zoom={zoom}
         gantt={gantt}
       />
-      <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
-        <span className="grow">
-          {axis.critical.size
-            ? axis.critical.size + ' en ruta crítica · ' + axis.span + ' días'
-            : 'Selecciona una actividad para asignar fechas o dependencias.'}
-        </span>
-        {undo && (
-          <Button size="sm" variant="ghost" onClick={undo}>
-            Deshacer
-          </Button>
-        )}
-        {redo && (
-          <Button size="sm" variant="ghost" onClick={redo}>
-            Rehacer
-          </Button>
-        )}
-        {!props.readOnly && (
-          <Button
-            disabled={!axis.critical.size}
-            variant="secondary"
-            size="sm"
-            onClick={() =>
-              save(
-                tasks.map((t) => ({
-                  ...t,
-                  baseline: t.due,
-                  plan: { ...t.plan, baselineStart: start(t) },
-                })),
-              )
-            }
-          >
-            Fijar línea base
-          </Button>
-        )}
-      </div>
+      <PlanActions
+        actions={{ save, undo, redo }}
+        axis={axis}
+        tasks={tasks}
+        readOnly={props.readOnly}
+      />
+    </div>
+  );
+}
+
+function PlanActions({
+  actions,
+  axis,
+  tasks,
+  readOnly,
+}: {
+  actions: ReturnType<typeof useHistory>;
+  axis: Axis;
+  tasks: Activity[];
+  readOnly?: boolean;
+}) {
+  const { save, undo, redo } = actions;
+  return (
+    <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
+      <span className="grow">
+        {axis.critical.size
+          ? axis.critical.size + ' en ruta crítica · ' + axis.span + ' días'
+          : 'Selecciona una actividad para asignar fechas o dependencias.'}
+      </span>
+      {undo && (
+        <Button size="sm" variant="ghost" onClick={undo}>
+          Deshacer
+        </Button>
+      )}
+      {redo && (
+        <Button size="sm" variant="ghost" onClick={redo}>
+          Rehacer
+        </Button>
+      )}
+      {!readOnly && (
+        <Button
+          disabled={!axis.critical.size}
+          variant="secondary"
+          size="sm"
+          onClick={() =>
+            save(
+              tasks.map((t) => ({
+                ...t,
+                baseline: t.due,
+                plan: { ...t.plan, baselineStart: start(t) },
+              })),
+            )
+          }
+        >
+          Fijar línea base
+        </Button>
+      )}
     </div>
   );
 }

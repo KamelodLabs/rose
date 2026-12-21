@@ -188,3 +188,19 @@ cuidan que cada programa tenga a lo más una vigente y un borrador.
 Son una propuesta para el esquema de Postgres, no una decisión: el responsable de la API decide nombres
 y endpoints. Cuando exista el endpoint, solo cambian `getProgramView`, `submitProgramFile` y
 `changeProgram` (activar, descartar, cerrar y eliminar) del feature `schedule`.
+
+## Programa en el espacio vinculado
+
+La escala del Gantt comparte fechas entre las filas. Ajustar muestra el intervalo completo.
+Las ampliaciones 2× y 4× dan espacio para trabajar en periodos cortos. Arrastra una barra para
+mover la actividad o su extremo derecho para cambiar la duración. Con la barra enfocada, usa
+las flechas horizontales para moverla y Mayús con flechas para ajustar su duración. También se
+puede abrir el editor directamente. Los hitos no tienen duración.
+
+Antes de guardar, revisa las fechas propuestas, la repercusión sobre las sucesoras y el fin de
+obra. Escape descarta el borrador. La consulta «Si Acero se retrasa dos días, ¿qué cambia?»
+en Dosp estima el impacto sin publicar cambios.
+
+La aplicación móvil abre la agenda por prioridad y fecha. En el detalle se puede revisar una
+fecha objetivo, comprobar las dependencias inmediatas y aplicar o descartar. Si la nueva
+fecha exige desplazar otras actividades, usa la vista previa del Gantt en la web.

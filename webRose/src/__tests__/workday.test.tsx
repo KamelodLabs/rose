@@ -113,3 +113,12 @@ it('filters assignments across pages and updates the selected activity, not its 
   expect(saved.tasks[4999]!.owner).toBeUndefined();
   expect(saved.tasks[0]!.owner).toBe('Ana');
 });
+
+it('models a spoken delay without publishing dates', () => {
+  const before = JSON.stringify(p.tasks);
+  const result = respond(p, '¿Si Acero se retrasa dos días, qué cambia?', '');
+  expect(result.body).toContain('se retrasa 2 d');
+  expect(result.body).toContain('1 día.');
+  expect(respond(p, 'Si Acero se retrasa una semana', '').body).toContain('Indica el retraso');
+  expect(JSON.stringify(p.tasks)).toBe(before);
+});

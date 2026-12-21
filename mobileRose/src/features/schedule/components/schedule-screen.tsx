@@ -11,7 +11,14 @@ import { AppText } from '@/shared/ui/text';
 import { Screen } from '@/shared/ui/screen';
 import { today } from '@/shared/workspace/agent';
 import { useWorkspace } from '@/shared/workspace/provider';
-import { addTask, sameTask, changeTask, update, type Task } from '@/shared/workspace/model';
+import {
+  addTask,
+  dateAllowed,
+  sameTask,
+  changeTask,
+  update,
+  type Task,
+} from '@/shared/workspace/model';
 import { frontOf, visible } from '@/shared/workspace/planning';
 import { Filters, PlanningInfo, reset } from './filters';
 import { Owner, Team } from './team';
@@ -45,8 +52,45 @@ function NewTask({ close }: { close: () => void }) {
     </Sheet>
   );
 }
+function FieldDate() {
+  const { task, project, commit } = useWorkspace();
+  const [draft, set] = useState<string>();
+  const due = draft ?? task.due;
+  const valid = dateAllowed(project.tasks, project.selected, due);
+  const linked = project.tasks.filter((t) => task.activityId && t.after?.includes(task.activityId));
+  return (
+    <>
+      <DayPicker optional label="Fecha objetivo" value={due} onChange={set} />
+      {due !== task.due && (
+        <>
+          <AppText accessibilityLiveRegion="polite">
+            {task.due ? dateLabel(task.due) : 'Sin fecha'} → {due ? dateLabel(due) : 'Sin fecha'}
+          </AppText>
+          {!!linked.length && (
+            <AppText tone="muted">
+              Dependen de esta actividad: {linked.map((t) => t.title).join(', ')}
+            </AppText>
+          )}
+          {!valid && (
+            <AppText accessibilityRole="alert" tone="danger">
+              Elige un día laborable que respete las dependencias y esperas.
+            </AppText>
+          )}
+          <Button
+            label="Aplicar fecha"
+            disabled={!valid}
+            onPress={() => {
+              if (commit((s) => changeTask(s, { due }))) set(undefined);
+            }}
+          />
+          <Button variant="quiet" label="Descartar fecha" onPress={() => set(undefined)} />
+        </>
+      )}
+    </>
+  );
+}
+
 function Detail({ close }: { close: () => void }) {
-  const [invalid, warn] = useState(false);
   const { task, project, commit, state } = useWorkspace();
   const router = useRouter();
   const last = project.reports.find((r) => sameTask(r, task));
@@ -71,17 +115,7 @@ function Detail({ close }: { close: () => void }) {
       )}
       {state.actor === undefined && (
         <>
-          <DayPicker
-            optional
-            label="Fecha objetivo"
-            value={task.due}
-            onChange={(due) => warn(!commit((s) => changeTask(s, { due })))}
-          />
-          {invalid && (
-            <AppText tone="danger">
-              Elige un día laborable que respete las dependencias y esperas.
-            </AppText>
-          )}
+          <FieldDate key={task.activityId ?? task.title} />
           <Owner />
           <Button
             label={task.done ? 'Reabrir actividad' : 'Marcar como terminada'}
@@ -140,7 +174,12 @@ function Activities({
       {page.controls}
       {page.items.map(({ t, i }, index) => {
         const late = status(t) === 'Vencida';
-        const detail = [t.milestone ? 'Hito' : '', status(t), t.due && dateLabel(t.due), t.owner]
+        const detail = [
+          t.milestone ? 'Hito' : '',
+          agenda ? '' : status(t),
+          t.due && dateLabel(t.due),
+          t.owner,
+        ]
           .filter(Boolean)
           .join(' · ');
         return (
@@ -174,7 +213,7 @@ function activeLabel(filter: typeof reset) {
 }
 export function ScheduleScreen() {
   const { project, state } = useWorkspace();
-  const [view, set] = useState('Frentes');
+  const [view, set] = useState('Agenda');
   const [panel, show] = useState('');
   const [filter, select] = useState(reset);
   function close() {
@@ -187,7 +226,7 @@ export function ScheduleScreen() {
         subtitle={project.name}
         action={<Button label="Equipo" variant="secondary" onPress={() => show('team')} />}
       />
-      <Choices options={['Frentes', 'Agenda']} value={view} select={set} />
+      <Choices options={['Agenda', 'Frentes']} value={view} select={set} />
       <View
         style={{
           flexDirection: 'row',

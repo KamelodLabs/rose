@@ -285,3 +285,24 @@ it('switches activities inside field and finds its evidence directly in Drive', 
   await press('losa.pdf');
   expect(screen.getByText('Ver registro')).toBeTruthy();
 });
+
+it('previews a field date and allows cancellation before changing the plan', async () => {
+  const site = createProject(initial, 'Sur', 'Cimbra');
+  jest.mocked(load).mockReturnValueOnce({ state: site, recovered: false });
+  await render(
+    <WorkspaceProvider>
+      <ScheduleScreen />
+    </WorkspaceProvider>,
+  );
+  await fireEvent.press(screen.getByText('Cimbra'));
+  const press = async (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+  await press('Fecha objetivo');
+  await press('Mañana');
+  expect(screen.getByText('Aplicar fecha')).toBeTruthy();
+  await press('Descartar fecha');
+  expect(screen.queryByText('Aplicar fecha')).toBeNull();
+  await press('Fecha objetivo');
+  await press('Mañana');
+  await press('Aplicar fecha');
+  expect(screen.queryByText('Descartar fecha')).toBeNull();
+});
