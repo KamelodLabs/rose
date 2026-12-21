@@ -696,3 +696,20 @@ it('reviews unassigned work and compares versions without moving the field date'
   expect(screen.getByText('Cimbra · +2 días')).toBeTruthy();
   expect(p.tasks[0]!.due).toBe('2099-01-02');
 });
+
+it('folds a whole work front on mobile', async () => {
+  const state = changeTask(createProject(initial, 'Puente', 'Cimbra'), {
+    plan: { front: 'Estructura / Eje 1' },
+  });
+  jest.mocked(load).mockReturnValueOnce({ state, recovered: false });
+  await render(
+    <WorkspaceProvider>
+      <ScheduleScreen />
+    </WorkspaceProvider>,
+  );
+  await fireEvent.press(screen.getByText('Frentes'));
+  await fireEvent.press(screen.getByText(/▾ Estructura/));
+  expect(screen.queryByText('Cimbra')).toBeNull();
+  await fireEvent.press(screen.getByText(/▸ Estructura/));
+  expect(screen.getByText('Cimbra')).toBeTruthy();
+});

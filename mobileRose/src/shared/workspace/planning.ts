@@ -1,13 +1,16 @@
+import { frontPath } from '@rose/plan-review';
 import type { Project as Site, Task, Report } from './model';
 const id = (t: Task) => t.activityId ?? t.title;
 const linked = (r: Report, t: Task) =>
   r.activityId ? r.activityId === id(t) : r.title === t.title;
-export const frontOf = (task: Task) => task.plan?.front || 'Sin frente';
+export const frontOf = (task: Task) => frontPath(task.plan?.front) || 'Sin frente';
 export type Scope = { front: string; owner: string; query: string };
 export function visible(t: Task, scope: Scope) {
   const text = [t.title, t.owner, frontOf(t)].join(' ').toLowerCase();
   return (
-    (!scope.front || frontOf(t) === scope.front || frontOf(t).startsWith(scope.front + '/')) &&
+    (!scope.front ||
+      frontOf(t) === frontPath(scope.front) ||
+      frontOf(t).startsWith(frontPath(scope.front) + ' / ')) &&
     (!scope.owner || t.owner === scope.owner) &&
     text.includes(scope.query.trim().toLowerCase())
   );

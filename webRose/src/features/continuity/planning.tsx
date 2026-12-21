@@ -148,21 +148,6 @@ export function Progress({
     </span>
   );
 }
-export function groups(rows: Activity[]) {
-  const fronts = new Map<string, Activity[]>();
-  for (const t of rows) {
-    const key =
-      t.plan?.front
-        ?.split('/')
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .join(' / ') || '';
-    const group = fronts.get(key) ?? [];
-    group.push(t);
-    fronts.set(key, group);
-  }
-  return [...fronts].sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }));
-}
 type Settings = ProgramProps & { view: Omit<View, 'name'>; restore: (v: View) => void };
 function hasFilter(view: Settings['view']) {
   return !!view.query || view.filter !== 'Todas';

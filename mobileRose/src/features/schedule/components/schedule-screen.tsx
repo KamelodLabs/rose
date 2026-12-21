@@ -1,9 +1,11 @@
+import { outline, togglePhase, type Phase } from '@rose/plan-review';
+import { useTheme } from '@/shared/theme/theme-provider';
 import { ReviewOptions, riskLabels } from './versions';
 import { useWeek, WeekHeader, WeekRow } from './week';
 import { Discussion } from '@/shared/ui/discussion';
 import { type ReactNode, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Mast, Choices, Row, dateLabel } from '@/shared/ui/section';
 import { DayPicker, Sheet } from '@/shared/ui/picker';
 import { usePage } from '@/shared/ui/pages';
@@ -22,7 +24,7 @@ import {
   type Task,
 } from '@/shared/workspace/model';
 import { impact } from '@/shared/workspace/workday';
-import { frontOf, visible } from '@/shared/workspace/planning';
+import { start, frontOf, visible } from '@/shared/workspace/planning';
 import { Filters, PlanningInfo, reset } from './filters';
 import { assignName, pendingInvite } from '@/shared/workspace/operations';
 import { Owner, Team, AssigneeInput } from './team';
@@ -240,6 +242,101 @@ function sortTasks(rows: ReturnType<typeof filteredRows>, view: string) {
     .map((row) => ({ ...row, rank: group(row.t) }))
     .sort((a, b) => a.rank - b.rank || a.t.due.localeCompare(b.t.due));
 }
+function Summary({ p, toggle, closed }: { p: Phase; toggle: () => void; closed: boolean }) {
+  const date = p.first ? dateLabel(p.first) + ' – ' + dateLabel(p.last) : 'Sin fecha';
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={p.path + ' · ' + date}
+      accessibilityState={{ expanded: !closed }}
+      onPress={toggle}
+      style={({ pressed }) => ({
+        marginLeft: Math.min(5, p.depth) * 12,
+        backgroundColor: pressed || !p.depth ? colors.context : colors.canvas,
+        padding: 12,
+        borderBottomColor: colors.line,
+        borderBottomWidth: 1,
+        gap: 4,
+      })}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+        }}
+      >
+        <AppText style={{ flexShrink: 1 }} variant="heading">
+          {closed ? '▸ ' : '▾ '}
+          {p.name}
+        </AppText>
+        <AppText variant="label" tone="muted">
+          Cerradas {p.finished}/{p.total}
+        </AppText>
+      </View>
+      <AppText tone="muted" variant="label">
+        {date}
+        {p.blocked ? ' · Bloqueos: ' + p.blocked : ''}
+      </AppText>
+    </Pressable>
+  );
+}
+function Breakdown({
+  items,
+  open,
+  children,
+}: {
+  items: ReturnType<typeof filteredRows>;
+  open: () => void;
+  children: ReactNode;
+}) {
+  const [fold, set] = useState(new Set<string>());
+  const { project, commit } = useWorkspace();
+  const rows = outline(
+    items.map(({ t, i }) => ({ ...t, index: i })),
+    start,
+    fold,
+  );
+  const page = usePage(rows, project.name + '-outline');
+  return (
+    <Screen>
+      <View style={{ gap: 10 }}>
+        {children}
+        {page.controls}
+      </View>
+      {!items.length && <AppText>No hay actividades con este filtro.</AppText>}
+      <View>
+        {page.items.map((r) => {
+          if ('phase' in r)
+            return (
+              <Summary
+                key={'phase:' + r.phase.path}
+                p={r.phase}
+                toggle={() => set(togglePhase(fold, r.phase.path))}
+                closed={fold.has(r.phase.path)}
+              />
+            );
+          const task = r.task;
+          return (
+            <View key={task.index} style={{ paddingLeft: Math.min(r.depth, 5) * 12 }}>
+              <Row
+                label={task.title}
+                detail={taskDescription(task, false)}
+                selected={task.index === project.selected}
+                onPress={() => {
+                  commit((s) => update(s, { selected: task.index }));
+                  open();
+                }}
+              />
+            </View>
+          );
+        })}
+      </View>
+    </Screen>
+  );
+}
 function Activities({
   children,
   open,
@@ -258,7 +355,13 @@ function Activities({
   const agenda = view !== 'Frentes';
   const rows = sortTasks(filteredRows(project.tasks, view, filter), view);
   const page = usePage(rows, JSON.stringify([filter, view, project.name]), wide);
-  const header = agenda ? status : frontOf;
+  if (!agenda)
+    return (
+      <Breakdown items={rows} open={open}>
+        {children}
+      </Breakdown>
+    );
+  const header = status;
   return (
     <Screen contentStyle={{ gap: 0 }} stickyHeaderIndices={timeline ? [1] : undefined}>
       <View style={{ gap: 10, paddingBottom: 8 }}>

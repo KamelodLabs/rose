@@ -1,3 +1,4 @@
+import { outline, togglePhase } from '../index.ts';
 import { compareRanges, displacement } from '../index.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -87,4 +88,30 @@ test('compares two saved ranges by identity without guessing legacy durations', 
   );
   assert.equal(displacement(diff[0].delta), 'Mismo fin');
   assert.equal(diff[2].before, undefined);
+});
+
+test('rolls up whole subtrees before pagination and keeps similarly named siblings independent', () => {
+  const tasks = Array.from({ length: 67 }, (_, i) => ({
+    ...row(String(i)),
+    plan: { front: i === 66 ? 'Obras/ Sur' : 'Obra / Eje ' + ((i % 2) + 1) },
+    done: i === 1,
+    blocked: i === 2,
+    due: i === 0 ? '' : '2027-02-01',
+  }));
+  const fold = togglePhase(new Set(), 'Obra');
+  const result = outline(tasks, (r) => r.due, fold);
+  assert.equal(result.length, 4);
+  assert.deepEqual(result[0].phase, {
+    path: 'Obra',
+    name: 'Obra',
+    depth: 0,
+    total: 66,
+    blocked: 1,
+    finished: 1,
+    first: '2027-02-01',
+    last: '2027-02-01',
+    undated: 1,
+  });
+  assert.equal(result[3].task.id, '66');
+  assert.equal(outline(tasks, (r) => r.due, togglePhase(fold, 'Obra')).length, 72);
 });

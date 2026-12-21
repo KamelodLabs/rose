@@ -233,3 +233,95 @@ export function displacement(delta: number | null) {
   if (delta === 0) return 'Mismo fin';
   return (delta > 0 ? '+' : '') + delta + (Math.abs(delta) === 1 ? ' día' : ' días');
 }
+
+export function frontPath(value?: string) {
+  return (value ?? '')
+    .split('/')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(' / ');
+}
+export type Phase = {
+  path: string;
+  name: string;
+  depth: number;
+  total: number;
+  finished: number;
+  blocked: number;
+  undated: number;
+  first: string;
+  last: string;
+};
+type Structured = { plan?: { front?: string }; due: string; done?: boolean; blocked: boolean };
+export type Outline<T> = { phase: Phase } | { task: T; depth: number };
+type Branch<T> = { summary: Phase; children: Map<string, Branch<T>>; leaves: T[] };
+function branch<T>(name: string, path: string, depth: number): Branch<T> {
+  return {
+    children: new Map(),
+    leaves: [],
+    summary: {
+      path,
+      name,
+      depth,
+      total: 0,
+      blocked: 0,
+      finished: 0,
+      first: '',
+      last: '',
+      undated: 0,
+    },
+  };
+}
+function rollup(p: Phase, t: Structured, start: string) {
+  p.total++;
+  if (t.done) p.finished++;
+  if (!t.done && t.blocked) p.blocked++;
+  if (!t.due) p.undated++;
+  if (start && (!p.first || p.first > start)) p.first = start;
+  if (t.due > p.last) p.last = t.due;
+}
+export function outline<T extends Structured>(
+  tasks: T[],
+  start: (t: T) => string,
+  closed: Set<string>,
+  projected?: (t: T) => T,
+) {
+  const root = branch<T>('', '', -1);
+  for (const task of tasks) {
+    let parent = root;
+    const row = projected?.(task) ?? task;
+    const front = frontPath(task.plan?.front);
+    if (front) {
+      const date = start(row);
+      for (const name of front.split(' / ')) {
+        const prefix = parent.summary.path;
+        const child: Branch<T> =
+          parent.children.get(name) ??
+          branch<T>(name, prefix ? prefix + ' / ' + name : name, parent.summary.depth + 1);
+        parent.children.set(name, child);
+        rollup(child.summary, row, date);
+        parent = child;
+      }
+    }
+    parent.leaves.push(task);
+  }
+  const sorted = new Intl.Collator('es', { numeric: true });
+  const result: Outline<T>[] = [];
+  const pending = [root];
+  while (pending.length) {
+    const item = pending.pop()!;
+    const phase = item.summary;
+    if (phase.path) result.push({ phase });
+    if (closed.has(phase.path)) continue;
+    for (const task of item.leaves) result.push({ task, depth: phase.depth + 1 });
+    pending.push(
+      ...[...item.children.values()].sort((a, b) => sorted.compare(b.summary.name, a.summary.name)),
+    );
+  }
+  return result;
+}
+export function togglePhase(fold: Set<string>, path: string) {
+  const next = new Set(fold);
+  if (!next.delete(path)) next.add(path);
+  return next;
+}

@@ -1642,3 +1642,79 @@ button.cost-row[aria-expanded='true'] {
     gap: 0.5rem;
   }
 }
+
+.workday .schedule-table tr.phase-row > * {
+  background: var(--raised);
+  border-top: 1px solid var(--line);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.workday .schedule-table tr.phase-row[data-root='true'] > * {
+  background: color-mix(in srgb, var(--chart-financial) 8%, var(--canvas));
+}
+.workday .schedule-table tr.phase-row th {
+  padding: 0;
+}
+.phase-row button {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: left;
+}
+.phase-row strong {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workday .schedule-table td.phase-duration {
+  padding-inline: 0.5rem;
+}
+.phase-duration > div {
+  width: 100%;
+  padding-block: 0.4rem;
+}
+.phase-duration span {
+  display: block;
+  min-width: 3px;
+  height: 0.55rem;
+  border: 2px solid var(--ink);
+  border-bottom: none;
+}
+@container (max-width:38rem) {
+  .workday .schedule-table tr.phase-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding: 0.45rem;
+    background: var(--raised);
+  }
+  .workday .schedule-table tr.phase-row > * {
+    position: static;
+    border: 0;
+    background: transparent;
+    width: auto;
+  }
+  .workday .schedule-table tr.phase-row .phase-duration {
+    display: none;
+  }
+  .phase-row strong {
+    max-width: 9rem;
+  }
+}
+
+@container (max-width:38rem) {
+  .workday .schedule-table tr.phase-row[data-root='true'] {
+    background: color-mix(in srgb, var(--chart-financial) 8%, var(--canvas));
+  }
+  .workday .schedule-table tr.phase-row[data-root='true'] > * {
+    background: transparent;
+  }
+  .phase-row button {
+    white-space: normal;
+    flex-wrap: wrap;
+    min-height: 44px;
+  }
+}

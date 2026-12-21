@@ -82,3 +82,16 @@ it('previews a group shift before applying and permits undo and redo', () => {
   fireEvent.click(screen.getByText('Rehacer'));
   expect(update.mock.calls[2]![0].tasks).toEqual(update.mock.calls[0]![0].tasks);
 });
+
+it('collapses a parent without hiding unrelated activities or forgetting a folded child', () => {
+  render(<Workday section="programa" project={p} update={vi.fn()} />);
+  const toggle = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  toggle('Estructura / Nivel 1');
+  toggle('Estructura');
+  expect(screen.queryByText('Nivel 1')).toBeNull();
+  expect(screen.getByText('Acero')).toBeTruthy();
+  toggle('Estructura');
+  expect(screen.queryByText('Colado')).toBeNull();
+  toggle('Estructura / Nivel 1');
+  expect(screen.getByText('Colado')).toBeTruthy();
+});

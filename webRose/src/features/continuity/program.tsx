@@ -1,4 +1,5 @@
 'use client';
+import { outline, togglePhase, type Phase, type Outline } from '@rose/plan-review';
 import { Duration, DurationReview, useDuration } from './duration';
 import { PlanBrief, localDay, attention } from './plan-brief';
 import { Modes, PlanningView, type Mode } from './planning-views';
@@ -14,7 +15,7 @@ import { mobileCsv } from '@/shared/continuity/mobile-csv';
 import { impact } from '@/shared/continuity/workday';
 import { displayDate } from '@/shared/continuity/display';
 import { start } from '@/shared/continuity/calendar';
-import { Settings, Predecessors, Progress, groups, Views, useHistory } from './planning';
+import { Settings, Predecessors, Progress, Views, useHistory } from './planning';
 import { ContextThreads, type Access } from './coordination';
 import { Batch, Comparison, ScenarioImpact } from './batch';
 import { Button } from '@/shared/ui/button';
@@ -446,31 +447,60 @@ function status(task: Activity) {
   return task.milestone ? 'Hito' : 'Programada';
 }
 
+function phaseAlert(p: Phase, gantt: boolean) {
+  if (p.blocked) return p.blocked === 1 ? '1 bloqueada' : p.blocked + ' bloqueadas';
+  if (!p.first || !gantt || !p.undated) return '';
+  return p.undated + ' sin fecha';
+}
 function Front({
-  front,
-  count,
+  phase: p,
+  axis,
   closed,
   toggle,
-  columns,
+  gantt,
 }: {
-  front: string;
-  count: number;
+  phase: Phase;
+  axis: Axis;
   closed: boolean;
   toggle: () => void;
-  columns: number;
+  gantt: boolean;
 }) {
+  const left = ((Date.parse(p.first) / 86400000 - axis.start) * 100) / axis.span;
+  const width = (((Date.parse(p.last) - Date.parse(p.first)) / 86400000 + 1) * 100) / axis.span;
   return (
-    <tr className="border-t border-line bg-raised">
-      <th scope="rowgroup" colSpan={columns}>
-        <button className="flex items-center gap-2 py-1" aria-expanded={!closed} onClick={toggle}>
+    <tr className="phase-row" data-root={!p.depth}>
+      <th colSpan={2} scope="row">
+        <button
+          style={{ paddingInlineStart: Math.min(p.depth, 6) * 14 + 6 }}
+          aria-label={p.path}
+          aria-expanded={!closed}
+          onClick={toggle}
+        >
           <span aria-hidden>{closed ? '▸' : '▾'}</span>
-          {front} · {count}
+          <strong>{p.name}</strong>
+          <span className="text-xs text-muted">
+            Cerradas {p.finished}/{p.total}
+          </span>
         </button>
       </th>
+      <td className="tabular-nums">
+        {p.first ? date(p.first) + ' – ' + date(p.last) : 'Sin fecha'}
+      </td>
+      {gantt ? (
+        <td className="phase-duration">
+          {!!p.first && (
+            <div>
+              <span style={{ marginLeft: left + '%', width: width + '%' }} />
+            </div>
+          )}
+        </td>
+      ) : (
+        <td colSpan={3}>{p.undated && p.first ? p.undated + ' sin fecha' : ''}</td>
+      )}
+      <td>{phaseAlert(p, gantt)}</td>
     </tr>
   );
 }
-
 function QuickAdd({
   tasks,
   save,
@@ -672,7 +702,12 @@ function ScheduleDates({
 function projectedAxis(session: ReturnType<typeof useDuration>, axis: Axis) {
   return session.result?.axis ?? axis;
 }
+function indent(depth: number) {
+  return Math.min(depth, 6) * 12 + 8;
+}
 function Grid({
+  fold,
+  setFold,
   session,
   locked,
   project,
@@ -692,14 +727,15 @@ function Grid({
   project: SharedProject;
   today: string;
   selection: { ids: string[]; toggle: (id: string) => void };
-  rows: Activity[];
+  rows: Outline<Activity>[];
+  fold: Set<string>;
+  setFold: (v: Set<string>) => void;
   axis: Axis;
   edit: (t: Activity, proposal?: Activity) => void;
   owner: (t: Activity, value: string) => void;
   gantt: boolean;
   zoom: number;
 }) {
-  const [fold, setFold] = useState<string[]>([]);
   const axis = projectedAxis(session, base);
   return (
     <>
@@ -708,7 +744,7 @@ function Grid({
         data-gantt={gantt}
         className="schedule-scroll overflow-x-auto rounded-xl border border-line"
       >
-        {gantt && <Connectors rows={rows} />}
+        {gantt && <Connectors rows={rows.flatMap((r) => ('task' in r ? [r.task] : []))} />}
         <table className="plan-rows schedule-table w-full text-left text-sm">
           <thead className="bg-raised text-xs text-muted">
             <tr>
@@ -730,84 +766,85 @@ function Grid({
               <th className="p-3">Campo</th>
             </tr>
           </thead>
-          {groups(rows).map(([front, items]) => (
-            <tbody key={front}>
-              {front && (
-                <Front
-                  front={front}
-                  count={items.length}
-                  closed={fold.includes(front)}
-                  columns={gantt ? 5 : 7}
-                  toggle={() =>
-                    setFold(
-                      fold.includes(front) ? fold.filter((x) => x !== front) : [...fold, front],
-                    )
-                  }
-                />
-              )}
-              {!fold.includes(front) &&
-                items.map((t) => (
-                  <tr
-                    data-projected={session.changes.has(t.id)}
-                    id={t.id}
-                    tabIndex={-1}
-                    className="border-t border-line hover:bg-raised"
-                    key={t.id}
-                  >
-                    <td>
-                      <div className="flex items-center gap-1 pl-2">
-                        {!readOnly && (
-                          <label className="work-select">
-                            <input
-                              type="checkbox"
-                              aria-label={'Seleccionar ' + t.title}
-                              checked={selection.ids.includes(t.id)}
-                              onChange={() => selection.toggle(t.id)}
-                            />
-                          </label>
-                        )}
-                        <button
-                          className="schedule-name grid min-w-40 gap-1 p-4 text-left"
-                          onClick={() => edit(t)}
-                        >
-                          <strong>{t.title}</strong>
-                          <span className="text-xs text-muted">
-                            {status(t)}
-                            {axis.critical.has(t.id) ? ' · Crítica' : ''}
-                          </span>
-                          <Progress task={t} project={project} today={today} />
-                        </button>
-                      </div>
-                    </td>
-                    <td>
-                      <input
-                        readOnly={readOnly || !!session.draft}
-                        key={t.owner}
-                        aria-label={'Responsable de ' + t.title}
-                        className="w-32 rounded bg-transparent py-2 hover:bg-canvas"
-                        placeholder="Sin responsable"
-                        defaultValue={t.owner}
-                        onBlur={(e) => owner(t, e.target.value.trim())}
-                      />
-                    </td>
-                    <ScheduleDates
-                      {...{ t, session, readOnly, locked, axis, edit, gantt, project }}
-                    />
-                    <td className="plan-action px-3">
-                      <Link
-                        href={'/campo?tarea=' + t.id}
-                        aria-label={
-                          (readOnly ? 'Ver bitácora de ' : 'Registrar avance de ') + t.title
-                        }
-                        className="text-xs font-medium underline underline-offset-4"
+          <tbody>
+            {rows.map((row) => {
+              if ('phase' in row)
+                return (
+                  <Front
+                    key={'phase:' + row.phase.path}
+                    phase={row.phase}
+                    axis={axis}
+                    closed={fold.has(row.phase.path)}
+                    toggle={() => setFold(togglePhase(fold, row.phase.path))}
+                    gantt={gantt}
+                  />
+                );
+              const t = row.task;
+              return (
+                <tr
+                  data-projected={session.changes.has(t.id)}
+                  id={t.id}
+                  tabIndex={-1}
+                  className="border-t border-line hover:bg-raised"
+                  key={'task:' + t.id}
+                >
+                  <td>
+                    <div
+                      className="flex items-center gap-1 pl-2"
+                      style={{ paddingInlineStart: indent(row.depth) }}
+                    >
+                      {!readOnly && (
+                        <label className="work-select">
+                          <input
+                            type="checkbox"
+                            aria-label={'Seleccionar ' + t.title}
+                            checked={selection.ids.includes(t.id)}
+                            onChange={() => selection.toggle(t.id)}
+                          />
+                        </label>
+                      )}
+                      <button
+                        className="schedule-name grid min-w-40 gap-1 p-4 text-left"
+                        onClick={() => edit(t)}
                       >
-                        {readOnly ? 'Ver' : 'Registrar'}
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          ))}
+                        <strong>{t.title}</strong>
+                        <span className="text-xs text-muted">
+                          {status(t)}
+                          {axis.critical.has(t.id) ? ' · Crítica' : ''}
+                        </span>
+                        <Progress task={t} project={project} today={today} />
+                      </button>
+                    </div>
+                  </td>
+                  <td>
+                    <input
+                      readOnly={readOnly || !!session.draft}
+                      key={t.owner}
+                      aria-label={'Responsable de ' + t.title}
+                      className="w-32 rounded bg-transparent py-2 hover:bg-canvas"
+                      placeholder="Sin responsable"
+                      defaultValue={t.owner}
+                      onBlur={(e) => owner(t, e.target.value.trim())}
+                    />
+                  </td>
+                  <ScheduleDates
+                    {...{ t, session, readOnly, locked, axis, edit, gantt, project }}
+                  />
+                  <td className="plan-action px-3">
+                    <Link
+                      href={'/campo?tarea=' + t.id}
+                      aria-label={
+                        (readOnly ? 'Ver bitácora de ' : 'Registrar avance de ') + t.title
+                      }
+                      className="text-xs font-medium underline underline-offset-4"
+                    >
+                      {readOnly ? 'Ver' : 'Registrar'}
+                    </Link>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
         </table>
         {!rows.length && (
           <p className="p-6 text-sm text-muted">Sin coincidencias. Prueba otro filtro.</p>
@@ -964,7 +1001,7 @@ export function Program(props: Access & { initial?: Activity }) {
   const { task, proposal, open, dismiss } = useInspector(links, props.initial);
   const pick = links.active && !props.readOnly ? links.choose : open;
   const axis = useMemo(() => calculate(tasks), [tasks]);
-  const page = useGridPage(tasks, display, axis, today);
+  const page = useGridPage(tasks, display, axis, { today, session });
   const rows = page.rows;
   const owner = ownerEditor(tasks, save);
   return (
@@ -1073,6 +1110,8 @@ export function Program(props: Access & { initial?: Activity }) {
           selection={{ ids: selected, toggle: check }}
           readOnly={props.readOnly}
           rows={page.items}
+          fold={page.fold}
+          setFold={page.setFold}
           axis={axis}
           edit={pick}
           owner={owner}
@@ -1232,15 +1271,19 @@ function useGridPage(
   tasks: Activity[],
   { filter, query }: ReturnType<typeof usePlanDisplay>,
   axis: Axis,
-  today: string,
+  { today, session }: { today: string; session: ReturnType<typeof useDuration> },
 ) {
+  const [fold, setFold] = useState(new Set<string>());
   const rows = tasks.filter(
     (t) =>
       matches(t, filter, axis.critical, today) &&
       [t.title, t.owner, t.plan?.front].join(' ').toLowerCase().includes(query.toLowerCase()),
   );
-  const page = usePage(rows, 'Páginas del programa', JSON.stringify([query, filter]), (t) => t.id);
-  return { ...page, rows };
+  const items = outline(rows, start, fold, (t) => session.changes.get(t.id) ?? t);
+  const page = usePage(items, 'Páginas del programa', JSON.stringify([query, filter]), (r) =>
+    'task' in r ? r.task.id : '',
+  );
+  return { ...page, rows, fold, setFold };
 }
 function ownerEditor(tasks: Activity[], save: (rows: Activity[]) => void) {
   return (t: Activity, value: string) => {
