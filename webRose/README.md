@@ -121,3 +121,11 @@ responsible person and Dosp references. Metadata changes do not rename the origi
 A document series uses its original filename, folder and activity; moving the series preserves
 its earlier revisions. Comparison checks encoded content and exposes the two previews, not a
 semantic diff. IndexedDB holds the last saved replica; this is not an offline app-shell guarantee.
+
+Programa accepts single-project MSPDI XML, Primavera P6 XML and XER files up to 8 MB with
+up to 5,000 activities and 10,000 links. Preview uses Project start and finish, P6 planned
+dates or XER target dates. Imported spans use calendar days. Only zero-lag finish-to-start
+links are mapped. Review omissions, repeated names and date adjustments before applying.
+The most recent import can be undone in the same view while the project remains unchanged.
+Drive stores original files separately. Dosp can search activity names, IDs and dates in
+these exchange formats. Binary MPP is stored for download and needs XML export for analysis.

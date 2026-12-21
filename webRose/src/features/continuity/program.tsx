@@ -3,6 +3,7 @@ import { PlanBrief, localDay, attention } from './plan-brief';
 import { Modes, PlanningView, type Mode } from './planning-views';
 import { TimelineBar, Ruler, scaleStyle } from './timeline';
 import { Connectors, LinkTools, useLinks } from './links';
+import { exchange } from './exchange';
 import { ImportReview } from './import-review';
 import { usePage, useViewValue } from './window';
 
@@ -31,7 +32,47 @@ const date = (s: string) =>
   s
     ? new Date(s + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })
     : 'Sin fecha';
+async function readSource(
+  file: File,
+  start: string,
+  readPlan: ProgramProps['readPlan'],
+): Promise<{
+  message: string;
+  rows: Activity[];
+  issues?: string[];
+  codesById?: Map<string, string>;
+}> {
+  if (file.size > 8 * 1024 * 1024) throw Error('Elige un archivo de hasta 8 MB.');
+  const ext = file.name.split('.').pop()?.toLowerCase();
+  if (ext === 'xlsx' && readPlan) return readPlan(file, start);
+  if (ext === 'xml' || ext === 'xer')
+    return exchange(new Uint8Array(await file.arrayBuffer()), ext);
+  if (ext !== 'csv')
+    throw Error('Para MPP exporta XML desde Microsoft Project. Para XLS guarda una copia XLSX.');
+  const data = (await file.text())
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => line.split(/[,;]/));
+  return { rows: importRows(data, []), message: 'CSV · Tarea y fecha' };
+}
 function Import({ project, update, readPlan }: ProgramProps) {
+  const [open, show] = useState(false);
+  const [receipt, record] = useState<{
+    before: SharedProject;
+    after: SharedProject;
+    name: string;
+  }>();
+  const [codes, sourceCodes] = useState<Map<string, string>>();
+  const [issues, warn] = useState<string[]>([]);
+  const [name, identify] = useState('');
+  function close() {
+    request.current++;
+    show(false);
+    set([]);
+    tell('');
+    identify('');
+    warn([]);
+  }
   const [rows, set] = useState<Activity[]>([]);
   const [message, tell] = useState('');
   const [start, pick] = useState('');
@@ -40,75 +81,126 @@ function Import({ project, update, readPlan }: ProgramProps) {
     if (!file) return;
     const id = ++request.current;
     set([]);
+    identify(file.name);
+    warn([]);
     tell('Leyendo archivo…');
     try {
-      if (file.name.toLowerCase().endsWith('.xlsx') && readPlan) {
-        const result = await readPlan(file, start);
-        if (id !== request.current) return;
-        set(result.rows);
-        tell(result.message);
-        return;
-      }
-      const data = (await file.text())
-        .trim()
-        .split(/\r?\n/)
-        .map((line) => line.split(/[,;]/));
+      const result = await readSource(file, start, readPlan);
       if (id !== request.current) return;
-      set(importRows(data, []));
-      tell(file.name);
+      sourceCodes(result.codesById);
+      set(result.rows);
+      tell(result.message);
+      warn(result.issues ?? []);
     } catch (error) {
       if (id !== request.current) return;
       tell(error instanceof Error ? error.message : 'No se pudo leer el archivo.');
     }
   }
   return (
-    <details className="group">
-      <summary className="cursor-pointer rounded-control border border-line px-3 py-2 text-sm">
+    <>
+      <Button size="sm" variant="secondary" onClick={() => show(true)}>
         Importar
-      </summary>
-      <div className="absolute right-0 z-10 mt-2 grid w-80 max-w-full gap-4 rounded-xl border border-line bg-canvas p-5 shadow-lg">
-        <p className="text-sm">Excel con barras de programa o CSV con columnas Tarea,Fecha.</p>
-        <label className={label}>
-          Inicio si falta en Excel
-          <input
-            type="date"
-            className={control}
-            value={start}
-            onChange={(e) => pick(e.target.value)}
-          />
-        </label>
-        <label className={control + ' cursor-pointer'}>
-          Seleccionar archivo
-          <input
-            type="file"
-            className="sr-only"
-            accept=".xlsx,.csv"
-            onChange={(e) => {
-              void select(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-          />
-        </label>
-        <p role="status" className="text-xs text-muted">
-          {message}
-        </p>
-        {rows.length > 0 && (
-          <ImportReview
-            rows={rows}
-            tasks={project.tasks}
-            cancel={() => {
-              set([]);
-              tell('Importación cancelada.');
-            }}
-            apply={(chosen) => {
-              update({ ...project, tasks: [...project.tasks, ...chosen] });
-              set([]);
-              tell(chosen.length + ' actividades incorporadas.');
-            }}
-          />
-        )}
-      </div>
-    </details>
+      </Button>
+      {open && (
+        <Inspector title="Importar programa" close={close}>
+          <div className="grid gap-4 whitespace-normal text-left">
+            <p className="text-sm">
+              Excel con barras, CSV con Tarea,Fecha, Project XML o Primavera P6 (XML y XER).
+            </p>
+            <details>
+              <summary className="text-sm cursor-pointer">Opciones de Excel</summary>
+              <label className={label}>
+                Inicio si falta en Excel
+                <input
+                  type="date"
+                  className={control}
+                  value={start}
+                  onChange={(e) => pick(e.target.value)}
+                />
+              </label>
+            </details>
+            <label className={control + ' cursor-pointer'}>
+              Seleccionar archivo
+              <input
+                type="file"
+                className="sr-only"
+                accept=".xlsx,.csv,.xml,.xer"
+                onChange={(e) => {
+                  void select(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            {name && <strong className="text-sm wrap-anywhere">{name}</strong>}
+            <p role="status" className="text-xs text-muted">
+              {message}
+            </p>
+            {receipt && (
+              <UndoImport
+                receipt={receipt}
+                project={project}
+                undo={() => {
+                  update(receipt.before);
+                  record(undefined);
+                  tell('Importación deshecha.');
+                }}
+              />
+            )}
+            {!!issues.length && (
+              <details className="text-sm">
+                <summary className="cursor-pointer">Omisiones · {issues.length}</summary>
+                <div className="max-h-32 overflow-auto">
+                  {issues.map((note, i) => (
+                    <p key={i}>{note}</p>
+                  ))}
+                </div>
+              </details>
+            )}
+            {rows.length > 0 && (
+              <ImportReview
+                codes={codes}
+                acknowledge={!!issues.length}
+                rows={rows}
+                tasks={project.tasks}
+                cancel={() => {
+                  close();
+                }}
+                apply={(chosen) => {
+                  const after = { ...project, tasks: [...project.tasks, ...chosen] };
+                  record({ before: project, after, name });
+                  update(after);
+                  set([]);
+                  warn([]);
+                  tell(chosen.length + ' actividades incorporadas.');
+                }}
+              />
+            )}
+          </div>
+        </Inspector>
+      )}
+    </>
+  );
+}
+function UndoImport({
+  receipt,
+  project,
+  undo,
+}: {
+  receipt: { before: SharedProject; after: SharedProject; name: string };
+  project: SharedProject;
+  undo: () => void;
+}) {
+  if (receipt.after.id !== project.id) return null;
+  if (receipt.after !== project && JSON.stringify(receipt.after) !== JSON.stringify(project))
+    return (
+      <p className="text-xs text-muted">
+        El programa cambió. Se conserva la importación de {receipt.name}.
+      </p>
+    );
+  return (
+    <Button variant="secondary" onClick={undo}>
+      Deshacer importación de {receipt.name}
+    </Button>
   );
 }
 function draftRows(tasks: Activity[], draft: Activity, original: Activity) {
@@ -879,7 +971,7 @@ export function Program(props: Access) {
         />
         {!props.readOnly && (
           <>
-            <Import {...props} />
+            <Import key={props.project.id} {...props} />
             <Button
               size="sm"
               onClick={() => open({ id: crypto.randomUUID(), title: '', due: '', blocked: false })}
