@@ -1,3 +1,4 @@
+import { ReportPhotos } from '@/shared/ui/report-photos';
 import { open } from '@/shared/workspace/workday';
 import { Orb } from '@/shared/ui/orb';
 import { Composer } from './composer';
@@ -78,9 +79,14 @@ function citation(project: Project, entry: Entry | undefined, blocked: boolean, 
     : sourceReports(project, query)[0];
   if (!valid) return { label: 'Bitácora · Sin reporte vinculado', date: 'journal' };
   return {
+    report: valid,
     label: sourceLabel(valid),
     date: valid.reportId ?? valid.date,
   };
+}
+function captureAction(evidence: boolean, blocked: boolean) {
+  if (evidence) return 'Adjuntar evidencia en campo';
+  return blocked ? 'Revisar bloqueo en campo' : 'Registrar avance';
 }
 function Sources({ query, saved }: { query: string; saved?: Entry }) {
   const router = useRouter();
@@ -89,11 +95,7 @@ function Sources({ query, saved }: { query: string; saved?: Entry }) {
   const blocked = /bloque|riesgo/i.test(query);
   const evidence = /evidencia|foto|documento/i.test(query);
   const source = citation(project, saved, blocked, query);
-  const action = evidence
-    ? 'Adjuntar evidencia en campo'
-    : task.blocked
-      ? 'Revisar bloqueo en campo'
-      : 'Registrar avance';
+  const action = captureAction(evidence, task.blocked);
   return (
     <Stack>
       <Stack>
@@ -103,6 +105,7 @@ function Sources({ query, saved }: { query: string; saved?: Entry }) {
         <AppText accessibilityLiveRegion="polite" variant="heading">
           {saved?.body ?? answer(project, query)}
         </AppText>
+        {source.report && <ReportPhotos report={source.report} />}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={blocked ? 'Abrir plan de obra' : 'Abrir bitácora'}

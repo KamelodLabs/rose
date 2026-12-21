@@ -164,6 +164,10 @@ it('reviews a field record in its source activity with the actual attachment', (
   render(<Workday project={project} update={update} section="evidencia" />);
   expect(screen.getByText(/Turno tarde/)).toBeTruthy();
   expect(screen.getByAltText('a.png').getAttribute('src')).toBe('data:image/png;base64,YQ==');
+  const dialog = screen.getByLabelText('Fotografías de Colado');
+  Object.defineProperty(dialog, 'showModal', { value: () => dialog.setAttribute('open', '') });
+  expect(screen.queryByAltText('Vista ampliada')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /Ver fotos de Colado/ }));
   for (const image of [screen.getByAltText('a.png'), screen.getByAltText('Vista ampliada')]) {
     expect(image.getAttribute('data-nimg')).toBeNull();
     expect(image.getAttribute('width')).toBeNull();
@@ -526,4 +530,29 @@ it('keeps matching evidence reachable after a large activity list', () => {
   const hits = findWork({ ...project, tasks }, 'Colado');
   expect(hits).toHaveLength(66);
   expect(hits.at(-1)).toMatchObject({ group: 'Evidencia', href: '/evidencia#report-001' });
+});
+it('keeps PDF attachments separate while moving between photos in one field record', () => {
+  const report = {
+    ...project.reports[0]!,
+    files: [
+      { name: 'a.png', data: 'YQ==', image: true },
+      { name: 'plano.pdf', data: 'Yw==', image: false },
+      { name: 'b.jpg', data: 'Yg==', image: true },
+    ],
+  };
+  render(
+    <Workday project={{ ...project, reports: [report] }} update={vi.fn()} section="evidencia" />,
+  );
+  const dialog = screen.getByLabelText('Fotografías de Colado');
+  Object.defineProperty(dialog, 'showModal', { value: () => dialog.setAttribute('open', '') });
+  expect(screen.getByRole('button', { name: 'plano.pdf' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Ver fotos de Colado · 2' }));
+  fireEvent.keyDown(dialog, { key: 'ArrowRight' });
+  expect(screen.getByText('2 de 2')).toBeTruthy();
+  expect(screen.getByAltText('Vista ampliada').getAttribute('src')).toBe(
+    'data:image/jpeg;base64,Yg==',
+  );
+  expect(screen.getByText('Descargar original').getAttribute('download')).toBe('b.jpg');
+  fireEvent.click(screen.getByRole('button', { name: 'Foto 1' }));
+  expect(screen.getByText('Descargar original').getAttribute('download')).toBe('a.png');
 });

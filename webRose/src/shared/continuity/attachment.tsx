@@ -19,15 +19,17 @@ export function fileURL(file: FileRef) {
 export function AttachmentPhoto({
   file,
   alt = file.name,
+  onError,
   className,
 }: {
   file: FileRef;
   alt?: string;
+  onError?: () => void;
   className: string;
 }) {
   return (
     <picture className="contents">
-      <img src={fileURL(file)} alt={alt} decoding="async" className={className} />
+      <img onError={onError} src={fileURL(file)} alt={alt} decoding="async" className={className} />
     </picture>
   );
 }

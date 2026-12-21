@@ -1,3 +1,4 @@
+import { ReportPhotos } from '@/shared/ui/report-photos';
 import { usePage } from '@/shared/ui/pages';
 import { Discussion } from '@/shared/ui/discussion';
 import { Sheet } from '@/shared/ui/picker';
@@ -42,9 +43,12 @@ function ReportDetail({ report }: { report: Report }) {
       <AppText variant="heading">{summary}</AppText>
       <AppText>{report.note}</AppText>
       <AppText>{report.blocked ? 'Bloqueada al registrar' : 'En seguimiento al registrar'}</AppText>
-      {report.files.map((file) => (
-        <Document key={file.uri} file={file} />
-      ))}
+      <ReportPhotos report={report} />
+      {report.files
+        .filter((file) => !file.image)
+        .map((file) => (
+          <Document key={file.uri} file={file} />
+        ))}
       <Discussion taskId={report.activityId} report={report} />
       {report.mode === 'Incidencia' ? <Incident report={report} /> : <ReviewLog report={report} />}
       <Button label="Compartir solo texto" onPress={share} />

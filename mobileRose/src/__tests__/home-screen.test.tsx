@@ -151,6 +151,10 @@ it('creates a standalone workspace, adds evidence and saves a field report', asy
   expect(screen.getByText('Reporte guardado en este dispositivo.')).toBeTruthy();
   await press('Abrir en bitácora');
   expect(screen.getByText('Reporte')).toBeTruthy();
+  await press('Ver foto de Losa');
+  await press('2×');
+  await press('Cerrar foto');
+  expect(screen.getByText('Reporte')).toBeTruthy();
   expect(screen.getByLabelText('Nota de campo').props.value).toBe('');
 });
 

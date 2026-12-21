@@ -223,13 +223,13 @@
   order: -1;
   margin-bottom: 1rem;
 }
-.site-gallery .report-files button {
+.site-gallery .report-files > button {
   min-width: 0;
   flex: 1 1 8rem;
   max-width: 100%;
   gap: 0.5rem;
 }
-.site-gallery .report-files button img {
+.site-gallery .report-files > button img {
   height: clamp(10rem, 17vw, 15rem);
   background: var(--raised);
 }

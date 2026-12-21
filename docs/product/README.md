@@ -78,3 +78,9 @@ En Plan móvil, puedes asignar a un responsable al crear la actividad o desde su
 El nombre de una persona existente conserva su perfil. Un nombre nuevo crea un perfil de
 ejecución en la obra sin enviar mensajes. Si hay una invitación pendiente con ese nombre,
 resuélvela en Dosp antes de asignar.
+
+Las fotos de un reporte se pueden consultar desde el hilo de Dosp o la bitácora.
+El visor conserva la actividad, la nota, el autor y la fecha del registro. En web, usa
+las flechas para recorrer las fotos y Escape para volver al hilo. En móvil, usa los
+controles de aumento, arrastra la toma y vuelve con «Cerrar foto». Los PDF se abren
+por separado en la ficha del reporte.

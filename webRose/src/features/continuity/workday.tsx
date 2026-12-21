@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { Capture } from './capture';
 import { Incident, Reports } from './workday-actions';
 import { Library } from './library';
+import { ReportPhotos } from '@/shared/continuity/report-photos';
 import { Preview } from './files';
 import type { FieldReport, SharedProject } from '@/shared/continuity/project';
 import { Button } from '@/shared/ui/button';
@@ -162,9 +163,12 @@ function Records({ project, update, section, member }: Access & { section: strin
               {r.blocked ? 'Bloqueo registrado' : 'Sin bloqueo al registrar'}
             </p>
             <div className="report-files flex flex-wrap gap-3">
-              {r.files.map((f, i) => (
-                <Preview key={i} file={f} />
-              ))}
+              <ReportPhotos report={r} />
+              {r.files
+                .filter((f) => !f.image)
+                .map((f, i) => (
+                  <Preview key={i} file={f} />
+                ))}
             </div>
             <ContextThreads
               taskId={r.taskId}

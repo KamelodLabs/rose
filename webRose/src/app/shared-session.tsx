@@ -1,7 +1,7 @@
 'use client';
 import { useState, createContext, useContext, type ReactNode } from 'react';
 import { displayDate, reviewState } from '@/shared/continuity/display';
-import { AttachmentPhoto } from '@/shared/continuity/attachment';
+import { ReportPhotos } from '@/shared/continuity/report-photos';
 import Link from 'next/link';
 import { Session, type ChatMessage } from '@/features/assistant';
 import { respond, confirmDate } from '@/features/continuity';
@@ -80,31 +80,33 @@ function Proposal({ p, turn, update }: Context & { turn: Turn }) {
 }
 function Response({ restricted, p, turn, update }: Context & { turn: Turn }) {
   const report = p.reports.find((r) => r.id === turn.reportId);
-  const image = report?.files.find((f) => f.image);
+
   if (!restricted && turn.kind === 'fecha' && turn.status === 'review')
     return <Proposal p={p} turn={turn} update={update} />;
   return (
     <article tabIndex={-1} className="studio-result space-y-2">
       <p className="whitespace-pre-wrap">{turn.kind === 'fecha' ? dateStatus(turn) : turn.body}</p>
       {report && (
-        <Link
-          className="flex items-center gap-3 rounded-control border border-line bg-canvas p-3 text-sm hover:bg-raised"
-          href={'/evidencia#' + report.id}
-        >
-          {image && (
-            <AttachmentPhoto file={image} className="h-12 w-16 rounded-control object-cover" />
-          )}
-          <span className="grid min-w-0 flex-1 gap-1">
-            <strong className="truncate">
-              {report.title} ·{' '}
-              {reviewState(report) === 'Pendiente' ? 'Pendiente de revisión' : reviewState(report)}
-            </strong>
-            <span className="text-xs text-muted">
-              {[report.authorName, displayDate(report.date)].filter(Boolean).join(' · ')}
+        <div className="flex items-center gap-3 rounded-control border border-line bg-canvas p-3 text-sm">
+          <ReportPhotos report={report} compact />
+          <Link
+            className="flex min-w-0 flex-1 items-center gap-2 hover:underline"
+            href={'/evidencia#' + report.id}
+          >
+            <span className="grid min-w-0 flex-1 gap-1">
+              <strong className="truncate">
+                {report.title} ·{' '}
+                {reviewState(report) === 'Pendiente'
+                  ? 'Pendiente de revisión'
+                  : reviewState(report)}
+              </strong>
+              <span className="text-xs text-muted">
+                {[report.authorName, displayDate(report.date)].filter(Boolean).join(' · ')}
+              </span>
             </span>
-          </span>
-          <span className="shrink-0 font-medium underline">Ver fuente</span>
-        </Link>
+            <span className="shrink-0 font-medium underline">Ver fuente</span>
+          </Link>
+        </div>
       )}
     </article>
   );
