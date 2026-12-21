@@ -39,3 +39,5 @@ Progress, incident and evidence drafts are isolated per task. Older notes stay i
 Jornada shows the first three activities in each period. Open the complete list to search by title or owner, including names with accents. Selecting a match opens Campo for pending work or Plan for completed work. Coordinación y costos paginates work items and supports searching large lists of cost items by title.
 
 On Android and iOS, Campo saves quantity and note edits against the current local workspace revision. Changing activity, attaching a file or saving the report consolidates the draft into the workspace. Recovery uses the previous readable draft for that revision when available.
+
+On wide screens Inicio keeps the journal beside today's priorities. Campo shows the three most recent reports for the selected activity alongside the active draft. Expand a report to read its note or open Dosp for the current activity.

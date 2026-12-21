@@ -261,8 +261,21 @@ export function resolveBlock(state: Workspace, note: string) {
   return update(changeTask(state, { blocked: false }), { reports: [report, ...p.reports] });
 }
 
-export function sameTask(r: Report, t: Task) {
+export function sameTask(r: Report, t: Pick<Task, 'activityId' | 'title'>) {
   return r.activityId && t.activityId ? r.activityId === t.activityId : r.title === t.title;
+}
+export function recentReports(reports: Report[], task?: Pick<Task, 'activityId' | 'title'>) {
+  const top: { report: Report; time: number }[] = [];
+  for (const report of reports) {
+    if (task && !sameTask(report, task)) continue;
+    const time = Date.parse(report.date);
+    if (!Number.isFinite(time)) continue;
+    const index = top.findIndex((item) => item.time < time);
+    if (index >= 0) top.splice(index, 0, { report, time });
+    else if (top.length < 3) top.push({ report, time });
+    if (top.length > 3) top.pop();
+  }
+  return top.map((item) => item.report);
 }
 function blockingNote(project: Project, task: Task) {
   const latest = project.reports.find(

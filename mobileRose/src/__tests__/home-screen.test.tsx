@@ -1,3 +1,4 @@
+import { Dimensions } from 'react-native';
 import { nextDate, today } from '@/shared/workspace/agent';
 import { TabOrb } from '@/shared/ui/orb';
 import { AssistantScreen } from '@/features/assistant';
@@ -9,7 +10,13 @@ import { render, screen, fireEvent } from '@testing-library/react-native';
 import { WorkspaceProvider } from '@/shared/workspace/provider';
 import { FieldScreen } from '@/features/field';
 import { HomeScreen } from '@/features/home';
-import { createProject, initial, changeTask, finish } from '@/shared/workspace/model';
+import {
+  recentReports,
+  createProject,
+  initial,
+  changeTask,
+  finish,
+} from '@/shared/workspace/model';
 import { includeTeam, selectProfile } from '@/shared/workspace/coordination';
 import { load } from '@/shared/workspace/storage';
 
@@ -475,4 +482,44 @@ it('encuentra la última actividad de jornada por responsable y conserva su índ
   expect(screen.getByText('1 de 5000')).toBeTruthy();
   await fireEvent.press(screen.getByText('Colado 4999'));
   expect(screen.getByText('Continúa con Colado 4999')).toBeTruthy();
+});
+
+it('consulta el avance anterior en tableta sin perder la nota actual', async () => {
+  const wide = jest
+    .spyOn(Dimensions, 'get')
+    .mockReturnValue({ width: 1200, height: 800, fontScale: 1, scale: 1 });
+  try {
+    const state = finish(
+      changeTask(createProject(initial, 'Sur', 'Losa'), {
+        quantity: '7',
+        unit: 'm²',
+        note: 'Tramo anterior',
+      }),
+    );
+    jest.mocked(load).mockReturnValueOnce({ state, recovered: false });
+    await render(
+      <WorkspaceProvider>
+        <FieldScreen />
+      </WorkspaceProvider>,
+    );
+    await fireEvent.changeText(screen.getByLabelText('Nota de campo'), 'Tramo en proceso');
+    await fireEvent.press(screen.getByText('Avance · 7 m²'));
+    expect(screen.getByText('Tramo anterior')).toBeTruthy();
+    expect(screen.getByDisplayValue('Tramo en proceso')).toBeTruthy();
+  } finally {
+    wide.mockRestore();
+  }
+});
+
+it('ordena los tres últimos reportes por instante sin alterar el registro original', () => {
+  const state = finish(
+    changeTask(createProject(initial, 'Sur', 'Losa'), { note: 'Losa', quantity: '7', unit: 'm²' }),
+  );
+  const reports = [1, 4, 2, 5, 3].map((day) => ({
+    ...state.projects[0]!.reports[0]!,
+    date: '2026-01-0' + day,
+    note: String(day),
+  }));
+  expect(recentReports(reports).map((r) => r.note)).toEqual(['5', '4', '3']);
+  expect(reports[0]?.note).toBe('1');
 });

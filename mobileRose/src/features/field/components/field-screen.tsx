@@ -3,17 +3,18 @@ import { useTheme } from '@/shared/theme/theme-provider';
 import { Quantity } from './quantity';
 import { CapturePhoto } from '@/shared/ui/capture-photo';
 import { Dictate } from '@/shared/ui/dictate';
-import { Mast, Choices, Row } from '@/shared/ui/section';
-import { useState } from 'react';
+import { dateLabel, Mast, Choices, Row } from '@/shared/ui/section';
+import { useMemo, useState } from 'react';
 import { Keyboard, View, Image } from 'react-native';
 import { Sheet } from '@/shared/ui/picker';
 import { usePage } from '@/shared/ui/pages';
 import { Button } from '@/shared/ui/button';
-import { Screen } from '@/shared/ui/screen';
+import { WorkspacePanes, Screen } from '@/shared/ui/screen';
 import { Input } from '@/shared/ui/input';
 import { AppText } from '@/shared/ui/text';
 import { PageHeader } from '@/shared/ui/page-header';
 import {
+  recentReports,
   fieldMember,
   update,
   attach,
@@ -39,7 +40,9 @@ export function FieldScreen() {
       </Screen>
     );
   return (
-    <ReportEditor key={JSON.stringify([task.activityId ?? task.title, task.mode ?? 'Avance'])} />
+    <WorkspacePanes support={<ActivityHistory />}>
+      <ReportEditor key={JSON.stringify([task.activityId ?? task.title, task.mode ?? 'Avance'])} />
+    </WorkspacePanes>
   );
 }
 
@@ -326,6 +329,62 @@ function ActivityPicker({ busy }: { busy: boolean }) {
           ))}
         </Sheet>
       )}
+    </>
+  );
+}
+
+function ActivityHistory() {
+  const { task, project, openRecord, focus } = useWorkspace();
+  const router = useRouter();
+  const [selected, set] = useState('');
+  const { activityId, title } = task;
+  const records = useMemo(
+    () => recentReports(project.reports, { activityId, title }),
+    [project.reports, activityId, title],
+  );
+  return (
+    <>
+      <Mast title="Últimos reportes" subtitle={title} />
+      {!records.length && <AppText tone="muted">Aún no hay registros de esta actividad.</AppText>}
+      {records.map((r) => {
+        const id = r.reportId ?? r.date;
+        const expanded = selected === id;
+        return (
+          <View key={id} style={{ gap: 10 }}>
+            <Row
+              label={[r.mode ?? 'Avance', r.quantity && r.quantity + ' ' + r.unit]
+                .filter(Boolean)
+                .join(' · ')}
+              detail={
+                dateLabel(r.date) + ' · ' + (r.reviews?.[0]?.status ?? 'Pendiente de revisión')
+              }
+              selected={expanded}
+              onPress={() => set(expanded ? '' : id)}
+            />
+            {expanded && (
+              <>
+                <AppText>{r.note || 'Sin nota'}</AppText>
+                <Button
+                  label="Abrir en bitácora"
+                  variant="secondary"
+                  onPress={() => {
+                    openRecord(id);
+                    router.push('/drive');
+                  }}
+                />
+              </>
+            )}
+          </View>
+        );
+      })}
+      <Button
+        label="Consultar a Dosp"
+        variant="secondary"
+        onPress={() => {
+          focus(-1);
+          router.push('/asistente');
+        }}
+      />
     </>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
+  useWindowDimensions,
   Keyboard,
   ScrollView,
   KeyboardAvoidingView,
@@ -80,4 +81,27 @@ export function Screen({ children, footer, contentStyle }: ScreenProps) {
 export function Stack({ children }: { children: ReactNode }) {
   const theme = useTheme();
   return <View style={{ gap: theme.spacing.sm }}>{children}</View>;
+}
+
+export function WorkspacePanes({
+  children,
+  support,
+  compact,
+}: {
+  children: ReactNode;
+  support: ReactNode;
+  compact?: ReactNode;
+}) {
+  const { width, fontScale } = useWindowDimensions();
+  const { colors } = useTheme();
+  const wide = width >= Math.max(840, 780 * fontScale);
+  if (!wide) return <>{compact ?? children}</>;
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.canvas }}>
+      <View style={{ flex: 3 }}>{children}</View>
+      <View style={{ flex: 2, borderLeftWidth: 1, borderColor: colors.line }}>
+        <Screen>{support}</Screen>
+      </View>
+    </View>
+  );
 }

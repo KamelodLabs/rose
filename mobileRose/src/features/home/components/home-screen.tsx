@@ -7,14 +7,14 @@ import { useTheme } from '@/shared/theme/theme-provider';
 import { useRouter } from 'expo-router';
 import { FlatList, Pressable, View } from 'react-native';
 import { Agenda } from './agenda';
-import { Screen, Stack } from '@/shared/ui/screen';
+import { WorkspacePanes, Screen, Stack } from '@/shared/ui/screen';
 import { AppText } from '@/shared/ui/text';
 import { Choices, Mast, Row, dateLabel } from '@/shared/ui/section';
 import { SectionTitle } from '@/shared/ui/section-title';
 import { Icon } from '@/shared/ui/icon';
 import { useWorkspace } from '@/shared/workspace/provider';
 import { nextDate, today } from '@/shared/workspace/agent';
-import { update, type Task } from '@/shared/workspace/model';
+import { recentReports, update, type Task } from '@/shared/workspace/model';
 
 import { Coordination } from './coordination';
 function Brief() {
@@ -208,8 +208,9 @@ export function HomeScreen() {
         ),
     [project.tasks, day, end, view],
   );
-  return (
-    <Screen>
+  const latest = useMemo(() => recentReports(project.reports), [project.reports]);
+  const priorities = (
+    <>
       <Brief />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <SectionTitle title="Jornada" />
@@ -234,6 +235,10 @@ export function HomeScreen() {
         {!work.length && <AppText tone="muted">Sin actividades en esta vista.</AppText>}
         <Priorities key={view} work={work} day={day} title={view} />
       </View>
+    </>
+  );
+  const support = (
+    <>
       <Coordination />
       <Agenda />
       <Stack>
@@ -243,9 +248,9 @@ export function HomeScreen() {
             Registra el primer avance de {task.title} para iniciar la bitácora.
           </AppText>
         )}
-        {project.reports.slice(0, 3).map((r) => (
+        {latest.map((r) => (
           <Row
-            key={r.date}
+            key={r.reportId ?? r.date}
             icon="file-text"
             label={r.title}
             detail={dateLabel(r.date) + ' · ' + r.note}
@@ -261,6 +266,19 @@ export function HomeScreen() {
           />
         ))}
       </Stack>
-    </Screen>
+    </>
+  );
+  return (
+    <WorkspacePanes
+      support={support}
+      compact={
+        <Screen>
+          {priorities}
+          {support}
+        </Screen>
+      }
+    >
+      <Screen>{priorities}</Screen>
+    </WorkspacePanes>
   );
 }
