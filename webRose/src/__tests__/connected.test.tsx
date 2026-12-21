@@ -320,6 +320,8 @@ it('previews keyboard changes, cascades dates, and only publishes on save', () =
   fireEvent.click(screen.getByText('Cancelar'));
   expect(update).not.toHaveBeenCalled();
   fireEvent.keyDown(bar, { key: 'ArrowRight', shiftKey: true });
+  expect(screen.queryByLabelText('Duración en días')).toBeNull();
+  fireEvent.click(screen.getByText('Ajustar detalles'));
   expect((screen.getByLabelText('Duración en días') as HTMLInputElement).value).toBe('3');
   fireEvent.click(screen.getByText('Guardar actividad'));
   expect(update.mock.calls[0]![0].tasks.map((t: { due: string }) => t.due)).toEqual([

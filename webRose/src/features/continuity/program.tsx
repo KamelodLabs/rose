@@ -145,53 +145,26 @@ function Impact({ tasks, next, task }: { tasks: Activity[]; next: Activity[]; ta
           Fin de obra: {date(iso(before.end))} → {date(iso(after.end))}
         </p>
       )}
-      <Comparison tasks={tasks} next={next} />
+      <details className="mt-2">
+        <summary className="cursor-pointer text-sm font-medium">
+          Comparar fechas por actividad
+        </summary>
+        <Comparison tasks={tasks} next={next} />
+      </details>
     </div>
   );
 }
-function Editor({
-  proposal,
-  task,
+function Fields({
+  draft,
+  patch,
   tasks,
-  save,
-  close,
 }: {
-  proposal?: Activity;
-  task: Activity;
   tasks: Activity[];
-  save: (rows: Activity[]) => void;
-  close: () => void;
+  draft: Activity;
+  patch: (change: Partial<Activity>) => void;
 }) {
-  const [draft, set] = useState(proposal ?? task);
-  const form = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    const target = form.current?.querySelector<HTMLInputElement>('input:not([readonly])');
-    target?.focus({ preventScroll: true });
-    form.current?.scrollIntoView?.({ block: 'nearest' });
-  }, []);
-  const patch = (change: Partial<Activity>) => set({ ...draft, ...change });
-  const { error, next } = draftRows(tasks, draft, task);
-  const shifted =
-    next?.filter((t, i) => t.due !== (t.id === draft.id ? draft.due : tasks[i]?.due)) ?? [];
-
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    if (next) {
-      save(next);
-      close();
-    }
-  }
   return (
-    <form
-      ref={form}
-      aria-label="Detalles de la actividad"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') close();
-      }}
-      onSubmit={submit}
-      className="grid gap-4 rounded-xl border border-line bg-raised p-5 sm:grid-cols-3"
-    >
-      {proposal && next && <Impact tasks={tasks} next={next} task={task} />}
+    <>
       <label className={label}>
         Actividad
         <input
@@ -251,9 +224,68 @@ function Editor({
           Terminada
         </label>
       </div>
+    </>
+  );
+}
+function Editor({
+  proposal,
+  task,
+  tasks,
+  save,
+  close,
+}: {
+  proposal?: Activity;
+  task: Activity;
+  tasks: Activity[];
+  save: (rows: Activity[]) => void;
+  close: () => void;
+}) {
+  const [draft, set] = useState(proposal ?? task);
+  const [expanded, expand] = useState(!proposal);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const target = form.current?.querySelector<HTMLElement>(
+      expanded ? 'input:not([readonly])' : 'summary',
+    );
+    target?.focus({ preventScroll: true });
+    form.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [expanded]);
+  const patch = (change: Partial<Activity>) => set({ ...draft, ...change });
+  const { error, next } = draftRows(tasks, draft, task);
+  const notice = proposal
+    ? null
+    : next
+        ?.filter((t, i) => t.due !== (t.id === draft.id ? draft.due : tasks[i]?.due))
+        .map((t) => t.title + ' → ' + date(t.due))
+        .join(' · ');
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (next) {
+      save(next);
+      close();
+    }
+  }
+  return (
+    <form
+      ref={form}
+      aria-label="Detalles de la actividad"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') close();
+      }}
+      onSubmit={submit}
+      className="grid gap-4 rounded-xl border border-line bg-raised p-5 sm:grid-cols-3"
+    >
+      {proposal && next && <Impact tasks={tasks} next={next} task={task} />}
+      {expanded && <Fields tasks={tasks} draft={draft} patch={patch} />}
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
+        {!expanded && (
+          <Button type="button" variant="secondary" onClick={() => expand(true)}>
+            Ajustar detalles
+          </Button>
+        )}
         <span className="grow text-sm text-muted" role="status">
-          {error || (!proposal && shifted.map((t) => t.title + ' → ' + date(t.due)).join(' · '))}
+          {error || notice}
         </span>
         <Button variant="ghost" onClick={close}>
           Cancelar
@@ -484,6 +516,7 @@ export function Program(props: Access) {
     edit(t);
   }
   function dismiss() {
+    stage(undefined);
     edit(undefined);
     opener.current?.focus();
   }
@@ -567,7 +600,7 @@ export function Program(props: Access) {
             close={dismiss}
           />
         ))}
-      <TaskChat task={task} {...props} />
+      {!proposal && <TaskChat task={task} {...props} />}
       <Scale axis={axis} gantt={gantt} zoom={zoom} scale={scale} />
       {page.controls}
       <Grid
