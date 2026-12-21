@@ -19,7 +19,9 @@ it('requires a destination review and maps only exact tasks', () => {
     issues: [],
   };
   render(<Transfer work={work} />);
-  fireEvent.change(screen.getByLabelText('Paquete JSON'), { target: { value: payload } });
+  fireEvent.change(screen.getByLabelText('Pegar contenido de la copia'), {
+    target: { value: payload },
+  });
   fireEvent.click(screen.getByText('Revisar paquete'));
   expect(screen.getByLabelText('Cimbra')).toHaveProperty(
     'value',
@@ -38,8 +40,32 @@ it('offers the same package review inside Dosp without committing on paste', () 
   render(<Desk work={work} />);
   fireEvent.click(screen.getByText('Herramientas'));
   fireEvent.click(screen.getByText('Importar del móvil'));
-  fireEvent.change(screen.getByLabelText('Paquete JSON'), { target: { value: payload } });
+  fireEvent.change(screen.getByLabelText('Pegar contenido de la copia'), {
+    target: { value: payload },
+  });
   fireEvent.click(screen.getByText('Revisar paquete'));
   expect(screen.getByText(/Registros nuevos · 2/)).toBeDefined();
   expect(readEntries(work.id)).toEqual([]);
+});
+
+it('reviews a long copy in sections and imports rows outside the visible page', () => {
+  const work = { id: 'multi-page', name: 'Sur', activities: [], issues: [] };
+  const tasks = Array.from({ length: 24 }, (_, i) => ({
+    title: 'Etapa ' + i,
+    due: '',
+    owner: 'Ana',
+    blocked: false,
+  }));
+  render(<Transfer work={work} />);
+  fireEvent.change(screen.getByLabelText('Pegar contenido de la copia'), {
+    target: { value: JSON.stringify({ ...JSON.parse(payload), tasks, visits: [] }) },
+  });
+  fireEvent.click(screen.getByText('Revisar paquete'));
+  expect(screen.queryByText('Tarea móvil · Etapa 23')).toBeNull();
+  expect(screen.queryByRole('combobox')).toBeNull();
+  fireEvent.click(screen.getByText('Siguiente'));
+  expect(screen.getByText('Tarea móvil · Etapa 23')).toBeDefined();
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByText('Confirmar importación'));
+  expect(readEntries(work.id)).toHaveLength(24);
 });

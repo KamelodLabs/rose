@@ -9,7 +9,7 @@ import {
   personalNotes,
 } from '@/shared/workspace/agent';
 import { reviewReport } from '@/shared/workspace/operations';
-import { parseSchedule, handoff } from '@/shared/workspace/handoff';
+import { parseSchedule, handoff, transferParts } from '@/shared/workspace/handoff';
 const base = createProject(initial, 'Sur', 'Colado');
 it('exports only business data and previews valid schedules', () => {
   const visit = transition(propose(base, 'visita', 'Turno noche'), 0, 'confirmed');
@@ -88,4 +88,20 @@ it('edits only the selected private memory and clears the original prompt on del
   expect(changeMemory(updated, note, null)).toBe(updated);
   const cleared = changeMemory(updated, entries(updated.projects[0]!)[0]!, null);
   expect(JSON.stringify(cleared)).not.toMatch(/Entrada norte|Puerta sur/);
+});
+
+it('splits a large journal into complete importable records without dropping the boundary row', () => {
+  const project = finish(changeTask(base, { quantity: '2', unit: 'm', note: 'Ejes' })).projects[0]!;
+  const reports = Array.from({ length: 205 }, (_, i) => ({
+    ...project.reports[0]!,
+    note: 'Parte ' + i + 'x'.repeat(1200),
+  }));
+  const parts = transferParts({ ...project, reports });
+  expect(parts).toHaveLength(3);
+  expect(parts.at(-1)?.end).toBe(206);
+  expect(parts.every((p) => p.message.length <= 120000)).toBe(true);
+  expect(parts[1]?.start).toBe(parts[0]!.end + 1);
+  const rows = parts.flatMap((p) => JSON.parse(p.message).reports);
+  expect(rows.map((r) => r.note)).toEqual(reports.map((r) => r.note));
+  expect(parts.every((p) => JSON.parse(p.message).project === project.name)).toBe(true);
 });

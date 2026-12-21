@@ -11,14 +11,39 @@ const normalize = (text: string) => text.trim().toLowerCase();
 const key = (a: Workspace['activities'][number]) => JSON.stringify([a.program, a.name]);
 function choices(batch: Batch, work: Workspace) {
   const names = Array.from(new Set(batch.rows.map((row) => row.task)));
+  const byTitle = new Map<string, string>();
+  for (const activity of work.activities) {
+    const name = normalize(activity.name);
+    byTitle.set(name, byTitle.has(name) ? '' : key(activity));
+  }
   return names.map((title) => {
-    const matches = work.activities.filter((a) => normalize(a.name) === normalize(title));
+    const match = byTitle.get(normalize(title));
     return {
       title,
-      activity: matches.length === 1 ? key(matches[0]!) : '',
-      ambiguous: matches.length > 1,
+      activity: match ?? '',
+      ambiguous: match === '',
     };
   });
+}
+function useWindowedList<T>(list: T[], size: number) {
+  const [start, move] = useState(0);
+  const end = Math.min(list.length, start + size);
+  return {
+    rows: list.slice(start, end),
+    controls: list.length > size && (
+      <div className="flex flex-wrap items-center gap-2">
+        <button disabled={!start} onClick={() => move(start - size)}>
+          Anterior
+        </button>
+        <span aria-live="polite">
+          {start + 1}–{end} de {list.length}
+        </span>
+        <button disabled={end === list.length} onClick={() => move(end)}>
+          Siguiente
+        </button>
+      </div>
+    ),
+  };
 }
 function Mapping({
   items,
@@ -29,9 +54,11 @@ function Mapping({
   work: Workspace;
   select: (rows: Choice[]) => void;
 }) {
+  const page = useWindowedList(items, work.activities.length > 300 ? 1 : 10);
   return (
     <div className="studio-list">
-      {items.map((item) => (
+      {page.controls}
+      {page.rows.map((item) => (
         <label className="my-2 block" key={item.title}>
           {item.title}
           <select
@@ -59,13 +86,17 @@ function Mapping({
 type Props = { batch: Batch; work: Workspace; finish: (count: number) => void; cancel: () => void };
 function Review({ batch, work, finish, cancel }: Props) {
   const [items, select] = useState(() => choices(batch, work));
+  const page = useWindowedList(batch.rows, 20);
+  const omitted = useWindowedList(batch.skipped, 20);
   const [checked, confirm] = useState(false);
   const [error, warn] = useState('');
   function save() {
     try {
+      const targets = new Map(items.map((i) => [i.title, i.activity]));
+      const valid = new Set(work.activities.map(key));
       const rows = batch.rows.map((row) => {
-        const activity = items.find((i) => i.title === row.task)?.activity;
-        if (activity && !work.activities.some((a) => key(a) === activity))
+        const activity = targets.get(row.task);
+        if (activity && !valid.has(activity))
           throw Error('Cambió el programa. Revisa el paquete de nuevo.');
         return { ...row, activity: activity || undefined };
       });
@@ -87,10 +118,18 @@ function Review({ batch, work, finish, cancel }: Props) {
         Cada incidencia o evidencia cuenta como un registro, no como avance porcentual. Solo se
         importan los nombres de los adjuntos.
       </p>
-      <Mapping items={items} work={work} select={select} />
+      {work.activities.length ? (
+        <Mapping items={items} work={work} select={select} />
+      ) : (
+        <p>
+          Los registros se agregarán a la bitácora general porque esta obra aún no tiene
+          actividades.
+        </p>
+      )}
       <strong>Registros nuevos · {batch.rows.length}</strong>
+      {page.controls}
       <ul className="studio-list">
-        {batch.rows.map((r) => (
+        {page.rows.map((r) => (
           <li key={r.sourceKey}>
             <strong>{r.title}</strong>
             <p className="whitespace-pre-wrap">
@@ -102,8 +141,9 @@ function Review({ batch, work, finish, cancel }: Props) {
       {batch.skipped.length > 0 && (
         <details open>
           <summary>Omitidos sin sobrescribir · {batch.skipped.length}</summary>
+          {omitted.controls}
           <ul className="studio-list">
-            {batch.skipped.map((s, i) => (
+            {omitted.rows.map((s, i) => (
               <li key={i}>{s}</li>
             ))}
           </ul>
@@ -131,9 +171,9 @@ export function Transfer({ work }: { work: Workspace }) {
   const [batch, preview] = useState<Batch>();
   const [message, tell] = useState('');
   const [busy, wait] = useState(false);
-  function read() {
+  function read(content: string) {
     try {
-      preview(inspect(raw, readEntries(work.id)));
+      preview(inspect(content, readEntries(work.id)));
       tell('');
     } catch (e) {
       tell((e as Error).message);
@@ -143,8 +183,9 @@ export function Transfer({ work }: { work: Workspace }) {
     wait(true);
     try {
       if (file.size > 4000000) throw Error();
-      change(await file.text());
-      tell('');
+      const value = await file.text();
+      change(value);
+      read(value);
     } catch {
       change('');
       tell('No se pudo leer el archivo. Selecciona un JSON de hasta 4 MB.');
@@ -169,25 +210,31 @@ export function Transfer({ work }: { work: Workspace }) {
       ) : (
         <>
           <p>
-            En la aplicación móvil, comparte el paquete de obra. Pega aquí el contenido o abre un
-            archivo JSON para revisar antes de guardar.
+            Desde Drive en el móvil, elige Exportar bitácora. Revisa cada parte por separado antes
+            de guardarla en {work.name}. Las obras vinculadas se actualizan automáticamente.
           </p>
-          <input
-            type="file"
-            disabled={busy}
-            aria-label="Abrir JSON"
-            accept=".json,application/json"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void load(file);
-              e.target.value = '';
-            }}
-          />
-          <label className="block">
-            Paquete JSON
-            <textarea
+          <label className="inline-flex min-h-11 cursor-pointer items-center rounded-control border border-line px-3 text-sm font-medium focus-within:outline-2">
+            {busy ? 'Leyendo copia…' : 'Abrir archivo de bitácora'}
+            <input
+              className="sr-only"
+              type="file"
               disabled={busy}
-              rows={4}
+              aria-label="Abrir archivo de bitácora"
+              accept=".json,application/json"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void load(file);
+                e.target.value = '';
+              }}
+            />
+          </label>
+          <label className="block">
+            Pegar contenido de la copia
+            <textarea
+              aria-label="Pegar contenido de la copia"
+              placeholder="Pega una parte completa"
+              disabled={busy}
+              rows={3}
               value={raw}
               onChange={(e) => {
                 change(e.target.value);
@@ -195,7 +242,7 @@ export function Transfer({ work }: { work: Workspace }) {
               }}
             />
           </label>
-          <button disabled={!raw.trim() || busy} onClick={read}>
+          <button disabled={!raw.trim() || busy} onClick={() => read(raw)}>
             Revisar paquete
           </button>
         </>

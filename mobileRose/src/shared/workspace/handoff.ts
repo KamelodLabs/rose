@@ -6,32 +6,72 @@ export function visits(p: Project) {
     .filter((e) => e.kind === 'visita' && e.status === 'confirmed')
     .map((e) => ({ date: e.created, title: p.tasks[e.task]!.title, note: e.body }));
 }
+function data(p: Project) {
+  return {
+    version: 1,
+    source: 'duspine-mobile',
+    project: p.name,
+    tasks: p.tasks.map(({ title, due, blocked, owner }) => ({
+      title,
+      due,
+      blocked,
+      owner: owner ?? '',
+    })),
+    reports: p.reports.map(({ date, title, quantity, unit, note, blocked, files }) => ({
+      date,
+      title,
+      quantity,
+      unit,
+      note,
+      blocked,
+      files: files.map((f) => f.name),
+    })),
+    visits: visits(p),
+  };
+}
 export function handoff(p: Project) {
-  return JSON.stringify(
-    {
-      version: 1,
-      source: 'duspine-mobile',
-      project: p.name,
-      tasks: p.tasks.map(({ title, due, blocked, owner }) => ({
-        title,
-        due,
-        blocked,
-        owner: owner ?? '',
-      })),
-      reports: p.reports.map(({ date, title, quantity, unit, note, blocked, files }) => ({
-        date,
-        title,
-        quantity,
-        unit,
-        note,
-        blocked,
-        files: files.map((f) => f.name),
-      })),
-      visits: visits(p),
-    },
-    null,
-    2,
-  );
+  return JSON.stringify(data(p));
+}
+export function transferParts(p: Project) {
+  const full = data(p);
+  const rows = [...full.tasks, ...full.reports, ...full.visits];
+  const parts: {
+    message: string;
+    tasks: number;
+    reports: number;
+    visits: number;
+    start: number;
+    end: number;
+  }[] = [];
+  const reports = full.tasks.length;
+  const visits = reports + full.reports.length;
+  let start = 0;
+  while (start < rows.length) {
+    let end = start;
+    let size = JSON.stringify({ ...full, tasks: [], reports: [], visits: [] }).length;
+    while (end < rows.length) {
+      const length = JSON.stringify(rows[end]).length + 1;
+      if (size + length > 120000 && start !== end) break;
+      size += length;
+      end++;
+    }
+    const batch = {
+      ...full,
+      tasks: full.tasks.slice(start, end),
+      reports: full.reports.slice(Math.max(0, start - reports), Math.max(0, end - reports)),
+      visits: full.visits.slice(Math.max(0, start - visits), Math.max(0, end - visits)),
+    };
+    parts.push({
+      message: JSON.stringify(batch),
+      tasks: batch.tasks.length,
+      reports: batch.reports.length,
+      visits: batch.visits.length,
+      start: start + 1,
+      end,
+    });
+    start = end;
+  }
+  return parts;
 }
 
 export function parseSchedule(csv: string, p: Project) {
