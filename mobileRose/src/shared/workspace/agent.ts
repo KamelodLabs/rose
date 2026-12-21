@@ -1,3 +1,4 @@
+import { dateProposal } from './date-proposal';
 import { asksFiles } from './library';
 import { reminder, validTime } from './calendar';
 import {
@@ -7,7 +8,6 @@ import {
   totalsQuery,
   sourceReports,
   impactTask,
-  dateAllowed,
   type Project,
   type Workspace,
 } from './model';
@@ -29,6 +29,7 @@ type Status = 'review' | 'paused' | 'confirmed' | 'canceled' | 'undone' | 'done'
 export type Entry = {
   sourceId?: string;
   sourceIds?: string[];
+  dateChanges?: { id: string; before: string; after: string }[];
   scope?: 'project' | 'task';
   kind: Kind;
   status: Status;
@@ -106,7 +107,7 @@ function citations(p: Project, kind: Kind, prompt: string) {
 }
 function makeEntry(site: Project, kind: Kind, prompt: string, body?: string): Entry {
   const selected =
-    kind === 'consulta' && !/\bobra\b/i.test(prompt)
+    (kind === 'consulta' || kind === 'fecha') && !/\bobra\b/i.test(prompt)
       ? site.tasks.indexOf(impactTask(site, prompt))
       : site.selected;
   const p = { ...site, selected };
@@ -188,11 +189,13 @@ export function transition(
   const patch = typeof edit === 'string' ? { body: edit } : edit;
   const e = { ...old, ...(old.status === 'review' ? patch : {}) };
   if (!allowedChange(p, e, status)) return state;
-  const tasks = [...p.tasks];
+  let tasks = p.tasks;
   if (e.kind === 'fecha' && ['confirmed', 'undone'].includes(status)) {
-    const due = status === 'confirmed' ? e.body : e.original;
-    if (!dateAllowed(tasks, e.task, due)) return state;
-    tasks[e.task] = { ...tasks[e.task]!, due };
+    const result = dateProposal(tasks, e, status === 'undone');
+    if (!result) return state;
+    tasks = result.tasks;
+    if (status === 'confirmed')
+      e.dateChanges = result.changes.map(({ id, before, after }) => ({ id, before, after }));
   }
   if (recurring(e, status)) {
     history[index] = { ...e, date: nextDate(e.date, e.interval) };

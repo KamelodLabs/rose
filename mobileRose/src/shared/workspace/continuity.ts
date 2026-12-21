@@ -8,6 +8,14 @@ export const identity = () =>
   Math.random().toString(36).slice(2) +
   Math.random().toString(36).slice(2);
 
+function linkChanges(p: Project, tasks: Task[]) {
+  const ids = new Map(p.tasks.map((t, i) => [t.activityId ?? t.title, tasks[i]!.activityId!]));
+  return p.history?.map((e) =>
+    e.dateChanges
+      ? { ...e, dateChanges: e.dateChanges.map((c) => ({ ...c, id: ids.get(c.id) ?? c.id })) }
+      : e,
+  );
+}
 function migrate(p: Project) {
   if (p.link && p.tasks.every((t) => t.activityId) && p.reports.every((r) => r.reportId)) return p;
   const tasks = p.tasks.map((t) => (t.activityId ? t : { ...t, activityId: identity() }));
@@ -16,7 +24,13 @@ function migrate(p: Project) {
     reportId: r.reportId ?? identity(),
     activityId: r.activityId ?? tasks.find((t) => t.title === r.title)?.activityId,
   }));
-  return { ...p, tasks, reports, link: p.link ?? { id: identity(), version: 0, signature: '' } };
+  return {
+    ...p,
+    history: linkChanges(p, tasks),
+    tasks,
+    reports,
+    link: p.link ?? { id: identity(), version: 0, signature: '' },
+  };
 }
 export function identify(state: Workspace) {
   const projects = state.projects.map((p, i) =>
@@ -38,6 +52,7 @@ function turns(p: Project) {
       original: e.original,
       scope: e.scope ?? (/\bobra\b/i.test(e.prompt) ? 'project' : 'task'),
       sourceIds: e.sourceIds,
+      dateChanges: e.dateChanges,
       reportId: e.sourceId ?? p.reports.find((r) => r.date === e.reference)?.reportId,
     }));
 }
@@ -201,6 +216,7 @@ function conversations(old: Project | undefined, project: Payload, tasks: Task[]
     const entry: Entry = {
       kind: turn.kind,
       sourceIds: turn.sourceIds,
+      dateChanges: turn.dateChanges,
       sourceId: turn.reportId,
       status: turn.status,
       task,

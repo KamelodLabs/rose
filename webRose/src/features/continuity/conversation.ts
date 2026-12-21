@@ -234,9 +234,8 @@ function assess(p: SharedProject, prompt: string, task?: Activity): Turn {
 }
 export function confirmDate(p: SharedProject, turn: Turn, date: string): SharedProject {
   const task = p.tasks.find((t) => t.id === turn.taskId);
-  if (!task || task.due !== turn.original || turn.kind !== 'fecha' || turn.status !== 'review')
-    return p;
-  if (!validDate(date)) return p;
+  if (!task || task.due !== turn.original || !reviewable(turn, date)) return p;
+
   let rows: Activity[];
   try {
     rows = reviseDates(p.tasks, { ...task, due: date });
@@ -244,13 +243,48 @@ export function confirmDate(p: SharedProject, turn: Turn, date: string): SharedP
     return p;
   }
   if (rows.find((t) => t.id === task.id)?.due !== date) return p;
+  const dateChanges = rows.flatMap((row, i) =>
+    row.due === p.tasks[i]!.due ? [] : [{ id: row.id, before: p.tasks[i]!.due, after: row.due }],
+  );
+  if (!dateChanges.length) return p;
   return {
     ...p,
     tasks: rows,
-    turns: p.turns?.map((t) => (t === turn ? { ...t, body: date, status: 'confirmed' } : t)),
+    turns: p.turns?.map((t) =>
+      t === turn ? { ...t, body: date, status: 'confirmed', dateChanges } : t,
+    ),
   };
 }
 
+function reviewable(turn: Turn, date: string) {
+  return (
+    turn.kind === 'fecha' && turn.status === 'review' && date !== turn.original && validDate(date)
+  );
+}
 function validDate(date: string) {
   return Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
+}
+
+export function undoDate(p: SharedProject, turn: Turn): SharedProject {
+  if (
+    turn.status !== 'confirmed' ||
+    turn.kind !== 'fecha' ||
+    !turn.dateChanges?.length ||
+    !p.turns?.includes(turn)
+  )
+    return p;
+  const changes = new Map(turn.dateChanges.map((c) => [c.id, c]));
+  const current = new Map(p.tasks.map((t) => [t.id, t.due]));
+  if (turn.dateChanges.some((c) => current.get(c.id) !== c.after)) return p;
+  const tasks = p.tasks.map((t) => {
+    const c = changes.get(t.id);
+    return c ? { ...t, due: c.before } : t;
+  });
+  try {
+    const valid = reviseDates(tasks, tasks[0]!);
+    if (valid.some((t, i) => t.due !== tasks[i]!.due)) return p;
+  } catch {
+    return p;
+  }
+  return { ...p, tasks, turns: p.turns.map((t) => (t === turn ? { ...t, status: 'undone' } : t)) };
 }

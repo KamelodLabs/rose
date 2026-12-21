@@ -6967,7 +6967,7 @@ main li[id]:target {
   border-radius: 0.75rem;
   font-weight: 600;
 }
-.studio-result button[data-primary] {
+.studio-result button:is([data-primary], .bg-primary) {
   background: var(--primary);
   color: var(--on-primary);
   border-color: transparent;

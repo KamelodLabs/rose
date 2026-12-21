@@ -1,3 +1,4 @@
+import { dateProposal } from '@/shared/workspace/date-proposal';
 import { DayPicker, Sheet } from '@/shared/ui/picker';
 import { TimePicker } from '@/shared/ui/time-picker';
 import { Choices, dateLabel, Row } from '@/shared/ui/section';
@@ -23,6 +24,43 @@ const labels = {
   done: 'Completado',
 };
 type Item = { entry: Entry; index: number };
+function Impact({ entry }: { entry: Entry }) {
+  const { project } = useWorkspace();
+  const [expanded, set] = useState(false);
+  const result = dateProposal(project.tasks, entry);
+  if (!result)
+    return (
+      <AppText tone="muted">
+        {entry.original === entry.body
+          ? 'Elige una fecha diferente.'
+          : 'Revisa la fecha vigente, el calendario y las dependencias.'}
+      </AppText>
+    );
+  return (
+    <Stack>
+      <AppText variant="heading">
+        {result.changes.length === 1
+          ? 'Una actividad cambia de fecha'
+          : result.changes.length + ' actividades cambian de fecha'}
+      </AppText>
+      {result.changes.slice(0, expanded ? undefined : 4).map((c) => (
+        <Stack key={c.id}>
+          <AppText variant="heading">{c.title}</AppText>
+          <AppText>
+            {c.before ? dateLabel(c.before) : 'Sin fecha'} → {dateLabel(c.after)}
+          </AppText>
+        </Stack>
+      ))}
+      {result.changes.length > 4 && (
+        <Button
+          label={expanded ? 'Ver menos' : 'Ver todas'}
+          variant="quiet"
+          onPress={() => set(!expanded)}
+        />
+      )}
+    </Stack>
+  );
+}
 function Editor({ entry, index }: Item) {
   const { commit } = useWorkspace();
   const patch = (data: Partial<Entry>) => commit((s) => transition(s, index, 'review', data));
@@ -32,6 +70,7 @@ function Editor({ entry, index }: Item) {
         <>
           <AppText tone="muted">Fecha anterior: {dateLabel(entry.original)}</AppText>
           <DayPicker label="Nueva fecha" value={entry.body} onChange={(body) => patch({ body })} />
+          <Impact entry={entry} />
         </>
       ) : (
         <Input
@@ -131,6 +170,36 @@ function Controls({ entry, index }: Item) {
   );
 }
 
+function Completed({ entry }: { entry: Entry }) {
+  const { project } = useWorkspace();
+  const [all, show] = useState(false);
+  if (entry.kind !== 'fecha') return <AppText>{entry.body}</AppText>;
+  const restored = entry.status === 'undone';
+  const changes = entry.dateChanges ?? [];
+  if (!changes.length)
+    return <AppText>{dateLabel(restored ? entry.original : entry.body)}</AppText>;
+  const titles = new Map(project.tasks.map((t) => [t.activityId ?? t.title, t.title]));
+  return (
+    <Stack>
+      <AppText variant="heading">{restored ? 'Fechas restauradas' : 'Fechas confirmadas'}</AppText>
+      {changes.slice(0, all ? undefined : 4).map((row) => {
+        const due = restored ? row.before : row.after;
+        return (
+          <AppText key={row.id}>
+            {titles.get(row.id) ?? 'Actividad retirada'} · {due ? dateLabel(due) : 'Sin fecha'}
+          </AppText>
+        );
+      })}
+      {changes.length > 4 && (
+        <Button
+          label={all ? 'Ver menos' : 'Ver todas'}
+          variant="quiet"
+          onPress={() => show(!all)}
+        />
+      )}
+    </Stack>
+  );
+}
 export function Review({ entry, index }: Item) {
   const { project } = useWorkspace();
   const router = useRouter();
@@ -148,7 +217,7 @@ export function Review({ entry, index }: Item) {
         {entry.status === 'review' ? (
           <Editor entry={entry} index={index} />
         ) : (
-          <AppText>{entry.kind === 'fecha' ? dateLabel(entry.body) : entry.body}</AppText>
+          <Completed entry={entry} />
         )}
         {entry.kind === 'aviso' && entry.status === 'confirmed' && (
           <AppText>

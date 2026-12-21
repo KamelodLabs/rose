@@ -1,6 +1,6 @@
 import { validChange } from '@/shared/continuity/project';
 import { expect, it } from 'vitest';
-import { respond, confirmDate } from '@/features/continuity';
+import { respond, confirmDate, undoDate } from '@/features/continuity';
 import type { SharedProject } from '@/shared/continuity/project';
 
 const project: SharedProject = {
@@ -113,4 +113,19 @@ it('rejects duplicated and malformed source lists before synchronizing history',
   expect(valid(['report-001'])).toBe(true);
   expect(valid(['report-001', 'report-001'])).toBe(false);
   expect(valid([''])).toBe(false);
+});
+
+it('records every shifted date and refuses to undo over a later edit', () => {
+  const tasks = [
+    { ...project.tasks[0]!, due: '2027-01-04' },
+    { ...project.tasks[1]!, due: '2027-01-05', after: ['task-001'] },
+  ];
+  const turn = respond({ ...project, tasks }, 'Reprogramar Colado 2027-01-06', '');
+  const saved = confirmDate({ ...project, tasks, turns: [turn] }, turn, turn.body);
+  const current = saved.turns![0]!;
+  expect(current.dateChanges).toHaveLength(2);
+  expect(saved.tasks[1]!.due).toBe('2027-01-07');
+  expect(undoDate(saved, current).tasks).toEqual(tasks);
+  const changed = { ...saved, tasks: [saved.tasks[0]!, { ...saved.tasks[1]!, due: '2027-01-10' }] };
+  expect(undoDate(changed, current)).toBe(changed);
 });

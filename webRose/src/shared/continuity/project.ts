@@ -50,6 +50,7 @@ export type Turn = {
   original: string;
   reportId?: string;
   sourceIds?: string[];
+  dateChanges?: { id: string; before: string; after: string }[];
   kind: 'consulta' | 'fecha';
   status: 'done' | 'review' | 'paused' | 'confirmed' | 'undone' | 'canceled';
 };
@@ -224,6 +225,21 @@ function validSources(ids: unknown) {
       new Set(ids).size === ids.length)
   );
 }
+function validDates(rows: Turn['dateChanges']) {
+  if (rows === undefined) return true;
+  if (!Array.isArray(rows)) return false;
+  return rows.every(
+    (r) =>
+      validId(r?.id) &&
+      [r.before, r.after].every(
+        (s) =>
+          s === '' ||
+          (typeof s === 'string' &&
+            /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+            Number.isFinite(Date.parse(s))),
+      ),
+  );
+}
 function validTurns(turns: Turn[] | undefined, tasks: Set<string>) {
   if (turns === undefined) return true;
   if (!Array.isArray(turns)) return false;
@@ -231,6 +247,7 @@ function validTurns(turns: Turn[] | undefined, tasks: Set<string>) {
     (t) =>
       tasks.has(t?.taskId) &&
       validSources(t.sourceIds) &&
+      validDates(t.dateChanges) &&
       ['consulta', 'fecha'].includes(t.kind) &&
       ['done', 'review', 'paused', 'confirmed', 'undone', 'canceled'].includes(t.status) &&
       [t.body, t.prompt, t.original, t.created].every((v) => typeof v === 'string') &&

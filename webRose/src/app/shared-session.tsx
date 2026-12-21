@@ -4,7 +4,7 @@ import { measure, displayDate, reviewState } from '@/shared/continuity/display';
 import { ReportPhotos } from '@/shared/continuity/report-photos';
 import Link from 'next/link';
 import { Session, type ChatMessage } from '@/features/assistant';
-import { FileAnswer, asksFiles, respond, confirmDate } from '@/features/continuity';
+import { FileAnswer, asksFiles, respond, confirmDate, undoDate } from '@/features/continuity';
 import type { FieldReport, SharedProject, Turn } from '@/shared/continuity/project';
 import { Button } from '@/shared/ui/button';
 
@@ -45,42 +45,133 @@ export function Scope({ project }: { project: SharedProject }) {
     </div>
   );
 }
-function Proposal({ p, turn, update }: Omit<Context, 'records'> & { turn: Turn }) {
+type ProposalProps = Omit<Context, 'records'> & { turn: Turn };
+function ScheduleEffects({ changes, p }: { changes: Turn['dateChanges']; p: SharedProject }) {
+  const [expanded, toggle] = useState(false);
+  if (!changes?.length) return null;
+  const names = new Map(p.tasks.map((t) => [t.id, t.title]));
+  return (
+    <section
+      aria-label="Impacto en el programa"
+      className="date-impact overflow-auto rounded-control border border-line"
+    >
+      <table className="w-full text-left text-sm">
+        <caption className="bg-raised p-3 text-left font-semibold">
+          {changes.length === 1
+            ? 'Una actividad cambia de fecha'
+            : changes.length + ' actividades cambian de fecha'}
+        </caption>
+        <thead>
+          <tr>
+            {['Actividad', 'Antes', 'Después'].map((c) => (
+              <th key={c} className="p-2 text-muted">
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {changes.slice(0, expanded ? undefined : 4).map((c) => (
+            <tr key={c.id} className="border-t border-line">
+              <th className="p-2">{names.get(c.id) ?? 'Actividad retirada'}</th>
+              <td data-label="Antes" className="p-2">
+                {displayDate(c.before)}
+              </td>
+              <td data-label="Después" className="p-2 font-medium">
+                {displayDate(c.after)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {changes.length > 4 && (
+        <Button variant="ghost" onClick={() => toggle(!expanded)}>
+          {expanded ? 'Ver menos' : 'Ver todas'}
+        </Button>
+      )}
+    </section>
+  );
+}
+function saveState({ p, turn, update }: ProposalProps, status: Turn['status'], body = turn.body) {
+  update({ ...p, turns: p.turns?.map((t) => (t === turn ? { ...t, status, body } : t)) });
+}
+function Proposal(props: ProposalProps) {
+  const { p, turn, update } = props;
   const [date, setDate] = useState(turn.body);
   const proposal = confirmDate(p, turn, date);
   const task = p.tasks.find((t) => t.id === turn.taskId)!;
   const stale = task.due !== turn.original;
-  function cancel() {
-    update({ ...p, turns: p.turns?.map((t) => (t === turn ? { ...t, status: 'canceled' } : t)) });
-  }
+  const changes = proposal.turns?.find((t) => t.created === turn.created)?.dateChanges;
   return (
-    <div tabIndex={-1} className="studio-result space-y-3 border-l-2 border-primary pl-4">
+    <div tabIndex={-1} className="studio-result space-y-3">
       <p>
-        Reprogramar <strong>{task.title}</strong> · {task.due || 'Sin fecha'}
+        Reprogramar <strong>{task.title}</strong> · {displayDate(task.due)}
       </p>
       {stale ? (
         <p role="alert">La fecha cambió. Prepara otra propuesta.</p>
       ) : (
-        <input
-          className="rounded-control border border-line p-2"
-          type="date"
-          aria-label="Nueva fecha"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-        />
+        <label className="flex flex-wrap items-center gap-2">
+          Nueva fecha
+          <input
+            className="rounded-control border border-line p-2"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </label>
       )}
-      <div className="flex gap-2">
-        {date && !stale && proposal === p && (
-          <span role="alert">Revisa las dependencias del programa.</span>
-        )}
-        <Button disabled={!date || stale || proposal === p} onClick={() => update(proposal)}>
+      {date && !stale && proposal === p && (
+        <p role="alert">
+          {date === task.due
+            ? 'Elige una fecha diferente.'
+            : 'Revisa el calendario y las dependencias del programa.'}
+        </p>
+      )}
+      <ScheduleEffects changes={changes} p={p} />
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={proposal === p} onClick={() => update(proposal)}>
           Confirmar fecha
         </Button>
-        <Button variant="secondary" onClick={cancel}>
+        <Button variant="secondary" onClick={() => saveState(props, 'paused', date)}>
+          Pausar
+        </Button>
+        <Button variant="ghost" onClick={() => saveState(props, 'canceled')}>
           Descartar
         </Button>
       </div>
     </div>
+  );
+}
+function effectiveChanges(turn: Turn) {
+  return turn.status === 'undone'
+    ? turn.dateChanges?.map((c) => ({ id: c.id, before: c.after, after: c.before }))
+    : turn.dateChanges;
+}
+function ScheduleReply(props: ProposalProps) {
+  const { turn, p, update, restricted } = props;
+  if (!restricted && turn.status === 'review')
+    return <Proposal key={turn.created + turn.body} {...props} />;
+  const previous = undoDate(p, turn);
+  return (
+    <article className="studio-result space-y-3">
+      <p>{dateStatus(turn)}</p>
+      <ScheduleEffects changes={effectiveChanges(turn)} p={p} />
+      {!restricted && turn.status === 'paused' && (
+        <Button variant="secondary" onClick={() => saveState(props, 'review')}>
+          Retomar
+        </Button>
+      )}
+      {!restricted &&
+        turn.status === 'confirmed' &&
+        turn.dateChanges &&
+        (previous === p ? (
+          <p>El programa cambió. Revisa las fechas antes de volver a programar.</p>
+        ) : (
+          <Button variant="secondary" onClick={() => update(previous)}>
+            Deshacer cambio de fechas
+          </Button>
+        ))}
+    </article>
   );
 }
 function citations(turn: Turn) {
@@ -100,11 +191,11 @@ function Response({ restricted, p, turn, update, records }: Context & { turn: Tu
   const ids = citations(turn);
   const reports = ids.flatMap((id) => records.get(id) ?? []);
   if (asksFiles(turn.prompt)) return <FileAnswer project={p} turn={turn} />;
-  if (!restricted && turn.kind === 'fecha' && turn.status === 'review')
-    return <Proposal p={p} turn={turn} update={update} />;
+  if (turn.kind === 'fecha')
+    return <ScheduleReply restricted={restricted} p={p} turn={turn} update={update} />;
   return (
     <article tabIndex={-1} className="studio-result space-y-2">
-      <p className="whitespace-pre-wrap">{turn.kind === 'fecha' ? dateStatus(turn) : turn.body}</p>
+      <p className="whitespace-pre-wrap">{turn.body}</p>
       {reports.length < ids.length && <p>Hay fuentes que ya no están disponibles.</p>}
       <ReviewNotice created={turn.created} reports={reports} />
       <SourcePages page={page} change={setPage} count={reports.length} />
@@ -186,7 +277,9 @@ function dateStatus(turn: Turn) {
     done: 'Completado',
     review: 'En revisión',
   };
-  return labels[turn.status] + ' · ' + turn.body;
+  return turn.status === 'undone'
+    ? 'Cambio deshecho · Fecha restaurada · ' + displayDate(turn.original)
+    : labels[turn.status] + ' · ' + displayDate(turn.body);
 }
 function messages(ctx: Context, selected: string, active: string[]): ChatMessage[] {
   return (ctx.p.turns ?? [])

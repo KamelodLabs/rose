@@ -32,12 +32,56 @@
 .dosp-history[open] {
   flex-basis: 100%;
 }
-.dosp-history section {
+.dosp-history > section {
   border-block: 1px solid var(--line);
   max-height: 50dvh;
   overflow: auto;
   padding: 1rem;
   background: var(--raised);
+}
+.dosp-history > section {
+  container-type: inline-size;
+}
+.studio-result .date-impact {
+  container-type: inline-size;
+  min-width: 0;
+}
+.date-impact table {
+  overflow-wrap: normal;
+}
+.date-impact tbody th {
+  overflow-wrap: anywhere;
+}
+@container (max-width: 350px) {
+  .date-impact table,
+  .date-impact caption,
+  .date-impact tbody {
+    display: block;
+  }
+  .date-impact thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .date-impact tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .date-impact tbody th {
+    grid-column: 1/-1;
+    padding-bottom: 0;
+  }
+  .date-impact td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .date-impact td {
+    padding-top: 0.25rem;
+  }
 }
 .report-source {
   display: grid;
@@ -336,7 +380,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .workday :is(form, article:target),
   .action-sheet[open] > div,
-  .dosp-history[open] section {
+  .dosp-history[open] > section {
     animation: work-reveal 160ms ease-out;
   }
   @keyframes work-reveal {

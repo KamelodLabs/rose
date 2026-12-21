@@ -222,3 +222,11 @@ y requiere comprobar las cotas en el original. CSV, XER, BC3, IFC y XML
 tienen una lectura inicial de texto en UTF-8 de hasta 48 KiB, sin ejecutar contenido.
 La descarga conserva los bytes originales. En móvil, los formatos técnicos se recuperan
 como copias en una carpeta elegida por el usuario.
+
+## Reprogramar con Dosp
+
+Una propuesta permite revisar las fechas de la actividad y las sucesoras afectadas antes de
+confirmar. Se conservan los calendarios laborales, la duración y las esperas de los vínculos.
+Al pausar se conserva la fecha editada. Al confirmar se registra cada fecha anterior y nueva
+con el identificador de su actividad. Deshacer requiere que todas las fechas afectadas sigan
+vigentes y que el programa resultante respete sus dependencias.
