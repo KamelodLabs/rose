@@ -1,5 +1,6 @@
+import { useWeek, WeekHeader, WeekRow } from './week';
 import { Discussion } from '@/shared/ui/discussion';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { Mast, Choices, Row, dateLabel } from '@/shared/ui/section';
@@ -8,13 +9,13 @@ import { usePage } from '@/shared/ui/pages';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { AppText } from '@/shared/ui/text';
-import { Screen } from '@/shared/ui/screen';
+import { WorkspacePanes, useWideWorkspace, Screen } from '@/shared/ui/screen';
 import { today } from '@/shared/workspace/agent';
 import { useWorkspace } from '@/shared/workspace/provider';
 import {
   addTask,
   dateProposal,
-  sameTask,
+  recentReports,
   changeTask,
   update,
   type Task,
@@ -147,9 +148,9 @@ function Forecast() {
 function Detail({ close }: { close: () => void }) {
   const { task, project, commit, state } = useWorkspace();
   const router = useRouter();
-  const last = project.reports.find((r) => sameTask(r, task));
+  const last = recentReports(project.reports, task)[0];
   return (
-    <Sheet title={task.title} close={close}>
+    <>
       <AppText tone={task.blocked ? 'danger' : 'primary'}>{status(task)}</AppText>
       {state.actor === undefined && !task.done && (
         <FieldDate key={(task.activityId ?? task.title) + task.due} />
@@ -192,7 +193,7 @@ function Detail({ close }: { close: () => void }) {
           />
         </>
       )}
-    </Sheet>
+    </>
   );
 }
 
@@ -232,61 +233,99 @@ function filteredRows(tasks: Task[], view: string, filter: typeof reset) {
         (filter.status === 'Todas' || status(t) === filter.status),
     );
 }
+const fronts = new Intl.Collator('es', { numeric: true });
+function sortTasks(rows: ReturnType<typeof filteredRows>, view: string) {
+  if (view === 'Semana') return rows;
+  if (view === 'Frentes') return rows.sort((a, b) => fronts.compare(frontOf(a.t), frontOf(b.t)));
+  return rows
+    .map((row) => ({ ...row, rank: group(row.t) }))
+    .sort((a, b) => a.rank - b.rank || a.t.due.localeCompare(b.t.due));
+}
 function Activities({
+  children,
   open,
   view,
   filter,
 }: {
+  children: ReactNode;
   open: () => void;
   view: string;
   filter: typeof reset;
 }) {
   const { project, commit } = useWorkspace();
+  const wide = useWideWorkspace();
+  const week = useWeek();
+  const timeline = view === 'Semana';
   const agenda = view !== 'Frentes';
-  const rows = filteredRows(project.tasks, view, filter);
-  if (agenda) rows.sort((a, b) => group(a.t) - group(b.t) || a.t.due.localeCompare(b.t.due));
-  else rows.sort((a, b) => frontOf(a.t).localeCompare(frontOf(b.t), 'es', { numeric: true }));
-  const page = usePage(rows, JSON.stringify([filter, view, project.name]));
+  const rows = sortTasks(filteredRows(project.tasks, view, filter), view);
+  const page = usePage(rows, JSON.stringify([filter, view, project.name]), wide);
   const header = agenda ? status : frontOf;
   return (
-    <View>
-      {!rows.length && <AppText tone="muted">No hay actividades con este filtro.</AppText>}
-      {page.controls}
-      {page.items.map(({ t, i }, index) => {
-        const late = status(t) === 'Vencida';
-        const detail = taskDescription(t, agenda);
-        return (
-          <View key={t.activityId ?? i}>
-            {(!index || header(page.items[index - 1]!.t) !== header(t)) && (
-              <AppText variant="label" tone="muted" style={{ marginTop: 16 }}>
-                {header(t)}
-              </AppText>
-            )}
-            <Row
-              key={i}
-              icon={t.blocked ? 'alert-triangle' : agenda ? 'clock' : 'layers'}
-              alert={!!late || t.blocked}
-              selected={i === project.selected}
-              label={t.title}
-              detail={detail}
-              onPress={() => {
-                commit((s) => update(s, { selected: i }));
-                open();
-              }}
-            />
-          </View>
-        );
-      })}
-    </View>
+    <Screen contentStyle={{ gap: 0 }} stickyHeaderIndices={timeline ? [1] : undefined}>
+      <View style={{ gap: 10, paddingBottom: 8 }}>
+        {children}
+        {!rows.length && <AppText tone="muted">No hay actividades con este filtro.</AppText>}
+        {page.controls}
+      </View>
+      {timeline && (
+        <View>
+          <WeekHeader week={week} />
+        </View>
+      )}
+      <View>
+        {page.items.map(({ t, i }, index) => {
+          function choose() {
+            commit((s) => (i === project.selected ? s : update(s, { selected: i })));
+            open();
+          }
+          if (timeline)
+            return (
+              <WeekRow
+                key={t.activityId ?? i}
+                task={t}
+                week={week}
+                selected={i === project.selected}
+                open={choose}
+              />
+            );
+          const late = status(t) === 'Vencida';
+          const detail = taskDescription(t, agenda);
+          return (
+            <View key={t.activityId ?? i}>
+              {(!index || header(page.items[index - 1]!.t) !== header(t)) && (
+                <AppText variant="label" tone="muted" style={{ marginTop: 16 }}>
+                  {header(t)}
+                </AppText>
+              )}
+              <Row
+                key={i}
+                icon={t.blocked ? 'alert-triangle' : agenda ? 'clock' : 'layers'}
+                alert={!!late || t.blocked}
+                selected={i === project.selected}
+                label={t.title}
+                detail={detail}
+                onPress={choose}
+              />
+            </View>
+          );
+        })}
+      </View>
+    </Screen>
   );
 }
 function activeLabel(filter: typeof reset) {
   if (filter.owner || filter.front || filter.query) return 'Filtros activos';
   return filter.status === 'Todas' ? 'Filtrar' : filter.status;
 }
+function planView(mode: string, wide: boolean) {
+  if (!mode || mode === 'Semana') return wide ? 'Semana' : 'Agenda';
+  return mode;
+}
 export function ScheduleScreen() {
-  const { project, state } = useWorkspace();
-  const [view, set] = useState('Agenda');
+  const { project, task } = useWorkspace();
+  const wide = useWideWorkspace();
+  const [mode, set] = useState('');
+  const view = planView(mode, wide);
   const [panel, show] = useState('');
   const [filter, select] = useState(reset);
   const total = filteredRows(project.tasks, view, filter).length;
@@ -294,41 +333,100 @@ export function ScheduleScreen() {
     show('');
   }
   return (
-    <Screen>
-      <Mast
-        title="Plan de obra"
-        subtitle={project.name}
-        action={<Button label="Equipo" variant="secondary" onPress={() => show('team')} />}
-      />
-      <Choices options={['Agenda', 'Frentes', 'Revisión']} value={view} select={set} />
-      <View
-        style={{
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <AppText variant="heading">{total === 1 ? '1 actividad' : total + ' actividades'}</AppText>
-        <Button variant="quiet" label={activeLabel(filter)} onPress={() => show('filters')} />
-      </View>
-      {view === 'Revisión' && (
-        <AppText tone="muted">
-          Dosp · Bloqueos, vencimientos, fechas pendientes y retrasos frente a la línea base.
-        </AppText>
-      )}
-      <Activities view={view} filter={filter} open={() => show('detail')} />
-      {panel === 'filters' && <Filters filter={filter} select={select} close={close} />}
-      {state.actor === undefined && (
+    <WorkspacePanes
+      support={
+        <View key={task.activityId ?? task.title} style={{ gap: 14 }}>
+          <Mast title={task.title} subtitle="ACTIVIDAD" />
+          <Detail close={close} />
+        </View>
+      }
+    >
+      <Activities view={view} filter={filter} open={() => show(wide ? '' : 'detail')}>
+        <Mast title="Plan de obra" subtitle={project.name} action={<PlanActions show={show} />} />
+        <Choices
+          options={
+            wide ? ['Semana', 'Agenda', 'Frentes', 'Revisión'] : ['Agenda', 'Frentes', 'Revisión']
+          }
+          value={view}
+          select={set}
+        />
+        <PlanSearch filter={filter} select={select} total={total} show={show} />
+        {view === 'Revisión' && (
+          <AppText tone="muted">
+            Dosp · Bloqueos, vencimientos, fechas pendientes y retrasos frente a la línea base.
+          </AppText>
+        )}
+
+        {panel === 'filters' && <Filters filter={filter} select={select} close={close} />}
+        {panel === 'new' && <NewTask close={close} />}
+        {panel === 'detail' && (
+          <Sheet title={task.title} close={close}>
+            <Detail close={close} />
+          </Sheet>
+        )}
+        {panel === 'team' && (
+          <Sheet title="Ajustes de equipo" close={close}>
+            <Team settings close={close} />
+          </Sheet>
+        )}
+      </Activities>
+    </WorkspacePanes>
+  );
+}
+
+function PlanActions({ show }: { show: (v: string) => void }) {
+  const { state } = useWorkspace();
+  const wide = useWideWorkspace();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+      {wide && state.actor === undefined && (
         <Button variant="quiet" icon="plus" label="Crear tarea" onPress={() => show('new')} />
       )}
-      {panel === 'new' && <NewTask close={close} />}
-      {panel === 'detail' && <Detail close={close} />}
-      {panel === 'team' && (
-        <Sheet title="Ajustes de equipo" close={close}>
-          <Team settings close={close} />
-        </Sheet>
+      <Button label="Equipo" variant="secondary" onPress={() => show('team')} />
+    </View>
+  );
+}
+function PlanSearch({
+  filter,
+  select,
+  total,
+  show,
+}: {
+  filter: typeof reset;
+  select: (f: typeof reset) => void;
+  total: number;
+  show: (v: string) => void;
+}) {
+  const wide = useWideWorkspace();
+  const { state } = useWorkspace();
+  const count = total === 1 ? '1 actividad' : total + ' actividades';
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        gap: 12,
+        alignItems: 'center',
+        justifyContent: 'space-between',
+      }}
+    >
+      {wide ? (
+        <Input
+          label={'Buscar en el plan · ' + count}
+          value={filter.query}
+          placeholder="Actividad, frente o responsable"
+          onChangeText={(query) => select({ ...filter, query })}
+        />
+      ) : (
+        <>
+          <AppText variant="heading" style={{ flexShrink: 1 }}>
+            {count}
+          </AppText>
+          {state.actor === undefined && (
+            <Button variant="quiet" icon="plus" label="Crear tarea" onPress={() => show('new')} />
+          )}
+        </>
       )}
-    </Screen>
+      <Button variant="quiet" label={activeLabel(filter)} onPress={() => show('filters')} />
+    </View>
   );
 }

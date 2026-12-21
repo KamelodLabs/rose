@@ -573,3 +573,50 @@ it('separa los mensajes sin enviar de distintas actividades al abrir el historia
     wide.mockRestore();
   }
 });
+
+it('mantiene la semana visible y separa el frente de cada actividad en tableta', async () => {
+  const wide = jest
+    .spyOn(Dimensions, 'get')
+    .mockReturnValue({ width: 1200, height: 800, fontScale: 1, scale: 1 });
+  try {
+    const state = addTask(createProject(initial, 'Sur', 'Acero'), 'Losa', today());
+    jest.mocked(load).mockReturnValueOnce({ state, recovered: false });
+    await render(
+      <WorkspaceProvider>
+        <ScheduleScreen />
+      </WorkspaceProvider>,
+    );
+    await fireEvent.changeText(screen.getByLabelText('Frente'), 'Sin aplicar');
+    await fireEvent.press(screen.getByText('Acero'));
+    expect(screen.getByLabelText('Frente').props.value).toBe('');
+    await fireEvent.press(screen.getByText('Semana siguiente'));
+    expect(screen.getByText(/← Ver semana/)).toBeTruthy();
+    await fireEvent.press(screen.getByText(/← Ver semana/));
+    expect(screen.queryByText(/← Ver semana/)).toBeNull();
+  } finally {
+    wide.mockRestore();
+  }
+});
+
+it('mantiene el orden del programa en Semana aunque la primera entrega sea posterior', async () => {
+  const wide = jest
+    .spyOn(Dimensions, 'get')
+    .mockReturnValue({ width: 1200, height: 800, fontScale: 1, scale: 1 });
+  try {
+    const first = changeTask(createProject(initial, 'Sur', 'Colado A'), {
+      due: nextDate(today(), 3),
+    });
+    const state = addTask(first, 'Colado B', today());
+    jest.mocked(load).mockReturnValueOnce({ state, recovered: false });
+    await render(
+      <WorkspaceProvider>
+        <ScheduleScreen />
+      </WorkspaceProvider>,
+    );
+    const rows = screen.getAllByRole('button', { name: /^Colado [AB],/ });
+    expect(rows[0]?.props.accessibilityLabel).toContain('Colado A');
+    expect(rows[1]?.props.accessibilityLabel).toContain('Colado B');
+  } finally {
+    wide.mockRestore();
+  }
+});

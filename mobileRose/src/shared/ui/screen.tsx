@@ -15,10 +15,11 @@ import { useTheme } from '@/shared/theme/theme-provider';
 type ScreenProps = {
   children: ReactNode;
   footer?: ReactNode;
+  stickyHeaderIndices?: number[];
   contentStyle?: StyleProp<ViewStyle>;
 };
 
-export function Screen({ children, footer, contentStyle }: ScreenProps) {
+export function Screen({ children, footer, contentStyle, stickyHeaderIndices }: ScreenProps) {
   const theme = useTheme();
   const frame = useRef<ComponentRef<typeof View>>(null);
   const [inset, setInset] = useState(0);
@@ -56,6 +57,7 @@ export function Screen({ children, footer, contentStyle }: ScreenProps) {
           style={{ flex: 1, backgroundColor: theme.colors.canvas }}
         >
           <ScrollView
+            stickyHeaderIndices={stickyHeaderIndices}
             contentContainerStyle={[
               {
                 paddingHorizontal: theme.layout.screenPadding,

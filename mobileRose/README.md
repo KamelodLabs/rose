@@ -43,3 +43,5 @@ On Android and iOS, Campo saves quantity and note edits against the current loca
 On wide screens Inicio keeps the journal beside today's priorities. Campo shows the three most recent reports for the selected activity alongside the active draft. Expand a report to read its note or open Dosp for the current activity.
 
 Dosp keeps an in-session unsent message per activity for the personal profile. Wide screens show searchable project conversations alongside the selected answer. Ver estado actual returns to the live activity. The history is paginated on phones and tablets.
+
+On wide screens Plan opens Semana with a Monday-to-Sunday grid and a detail pane. Semana retains program order when dates change. Tap a row outside the visible week to reach its due date. Agenda groups by status and due date.
