@@ -1,3 +1,4 @@
+import { IfcPreview } from './ifc-preview';
 import { PlanPreview } from './plan-preview';
 import { technical } from '@/shared/workspace/formats';
 import { useEffect, useState } from 'react';
@@ -72,12 +73,15 @@ function Original({ file, label }: { file: Attachment; label: string }) {
       <AppText variant="heading">{label}</AppText>
       <AppText tone="muted">
         Original {format.toUpperCase()} ·{' '}
-        {plan
-          ? 'Lectura local, sin modificar el plan.'
-          : format === 'mpp'
-            ? 'Para ver las actividades, guarda una copia XML desde Project.'
-            : 'Sin vista previa en este dispositivo.'}
+        {format === 'ifc'
+          ? 'Consulta local por elemento.'
+          : plan
+            ? 'Lectura local, sin modificar el plan.'
+            : format === 'mpp'
+              ? 'Para ver las actividades, guarda una copia XML desde Project.'
+              : 'Sin vista previa en este dispositivo.'}
       </AppText>
+      {format === 'ifc' && <IfcPreview key={file.uri} uri={file.uri} />}
       {plan && <PlanPreview uri={file.uri} format={format} />}
       <Button
         variant="secondary"

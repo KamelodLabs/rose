@@ -49,3 +49,5 @@ On wide screens Plan opens Semana with a Monday-to-Sunday grid and a detail pane
 Drive shows the newest journal entries first. On tablets the selected document or report stays beside the filtered list. Long activity and author filters have their own search and pagination.
 
 Drive can inspect activities from a locally stored Project XML, Primavera P6 XML or XER file. Search by activity name or ID. This read-only native preview supports UTF-8 files up to 2 MB and 5,000 activities. It uses saxes to read XML events without executing referenced content.
+
+Drive also searches a partial local IFC STEP index by name, type, number or GUID. It recognizes single-line records of common building elements up to 4 MB and 5,000 matches. Use the web viewer for geometry.
