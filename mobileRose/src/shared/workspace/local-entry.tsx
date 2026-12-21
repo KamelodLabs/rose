@@ -11,7 +11,9 @@ type Props = { state: Workspace; choose: (s: Workspace) => void; dirty: boolean 
 function Invitations({ state, choose }: Pick<Props, 'state' | 'choose'>) {
   const [query, set] = useState('');
   const matches = state.projects
-    .flatMap((p, index) => (team(p) ?? []).map((member) => ({ p, index, member })))
+    .flatMap((p, index) =>
+      (team(p) ?? []).filter((m) => !m.suspended).map((member) => ({ p, index, member })),
+    )
     .filter(({ p, member }) =>
       [p.name, p.site?.organization, member.name, member.company]
         .join(' ')

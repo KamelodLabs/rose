@@ -55,6 +55,171 @@ function profileLabel(member: Member) {
   if (member.role === 'field') return 'Ejecución';
   return member.role === 'reviewer' ? 'Revisión y decisiones' : 'Lectura';
 }
+function Roster({ project, member, update, switchTo }: Access) {
+  const [query, search] = useState('');
+  const [editing, edit] = useState('');
+  const people = project.members ?? [];
+  const filtered = people.filter((m) =>
+    [m.name, m.company, profileLabel(m)]
+      .join(' ')
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  const page = usePage(filtered, 'Integrantes', query);
+  const assignments = new Map<string, number>();
+  for (const task of project.tasks)
+    if (task.owner) assignments.set(task.owner, (assignments.get(task.owner) ?? 0) + 1);
+  return (
+    <>
+      {people.length > 5 && (
+        <input
+          type="search"
+          aria-label="Buscar integrante"
+          placeholder="Nombre, empresa o permiso"
+          className={input + ' w-full'}
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+      )}
+      {page.controls}
+      {page.items.map((m) => (
+        <div
+          key={m.name}
+          id={'person-' + encodeURIComponent(m.name)}
+          tabIndex={-1}
+          className="border-b border-line py-3"
+        >
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="profile-glyph" aria-hidden>
+              {m.name.slice(0, 1).toUpperCase()}
+            </span>
+            <div className="grow">
+              <h2 className="font-semibold">{m.name}</h2>
+              {m.company && (
+                <p>
+                  {m.company} · {m.trade}
+                </p>
+              )}
+              <p className="text-sm text-muted">
+                {m.suspended ? 'Acceso suspendido' : profileLabel(m)} · Actividades:{' '}
+                {assignments.get(m.name) ?? 0}
+              </p>
+            </div>
+            {!member && (
+              <Button
+                variant="secondary"
+                aria-expanded={editing === m.name}
+                onClick={() => edit(editing === m.name ? '' : m.name)}
+              >
+                Permisos de {m.name}
+              </Button>
+            )}
+            {!m.suspended && (
+              <Button variant="ghost" disabled={!!member} onClick={() => switchTo?.(m.name)}>
+                {member?.name === m.name ? 'Perfil activo' : 'Ver como ' + m.name}
+              </Button>
+            )}
+          </div>
+          {!member && editing === m.name && (
+            <PermissionEditor
+              person={m}
+              close={() => edit('')}
+              save={(next) => {
+                update({
+                  ...project,
+                  members: people.map((current) => (current === m ? next : current)),
+                });
+                edit('');
+              }}
+            />
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
+const permissionText = {
+  reader: 'Puede consultar la obra. No puede registrar avances ni aprobar reportes.',
+  field: 'Puede registrar avances, evidencias e incidencias. No puede aprobar reportes.',
+  reviewer: 'Puede revisar reportes y registrar decisiones. No puede modificar el programa.',
+};
+function PermissionEditor({
+  person,
+  save,
+  close,
+}: {
+  person: Member;
+  save: (m: Member) => void;
+  close: () => void;
+}) {
+  const [original] = useState(() => JSON.stringify(person));
+  const [role, select] = useState(person.role);
+  const [suspended, pause] = useState(!!person.suspended);
+  const stale = original !== JSON.stringify(person);
+  const changed = role !== person.role || suspended !== !!person.suspended;
+  function apply() {
+    if (stale || !changed) return;
+    const entry = {
+      at: new Date().toISOString(),
+      from: { role: person.role, suspended: !!person.suspended },
+      to: { role, suspended },
+      device: 'web' as const,
+    };
+    save({ ...person, role, suspended, changes: [entry, ...(person.changes ?? [])] });
+  }
+  return (
+    <div className="mt-3 grid gap-3 rounded-control bg-raised p-4">
+      <label className="grid gap-1">
+        Permiso en esta obra
+        <select
+          className={input}
+          value={role}
+          onChange={(e) => select(e.target.value as Member['role'])}
+        >
+          <option value="reader">Lectura</option>
+          <option value="field">Ejecución</option>
+          <option value="reviewer">Revisión y decisiones</option>
+        </select>
+      </label>
+      <label className="flex min-h-11 items-center gap-3">
+        <input
+          type="checkbox"
+          className="size-5"
+          checked={suspended}
+          onChange={(e) => pause(e.target.checked)}
+        />
+        Suspender invitación
+      </label>
+      <p className="text-sm">
+        {suspended
+          ? 'Al sincronizar, se cerrará la sesión de invitado. Se conservan sus registros y asignaciones.'
+          : permissionText[role]}
+      </p>
+      {stale && <p role="alert">Los permisos cambiaron. Vuelve a abrir la ficha.</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={stale || !changed} onClick={apply}>
+          Guardar permisos
+        </Button>
+        <Button variant="ghost" onClick={close}>
+          Cancelar
+        </Button>
+      </div>
+      {!!person.changes?.length && (
+        <details>
+          <summary>Historial de permisos · {person.changes.length}</summary>
+          {person.changes.map((c) => (
+            <p key={c.at} className="py-2 text-sm">
+              {displayDate(c.at)} ·{' '}
+              {c.from.suspended ? 'Suspendido' : profileLabel({ ...person, role: c.from.role })} →{' '}
+              {c.to.suspended ? 'Suspendido' : profileLabel({ ...person, role: c.to.role })} ·{' '}
+              {c.device === 'web' ? 'Web' : 'Móvil'}
+            </p>
+          ))}
+        </details>
+      )}
+    </div>
+  );
+}
 export function Team({ project, update, member, switchTo }: Access) {
   const members = project.members ?? [];
   const [name, set] = useState('');
@@ -90,33 +255,7 @@ export function Team({ project, update, member, switchTo }: Access) {
           <Button onClick={() => switchTo('')}>Volver al perfil personal</Button>
         )}
       </div>
-      {members.map((m) => (
-        <div
-          className={line}
-          key={m.name}
-          id={'person-' + encodeURIComponent(m.name)}
-          tabIndex={-1}
-        >
-          <span className="profile-glyph" aria-hidden>
-            {m.name.slice(0, 1).toUpperCase()}
-          </span>
-          <div className="grow">
-            <h2 className="font-semibold">{m.name}</h2>
-            {m.company && (
-              <p>
-                {m.company} · {m.trade}
-              </p>
-            )}
-            <p className="text-sm text-muted">
-              {profileLabel(m)} · Actividades:{' '}
-              {project.tasks.filter((t) => t.owner === m.name).length}
-            </p>
-          </div>
-          <Button variant="secondary" disabled={!!member} onClick={() => switchTo?.(m.name)}>
-            {member?.name === m.name ? 'Perfil activo' : 'Ver como ' + m.name}
-          </Button>
-        </div>
-      ))}
+      <Roster project={project} update={update} member={member} switchTo={switchTo} />
       {!member && (
         <details className="action-sheet">
           <summary>Nuevo integrante</summary>

@@ -225,7 +225,8 @@ function useView(projects: { project: SharedProject }[], active: string) {
   };
 }
 function activeMember(project: SharedProject | undefined, actors: Record<string, string>) {
-  return project?.members?.find((m) => m.name === actors[project.id]);
+  const member = project?.members?.find((m) => m.name === actors[project.id]);
+  return member?.suspended ? { ...member, role: 'reader' as const } : member;
 }
 function sessionKey(project: SharedProject | undefined, section: string, member?: Member) {
   return [project?.id, section, member?.name].join(':');

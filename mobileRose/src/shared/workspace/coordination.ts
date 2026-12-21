@@ -1,7 +1,10 @@
 import { earnedQuantity } from './ledger';
 import { switchInputs, fieldMember, applyPatch, type Workspace, type Project } from './model';
 import type { Entry } from './agent';
+type Grant = { role: 'reader' | 'reviewer' | 'field'; suspended: boolean };
 export type Member = {
+  suspended?: boolean;
+  changes?: { at: string; from: Grant; to: Grant; device: 'web' | 'mobile' }[];
   company?: string;
   trade?: 'Contratista' | 'Subcontratista' | 'Interno';
   id?: string;
@@ -193,7 +196,7 @@ export function selectProfile(s: Workspace, index: number, role: Member['role'])
   const entry = p.history?.[index];
   if (entry?.kind !== 'equipo' || entry.status !== 'done') return s;
   const available = team(p);
-  if (!available?.some((m) => m.name === entry.body)) return s;
+  if (!available?.some((m) => !m.suspended && m.name === entry.body)) return s;
   const members = available.map((m) =>
     m.name === entry.body ? { ...m, id: m.id ?? 'mobile-' + entry.created, role } : m,
   );
@@ -211,6 +214,7 @@ export function refreshProfile(before: Workspace, next: Workspace) {
   const person = p.members?.find((m) => m.name === name);
   if (
     !person ||
+    person.suspended ||
     (before.projects[before.active]!.draftOwner ?? inputOwner(before)) !== inputOwner(next)
   ) {
     const from = before.projects[before.active]!.draftOwner ?? inputOwner(before);
@@ -227,13 +231,17 @@ function profileIndex(p: Project, name?: string) {
     p.history?.findIndex((e) => e.kind === 'equipo' && e.status === 'done' && e.body === name) ?? -1
   );
 }
+function differentOwner(s: Workspace) {
+  const owner = s.projects[s.active]!.draftOwner;
+  return !!owner && owner !== inputOwner(s);
+}
 export function restoreProfile(s: Workspace): Workspace {
   const p = s.projects[s.active]!;
   const name = s.profiles?.[s.active];
   const actor = profileIndex(p, name);
   const member = p.members?.find((m) => m.name === name);
   if (actor < 0) return name ? personalProfile(s) : { ...s, actor: undefined, role: undefined };
-  if (p.draftOwner && p.draftOwner !== inputOwner(s)) return { ...s, actor, role: 'reader' };
+  if (member?.suspended || differentOwner(s)) return { ...s, actor, role: 'reader' };
   return { ...s, actor, role: member?.role ?? 'reader' };
 }
 export function endSession(state: Workspace): Workspace {
@@ -257,6 +265,7 @@ export function validInvitation(state: Workspace) {
   const member = p.members?.find((m) => m.name === name);
   return (
     !!member &&
+    !member.suspended &&
     member.role === state.role &&
     state.actor === profileIndex(p, name) &&
     p.draftOwner === inputOwner(state)
@@ -265,7 +274,7 @@ export function validInvitation(state: Workspace) {
 export function enterInvitation(state: Workspace, active: number, id: string): Workspace {
   const p = state.projects[active];
   if (!p || state.access !== 'closed') return state;
-  const member = team(p)?.find((m) => m.id === id);
+  const member = team(p)?.find((m) => !m.suspended && m.id === id);
   if (!member) return state;
   const index = profileIndex(p, member.name);
   if (index < 0) return state;

@@ -180,3 +180,5 @@ Las propuestas de fecha que requieren revisión o quedaron en pausa se pueden ab
 En Mis obras, el perfil personal puede editar la obra actual. La ficha permite cambiar el nombre, la organización, la ubicación y la etapa. Archivar clasifica la obra para todo el equipo sin borrar registros ni impedir la consulta. Para restaurarla, abre Archivadas, selecciona la obra y desmarca Archivar obra en su ficha. La organización de la ficha es un dato de clasificación, sin efectos en los permisos.
 
 En Mis obras, Cerrar sesión permite elegir el perfil personal o una invitación por obra. Recuperar acceso vuelve a abrir el espacio local sin borrar los avances. Los perfiles simulan el acceso en este entorno. No introduzcas credenciales ni datos personales reales. La autenticación, la recuperación de identidad y la autorización del servidor siguen pendientes.
+
+En Equipo, abre los permisos de un integrante para ver el alcance de su rol, suspender la invitación o reactivarla. Guardar permisos registra el cambio y el dispositivo de origen. Ver como conserva el permiso actual. Los cambios se aplican en los demás dispositivos cuando reciben la actualización local.

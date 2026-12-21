@@ -1,6 +1,9 @@
 import { earnedQuantity } from './ledger';
 import type { SharedProject } from './project';
+type Grant = { role: 'reader' | 'reviewer' | 'field'; suspended: boolean };
 export type Member = {
+  suspended?: boolean;
+  changes?: { at: string; from: Grant; to: Grant; device: 'web' | 'mobile' }[];
   company?: string;
   trade?: 'Contratista' | 'Subcontratista' | 'Interno';
   id?: string;
@@ -258,12 +261,26 @@ function validThread(t: Thread, tasks: Set<string>) {
 function optional<T>(items: T[] | undefined, test: (v: T) => boolean) {
   return items === undefined || (Array.isArray(items) && items.every(test));
 }
+function validGrant(g: Grant) {
+  return typeof g?.suspended === 'boolean' && ['reader', 'reviewer', 'field'].includes(g.role);
+}
+function validMember(m: Member) {
+  return (
+    typeof m?.name === 'string' &&
+    validGrant({ role: m.role, suspended: m.suspended ?? false }) &&
+    optional(
+      m.changes,
+      (c) =>
+        Number.isFinite(Date.parse(c?.at)) &&
+        validGrant(c.from) &&
+        validGrant(c.to) &&
+        ['web', 'mobile'].includes(c.device),
+    )
+  );
+}
 export function validCoordination(p: Coordination, tasks: Set<string>) {
   return (
-    optional(
-      p.members,
-      (m) => typeof m?.name === 'string' && ['reader', 'reviewer', 'field'].includes(m.role),
-    ) &&
+    optional(p.members, validMember) &&
     optional(p.rates, (r) => validRate(r, tasks)) &&
     optional(p.threads, (t) => validThread(t, tasks)) &&
     optional(

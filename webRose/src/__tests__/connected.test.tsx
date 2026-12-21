@@ -1015,3 +1015,17 @@ it('opens only the chosen local invitation and stops when the identity changes',
     localStorage.removeItem('duspine.local.session');
   }
 });
+
+it('requires a separate save to change access and keeps the prior permission', () => {
+  const update = vi.fn();
+  const p = { ...project, members: [{ id: 'ana-field', name: 'Ana', role: 'field' as const }] };
+  render(<Workday project={p} update={update} section="equipo" />);
+  fireEvent.click(screen.getByText('Permisos de Ana'));
+  fireEvent.change(screen.getByLabelText('Permiso en esta obra'), { target: { value: 'reader' } });
+  expect(update).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Guardar permisos'));
+  expect(update.mock.calls[0]![0].members[0]).toMatchObject({
+    role: 'reader',
+    changes: [{ device: 'web', from: { role: 'field' }, to: { role: 'reader' } }],
+  });
+});

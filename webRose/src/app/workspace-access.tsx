@@ -38,7 +38,7 @@ export function useAccess(projects: Projects) {
   const raw = useSyncExternalStore(listen, read, () => 'personal');
   const guest = readGuest(raw);
   const target = projects.find((p) => p.project.id === guest?.project);
-  const member = target?.project.members?.find((m) => memberKey(m) === guest?.id);
+  const member = target?.project.members?.find((m) => !m.suspended && memberKey(m) === guest?.id);
   const [failure, fail] = useState(false);
   function set(value: string) {
     try {
@@ -63,7 +63,9 @@ export function EntryScreen({ projects, access }: { projects: Projects; access: 
   const [mode, choose] = useState('Inicio');
   const [query, search] = useState('');
   const invites = projects
-    .flatMap(({ project: p }) => (p.members ?? []).map((m) => ({ p, m })))
+    .flatMap(({ project: p }) =>
+      (p.members ?? []).filter((m) => !m.suspended).map((m) => ({ p, m })),
+    )
     .filter(({ p, m }) =>
       [p.name, p.site?.organization, m.name, m.company]
         .join(' ')

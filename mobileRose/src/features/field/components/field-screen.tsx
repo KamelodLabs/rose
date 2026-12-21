@@ -36,8 +36,11 @@ export function FieldScreen() {
       <Screen>
         <PageHeader
           title={task.title}
-          description="Este perfil no captura reportes. Cambia al perfil personal en Plan."
+          description="Tu perfil permite consultar esta actividad. Para registrar avances necesitas el permiso de ejecución."
         />
+        <Assignment task={task} />
+        <ActivityPicker busy={false} />
+        <ActivityHistory />
       </Screen>
     );
   return (

@@ -1,6 +1,6 @@
 import { shiftText, asksShift, shiftAnswer, validShift, type Shift } from './shift';
 import { costAnswer } from './ledger';
-import type { Coordination } from './coordination';
+import type { Coordination, Member } from './coordination';
 import { decisions } from './decisions';
 import { earliest, shift, type Planning, type PlanFields } from './planning';
 import {
@@ -606,8 +606,28 @@ function validEntry(e: Entry) {
     [0, 1, 7].includes(e.interval)
   );
 }
+function validRole(role: string) {
+  return ['reader', 'reviewer', 'field'].includes(role);
+}
+function validMember(m: Member) {
+  if (typeof m?.name !== 'string' || !validRole(m.role)) return false;
+  if (m.suspended !== undefined && typeof m.suspended !== 'boolean') return false;
+  if (m.changes === undefined) return true;
+  return (
+    Array.isArray(m.changes) &&
+    m.changes.every(
+      (c) =>
+        Number.isFinite(Date.parse(c?.at)) &&
+        ['web', 'mobile'].includes(c.device) &&
+        [c.from, c.to].every((g) => typeof g?.suspended === 'boolean' && validRole(g.role)),
+    )
+  );
+}
+function validPortfolio(p: Project) {
+  return validSite(p.site) && (p.members === undefined || list(p.members, validMember));
+}
 function validProject(p: Project) {
-  if (!validSite(p.site)) return false;
+  if (!validPortfolio(p)) return false;
   return (
     typeof p.name === 'string' &&
     (p.history === undefined ||

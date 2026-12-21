@@ -177,6 +177,18 @@ it('restores the personal site after closing a local guest session in another pr
   const guest = enterInvitation(decode(JSON.stringify(closed)), 1, 'ana-123');
   expect(guest).toMatchObject({ active: 1, role: 'field', access: 'guest' });
   expect(validInvitation(decode(JSON.stringify(guest)))).toBe(true);
+  const revoked = refreshProfile(guest, {
+    ...guest,
+    projects: [
+      home.projects[0]!,
+      {
+        ...guest.projects[1]!,
+        members: guest.projects[1]!.members!.map((m) => ({ ...m, suspended: true })),
+      },
+    ],
+  });
+  expect(revoked.access).toBe('closed');
+  expect(enterInvitation(revoked, 1, 'ana-123')).toBe(revoked);
   const removed = {
     ...guest,
     projects: [home.projects[0]!, { ...guest.projects[1]!, members: [] }],
