@@ -390,3 +390,42 @@ it('compares the finish date and critical path without publishing an alternate s
   fireEvent.click(screen.getByText('Salir'));
   expect(update).not.toHaveBeenCalled();
 });
+
+it('skips existing names and prevents importing a child without its predecessor', async () => {
+  const update = vi.fn();
+  const rows = [
+    { ...project.tasks[0]!, id: 'dup', due: '2026-12-01' },
+    { ...project.tasks[0]!, id: 'first', title: 'Trazo', due: '2026-12-02' },
+    {
+      ...project.tasks[1]!,
+      id: 'second',
+      title: 'Cimbra',
+      due: '2026-12-03',
+      after: ['first'],
+      plan: { lags: { first: 2 } },
+    },
+  ];
+  render(
+    <Workday
+      project={project}
+      section="programa"
+      update={update}
+      readPlan={async () => ({ rows, message: 'Programa' })}
+    />,
+  );
+  fireEvent.click(screen.getByText('Importar'));
+  fireEvent.change(screen.getByLabelText('Seleccionar archivo'), {
+    target: { files: [new File([''], 'obra.xlsx')] },
+  });
+  const first = await screen.findByLabelText('Importar Trazo');
+  expect(screen.getByLabelText('Importar Colado').matches(':disabled')).toBe(true);
+  fireEvent.click(first);
+  expect(screen.getByText(/Falta una predecesora/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Agregar 1 actividad' }).matches(':disabled')).toBe(
+    true,
+  );
+  fireEvent.click(first);
+  expect(update).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Agregar 2 actividades'));
+  expect(update.mock.calls[0]![0].tasks.at(-1).due).toBe('2026-12-05');
+});

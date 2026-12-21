@@ -19,13 +19,21 @@ export async function readLinkedPlan(
     return { rows: [], message: 'Indica la fecha de inicio y vuelve a seleccionar el libro.' };
   const activities = result.program.activities;
   const ids = new Map(activities.map((a) => [a.id, crypto.randomUUID()]));
+  let omitted = 0;
   const rows = activities.map((a) => {
     const duration = Math.max(1, Math.ceil(a.durationDays));
     const due = new Date(first);
     due.setUTCDate(due.getUTCDate() + a.startDay + duration - 2);
-    const after = a.predecessors
-      .filter((p) => p.type === 'FS' && p.lagDays === 0 && ids.has(p.activityId))
-      .map((p) => ids.get(p.activityId)!);
+    const links = a.predecessors.filter(
+      (p) =>
+        p.type === 'FS' &&
+        Number.isInteger(p.lagDays) &&
+        Math.abs(p.lagDays) <= 365 &&
+        ids.has(p.activityId),
+    );
+    omitted += a.predecessors.length - links.length;
+    const after = links.map((p) => ids.get(p.activityId)!);
+    const lags = Object.fromEntries(links.map((p) => [ids.get(p.activityId)!, p.lagDays]));
     return {
       id: ids.get(a.id)!,
       title: a.name,
@@ -33,10 +41,17 @@ export async function readLinkedPlan(
       due: due.toISOString().slice(0, 10),
       blocked: false,
       after,
+      ...(links.length && { plan: { lags } }),
     };
   });
   return {
     rows,
-    message: result.sheetName + ' · Solo se conservan las relaciones fin a inicio sin desfase.',
+    message:
+      result.sheetName +
+      (omitted
+        ? ' · Relaciones omitidas: ' +
+          omitted +
+          '. Solo se admiten vínculos fin a inicio con desfases enteros de hasta 365 días.'
+        : ' · Fechas y vínculos fin a inicio'),
   };
 }

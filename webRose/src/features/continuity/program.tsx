@@ -1,6 +1,7 @@
 'use client';
 import { TimelineBar, Ruler } from './timeline';
 import { Connectors, LinkTools, useLinks } from './links';
+import { ImportReview } from './import-review';
 import { usePage } from './window';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -29,18 +30,16 @@ function Import({ project, update, readPlan }: ProgramProps) {
   const [rows, set] = useState<Activity[]>([]);
   const [message, tell] = useState('');
   const [start, pick] = useState('');
+  const request = useRef(0);
   async function select(file?: File) {
     if (!file) return;
+    const id = ++request.current;
     set([]);
     tell('Leyendo archivo…');
     try {
       if (file.name.toLowerCase().endsWith('.xlsx') && readPlan) {
         const result = await readPlan(file, start);
-        const used = new Set(project.tasks.map((t) => t.title.toLowerCase()));
-        if (result.rows.some((t) => used.has(t.title.toLowerCase())))
-          throw Error(
-            'El libro incluye actividades existentes. Revisa los nombres antes de agregarlo.',
-          );
+        if (id !== request.current) return;
         set(result.rows);
         tell(result.message);
         return;
@@ -49,9 +48,11 @@ function Import({ project, update, readPlan }: ProgramProps) {
         .trim()
         .split(/\r?\n/)
         .map((line) => line.split(/[,;]/));
-      set(importRows(data, project.tasks));
+      if (id !== request.current) return;
+      set(importRows(data, []));
       tell(file.name);
     } catch (error) {
+      if (id !== request.current) return;
       tell(error instanceof Error ? error.message : 'No se pudo leer el archivo.');
     }
   }
@@ -87,29 +88,19 @@ function Import({ project, update, readPlan }: ProgramProps) {
           {message}
         </p>
         {rows.length > 0 && (
-          <>
-            <ul className="max-h-48 overflow-auto text-sm">
-              {rows.map((t) => (
-                <li key={t.id}>
-                  {t.title} · {date(t.due)}
-                  {t.due && (
-                    <span className="block text-xs text-muted">
-                      {t.milestone ? 'Hito' : lengthOf(t) + ' d'}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-            <Button
-              onClick={() => {
-                update({ ...project, tasks: [...project.tasks, ...rows] });
-                set([]);
-                tell('Actividades incorporadas.');
-              }}
-            >
-              Agregar {rows.length} actividades
-            </Button>
-          </>
+          <ImportReview
+            rows={rows}
+            tasks={project.tasks}
+            cancel={() => {
+              set([]);
+              tell('Importación cancelada.');
+            }}
+            apply={(chosen) => {
+              update({ ...project, tasks: [...project.tasks, ...chosen] });
+              set([]);
+              tell(chosen.length + ' actividades incorporadas.');
+            }}
+          />
         )}
       </div>
     </details>

@@ -215,3 +215,12 @@ completa de predecesoras y los desfases aunque un filtro o la página oculte alg
 
 Desde **Escenarios de fechas** puedes comparar una alternativa con las dependencias y los
 calendarios vigentes. Selecciona **Salir** para volver sin sustituir las fechas del programa.
+
+### Selección de actividades importadas
+
+En el programa vinculado, revisa la fecha de cada fila y desmarca las actividades que no quieras
+incorporar. Los nombres que ya existen se omiten. Si falta una predecesora, incluye su fila o
+desmarca la sucesora antes de continuar. No se conectan actividades solo por coincidir el nombre.
+Para Excel se conservan los vínculos fin a inicio con desfase entero entre −365 y 365 días.
+La vista previa indica cuántas relaciones se omitieron y muestra los ajustes de fecha.
+Cancelar la importación descarta la selección sin cambiar el programa.
