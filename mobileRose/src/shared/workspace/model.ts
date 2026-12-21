@@ -13,7 +13,29 @@ import {
 } from './workday';
 import type { Decision } from './operations';
 import type { Entry } from './agent';
+export type Mark = { author: string; date: string; points: [number, number][] };
+function validMark(mark: Mark) {
+  return (
+    typeof mark?.author === 'string' &&
+    typeof mark.date === 'string' &&
+    Array.isArray(mark.points) &&
+    mark.points.length > 0 &&
+    mark.points.length <= 512 &&
+    mark.points.every(
+      (pair) =>
+        Array.isArray(pair) &&
+        pair.length === 2 &&
+        pair.every((n) => Number.isInteger(n) && n >= 0 && n <= 10000),
+    )
+  );
+}
+function validMarks(marks?: Mark[]) {
+  return (
+    marks === undefined || (Array.isArray(marks) && marks.length <= 48 && marks.every(validMark))
+  );
+}
 export type Attachment = {
+  marks?: Mark[];
   filing?: { date: string; title: string; tags: string; note: string; folder: string }[];
   folder?: string;
   name: string;
@@ -445,6 +467,7 @@ function validFiling(f: Attachment) {
 }
 function attachment(f: Attachment) {
   return (
+    validMarks(f.marks) &&
     validFiling(f) &&
     typeof f.uri === 'string' &&
     (f.uri.startsWith('file:') || f.uri.startsWith('duspine:')) &&

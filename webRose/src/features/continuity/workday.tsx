@@ -112,6 +112,19 @@ function priority(r: FieldReport) {
 function orderReports(a: FieldReport, b: FieldReport, section: string) {
   return (section === 'control' ? priority(a) - priority(b) : 0) || b.date.localeCompare(a.date);
 }
+function photoEditor({ member, project, update }: Access, r: FieldReport) {
+  if (member?.role === 'reader') return;
+  return {
+    author: member?.name ?? 'Supervisión web',
+    save: (file: FieldReport['files'][number], marks: NonNullable<typeof file.marks>) => {
+      const files = r.files.map((f) => (f === file ? { ...f, marks } : f));
+      update({
+        ...project,
+        reports: project.reports.map((row) => (row === r ? { ...r, files } : row)),
+      });
+    },
+  };
+}
 function RecordCard({
   r,
   project,
@@ -157,7 +170,7 @@ function RecordCard({
         {r.blocked ? 'Bloqueada al registrar' : 'Sin bloqueo al registrar'}
       </p>
       <div className="report-files flex flex-wrap gap-3">
-        <ReportPhotos report={r} />
+        <ReportPhotos report={r} editor={photoEditor({ member, project, update }, r)} />
         {r.files
           .filter((f) => !f.image)
           .map((f, i) => (

@@ -250,3 +250,7 @@ El lector limita las partes XML a 2 MiB en total por documento y los paquetes BC
 ### Precios de catálogos BC3
 
 La consulta en Drive muestra conceptos y precios declarados. En Costos se puede elegir un concepto con una tarifa única en MXN y unidad compatible, revisar la cantidad y guardar la partida. Cambiar una partida existente requiere justificación. Se conserva la referencia al archivo, versión y código en los movimientos. El flujo no convierte divisas, descompone conceptos ni importa mediciones. Los capítulos, tarifas múltiples, precios ambiguos y cantidades con precisión monetaria superior a centavos requieren revisión.
+
+### Marcas sobre fotos de reporte
+
+Cada marca se guarda en una capa independiente del original. Tocar dibuja un círculo y arrastrar crea un trazo. Se almacenan hasta 48 trazos por foto, con autor, fecha y hasta 512 puntos normalizados respecto de la imagen sin márgenes. Cada autor puede deshacer su último trazo si sigue al final de la lista. La descarga original no contiene marcas. El perfil de lectura puede ocultar la capa sin modificarla.

@@ -1,3 +1,6 @@
+import { PhotoInk } from './photo-ink';
+import { useWorkspace } from '@/shared/workspace/provider';
+import { annotate, artist } from '@/shared/workspace/marks';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Modal, View, Image, Pressable, ScrollView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,7 +11,15 @@ import { Button } from './button';
 import { AppText } from './text';
 import { dateLabel } from './section';
 
-function LocalPhoto({ file, thumbnail = false }: { file: Attachment; thumbnail?: boolean }) {
+function LocalPhoto({
+  file,
+  thumbnail = false,
+  onSize,
+}: {
+  file: Attachment;
+  thumbnail?: boolean;
+  onSize?: (ratio: number) => void;
+}) {
   const [url, set] = useState<string | null>(Platform.OS === 'web' ? null : file.uri);
   const [failed, fail] = useState(false);
   useEffect(() => {
@@ -38,13 +49,71 @@ function LocalPhoto({ file, thumbnail = false }: { file: Attachment; thumbnail?:
     <Image
       accessibilityLabel={file.name}
       source={{ uri: url }}
+      onLoad={(e) => onSize?.(e.nativeEvent.source.width / e.nativeEvent.source.height)}
       onError={() => fail(true)}
       resizeMode={thumbnail ? 'cover' : 'contain'}
       style={{ width: '100%', height: '100%' }}
     />
   );
 }
-function ZoomPhoto({ file }: { file: Attachment }) {
+function InkTools({
+  file,
+  report,
+  drawing,
+  draw,
+  hide,
+  toggle,
+  ratio,
+}: {
+  file: Attachment;
+  report: Report;
+  drawing: boolean;
+  draw: (v: boolean) => void;
+  hide: boolean;
+  toggle: (v: boolean) => void;
+  ratio: number;
+}) {
+  const { state, commit } = useWorkspace();
+  const author = artist(state);
+  const marks = file.marks ?? [];
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+      {!!author && (
+        <Button
+          label={drawing ? 'Terminar' : 'Marcar'}
+          disabled={!ratio}
+          variant={drawing ? 'primary' : 'secondary'}
+          onPress={() => {
+            toggle(false);
+            draw(!drawing);
+          }}
+        />
+      )}
+      {drawing && (
+        <Button
+          variant="secondary"
+          label="Deshacer"
+          disabled={marks.at(-1)?.author !== author}
+          onPress={() => commit((s) => annotate(s, report, file, null))}
+        />
+      )}
+      {!drawing && marks.length > 0 && (
+        <Button
+          variant="secondary"
+          label={hide ? 'Ver marcas' : 'Ver original'}
+          onPress={() => toggle(!hide)}
+        />
+      )}
+    </View>
+  );
+}
+function ZoomPhoto({ file, report }: { file: Attachment; report: Report }) {
+  const { commit } = useWorkspace();
+  const [ratio, setRatio] = useState(0);
+  const [drawing, draw] = useState(false);
+  const [hide, toggle] = useState(false);
+  const marks = file.marks ?? [];
+
   const [size, resize] = useState({ width: 0, height: 0 });
   const [zoom, set] = useState(1);
   const x = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -64,6 +133,7 @@ function ZoomPhoto({ file }: { file: Attachment }) {
         {size.width > 0 && (
           <ScrollView
             ref={x}
+            scrollEnabled={!drawing}
             onContentSizeChange={() =>
               x.current?.scrollTo({ x: target.current.x, animated: false })
             }
@@ -77,6 +147,7 @@ function ZoomPhoto({ file }: { file: Attachment }) {
           >
             <ScrollView
               ref={y}
+              scrollEnabled={!drawing}
               onContentSizeChange={() =>
                 y.current?.scrollTo({ y: target.current.y, animated: false })
               }
@@ -88,22 +159,51 @@ function ZoomPhoto({ file }: { file: Attachment }) {
               style={{ width: size.width * zoom }}
             >
               <View style={{ height: size.height * zoom, width: size.width * zoom }}>
-                <LocalPhoto file={file} />
+                <LocalPhoto file={file} onSize={setRatio} />
+                {!!ratio && !hide && (
+                  <PhotoInk
+                    frame={{ height: size.height * zoom, width: size.width * zoom }}
+                    ratio={ratio}
+                    marks={marks}
+                    draw={
+                      drawing
+                        ? (points) => commit((s) => annotate(s, report, file, points))
+                        : undefined
+                    }
+                  />
+                )}
               </View>
             </ScrollView>
           </ScrollView>
         )}
       </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
-        {[1, 2, 3].map((value) => (
-          <Button
-            key={value}
-            variant={value === zoom ? 'primary' : 'secondary'}
-            label={value === 1 ? 'Ajustar' : value + '×'}
-            onPress={() => magnify(value)}
-          />
-        ))}
-      </View>
+      <InkTools
+        file={file}
+        report={report}
+        drawing={drawing}
+        draw={draw}
+        hide={hide}
+        toggle={toggle}
+        ratio={ratio}
+      />
+      {drawing ? (
+        <AppText variant="small" tone="muted">
+          {marks.length === 48
+            ? 'Límite de 48 trazos'
+            : 'Toca para rodear o arrastra para dibujar · Guardado automático'}
+        </AppText>
+      ) : (
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+          {[1, 2, 3].map((value) => (
+            <Button
+              key={value}
+              variant={value === zoom ? 'primary' : 'secondary'}
+              label={value === 1 ? 'Ajustar' : value + '×'}
+              onPress={() => magnify(value)}
+            />
+          ))}
+        </View>
+      )}
     </>
   );
 }
@@ -153,7 +253,7 @@ export function ReportPhotos({ report }: { report: Report }) {
               </View>
               <Button label="Cerrar foto" variant="quiet" onPress={close} />
             </View>
-            <ZoomPhoto key={current.uri} file={current} />
+            <ZoomPhoto report={report} key={current.uri} file={current} />
             <AppText numberOfLines={3}>{report.note}</AppText>
             {photos.length > 1 && (
               <View

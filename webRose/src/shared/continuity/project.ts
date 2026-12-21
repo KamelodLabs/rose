@@ -1,7 +1,29 @@
 import type { Digest, Issue } from './workday';
 import type { Planning, PlanFields } from './calendar';
 export type Filing = { date: string; title: string; tags: string; note: string; folder: string };
+export type Mark = { author: string; date: string; points: [number, number][] };
+function validMark(mark: Mark) {
+  return (
+    typeof mark?.author === 'string' &&
+    typeof mark.date === 'string' &&
+    Array.isArray(mark.points) &&
+    mark.points.length > 0 &&
+    mark.points.length <= 512 &&
+    mark.points.every(
+      (pair) =>
+        Array.isArray(pair) &&
+        pair.length === 2 &&
+        pair.every((n) => Number.isInteger(n) && n >= 0 && n <= 10000),
+    )
+  );
+}
+function validMarks(marks?: Mark[]) {
+  return (
+    marks === undefined || (Array.isArray(marks) && marks.length <= 48 && marks.every(validMark))
+  );
+}
 export type FileRef = {
+  marks?: Mark[];
   filing?: Filing[];
   name: string;
   image: boolean;
@@ -96,6 +118,7 @@ function validFiling(values?: Filing[]) {
 function attachment(file: FileRef) {
   return (
     typeof file?.name === 'string' &&
+    validMarks(file.marks) &&
     validFiling(file.filing) &&
     [file.folder, file.added, file.taskId].every(
       (value) => value === undefined || typeof value === 'string',

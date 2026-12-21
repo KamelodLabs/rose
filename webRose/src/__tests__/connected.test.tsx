@@ -777,3 +777,19 @@ it('stages a matching BC3 price in pesos with a source and leaves publication ex
   expect(rate.price).toBe(292.3);
   expect(rate.entries[0].reason).toContain('Torre.bc3 · v1 · C02');
 });
+
+it('keeps photo annotations read only for readers', () => {
+  render(
+    <Workday
+      project={project}
+      section="evidencia"
+      member={{ name: 'Luis', role: 'reader' }}
+      update={vi.fn()}
+    />,
+  );
+  const dialog = screen.getByLabelText('Fotografías de Colado');
+  Object.defineProperty(dialog, 'showModal', { value: () => dialog.setAttribute('open', '') });
+  fireEvent.click(screen.getByRole('button', { name: /Ver fotos de Colado/ }));
+  expect(screen.queryByText('Marcar')).toBeNull();
+  expect(screen.getByText('Descargar original')).toBeTruthy();
+});

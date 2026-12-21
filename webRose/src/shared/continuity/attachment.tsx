@@ -20,16 +20,26 @@ export function AttachmentPhoto({
   file,
   alt = file.name,
   onError,
+  onSize,
   className,
 }: {
   file: FileRef;
   alt?: string;
   onError?: () => void;
+  onSize?: (ratio: number) => void;
   className: string;
 }) {
   return (
     <picture className="contents">
-      <img onError={onError} src={fileURL(file)} alt={alt} decoding="async" className={className} />
+      <img
+        draggable={false}
+        onLoad={(e) => onSize?.(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)}
+        onError={onError}
+        src={fileURL(file)}
+        alt={alt}
+        decoding="async"
+        className={className}
+      />
     </picture>
   );
 }

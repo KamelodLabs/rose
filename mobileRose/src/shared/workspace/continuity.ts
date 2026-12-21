@@ -56,8 +56,9 @@ function turns(p: Project) {
       reportId: e.sourceId ?? p.reports.find((r) => r.date === e.reference)?.reportId,
     }));
 }
-export function publishable(p: Project, read: (uri: string) => string) {
-  const file = ({ name, uri, image, folder, taskId, version, added, filing }: Attachment) => ({
+function exportPhoto(read: (uri: string) => string) {
+  return ({ name, uri, image, folder, taskId, version, added, filing, marks }: Attachment) => ({
+    marks,
     filing,
     taskId,
     version,
@@ -67,6 +68,9 @@ export function publishable(p: Project, read: (uri: string) => string) {
     folder,
     data: read(uri),
   });
+}
+export function publishable(p: Project, read: (uri: string) => string) {
+  const file = exportPhoto(read);
   return {
     id: p.link!.id,
     members: team(p),

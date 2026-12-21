@@ -1,10 +1,24 @@
 'use client';
+import { PhotoInk } from './photo-ink';
 import { useRef, useState } from 'react';
 import { AttachmentPhoto, fileURL } from './attachment';
 import { displayDate, measure, reviewState } from './display';
-import type { FieldReport, FileRef } from './project';
+import type { FieldReport, FileRef, Mark } from './project';
 
-function PhotoCanvas({ file }: { file: FileRef }) {
+export type MarkEditor = { author: string; save: (file: FileRef, marks: Mark[]) => void };
+function PhotoCanvas({ file, editor }: { file: FileRef; editor?: MarkEditor }) {
+  const [ratio, setRatio] = useState(0);
+  const [drawing, draw] = useState(false);
+  const [hidden, hide] = useState(false);
+  const marks = file.marks ?? [];
+  function add(points: Mark['points']) {
+    if (editor && marks.length < 48)
+      editor.save(file, [
+        ...marks,
+        { author: editor.author, date: new Date().toISOString(), points },
+      ]);
+  }
+
   const [zoom, set] = useState(1);
   const [failed, fail] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
@@ -34,19 +48,39 @@ function PhotoCanvas({ file }: { file: FileRef }) {
           </p>
         ) : (
           <div
-            style={{ width: zoom * 100 + '%', height: zoom * 100 + '%' }}
-            onDoubleClick={() => resize(zoom === 1 ? 2 : 1)}
+            style={{
+              position: 'relative',
+              containerType: 'size',
+              width: zoom * 100 + '%',
+              height: zoom * 100 + '%',
+            }}
+            onDoubleClick={() => !drawing && resize(zoom === 1 ? 2 : 1)}
           >
             <AttachmentPhoto
               file={file}
+              onSize={setRatio}
               alt="Vista ampliada"
               className="h-full w-full max-w-none object-contain"
               onError={() => fail(true)}
             />
+            {!!ratio && !hidden && (
+              <PhotoInk ratio={ratio} marks={marks} draw={drawing ? add : undefined} />
+            )}
           </div>
         )}
       </div>
-      <div className="flex items-center justify-center gap-3 border-t border-line bg-canvas p-2 text-sm">
+      <div className="flex flex-wrap items-center justify-center gap-1 border-t border-line bg-canvas p-2 text-sm">
+        {!failed && (
+          <InkTools
+            editor={editor}
+            marks={marks}
+            drawing={drawing}
+            hidden={hidden}
+            draw={draw}
+            hide={hide}
+            file={file}
+          />
+        )}
         <button
           type="button"
           className="size-10 rounded-control hover:bg-raised disabled:opacity-40"
@@ -73,12 +107,74 @@ function PhotoCanvas({ file }: { file: FileRef }) {
   );
 }
 
+function hint(count: number) {
+  return count === 48
+    ? 'Límite de 48 trazos'
+    : 'Toca para rodear o arrastra para dibujar · Guardado automático';
+}
+function InkTools({
+  editor,
+  marks,
+  drawing,
+  hidden,
+  draw,
+  hide,
+  file,
+}: {
+  editor?: MarkEditor;
+  marks: Mark[];
+  drawing: boolean;
+  hidden: boolean;
+  draw: (v: boolean) => void;
+  hide: (v: boolean) => void;
+  file: FileRef;
+}) {
+  return (
+    <>
+      {editor && (
+        <button
+          type="button"
+          className="min-h-11 rounded-control px-3 aria-pressed:bg-primary aria-pressed:text-on-primary"
+          aria-pressed={drawing}
+          onClick={() => {
+            hide(false);
+            draw(!drawing);
+          }}
+        >
+          {drawing ? 'Terminar' : 'Marcar'}
+        </button>
+      )}
+      {drawing && editor && (
+        <button
+          type="button"
+          className="min-h-11 px-2 disabled:opacity-40"
+          disabled={marks.at(-1)?.author !== editor.author}
+          onClick={() => editor.save(file, marks.slice(0, -1))}
+        >
+          Deshacer
+        </button>
+      )}
+      {!drawing && marks.length > 0 && (
+        <button type="button" className="min-h-11 px-2" onClick={() => hide(!hidden)}>
+          {hidden ? 'Ver marcas' : 'Ver original'}
+        </button>
+      )}
+      {drawing && (
+        <span className="order-last w-full text-center text-xs" role="status">
+          {hint(marks.length)}
+        </span>
+      )}
+    </>
+  );
+}
 export function ReportPhotos({
+  editor,
   report,
   compact = false,
 }: {
   report: FieldReport;
   compact?: boolean;
+  editor?: MarkEditor;
 }) {
   const photos = report.files.filter((f) => f.image);
   const [position, choose] = useState<number | null>(null);
@@ -147,7 +243,7 @@ export function ReportPhotos({
               </button>
             </header>
             <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_18rem] md:grid-rows-1">
-              <PhotoCanvas key={index} file={file} />
+              <PhotoCanvas editor={editor} key={index} file={file} />
               <aside className="grid max-h-[28dvh] content-start gap-3 overflow-auto border-line p-4 text-sm md:max-h-none md:border-l">
                 {photos.length > 1 && (
                   <div className="flex gap-2 overflow-x-auto">

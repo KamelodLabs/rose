@@ -1,3 +1,4 @@
+import { annotate } from '@/shared/workspace/marks';
 import { fieldRows, valued } from '@/shared/workspace/ledger';
 import { initial, createProject, answer } from '@/shared/workspace/model';
 import { identify, publishable, receive } from '@/shared/workspace/continuity';
@@ -60,4 +61,33 @@ it('separates unpriced field units and values the most recent percentage only', 
   expect(
     valued(site, { taskId: task.activityId!, unit: '%', quantity: 100, price: 50 }).earned,
   ).toBe(45);
+});
+
+it('preserves the original and normalized photo marks in a round trip', () => {
+  const site = identify(createProject(initial, 'Torre', 'Acero'));
+  const project = site.projects[0]!;
+  const file = { name: 'foto.jpg', image: true, uri: 'file:source' };
+  const report = {
+    ...project.tasks[0]!,
+    date: new Date().toISOString(),
+    reportId: 'photo-123',
+    files: [file],
+  };
+  project.reports = [report];
+  const marked = annotate(site, report, file, [
+    [1500, 3500],
+    [2400, 4100],
+  ]);
+  const payload = publishable(marked.projects[0]!, () => 'YQ==');
+  const copy = receive(undefined, { project: payload, version: 2 }, () => 'file:copy', String);
+  expect(copy.reports[0]!.files[0]!.marks?.[0]?.points).toEqual([
+    [1500, 3500],
+    [2400, 4100],
+  ]);
+  expect(payload.reports[0]!.files[0]!.data).toBe('YQ==');
+  expect(annotate(marked, report, file, null)).toBe(marked);
+  const current = marked.projects[0]!.reports[0]!;
+  expect(
+    annotate(marked, current, current.files[0]!, null).projects[0]!.reports[0]!.files[0]!.marks,
+  ).toEqual([]);
 });
