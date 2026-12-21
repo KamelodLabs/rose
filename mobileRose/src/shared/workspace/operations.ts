@@ -59,20 +59,23 @@ function lookup(p: Workspace['projects'][number], id: string) {
   const legacy = p.reports.filter((r) => r.date === id);
   return legacy.length === 1 ? legacy[0] : undefined;
 }
+export function mayReviewReport(
+  s: Workspace,
+  report: Workspace['projects'][number]['reports'][number],
+) {
+  return (
+    report.mode !== 'Incidencia' &&
+    canReview(s) &&
+    report.author !== s.actor &&
+    !own(s, report.authorId) &&
+    report.reviews?.[0]?.status !== 'Aprobado'
+  );
+}
 export function reviewReport(s: Workspace, id: string, status: Decision['status'], note: string) {
   const project = s.projects[s.active]!;
   const report = lookup(project, id);
   const member = entries(project)[Number(s.actor)];
-  if (
-    !note.trim() ||
-    !report ||
-    own(s, report.authorId) ||
-    report.author === s.actor ||
-    !member ||
-    !canReview(s) ||
-    report.reviews?.[0]?.status === 'Aprobado'
-  )
-    return s;
+  if (!note.trim() || !report || !member || !mayReviewReport(s, report)) return s;
   const review = {
     reviewer: member.body,
     status,

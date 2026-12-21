@@ -24,15 +24,18 @@ function canReview(member: Access['member'], r: FieldReport) {
   return !member || (member.role === 'reviewer' && (!member.id || member.id !== r.authorId));
 }
 function Review({
+  note,
+  setNote,
   report,
   change,
   member,
 }: {
   member?: Access['member'];
   report: FieldReport;
+  note: string;
+  setNote: (value: string) => void;
   change: (r: FieldReport) => void;
 }) {
-  const [note, setNote] = useState('');
   function decide(status: 'Observado' | 'Aprobado') {
     const review = {
       reviewer: member?.name ?? 'Supervisión web',
@@ -82,7 +85,126 @@ function evaluateLabel(member: Access['member'], report: FieldReport) {
     ? 'Ver revisión'
     : 'Revisar reporte';
 }
+function Queue({ rows, active }: { rows: FieldReport[]; active?: string }) {
+  return (
+    <nav className="review-queue" id="review-queue" aria-label="Reportes de Control" tabIndex={-1}>
+      {rows.map((r) => (
+        <a key={r.id} href={'#' + r.id} aria-current={active === r.id ? 'true' : undefined}>
+          <span className="flex flex-wrap items-center justify-between gap-1">
+            <strong>
+              {r.title} · {measure(r)}
+            </strong>
+            <small>{reviewState(r)}</small>
+          </span>
+          <span className="line-clamp-2">{r.note}</span>
+          <span className="text-xs text-muted">
+            {displayDate(r.date)}
+            {r.files.length > 0 ? ' · Adjuntos ' + r.files.length : ''}
+          </span>
+        </a>
+      ))}
+    </nav>
+  );
+}
+function priority(r: FieldReport) {
+  return ['Abierta', 'Pendiente', 'Observado', 'Aprobado', 'Cerrada'].indexOf(reviewState(r));
+}
+function orderReports(a: FieldReport, b: FieldReport, section: string) {
+  return (section === 'control' ? priority(a) - priority(b) : 0) || b.date.localeCompare(a.date);
+}
+function RecordCard({
+  r,
+  project,
+  update,
+  member,
+  section,
+  note,
+  setNote,
+}: Access & { section: string; r: FieldReport; note: string; setNote: (value: string) => void }) {
+  const queue = section === 'control';
+  return (
+    <article
+      tabIndex={-1}
+      id={r.id}
+
+      className="space-y-3 border-b border-line py-5"
+    >
+      {queue && (
+        <a
+          className="review-return"
+          href="#review-queue"
+          onClick={(e) => {
+            e.preventDefault();
+            const el = document.getElementById('review-queue');
+            el?.focus();
+            el?.scrollIntoView?.({ block: 'start' });
+          }}
+        >
+          ↑ Volver a la cola
+        </a>
+      )}
+      <div className="flex flex-wrap justify-between gap-2">
+        <h2 className="font-semibold">
+          {r.title} · {measure(r)}
+        </h2>
+        <time className={muted} dateTime={r.date}>
+          {displayDate(r.date)}
+        </time>
+      </div>
+      <p>{r.note}</p>
+      <p className={muted}>
+        <State report={r} /> {r.authorName} ·{' '}
+        {r.blocked ? 'Bloqueada al registrar' : 'Sin bloqueo al registrar'}
+      </p>
+      <div className="report-files flex flex-wrap gap-3">
+        <ReportPhotos report={r} />
+        {r.files
+          .filter((f) => !f.image)
+          .map((f, i) => (
+            <Preview key={i} file={f} />
+          ))}
+      </div>
+      <ContextThreads
+        taskId={r.taskId}
+        report={r}
+        project={project}
+        update={update}
+        member={member}
+      />
+      {section === 'campo' || section === 'resumen' ? (
+        <Link className="work-reference" href={'/resumen?vista=control#' + r.id}>
+          Revisar en Control
+        </Link>
+      ) : r.mode === 'Incidencia' ? (
+        <Incident report={r} member={member} project={project} update={update} />
+      ) : (
+        <details className="action-sheet" open={queue}>
+          <summary>{evaluateLabel(member, r)}</summary>
+          <Review
+            note={note}
+            setNote={setNote}
+            member={member}
+            report={r}
+            change={(next) =>
+              update({
+                ...project,
+                reports: project.reports.map((item) => (item === r ? next : item)),
+              })
+            }
+          />
+        </details>
+      )}
+    </article>
+  );
+}
+function presentation(section: string, page: { items: FieldReport[]; anchor: string }) {
+  const gallery = section === 'evidencia';
+  const queue = section === 'control';
+  const current = page.items.find((r) => r.id === page.anchor) ?? page.items[0];
+  return { gallery, queue, current, shown: queue && current ? [current] : page.items };
+}
 function Records({ project, update, section, member }: Access & { section: string }) {
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [query, search] = useState('');
   const [status, select] = useState('Todos');
   const records = project.reports
@@ -93,14 +215,14 @@ function Records({ project, update, section, member }: Access & { section: strin
         .includes(query.toLowerCase()),
     )
     .filter((r) => status === 'Todos' || reviewState(r) === status)
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => orderReports(a, b, section));
   const page = usePage(
     records,
     'Páginas de reportes',
     JSON.stringify([query, status]),
     (r) => r.id,
   );
-  const gallery = section === 'evidencia';
+  const { gallery, queue, current, shown } = presentation(section, page);
   if (!project.reports.length)
     return (
       <p>
@@ -142,64 +264,19 @@ function Records({ project, update, section, member }: Access & { section: strin
       </div>
       {page.controls}
       {!records.length && <p>No hay reportes que coincidan.</p>}
-      <div className={gallery ? 'site-gallery' : 'report-feed'}>
-        {page.items.map((r) => (
-          <article
-            tabIndex={-1}
-            id={r.id}
+      <div className={queue ? 'review-desk' : gallery ? 'site-gallery' : 'report-feed'}>
+        {queue && current && <Queue rows={page.items} active={current.id} />}
+        {shown.map((r) => (
+          <RecordCard
             key={r.id}
-            className="space-y-3 border-b border-line py-5"
-          >
-            <div className="flex flex-wrap justify-between gap-2">
-              <h2 className="font-semibold">
-                {r.title} · {measure(r)}
-              </h2>
-              <time className={muted} dateTime={r.date}>
-                {displayDate(r.date)}
-              </time>
-            </div>
-            <p>{r.note}</p>
-            <p className={muted}>
-              <State report={r} /> {r.authorName} ·{' '}
-              {r.blocked ? 'Bloqueada al registrar' : 'Sin bloqueo al registrar'}
-            </p>
-            <div className="report-files flex flex-wrap gap-3">
-              <ReportPhotos report={r} />
-              {r.files
-                .filter((f) => !f.image)
-                .map((f, i) => (
-                  <Preview key={i} file={f} />
-                ))}
-            </div>
-            <ContextThreads
-              taskId={r.taskId}
-              report={r}
-              project={project}
-              update={update}
-              member={member}
-            />
-            {section === 'campo' || section === 'resumen' ? (
-              <Link className="work-reference" href={'/resumen?vista=control#' + r.id}>
-                Revisar en Control
-              </Link>
-            ) : r.mode === 'Incidencia' ? (
-              <Incident report={r} member={member} project={project} update={update} />
-            ) : (
-              <details className="action-sheet">
-                <summary>{evaluateLabel(member, r)}</summary>
-                <Review
-                  member={member}
-                  report={r}
-                  change={(next) =>
-                    update({
-                      ...project,
-                      reports: project.reports.map((item) => (item === r ? next : item)),
-                    })
-                  }
-                />
-              </details>
-            )}
-          </article>
+            project={project}
+            update={update}
+            member={member}
+            r={r}
+            section={section}
+            note={drafts[r.id] ?? ''}
+            setNote={(value) => setDrafts((previous) => ({ ...previous, [r.id]: value }))}
+          />
         ))}
       </div>
     </>
@@ -293,6 +370,9 @@ function Header({ project, member, section }: Access & { section: string }) {
     </>
   );
 }
+function recordKey(section: string, props: Access) {
+  return JSON.stringify([section, props.project.id, props.member?.name]);
+}
 export function Workday({
   section,
   taskId,
@@ -327,7 +407,7 @@ export function Workday({
       {section === 'alertas' && <Alerts {...props} />}
       {section === 'archivos' && <Library {...props} readOnly={!!props.member} />}
       {section === 'costos' && <Costs {...props} />}
-      {records && <Records key={section} {...props} section={section} />}
+      {records && <Records key={recordKey(section, props)} {...props} section={section} />}
     </section>
   );
 }

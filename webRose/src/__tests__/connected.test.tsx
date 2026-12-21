@@ -718,3 +718,29 @@ it('prices the selected row and counts only the latest approved percent', () => 
   );
   expect(screen.getByLabelText('Cantidad a estimar')).toHaveProperty('value', '45');
 });
+
+it('keeps separate review drafts while filtering the control queue', () => {
+  const steel = {
+    ...project.reports[0]!,
+    id: 'report-002',
+    title: 'Acero',
+    taskId: 'task-002',
+    note: 'Armado',
+    date: '2026-12-19',
+  };
+  render(
+    <Workday
+      project={{ ...project, reports: [project.reports[0]!, steel] }}
+      update={vi.fn()}
+      section="control"
+    />,
+  );
+  const search = screen.getByLabelText('Buscar reportes');
+  fireEvent.change(screen.getByLabelText('Revisión de Colado'), {
+    target: { value: 'Confirmar medición' },
+  });
+  fireEvent.change(search, { target: { value: 'Acero' } });
+  expect(screen.getByLabelText('Revisión de Acero')).toHaveProperty('value', '');
+  fireEvent.change(search, { target: { value: '' } });
+  expect(screen.getByLabelText('Revisión de Colado')).toHaveProperty('value', 'Confirmar medición');
+});

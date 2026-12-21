@@ -1,3 +1,4 @@
+import { open, issueStatus } from '@/shared/workspace/workday';
 import { ReportPhotos } from '@/shared/ui/report-photos';
 import { usePage } from '@/shared/ui/pages';
 import { Discussion } from '@/shared/ui/discussion';
@@ -133,36 +134,52 @@ export function DriveScreen() {
       {showResults(tab, search, 'Bitácora') ? <Journal search={search} /> : null}
       {active && (
         <Sheet title="Reporte" close={() => openRecord('')}>
-          <ReportDetail report={active} />
+          <ReportDetail key={active.reportId ?? active.date} report={active} />
         </Sheet>
       )}
     </Screen>
   );
 }
+function statusOf(report: Report) {
+  if (report.mode === 'Incidencia') return issueStatus(report.issue?.events.at(-1)?.step);
+  return report.reviews?.[0]?.status ?? 'Pendiente';
+}
+function inQueue(report: Report, filter: string) {
+  if (filter === 'Todo') return true;
+  if (report.mode === 'Incidencia') return open(report) === (filter === 'Por revisar');
+  return (statusOf(report) !== 'Aprobado') === (filter === 'Por revisar');
+}
 function Journal({ search }: { search: string }) {
   const { project, openRecord } = useWorkspace();
   const query = search.trim().toLowerCase();
+  const [filter, select] = useState('Todo');
   const reports = project.reports;
   const logs = useMemo(() => {
-    if (!query) return reports;
-    return reports.filter((r) =>
+    const visible =
+      filter === 'Todo' ? reports : reports.filter((report) => inQueue(report, filter));
+    if (!query) return visible;
+    return visible.filter((r) =>
       [r.title, r.note, ...r.files.map((f) => f.name)].join(' ').toLowerCase().includes(query),
     );
-  }, [reports, query]);
-  const page = usePage(logs, query);
+  }, [reports, query, filter]);
+  const page = usePage(logs, JSON.stringify([query, filter]));
   const rounds = useMemo(
-    () => visits(project).filter((v) => (v.title + ' ' + v.note).toLowerCase().includes(query)),
-    [project, query],
+    () =>
+      filter !== 'Todo'
+        ? []
+        : visits(project).filter((v) => (v.title + ' ' + v.note).toLowerCase().includes(query)),
+    [project, query, filter],
   );
   return (
     <Stack>
+      <Choices options={['Todo', 'Por revisar', 'Cerrados']} value={filter} select={select} />
       <AppText variant="heading">Registros · {logs.length + rounds.length}</AppText>
       {page.controls}
       {page.items.map((r) => (
         <Row
           key={r.reportId ?? r.date}
           label={r.title + ' · ' + r.quantity + ' ' + r.unit}
-          detail={dateLabel(r.date) + ' · ' + r.note}
+          detail={statusOf(r) + ' · ' + dateLabel(r.date) + ' · ' + r.note}
           icon="file-text"
           onPress={() => openRecord(r.reportId ?? r.date)}
         />

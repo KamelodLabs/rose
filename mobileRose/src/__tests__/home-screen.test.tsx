@@ -419,3 +419,35 @@ it('pages the measurements of an assigned front without exposing another activit
   await fireEvent.press(screen.getByText('Anteriores'));
   expect(screen.getByText('2–7 de 10')).toBeTruthy();
 });
+
+it('separates the review queue from approved reports without clearing a search', async () => {
+  const site = finish(
+    changeTask(createProject(initial, 'Torre', 'Losa'), {
+      quantity: '3',
+      unit: 'm²',
+      note: 'Losa norte',
+    }),
+  );
+  const project = site.projects[0]!;
+  const row = project.reports[0]!;
+  project.reports.push({
+    ...row,
+    reportId: 'closed-2',
+    note: 'Losa sur',
+    reviews: [{ status: 'Aprobado', date: row.date, note: 'OK' }],
+  });
+  jest.mocked(load).mockReturnValueOnce({ state: site, recovered: false });
+  await render(
+    <WorkspaceProvider>
+      <DriveScreen />
+    </WorkspaceProvider>,
+  );
+  await fireEvent.press(screen.getByText('Bitácora'));
+  await fireEvent.changeText(screen.getByLabelText('Buscar en la obra'), 'Losa');
+  await fireEvent.press(screen.getByText('Por revisar'));
+  expect(screen.getByText(/Losa norte/)).toBeTruthy();
+  expect(screen.queryByText(/Losa sur/)).toBeNull();
+  await fireEvent.press(screen.getByText('Cerrados'));
+  expect(screen.getByText(/Losa sur/)).toBeTruthy();
+  expect(screen.queryByText(/Losa norte/)).toBeNull();
+});

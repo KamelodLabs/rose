@@ -1,8 +1,12 @@
-import { canReview } from '@/shared/workspace/coordination';
 import { Row } from '@/shared/ui/section';
 import { useState } from 'react';
 import { useWorkspace } from '@/shared/workspace/provider';
-import { organize, reviewReport, type Decision } from '@/shared/workspace/operations';
+import {
+  mayReviewReport,
+  organize,
+  reviewReport,
+  type Decision,
+} from '@/shared/workspace/operations';
 import type { Report, Attachment } from '@/shared/workspace/model';
 import { Button } from '@/shared/ui/button';
 import { Stack } from '@/shared/ui/screen';
@@ -17,7 +21,7 @@ export function ReviewLog({ report }: { report: Report }) {
   }
   return (
     <Stack>
-      <AppText variant="heading">Control local</AppText>
+      <AppText variant="heading">Revisión del reporte</AppText>
       {report.reviews?.map((item) => (
         <Stack key={item.date}>
           <AppText variant="small">
@@ -26,8 +30,7 @@ export function ReviewLog({ report }: { report: Report }) {
           <AppText>{item.note}</AppText>
         </Stack>
       ))}
-      {report.reviews?.[0]?.status === 'Aprobado' ? null : canReview(state) &&
-        state.actor !== report.author ? (
+      {report.reviews?.[0]?.status === 'Aprobado' ? null : mayReviewReport(state, report) ? (
         <>
           <Input label="Motivo de la decisión" value={note} onChangeText={setNote} />
           <Button

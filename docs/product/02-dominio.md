@@ -236,3 +236,7 @@ vigentes y que el programa resultante respete sus dependencias.
 Costos separa el avance aprobado del pendiente por actividad y unidad. Las lecturas de porcentaje sustituyen la lectura anterior del mismo estado según la fecha del reporte. Las demás cantidades se suman. Una observación, una incidencia o una fotografía sin avance no incrementan la cantidad estimable.
 
 El importe por estimar se limita al avance aprobado en la unidad presupuestada y al volumen contratado. Se descuentan las estimaciones en revisión y aprobadas. Una devolución libera su reserva. Dosp consulta los mismos datos por actividad o para toda la obra. La aprobación de la estimación no acredita un pago.
+
+### Cola de revisión
+
+Control prioriza incidencias abiertas y reportes pendientes. En web, la selección enlaza al reporte y conserva el comentario de revisión por reporte mientras se cambia de fila o filtro en la misma obra y perfil. En Bitácora móvil, Por revisar agrupa los avances y evidencias pendientes u observados y las incidencias abiertas. Cerrados reúne aprobados e incidencias cerradas. Las visitas permanecen en Todo. La revisión móvil requiere un perfil revisor distinto del autor. Las incidencias conservan su propio flujo de verificación.
