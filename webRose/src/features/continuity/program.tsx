@@ -1,4 +1,5 @@
 'use client';
+import { Duration, DurationReview, useDuration } from './duration';
 import { PlanBrief, localDay, attention } from './plan-brief';
 import { Modes, PlanningView, type Mode } from './planning-views';
 import { TimelineBar, Ruler, scaleStyle } from './timeline';
@@ -620,31 +621,74 @@ function TableDates({ task, tasks }: { task: Activity; tasks: Activity[] }) {
   );
 }
 
-function Finish({ task: t, edit }: { task: Activity; edit: (t: Activity) => void }) {
+function ScheduleDates({
+  t,
+  session,
+  readOnly,
+  locked,
+  axis,
+  edit,
+  gantt,
+  project,
+}: {
+  t: Activity;
+  session: ReturnType<typeof useDuration>;
+  readOnly?: boolean;
+  locked: boolean;
+  axis: Axis;
+  edit: (t: Activity, proposal?: Activity) => void;
+  gantt: boolean;
+  project: SharedProject;
+}) {
+  const projected = session.changes.get(t.id) ?? t;
   return (
-    <button className="min-w-20 text-left tabular-nums" onClick={() => edit(t)}>
-      {date(t.due)}
-      {t.due && (
-        <span className="block text-xs text-muted">
-          {t.milestone ? 'Hito' : lengthOf(t) + ' d'}
-        </span>
+    <>
+      <td>
+        <div className="schedule-finish">
+          <button
+            disabled={!!session.draft}
+            className="text-left tabular-nums"
+            onClick={() => edit(t)}
+          >
+            {date(projected.due)}
+          </button>
+          <Duration task={t} session={session} locked={readOnly || locked} />
+        </div>
+      </td>
+      {gantt && (
+        <td className="plan-bar px-3">
+          <TimelineBar
+            task={projected}
+            axis={axis}
+            edit={session.draft ? () => {} : edit}
+            readOnly={readOnly || !!session.draft}
+          />
+        </td>
       )}
-    </button>
+      {!gantt && <TableDates task={projected} tasks={project.tasks} />}
+    </>
   );
 }
+function projectedAxis(session: ReturnType<typeof useDuration>, axis: Axis) {
+  return session.result?.axis ?? axis;
+}
 function Grid({
+  session,
+  locked,
   project,
   today,
   selection,
   readOnly,
   rows,
-  axis,
+  axis: base,
   edit,
   owner,
   gantt,
   zoom,
 }: {
   readOnly?: boolean;
+  session: ReturnType<typeof useDuration>;
+  locked: boolean;
   project: SharedProject;
   today: string;
   selection: { ids: string[]; toggle: (id: string) => void };
@@ -656,120 +700,120 @@ function Grid({
   zoom: number;
 }) {
   const [fold, setFold] = useState<string[]>([]);
+  const axis = projectedAxis(session, base);
   return (
-    <div
-      style={scaleStyle(axis, zoom, today)}
-      data-gantt={gantt}
-      className="schedule-scroll overflow-x-auto rounded-xl border border-line"
-    >
-      {gantt && <Connectors rows={rows} />}
-      <table className="plan-rows schedule-table w-full text-left text-sm">
-        <thead className="bg-raised text-xs text-muted">
-          <tr>
-            <th className="p-4">Actividad</th>
-            <th>Responsable</th>
-            <th>Fin</th>
-            {gantt && (
-              <th className="px-3">
-                <Ruler axis={axis} zoom={zoom} />
-              </th>
-            )}
-            {!gantt && (
-              <>
-                <th>Inicio</th>
-                <th>Predecesoras</th>
-                <th>Desvío vs. base</th>
-              </>
-            )}
-            <th className="p-3">Campo</th>
-          </tr>
-        </thead>
-        {groups(rows).map(([front, items]) => (
-          <tbody key={front}>
-            {front && (
-              <Front
-                front={front}
-                count={items.length}
-                closed={fold.includes(front)}
-                columns={gantt ? 5 : 7}
-                toggle={() =>
-                  setFold(fold.includes(front) ? fold.filter((x) => x !== front) : [...fold, front])
-                }
-              />
-            )}
-            {!fold.includes(front) &&
-              items.map((t) => (
-                <tr
-                  id={t.id}
-                  tabIndex={-1}
-                  className="border-t border-line hover:bg-raised"
-                  key={t.id}
-                >
-                  <td>
-                    <div className="flex items-center gap-1 pl-2">
-                      {!readOnly && (
-                        <label className="work-select">
-                          <input
-                            type="checkbox"
-                            aria-label={'Seleccionar ' + t.title}
-                            checked={selection.ids.includes(t.id)}
-                            onChange={() => selection.toggle(t.id)}
-                          />
-                        </label>
-                      )}
-                      <button
-                        className="schedule-name grid min-w-40 gap-1 p-4 text-left"
-                        onClick={() => edit(t)}
-                      >
-                        <strong>{t.title}</strong>
-                        <span className="text-xs text-muted">
-                          {status(t)}
-                          {axis.critical.has(t.id) ? ' · Crítica' : ''}
-                        </span>
-                        <Progress task={t} project={project} today={today} />
-                      </button>
-                    </div>
-                  </td>
-                  <td>
-                    <input
-                      readOnly={readOnly}
-                      key={t.owner}
-                      aria-label={'Responsable de ' + t.title}
-                      className="w-32 rounded bg-transparent py-2 hover:bg-canvas"
-                      placeholder="Sin responsable"
-                      defaultValue={t.owner}
-                      onBlur={(e) => owner(t, e.target.value.trim())}
-                    />
-                  </td>
-                  <td>
-                    <Finish task={t} edit={edit} />
-                  </td>
-                  {gantt && (
-                    <td className="plan-bar px-3">
-                      <TimelineBar task={t} axis={axis} edit={edit} readOnly={readOnly} />
+    <>
+      <div
+        style={scaleStyle(axis, zoom, today)}
+        data-gantt={gantt}
+        className="schedule-scroll overflow-x-auto rounded-xl border border-line"
+      >
+        {gantt && <Connectors rows={rows} />}
+        <table className="plan-rows schedule-table w-full text-left text-sm">
+          <thead className="bg-raised text-xs text-muted">
+            <tr>
+              <th className="p-4">Actividad</th>
+              <th>Responsable</th>
+              <th>Fin · Días</th>
+              {gantt && (
+                <th className="px-3">
+                  <Ruler axis={axis} zoom={zoom} />
+                </th>
+              )}
+              {!gantt && (
+                <>
+                  <th>Inicio</th>
+                  <th>Predecesoras</th>
+                  <th>Desvío vs. base</th>
+                </>
+              )}
+              <th className="p-3">Campo</th>
+            </tr>
+          </thead>
+          {groups(rows).map(([front, items]) => (
+            <tbody key={front}>
+              {front && (
+                <Front
+                  front={front}
+                  count={items.length}
+                  closed={fold.includes(front)}
+                  columns={gantt ? 5 : 7}
+                  toggle={() =>
+                    setFold(
+                      fold.includes(front) ? fold.filter((x) => x !== front) : [...fold, front],
+                    )
+                  }
+                />
+              )}
+              {!fold.includes(front) &&
+                items.map((t) => (
+                  <tr
+                    data-projected={session.changes.has(t.id)}
+                    id={t.id}
+                    tabIndex={-1}
+                    className="border-t border-line hover:bg-raised"
+                    key={t.id}
+                  >
+                    <td>
+                      <div className="flex items-center gap-1 pl-2">
+                        {!readOnly && (
+                          <label className="work-select">
+                            <input
+                              type="checkbox"
+                              aria-label={'Seleccionar ' + t.title}
+                              checked={selection.ids.includes(t.id)}
+                              onChange={() => selection.toggle(t.id)}
+                            />
+                          </label>
+                        )}
+                        <button
+                          className="schedule-name grid min-w-40 gap-1 p-4 text-left"
+                          onClick={() => edit(t)}
+                        >
+                          <strong>{t.title}</strong>
+                          <span className="text-xs text-muted">
+                            {status(t)}
+                            {axis.critical.has(t.id) ? ' · Crítica' : ''}
+                          </span>
+                          <Progress task={t} project={project} today={today} />
+                        </button>
+                      </div>
                     </td>
-                  )}
-                  {!gantt && <TableDates task={t} tasks={project.tasks} />}
-                  <td className="plan-action px-3">
-                    <Link
-                      href={'/campo?tarea=' + t.id}
-                      aria-label={
-                        (readOnly ? 'Ver bitácora de ' : 'Registrar avance de ') + t.title
-                      }
-                      className="text-xs font-medium underline underline-offset-4"
-                    >
-                      {readOnly ? 'Ver' : 'Registrar'}
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-          </tbody>
-        ))}
-      </table>
-      {!rows.length && (
-        <p className="p-6 text-sm text-muted">Sin coincidencias. Prueba otro filtro.</p>
-      )}
-    </div>
+                    <td>
+                      <input
+                        readOnly={readOnly || !!session.draft}
+                        key={t.owner}
+                        aria-label={'Responsable de ' + t.title}
+                        className="w-32 rounded bg-transparent py-2 hover:bg-canvas"
+                        placeholder="Sin responsable"
+                        defaultValue={t.owner}
+                        onBlur={(e) => owner(t, e.target.value.trim())}
+                      />
+                    </td>
+                    <ScheduleDates
+                      {...{ t, session, readOnly, locked, axis, edit, gantt, project }}
+                    />
+                    <td className="plan-action px-3">
+                      <Link
+                        href={'/campo?tarea=' + t.id}
+                        aria-label={
+                          (readOnly ? 'Ver bitácora de ' : 'Registrar avance de ') + t.title
+                        }
+                        className="text-xs font-medium underline underline-offset-4"
+                      >
+                        {readOnly ? 'Ver' : 'Registrar'}
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          ))}
+        </table>
+        {!rows.length && (
+          <p className="p-6 text-sm text-muted">Sin coincidencias. Prueba otro filtro.</p>
+        )}
+      </div>
+    </>
   );
 }
 function detail(task: Activity) {
@@ -892,19 +936,26 @@ function ChartFocus({ wide, widen }: { wide: boolean; widen: (value: boolean) =>
     </button>
   );
 }
-export function Program(props: Access & { initial?: Activity }) {
-  const {
-    project,
-    project: { tasks },
-  } = props;
+function usePlanDisplay(project: SharedProject) {
   const [zoom, scale] = useViewValue(project.id, 'plan-zoom', 1);
   const [wide, widen] = useViewValue(project.id, 'plan-wide', false);
   const [query, search] = useViewValue(project.id, 'plan-query', '');
   const [filter, choose] = useViewValue(project.id, 'plan-filter', 'Todas');
   const [mode, toggle] = useViewValue<Mode>(project.id, 'plan-mode', 'Gantt');
   const gantt = mode === 'Gantt';
+  return { zoom, scale, wide, widen, query, search, filter, choose, mode, toggle, gantt };
+}
+export function Program(props: Access & { initial?: Activity }) {
+  const {
+    project,
+    project: { tasks },
+  } = props;
+  const display = usePlanDisplay(project);
+  const { zoom, scale, wide, widen } = display;
+  const { query, search, filter, choose, mode, toggle, gantt } = display;
   const { save, undo, redo } = useHistory(props);
   const links = useLinks(tasks, save);
+  const session = useDuration(tasks, save);
   const [selected, select] = useState<string[]>([]);
   const [today] = useState(localDay);
   function check(id: string) {
@@ -913,16 +964,9 @@ export function Program(props: Access & { initial?: Activity }) {
   const { task, proposal, open, dismiss } = useInspector(links, props.initial);
   const pick = links.active && !props.readOnly ? links.choose : open;
   const axis = useMemo(() => calculate(tasks), [tasks]);
-  const rows = tasks.filter(
-    (t) =>
-      matches(t, filter, axis.critical, today) &&
-      [t.title, t.owner, t.plan?.front].join(' ').toLowerCase().includes(query.toLowerCase()),
-  );
-
-  const page = usePage(rows, 'Páginas del programa', JSON.stringify([query, filter]), (t) => t.id);
-  function owner(t: Activity, value: string) {
-    if ((t.owner ?? '') !== value) save(tasks.map((a) => (a === t ? { ...a, owner: value } : a)));
-  }
+  const page = useGridPage(tasks, display, axis, today);
+  const rows = page.rows;
+  const owner = ownerEditor(tasks, save);
   return (
     <div
       className="planning-desk"
@@ -997,8 +1041,9 @@ export function Program(props: Access & { initial?: Activity }) {
         )}
         <DependencyReview links={links} tasks={tasks} hidden={props.readOnly || !!task} />
         <ChartFocus wide={wide} widen={widen} />
-        <Scale axis={axis} gantt={gantt} zoom={zoom} scale={scale} />
+        <Scale axis={projectedAxis(session, axis)} gantt={gantt} zoom={zoom} scale={scale} />
       </div>
+      <DurationReview session={session} tasks={tasks} />
       {task && (
         <Inspector close={dismiss} title={task.title}>
           {!proposal && <Forecast task={task} tasks={tasks} />}
@@ -1021,6 +1066,8 @@ export function Program(props: Access & { initial?: Activity }) {
       <PlanningView mode={mode} rows={rows} open={pick}>
         {page.controls}
         <Grid
+          session={session}
+          locked={links.active}
           project={project}
           today={today}
           selection={{ ids: selected, toggle: check }}
@@ -1179,4 +1226,24 @@ function PlanActions({
       )}
     </div>
   );
+}
+
+function useGridPage(
+  tasks: Activity[],
+  { filter, query }: ReturnType<typeof usePlanDisplay>,
+  axis: Axis,
+  today: string,
+) {
+  const rows = tasks.filter(
+    (t) =>
+      matches(t, filter, axis.critical, today) &&
+      [t.title, t.owner, t.plan?.front].join(' ').toLowerCase().includes(query.toLowerCase()),
+  );
+  const page = usePage(rows, 'Páginas del programa', JSON.stringify([query, filter]), (t) => t.id);
+  return { ...page, rows };
+}
+function ownerEditor(tasks: Activity[], save: (rows: Activity[]) => void) {
+  return (t: Activity, value: string) => {
+    if ((t.owner ?? '') !== value) save(tasks.map((a) => (a === t ? { ...a, owner: value } : a)));
+  };
 }

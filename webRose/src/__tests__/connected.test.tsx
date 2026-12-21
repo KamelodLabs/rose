@@ -1196,3 +1196,29 @@ it('opens the activity from a Dosp risk and includes missing assignments', () =>
   expect(screen.getByText(/1 actividad requiere revisión/)).toBeTruthy();
   expect((screen.getByLabelText('Fin previsto') as HTMLInputElement).value).toBe('2099-12-21');
 });
+
+it('projects a duration across a weekend before committing successor dates from the cell', () => {
+  const tasks = [
+    { ...project.tasks[0]!, due: '2026-12-18', duration: 1, plan: { calendar: 5 as const } },
+    {
+      ...project.tasks[1]!,
+      due: '2026-12-21',
+      after: ['task-001'],
+      plan: { calendar: 5 as const },
+    },
+  ];
+  const update = vi.fn();
+  render(<Workday project={{ ...project, tasks }} update={update} section="programa" />);
+  const days = screen.getByLabelText('Duración de Colado');
+  fireEvent.change(days, { target: { value: '2' } });
+  expect(screen.getByText(/1 sucesora afectada/)).toBeTruthy();
+  expect(update).not.toHaveBeenCalled();
+  fireEvent.keyDown(days, { key: 'Escape' });
+  expect(screen.queryByText('Aplicar duración')).toBeNull();
+  fireEvent.change(days, { target: { value: '2' } });
+  fireEvent.keyDown(days, { key: 'Enter' });
+  expect(update.mock.calls[0]![0].tasks.map((a: { due: string }) => a.due)).toEqual([
+    '2026-12-21',
+    '2026-12-22',
+  ]);
+});

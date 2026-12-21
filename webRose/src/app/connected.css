@@ -1565,3 +1565,44 @@ button.cost-row[aria-expanded='true'] {
     display: none;
   }
 }
+
+.schedule-finish,
+.schedule-duration {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.schedule-duration {
+  font-size: 0.8rem;
+  color: var(--muted);
+  gap: 0.15rem;
+}
+.schedule-duration input {
+  width: 3.4rem;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+  border-radius: 0.4rem;
+  min-height: 2.15rem;
+  padding-left: 0.35rem;
+  color: var(--ink);
+}
+.schedule-duration input:focus {
+  outline: 2px solid var(--chart-financial);
+  outline-offset: 1px;
+}
+.duration-review {
+  border-inline-start: 3px solid var(--chart-financial);
+}
+.workday .schedule-table tr[data-projected='true'] > td {
+  background: color-mix(in srgb, var(--chart-financial) 10%, var(--canvas));
+}
+@container (min-width:38.01rem) {
+  .workday .schedule-table td:nth-child(3) {
+    width: 8.5rem;
+  }
+  .schedule-finish {
+    justify-content: space-between;
+  }
+}
