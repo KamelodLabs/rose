@@ -129,3 +129,14 @@ links are mapped. Review omissions, repeated names and date adjustments before a
 The most recent import can be undone in the same view while the project remains unchanged.
 Drive stores original files separately. Dosp can search activity names, IDs and dates in
 these exchange formats. Binary MPP is stored for download and needs XML export for analysis.
+
+### Modelos de obra
+
+Drive usa [web-ifc 0.0.81](https://github.com/ThatOpen/engine_web-ifc) bajo
+[MPL 2.0](https://www.mozilla.org/MPL/2.0/) sin modificaciones. Un trabajador
+local procesa IFC durante un máximo de 45 segundos. WebGL 2 representa hasta
+15 000 mallas triangulares y tres millones de índices. Se leen hasta 20 000
+relaciones directas y 50 propiedades simples por pieza, sin conversión de unidades.
+El encuadre inicial omite los marcadores de coordinación origin y geo-reference.
+Extensión completa permite verlos. Para RVT se muestra la miniatura PNG disponible.
+La vista previa no sustituye la verificación del modelo en su aplicación de origen.

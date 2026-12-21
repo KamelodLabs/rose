@@ -3,19 +3,27 @@ import { Button } from '@/shared/ui/button';
 import { AttachmentPhoto } from '@/shared/continuity/attachment';
 import type { drawing, dwg } from './drawing';
 
-export function DwgView({ item }: { item: ReturnType<typeof dwg> }) {
+export function DwgView({
+  item,
+  format = 'DWG',
+}: {
+  item: ReturnType<typeof dwg>;
+  format?: string;
+}) {
   const [failed, set] = useState(false);
-  if (!item) return <p>Cabecera DWG no reconocida. Verifica el original.</p>;
+  if (!item) return <p>Cabecera {format} no reconocida. Verifica el original.</p>;
   const preview = failed ? undefined : item.preview;
   return (
     <section className="space-y-3">
-      <p>Cabecera DWG · {item.version}</p>
+      <p>
+        Cabecera {format} · {item.version}
+      </p>
       {preview ? (
         <figure className="space-y-2">
           <AttachmentPhoto
             file={{ name: 'miniatura.png', image: true, data: preview.data }}
             onError={() => set(true)}
-            alt="Miniatura guardada dentro del DWG"
+            alt={'Miniatura guardada dentro del ' + format}
             className="max-h-[50dvh] w-full rounded-control object-contain"
           />
           <figcaption>
@@ -27,7 +35,8 @@ export function DwgView({ item }: { item: ReturnType<typeof dwg> }) {
         <p>Sin miniatura disponible.</p>
       )}
       <p>
-        Para consultar capas, geometría y medidas, descarga el original y ábrelo en un visor CAD.
+        Para consultar capas, geometría y medidas, descarga el original y ábrelo en un visor{' '}
+        {format === 'DWG' ? 'CAD' : 'de Revit'}.
       </p>
     </section>
   );

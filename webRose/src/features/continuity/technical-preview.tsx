@@ -1,6 +1,7 @@
+import { IfcView } from './ifc-view';
 import { readPackage, type DocumentIndex } from './package-reader';
 import { DwgView, DxfView } from './drawing-view';
-import { drawing, dwg } from './drawing';
+import { drawing, dwg, revit } from './drawing';
 import { useMemo, useState } from 'react';
 import { cellReference, readWorkbook, type Sheet } from '@/shared/lib/xlsx';
 import type { FileRef } from '@/shared/continuity/project';
@@ -17,6 +18,7 @@ function inspect(file: FileRef) {
           Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0)),
         ),
       };
+    if (format === 'rvt') return { dwg: revit(file.data) };
     if (format === 'dwg') return { dwg: dwg(file.data) };
     if (format === 'dxf') return { dxf: drawing(file.data) };
     if (format === 'xlsx')
@@ -27,13 +29,7 @@ function inspect(file: FileRef) {
           Uint8Array.from(atob(file.data.slice(0, 65536)), (c) => c.charCodeAt(0)),
         ),
       };
-    if (format === 'mpp')
-      return 'Archivo MPP conservado. Para consultar las actividades, guarda una copia XML en Microsoft Project y ábrela aquí o impórtala en Programa.';
-    return (
-      'Original ' +
-      format.toUpperCase() +
-      ' guardado sin vista previa. Descárgalo para abrirlo en una aplicación compatible.'
-    );
+    return unsupported(format);
   } catch (error) {
     if (technical(file.name) === 'dxf' && error instanceof Error)
       return error.message + '. Descarga el original y ábrelo en un visor CAD.';
@@ -177,6 +173,12 @@ function SheetReader({ sheets }: { sheets: Sheet[] }) {
 }
 export function TechnicalPreview({ file }: { file: FileRef }) {
   const data = useMemo(() => inspect(file), [file]);
+  if (technical(file.name) === 'ifc')
+    return (
+      <div className="w-[min(76vw,54rem)] text-sm">
+        <IfcView data={file.data} />
+      </div>
+    );
   return (
     <div className="w-[min(76vw,48rem)] text-sm">
       {typeof data === 'string' ? (
@@ -186,7 +188,7 @@ export function TechnicalPreview({ file }: { file: FileRef }) {
       ) : data.document ? (
         <DocumentReader index={data.document} />
       ) : 'dwg' in data ? (
-        <DwgView item={data.dwg} />
+        <DwgView item={data.dwg} format={technical(file.name).toUpperCase()} />
       ) : data.dxf ? (
         <DxfView plan={data.dxf} />
       ) : (
@@ -243,5 +245,15 @@ function DocumentReader({ index }: { index: DocumentIndex }) {
         ))}
       </div>
     </section>
+  );
+}
+
+function unsupported(format: string) {
+  if (format === 'mpp')
+    return 'Archivo MPP conservado. Para consultar las actividades, guarda una copia XML en Microsoft Project y ábrela aquí o impórtala en Programa.';
+  return (
+    'Original ' +
+    format.toUpperCase() +
+    ' guardado sin vista previa. Descárgalo para abrirlo en una aplicación compatible.'
   );
 }

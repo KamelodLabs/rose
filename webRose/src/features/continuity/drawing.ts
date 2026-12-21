@@ -146,3 +146,14 @@ function codeOf(value: string) {
   if (!/^\d{1,4}$/.test(code)) throw new Error('Grupo DXF no válido');
   return Number(code);
 }
+
+export function revit(data: string) {
+  const bytes = atob(data);
+  if (
+    !bytes.startsWith('\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1') ||
+    !bytes.includes('RevitPreview'.split('').join('\0'))
+  )
+    return;
+  const index = bytes.indexOf('\x89PNG\r\n\x1a\n');
+  return { version: 'Revit', preview: index < 0 ? undefined : png(bytes, index) };
+}
