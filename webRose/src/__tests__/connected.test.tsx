@@ -4,10 +4,11 @@ import { useContext } from 'react';
 import { Session } from '@/features/assistant';
 import { SharedSession, Scope } from '@/app/shared-session';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { FileAnswer, ProjectPicker, Workday, respond, findWork } from '@/features/continuity';
 import type { SharedProject } from '@/shared/continuity/project';
 
+afterEach(() => window.history.replaceState(null, '', window.location.pathname));
 const project: SharedProject = {
   id: 'tower-001',
   name: 'Torre Norte',
@@ -792,4 +793,38 @@ it('keeps photo annotations read only for readers', () => {
   fireEvent.click(screen.getByRole('button', { name: /Ver fotos de Colado/ }));
   expect(screen.queryByText('Marcar')).toBeNull();
   expect(screen.getByText('Descargar original')).toBeTruthy();
+});
+
+it('keeps the last unpriced activity reachable in a bounded ledger', () => {
+  const tasks = Array.from({ length: 5000 }, (_, i) => ({
+    ...project.tasks[0]!,
+    id: 'task-' + i,
+    title: 'Partida ' + i,
+  }));
+  render(<Workday project={{ ...project, tasks }} update={vi.fn()} section="costos" />);
+  expect(screen.getAllByText('Sin precio')).toHaveLength(40);
+  fireEvent.click(screen.getByText('Final'));
+  fireEvent.click(screen.getByRole('button', { name: /Partida 4999/ }));
+  expect(screen.getByLabelText('Precio unitario')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Buscar partida'), { target: { value: 'Partida 4999' } });
+  expect(screen.getAllByText('Sin precio')).toHaveLength(1);
+  expect(screen.getByLabelText('Precio unitario')).toBeTruthy();
+});
+it('rebuilds the search index on an immutable project update', () => {
+  expect(findWork(project, 'acero ANA')).toHaveLength(1);
+  const next = { ...project, tasks: project.tasks.map((t) => ({ ...t, owner: 'José' })) };
+  expect(findWork(next, 'acero ana')).toHaveLength(0);
+  expect(findWork(next, 'JOSE acero')).toHaveLength(1);
+});
+
+it('restores the query for the same history entry and isolates other projects', () => {
+  const props = { section: 'programa', project, update: vi.fn() };
+  const first = render(<Workday {...props} />);
+  fireEvent.change(screen.getByLabelText('Buscar actividades'), { target: { value: 'Acero' } });
+  first.unmount();
+  const restored = render(<Workday {...props} />);
+  expect(screen.getByLabelText('Buscar actividades')).toHaveProperty('value', 'Acero');
+  restored.unmount();
+  render(<Workday {...props} project={{ ...project, id: 'obra-otra' }} />);
+  expect(screen.getByLabelText('Buscar actividades')).toHaveProperty('value', '');
 });

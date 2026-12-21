@@ -38,14 +38,13 @@ function measured(p: Site) {
 export function earnedQuantity(p: Site, r: Rate) {
   return measured(p).get(r.taskId)?.approved.get(unit(r.unit))?.value;
 }
+const numberFormat = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 6 });
 function amounts(values?: Measures) {
   return (
     Array.from(
       values ?? [],
       ([name, reading]) =>
-        reading.value.toLocaleString('es-MX', { maximumFractionDigits: 6 }) +
-        ' ' +
-        name.replace(/^m2$/, 'm²').replace(/^m3$/, 'm³'),
+        numberFormat.format(reading.value) + ' ' + name.replace(/^m2$/, 'm²').replace(/^m3$/, 'm³'),
     ).join(' · ') || '—'
   );
 }

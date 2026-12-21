@@ -9,17 +9,19 @@ export function measured(r: FieldReport) {
   return r.mode ? r.mode === 'Avance' : !/^(incidencia|evidencia|resolución)$/i.test(r.unit);
 }
 
+const dateOptions = { day: 'numeric', month: 'short', year: 'numeric' } as const;
+const calendarDay = new Intl.DateTimeFormat('es-MX', dateOptions);
+const timestamp = new Intl.DateTimeFormat('es-MX', {
+  ...dateOptions,
+  hour: '2-digit',
+  minute: '2-digit',
+});
 export function displayDate(value?: string) {
   if (!value) return 'Sin fecha';
   const day = value.length === 10;
   const when = new Date(day ? value + 'T12:00:00' : value);
   if (Number.isNaN(when.getTime())) return value;
-  return when.toLocaleString('es-MX', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    ...(!day && { hour: '2-digit', minute: '2-digit' }),
-  });
+  return (day ? calendarDay : timestamp).format(when);
 }
 export function unitLabel(unit: string) {
   return unit.replace(/^m2$/i, 'm²').replace(/^m3$/i, 'm³');

@@ -1,4 +1,4 @@
-import { usePage } from './window';
+import { usePage, useViewValue } from './window';
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
@@ -139,8 +139,8 @@ function Details(props: Props) {
 export function Library(props: ProgramProps) {
   const { project, update, readOnly } = props;
   const all = catalog(project);
-  const [filters, set] = useState(reset);
-  const [recent, limit] = useState(false);
+  const [filters, set] = useViewValue(project.id, 'files-filter', reset);
+  const [recent, limit] = useViewValue(project.id, 'files-recent', false);
   const [destination, move] = useState('');
   const folders = [...new Set(all.map((i) => i.file.folder).filter(Boolean))];
   const owners = [...new Set(all.flatMap((i) => i.authors))];
@@ -154,7 +154,12 @@ export function Library(props: ProgramProps) {
   }
   const matches = filterFiles(all, filters);
   const files = recent ? matches.slice(0, 10) : matches;
-  const page = usePage(files, 'Páginas de archivos', JSON.stringify([filters, recent]));
+  const page = usePage(
+    files,
+    'Páginas de archivos',
+    JSON.stringify([filters, recent]),
+    (item) => documentAnchor({ ...props, item }) ?? '',
+  );
   function bind(key: keyof typeof reset) {
     return {
       value: filters[key],

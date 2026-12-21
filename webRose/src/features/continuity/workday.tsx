@@ -1,6 +1,6 @@
 'use client';
 import { Agenda } from './agenda';
-import { usePage } from './window';
+import { usePage, useViewValue } from './window';
 
 import { displayDate, measure, reviewState } from '@/shared/continuity/display';
 import { useState, useEffect } from 'react';
@@ -218,8 +218,8 @@ function presentation(section: string, page: { items: FieldReport[]; anchor: str
 }
 function Records({ project, update, section, member }: Access & { section: string }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [query, search] = useState('');
-  const [status, select] = useState('Todos');
+  const [query, search] = useViewValue(project.id, section + '-query', '');
+  const [status, select] = useViewValue(project.id, section + '-status', 'Todos');
   const records = project.reports
     .filter((r) =>
       [r.title, r.note, r.unit, ...r.files.map((f) => f.name)]

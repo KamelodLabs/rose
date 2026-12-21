@@ -4,9 +4,9 @@ import { Modes, PlanningView, type Mode } from './planning-views';
 import { TimelineBar, Ruler, scaleStyle } from './timeline';
 import { Connectors, LinkTools, useLinks } from './links';
 import { ImportReview } from './import-review';
-import { usePage } from './window';
+import { usePage, useViewValue } from './window';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { mobileCsv } from '@/shared/continuity/mobile-csv';
 import { impact } from '@/shared/continuity/workday';
@@ -805,11 +805,11 @@ export function Program(props: Access) {
     project,
     project: { tasks },
   } = props;
-  const [zoom, scale] = useState(1);
-  const [wide, widen] = useState(false);
-  const [query, search] = useState('');
-  const [filter, choose] = useState('Todas');
-  const [mode, toggle] = useState<Mode>('Gantt');
+  const [zoom, scale] = useViewValue(project.id, 'plan-zoom', 1);
+  const [wide, widen] = useViewValue(project.id, 'plan-wide', false);
+  const [query, search] = useViewValue(project.id, 'plan-query', '');
+  const [filter, choose] = useViewValue(project.id, 'plan-filter', 'Todas');
+  const [mode, toggle] = useViewValue<Mode>(project.id, 'plan-mode', 'Gantt');
   const gantt = mode === 'Gantt';
   const { save, undo, redo } = useHistory(props);
   const links = useLinks(tasks, save);
@@ -820,7 +820,7 @@ export function Program(props: Access) {
   }
   const { task, proposal, open, dismiss } = useInspector(links);
   const pick = links.active && !props.readOnly ? links.choose : open;
-  const axis = calculate(tasks);
+  const axis = useMemo(() => calculate(tasks), [tasks]);
   const rows = tasks.filter(
     (t) =>
       matches(t, filter, axis.critical, today) &&

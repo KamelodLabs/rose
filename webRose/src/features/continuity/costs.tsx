@@ -1,7 +1,8 @@
+import { usePage, useViewValue } from './window';
 import { PricePicker, type SourcePrice } from './price-picker';
 import { Commitments } from './commitments';
 import { displayDate, unitLabel } from '@/shared/continuity/display';
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
 import {
@@ -262,11 +263,11 @@ export function Estimate({ claim, project, update, member }: Access & { claim: C
 
 function Ledger(props: Access) {
   const { project } = props;
-  const [search, find] = useState('');
+  const [search, find] = useViewValue(project.id, 'cost-query', '');
   const [selected, select] = useState(project.rates?.[0]?.taskId);
-  const rows = fieldRows(project).filter((row) =>
-    row.title.toLowerCase().includes(search.trim().toLowerCase()),
-  );
+  const all = useMemo(() => fieldRows(project), [project]);
+  const rows = all.filter((row) => row.title.toLowerCase().includes(search.trim().toLowerCase()));
+  const page = usePage(rows, 'Páginas de partidas', search);
   return (
     <section className="cost-book">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
@@ -280,6 +281,7 @@ function Ledger(props: Access) {
           onChange={(e) => find(e.target.value)}
         />
       </div>
+      {page.controls}
       <div className="cost-row cost-head" aria-hidden="true">
         <span>Actividad</span>
         <span>Campo aprobado</span>
@@ -288,7 +290,7 @@ function Ledger(props: Access) {
         <span>Por estimar</span>
       </div>
       {!rows.length && <p className="py-4">Sin partidas para esta búsqueda.</p>}
-      {rows.map(({ id, title, approved, pending, rate, unit }) => {
+      {page.items.map(({ id, title, approved, pending, rate, unit }) => {
         const open = selected === id;
         return (
           <div key={id}>
@@ -339,6 +341,7 @@ function Ledger(props: Access) {
 }
 export function Costs(props: Access) {
   const { rates = [], claims = [], tasks } = props.project;
+  const page = usePage(claims, 'Páginas de estimaciones', '', (claim) => claim.id);
   const total = (list: Rate[]) => money(list.reduce((s, r) => s + r.quantity * r.price, 0));
   return (
     <>
@@ -366,7 +369,8 @@ export function Costs(props: Access) {
       </p>
       <Ledger key={props.project.id} {...props} />
       {claims.length > 0 && <h2 className="font-semibold">Estimaciones · {claims.length}</h2>}
-      {claims.map((c) => (
+      {page.controls}
+      {page.items.map((c) => (
         <Estimate {...props} key={c.id} claim={c} />
       ))}
     </>

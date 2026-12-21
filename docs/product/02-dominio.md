@@ -254,3 +254,7 @@ La consulta en Drive muestra conceptos y precios declarados. En Costos se puede 
 ### Marcas sobre fotos de reporte
 
 Cada marca se guarda en una capa independiente del original. Tocar dibuja un círculo y arrastrar crea un trazo. Se almacenan hasta 48 trazos por foto, con autor, fecha y hasta 512 puntos normalizados respecto de la imagen sin márgenes. Cada autor puede deshacer su último trazo si sigue al final de la lista. La descarga original no contiene marcas. El perfil de lectura puede ocultar la capa sin modificarla.
+
+### Volver al contexto de trabajo
+
+La entrada de historial del navegador conserva la consulta, vista, escala y filtro de Programa y las consultas de Evidencia, Control, Campo, Archivos y Costos. Se separan por obra y destino. Los vínculos directos a objetos abren su propia selección, incluso fuera de las primeras 40 filas. La búsqueda global ignora mayúsculas y acentos y reconstruye el índice cuando cambia la obra.

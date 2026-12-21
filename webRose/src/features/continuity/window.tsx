@@ -3,7 +3,11 @@ import { Button } from '@/shared/ui/button';
 
 function watch(notify: () => void) {
   window.addEventListener('hashchange', notify);
-  return () => window.removeEventListener('hashchange', notify);
+  window.addEventListener('popstate', notify);
+  return () => {
+    window.removeEventListener('hashchange', notify);
+    window.removeEventListener('popstate', notify);
+  };
 }
 const hash = () => location.hash.slice(1);
 const size = 40;
@@ -57,4 +61,30 @@ export function usePage<T>(items: T[], label: string, filter = '', anchorId?: (i
       </nav>
     ),
   };
+}
+
+// Store view preferences on this browser entry only. Opening a linked object
+// must not inherit filters from another destination or workspace.
+export function useViewValue<T>(projectId: string, key: string, initial: T) {
+  const anchor = useSyncExternalStore(watch, hash, () => '');
+  const view = JSON.stringify([projectId, key, anchor]);
+  function read() {
+    if (typeof window === 'undefined') return initial;
+    const entry = window.history.state?.duspineView;
+    return entry?.[view] ?? initial;
+  }
+  const [local, set] = useState(() => ({ view, value: read() as T }));
+  function change(value: T) {
+    set({ view, value });
+    const state = window.history.state;
+    try {
+      window.history.replaceState(
+        { ...state, duspineView: { ...state?.duspineView, [view]: value } },
+        '',
+      );
+    } catch {
+      // Some browsers rate-limit history writes. Keep the live filter editable.
+    }
+  }
+  return [local.view === view ? local.value : (read() as T), change] as const;
 }

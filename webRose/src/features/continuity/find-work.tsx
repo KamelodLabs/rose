@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@/shared/ui/icon';
-import { matchRanges } from '@/shared/ui/search-select';
+
 import type { SharedProject } from '@/shared/continuity/project';
 import { displayDate, measure, reviewState } from '@/shared/continuity/display';
 
@@ -81,10 +81,24 @@ function* documents(p: SharedProject): Generator<Result> {
   }
 }
 
+const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+type Entry = { item: Result; text: string };
+const indexes = new WeakMap<SharedProject, Entry[]>();
+function entries(project: SharedProject) {
+  const existing = indexes.get(project);
+  if (existing) return existing;
+  const rows = Array.from(index(project), (item) => ({
+    item,
+    text: folded(item.label + ' ' + item.detail),
+  }));
+  indexes.set(project, rows);
+  return rows;
+}
 export function findWork(p: SharedProject, query: string) {
+  const words = folded(query).split(/\s+/).filter(Boolean);
   const hits: Result[] = [];
-  for (const item of index(p)) {
-    if (matchRanges(item.label + ' ' + item.detail, query)) hits.push(item);
+  for (const row of entries(p)) {
+    if (words.every((word) => row.text.includes(word))) hits.push(row.item);
   }
   return hits;
 }
