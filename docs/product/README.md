@@ -106,3 +106,5 @@ La navegación web reúne Operación y Gestión desde cualquier sección, inclui
 En la web, Mis obras busca por nombre o primera actividad sin distinguir acentos. Favoritas y las cinco últimas obras seleccionadas se guardan en el navegador. Una obra favorita no se repite en Recientes. Al cambiar de obra se conserva la sección y se descarta el enlace a la actividad o registro anterior.
 
 En Android e iOS, Mis obras separa la selección del alta. Busca por nombre o primera actividad y ordena primero las favoritas del dispositivo y luego las recientes. La selección conserva la actividad de cada obra.
+
+Campo web permite cancelar, repetir y corregir el dictado antes de incorporarlo a la nota. En desarrollo local compatible, usa el mismo reconocedor del equipo que Expo Go, con un límite de 30 segundos. Si se usa el reconocimiento del navegador, se advierte del posible procesamiento en línea antes de iniciar la captura. Añadir el texto no guarda el reporte.

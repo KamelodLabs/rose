@@ -1,5 +1,5 @@
 'use client';
-import { useDictation } from '@/shared/ui/use-dictation';
+import { VoiceNote } from './voice-note';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/shared/ui/button';
 import type { Activity, FieldReport, FileRef } from '@/shared/continuity/project';
@@ -73,23 +73,6 @@ function record(task: Activity, mode: Mode, data: FormData, files: FileRef[]): F
     note: String(data.get('note')).trim() || files.map((f) => f.name).join(', '),
     files,
   };
-}
-function VoiceNote({ note, change }: { note: string; change: (s: string) => void }) {
-  const { supported, listening, problem, start, stop } = useDictation(change);
-  if (!supported) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        onClick={() => (listening ? stop() : start(note))}
-      >
-        {listening ? 'Detener dictado' : 'Dictar nota'}
-      </Button>
-      {problem ?? 'El navegador puede procesar la voz en línea. Revisa la nota antes de guardar.'}
-    </div>
-  );
 }
 function Entry({
   project,
