@@ -12,6 +12,7 @@ import { Reveal } from '@/shared/ui/reveal';
 import { History, Review } from './review';
 import {
   sharedNotices,
+  personalNotes,
   consultation,
   entries,
   propose,
@@ -214,6 +215,19 @@ function Sources({ query, saved }: { query: string; saved?: Entry }) {
     );
   return <FieldSources query={query} saved={saved} />;
 }
+function PersonalNotes({ saved }: { saved?: Entry }) {
+  const { project, state } = useWorkspace();
+  const notes = personalNotes(project, saved?.task ?? project.selected, state.actor !== undefined);
+  if (!notes) return null;
+  return (
+    <Stack>
+      <AppText variant="mono" tone="accent">
+        Memoria personal · Solo en este dispositivo
+      </AppText>
+      <AppText>{notes}</AppText>
+    </Stack>
+  );
+}
 function FieldSources({ query, saved }: { query: string; saved?: Entry }) {
   const router = useRouter();
   const { project, task, openRecord, commit, state } = useWorkspace();
@@ -234,6 +248,7 @@ function FieldSources({ query, saved }: { query: string; saved?: Entry }) {
         <AppText accessibilityLiveRegion="polite" variant="heading">
           {saved?.body ?? answer(project, query)}
         </AppText>
+        <PersonalNotes saved={saved} />
         <SourceNotice rows={rows} saved={saved} />
         {source.report && <ReportPhotos report={source.report} />}
         <Pressable

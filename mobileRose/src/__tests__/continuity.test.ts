@@ -356,3 +356,16 @@ it('keeps monitoring configuration across devices without sending private person
     status: 'review',
   });
 });
+
+it('excludes personal notes from new answers and legacy synced conversations', () => {
+  const s = identify(createProject(initial, 'Puente', 'Apoyos'));
+  const memo = transition(propose(s, 'memoria', 'PortonDelta'), 0, 'confirmed');
+  const site = propose(memo, 'consulta', 'Resumen').projects[0]!;
+  expect(JSON.stringify(publishable(site, String))).not.toContain('PortonDelta');
+  const history = site.history!.map((e) =>
+    e.kind === 'consulta'
+      ? { ...e, body: 'Resumen de obra\nMemoria: PortonDelta\nsegunda línea' }
+      : e,
+  );
+  expect(publishable({ ...site, history }, String).turns[0]?.body).toBe('Resumen de obra');
+});

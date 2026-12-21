@@ -1156,3 +1156,29 @@ it('removes the answered mention without closing the underlying request', () => 
   expect(screen.getByText('No tienes menciones pendientes.')).toBeTruthy();
   expect(screen.queryByText(/@Ana confirma/)).toBeNull();
 });
+
+it('reviews private notes locally without publishing prompts or mixing activities', () => {
+  const update = vi.fn();
+  function Live() {
+    const session = useContext(Session)!;
+    return (
+      <button onClick={() => session.send('Recuerda que el acceso es por el sur')}>Recordar</button>
+    );
+  }
+  render(
+    <SharedSession project={project} update={update} taskId="task-001">
+      <Scope project={project} />
+      <Live />
+    </SharedSession>,
+  );
+  fireEvent.click(screen.getByText('Recordar'));
+  expect(screen.getByDisplayValue('el acceso es por el sur')).toBeTruthy();
+  fireEvent.click(screen.getByText('Guardar notas'));
+  fireEvent.click(screen.getByText('Mi memoria'));
+  expect(screen.getByDisplayValue('el acceso es por el sur')).toBeTruthy();
+  fireEvent.click(screen.getByText('Cancelar'));
+  fireEvent.change(screen.getByLabelText(/Consultar/), { target: { value: '' } });
+  fireEvent.click(screen.getByText('Mi memoria'));
+  expect(screen.queryByDisplayValue('el acceso es por el sur')).toBeNull();
+  expect(update).not.toHaveBeenCalled();
+});

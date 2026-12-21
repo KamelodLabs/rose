@@ -53,7 +53,8 @@ function turns(p: Project) {
       taskId: p.tasks[e.task]!.activityId!,
       created: e.created,
       prompt: e.prompt,
-      body: e.body,
+      // Earlier clients appended local notes to the stored answer.
+      body: e.kind === 'consulta' ? e.body.split('\nMemoria: ', 1)[0]! : e.body,
       kind: e.kind,
       ...(e.monitor ? { monitor: e.monitor } : {}),
       ...(e.reportDraft ? { reportDraft: e.reportDraft } : {}),

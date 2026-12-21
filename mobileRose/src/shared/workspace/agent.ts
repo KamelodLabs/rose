@@ -73,11 +73,15 @@ export function isDate(date: string) {
 function queryDraft(p: Project, prompt: string) {
   const task = p.tasks[p.selected]!;
   if (asksFiles(prompt)) return 'Archivos · ' + (/\bobra\b/i.test(prompt) ? p.name : task.title);
-  const memory = entries(p)
-    .filter((e) => e.kind === 'memoria' && e.status === 'confirmed' && e.task === p.selected)
+  return answer(p, prompt);
+}
+export function personalNotes(p: Project, task: number, guest: boolean) {
+  if (guest) return '';
+  return entries(p)
+    .filter((e) => e.kind === 'memoria' && e.status === 'confirmed' && e.task === task)
     .slice(-3)
-    .map((e) => 'Memoria: ' + e.body);
-  return [answer(p, prompt), ...memory].join('\n');
+    .map((e) => e.body)
+    .join('\n');
 }
 export function draft(p: Project, kind: Kind, prompt: string) {
   const task = p.tasks[p.selected]!;

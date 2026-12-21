@@ -1,4 +1,5 @@
 'use client';
+import { usePrivateMemory, MemoryEditor } from './private-memory';
 import { useMemo, useState, createContext, useContext, type ReactNode } from 'react';
 import { measure, displayDate, reviewState } from '@/shared/continuity/display';
 import { ReportPhotos } from '@/shared/continuity/report-photos';
@@ -442,6 +443,42 @@ function HistoryList({ ctx, turns }: { ctx: Context; turns: Turn[] }) {
     </details>
   );
 }
+function guestReply(turn: Turn): Turn {
+  return turn.kind !== 'consulta'
+    ? {
+        ...turn,
+        kind: 'consulta',
+        status: 'done',
+        body:
+          turn.kind === 'meta'
+            ? 'El perfil de gestión puede activar seguimientos.'
+            : turn.kind === 'informe'
+              ? 'El perfil de gestión puede preparar informes.'
+              : turn.kind === 'aviso'
+                ? 'El perfil de gestión puede programar avisos.'
+                : 'El perfil de gestión puede reprogramar actividades.',
+      }
+    : turn;
+}
+function editor(
+  memory: ReturnType<typeof usePrivateMemory>,
+  project: SharedProject,
+  restricted?: boolean,
+) {
+  return (
+    memory.request &&
+    !restricted && (
+      <MemoryEditor
+        site={project.id}
+        title={[project.name, project.tasks.find((t) => t.id === memory.request?.task)?.title]
+          .filter(Boolean)
+          .join(' · ')}
+        request={memory.request}
+        close={() => memory.open(undefined)}
+      />
+    )
+  );
+}
 export function SharedSession({
   member,
   restricted,
@@ -459,6 +496,7 @@ export function SharedSession({
   update: Context['update'];
   children: ReactNode;
 }) {
+  const memory = usePrivateMemory(project?.id, restricted);
   const [active, mark] = useState<string[]>(() => (proposal ? [proposal] : []));
   const [selections, set] = useState<Record<string, string>>({});
   const [local, setLocal] = useState<Record<string, Turn[]>>({});
@@ -467,8 +505,7 @@ export function SharedSession({
     [project?.reports],
   );
   if (!project) return children;
-  const task =
-    selections[project.id] ?? taskId ?? sessionStorage.getItem('task:' + project.id) ?? '';
+  const task = selections[project.id] ?? initialTask(project.id, taskId);
   function select(id: string) {
     sessionStorage.setItem('task:' + project!.id, id);
     set({ ...selections, [project!.id]: id });
@@ -481,29 +518,13 @@ export function SharedSession({
     restricted,
   };
   function send(text: string) {
+    if (memory.capture(text, task)) return;
     const turn = respond(ctx.p, text, task, member);
     mark((ids) => [...ids, turn.created]);
     if (restricted) {
       setLocal({
         ...local,
-        [ctx.p.id]: [
-          ...extra,
-          turn.kind !== 'consulta'
-            ? {
-                ...turn,
-                kind: 'consulta',
-                status: 'done',
-                body:
-                  turn.kind === 'meta'
-                    ? 'El perfil de gestión puede activar seguimientos.'
-                    : turn.kind === 'informe'
-                      ? 'El perfil de gestión puede preparar informes.'
-                      : turn.kind === 'aviso'
-                        ? 'El perfil de gestión puede programar avisos.'
-                        : 'El perfil de gestión puede reprogramar actividades.',
-              }
-            : turn,
-        ],
+        [ctx.p.id]: [...extra, guestReply(turn)],
       });
       return;
     }
@@ -514,14 +535,30 @@ export function SharedSession({
     (t) => !active.includes(t.created) && (!task || t.taskId === task || t.scope === 'project'),
   );
   return (
-    <History.Provider value={<HistoryList ctx={ctx} turns={history} />}>
+    <History.Provider
+      value={
+        <>
+          {!restricted && (
+            <Button size="sm" variant="secondary" onClick={() => memory.open({ text: '', task })}>
+              Mi memoria
+            </Button>
+          )}
+          <HistoryList ctx={ctx} turns={history} />
+        </>
+      }
+    >
       <Selection.Provider value={{ task, select }}>
         <Session.Provider
           value={{ send, attachments: false, messages: messages(ctx, task, active) }}
         >
           {children}
+          {editor(memory, project, restricted)}
         </Session.Provider>
       </Selection.Provider>
     </History.Provider>
   );
+}
+
+function initialTask(id: string, task?: string) {
+  return task ?? sessionStorage.getItem('task:' + id) ?? '';
 }

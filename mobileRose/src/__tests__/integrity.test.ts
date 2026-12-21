@@ -1,6 +1,6 @@
 import { reminder } from '@/shared/workspace/calendar';
 import { dateProposal, initial, createProject, changeTask, finish } from '@/shared/workspace/model';
-import { propose, transition, entries } from '@/shared/workspace/agent';
+import { propose, transition, entries, personalNotes } from '@/shared/workspace/agent';
 import { reviewReport } from '@/shared/workspace/operations';
 import { parseSchedule, handoff } from '@/shared/workspace/handoff';
 const base = createProject(initial, 'Sur', 'Colado');
@@ -42,7 +42,10 @@ it('parses dates and times without altering history', () => {
   });
   const memo = transition(propose(base, 'memoria', 'Entregar en acceso norte'), 0, 'confirmed');
   const response = propose(memo, 'consulta', 'Resumen');
-  expect(entries(response.projects[0]!)[1]?.body).toContain('acceso norte');
+  expect(entries(response.projects[0]!)[1]?.body).not.toContain('acceso norte');
+  expect(personalNotes(response.projects[0]!, 0, false)).toContain('acceso norte');
+  expect(personalNotes(response.projects[0]!, 0, true)).toBe('');
+  expect(personalNotes(response.projects[0]!, 1, false)).toBe('');
 });
 
 it('previews a chain, preserves float and refuses to reschedule completed work', () => {
