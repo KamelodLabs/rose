@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
 import { displayDate } from '@/shared/continuity/display';
 import type { FileRef } from '@/shared/continuity/project';
-import { Preview, Upload } from './files';
+import { Intake } from './intake';
+import { Preview } from './files';
 import type { ProgramProps } from './program';
 import { catalog, applyFiling, revisions, filterFiles, reset, type Item } from './catalog';
 
@@ -141,15 +142,12 @@ export function Library(props: ProgramProps) {
   const all = catalog(project);
   const [filters, set] = useViewValue(project.id, 'files-filter', reset);
   const [recent, limit] = useViewValue(project.id, 'files-recent', false);
-  const [destination, move] = useState('');
+
   const folders = [...new Set(all.map((i) => i.file.folder).filter(Boolean))];
   const owners = [...new Set(all.flatMap((i) => i.authors))];
-  function add(file: FileRef) {
-    const target = { ...file, folder: destination.trim(), taskId: filters.task || undefined };
-    const prior = revisions(project, target)[0];
-    const version = prior ? (prior.version ?? 1) + 1 : 1;
-    update({ ...project, documents: [{ ...target, version }, ...project.documents] });
-    set({ ...reset, folder: target.folder });
+  function add(files: FileRef[]) {
+    update({ ...project, documents: [...files, ...project.documents] });
+    set({ ...reset, folder: files[0]?.folder ?? '', task: files[0]?.taskId ?? '' });
     limit(false);
   }
   const matches = filterFiles(all, filters);
@@ -224,27 +222,13 @@ export function Library(props: ProgramProps) {
         ))}
       </datalist>
       {!readOnly && (
-        <details className="action-sheet">
-          <summary>Agregar documento</summary>
-          <p className="text-sm text-muted">
-            Imágenes, PDF, hojas de cálculo, planos, modelos, programas, presupuestos, multimedia y
-            ZIP. Se conserva el original. La vista previa depende del formato.
-          </p>
-          <p className="my-2 text-sm">
-            Destino: {project.tasks.find((t) => t.id === filters.task)?.title ?? 'Obra'}. Conserva
-            el nombre original, la carpeta y la actividad para subir otra versión.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <input
-              list="folders"
-              value={destination}
-              onChange={(e) => move(e.target.value)}
-              aria-label="Carpeta de destino"
-              placeholder="Carpeta nueva o existente"
-            />
-            <Upload documents key={destination + filters.task} label="Subir archivo" select={add} />
-          </div>
-        </details>
+        <Intake
+          key={project.id}
+          project={project}
+          folder={filters.folder}
+          task={filters.task}
+          add={add}
+        />
       )}
       <p className="text-sm text-muted">
         {files.length} de {all.length} · Archivos de obra · Hasta 10 MB por archivo.

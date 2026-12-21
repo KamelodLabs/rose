@@ -855,3 +855,32 @@ it('keeps a cross-report photo selection through filters but isolates workspaces
   rerender(<Workday project={{ ...site, id: 'other' }} update={vi.fn()} section="evidencia" />);
   expect(screen.queryByText('2 en selección')).toBeNull();
 });
+
+it('stages multiple Drive files, detects duplicates and versions within the batch', async () => {
+  const update = vi.fn();
+  render(<Workday project={project} section="archivos" update={update} />);
+  fireEvent.change(screen.getByLabelText('Subir archivo'), {
+    target: {
+      files: [
+        new File(['a'], 'a.pdf'),
+        new File(['a'], 'a.pdf'),
+        new File(['b'], 'a.pdf'),
+        new File(['x'], 'x.exe'),
+      ],
+    },
+  });
+  expect(await screen.findByText('Igual a la última versión')).toBeTruthy();
+  expect(screen.getByText('Nueva versión · v2')).toBeTruthy();
+  expect(screen.getByText('Formato no compatible')).toBeTruthy();
+  fireEvent.click(screen.getByText('Revisar 2 archivos omitidos'));
+  expect(screen.queryByText('Nueva versión · v2')).toBeNull();
+  fireEvent.click(screen.getByText('Mostrar todos'));
+  expect(update).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Carpeta de destino'), { target: { value: 'Norte' } });
+  fireEvent.click(screen.getByText('Guardar 2 archivos'));
+  expect(update).toHaveBeenCalledTimes(1);
+  expect(update.mock.calls[0]![0].documents.slice(0, 2)).toMatchObject([
+    { name: 'a.pdf', version: 2, folder: 'Norte' },
+    { name: 'a.pdf', version: 1, folder: 'Norte' },
+  ]);
+});

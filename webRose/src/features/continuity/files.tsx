@@ -143,7 +143,7 @@ export function Upload({
   );
 }
 
-function accepted(documents: boolean) {
+export function accepted(documents: boolean) {
   const media = '.jpeg,.jpg,.png,.webp,.heic,.pdf';
   return documents ? media + ',.' + technicalTypes.join(',.') : media;
 }

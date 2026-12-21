@@ -161,3 +161,8 @@ local con un límite de 20 segundos y 100 000 valores para XLS. Se muestran valo
 guardados, sin ejecutar macros ni fórmulas. Las fechas numéricas de XLS pueden
 aparecer como números de serie. Dosp consulta las hojas visibles de XLS y XLSX y
 las filas de CSV. Cita la primera fila coincidente por archivo.
+
+En Archivos, selecciona varios documentos, arrástralos o pega archivos con el
+foco en el área de carga. Revisa la carpeta y actividad antes de confirmar.
+Se omiten archivos vacíos, incompatibles, mayores de 10 MB e idénticos a la
+última versión del mismo nombre, carpeta y actividad.
