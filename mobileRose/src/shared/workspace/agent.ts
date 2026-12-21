@@ -1,7 +1,7 @@
 import { zoneDay } from './zones';
 import { dateProposal } from './date-proposal';
 import { asksFiles } from './library';
-import { reminder, validTime } from './calendar';
+import { reminder, reminderTitle, validTime } from './calendar';
 import {
   sameTask,
   answer,
@@ -41,6 +41,7 @@ export type Entry = {
   original: string;
   date: string;
   time?: string;
+  sharedReminder?: boolean;
   timeZone?: string;
   suspended?: boolean;
   interval: number;
@@ -75,6 +76,7 @@ function queryDraft(p: Project, prompt: string) {
 }
 export function draft(p: Project, kind: Kind, prompt: string) {
   const task = p.tasks[p.selected]!;
+  if (kind === 'aviso') return reminderTitle(prompt);
   if (kind === 'consulta') return queryDraft(p, prompt);
   if (kind === 'fecha') return prompt.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? task.due;
   if (kind === 'informe') {
@@ -110,7 +112,7 @@ function citations(p: Project, kind: Kind, prompt: string) {
 }
 function makeEntry(site: Project, kind: Kind, prompt: string, body?: string): Entry {
   const selected =
-    (kind === 'consulta' || kind === 'fecha') && !/\bobra\b/i.test(prompt)
+    ['consulta', 'fecha', 'aviso'].includes(kind) && !/\bobra\b/i.test(prompt)
       ? site.tasks.indexOf(impactTask(site, prompt))
       : site.selected;
   const p = { ...site, selected };

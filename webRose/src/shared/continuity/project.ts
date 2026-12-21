@@ -76,7 +76,8 @@ export type Turn = {
   reportId?: string;
   sourceIds?: string[];
   dateChanges?: { id: string; before: string; after: string }[];
-  kind: 'consulta' | 'fecha';
+  kind: 'consulta' | 'fecha' | 'aviso';
+  alarm?: { date: string; time?: string; timeZone?: string; interval: number };
   status: 'done' | 'review' | 'paused' | 'confirmed' | 'undone' | 'canceled';
 };
 import { validCoordination, type Coordination } from './coordination';
@@ -288,6 +289,16 @@ function validDates(rows: Turn['dateChanges']) {
       ),
   );
 }
+function validTurnKind(t: Turn) {
+  if (t.kind !== 'aviso') return ['consulta', 'fecha'].includes(t.kind);
+  return (
+    !!t.alarm &&
+    typeof t.alarm.date === 'string' &&
+    (t.alarm.time === undefined || typeof t.alarm.time === 'string') &&
+    (t.alarm.timeZone === undefined || zones.includes(t.alarm.timeZone)) &&
+    [0, 1, 7].includes(t.alarm.interval)
+  );
+}
 function validTurns(turns: Turn[] | undefined, tasks: Set<string>) {
   if (turns === undefined) return true;
   if (!Array.isArray(turns)) return false;
@@ -296,7 +307,7 @@ function validTurns(turns: Turn[] | undefined, tasks: Set<string>) {
       tasks.has(t?.taskId) &&
       validSources(t.sourceIds) &&
       validDates(t.dateChanges) &&
-      ['consulta', 'fecha'].includes(t.kind) &&
+      validTurnKind(t) &&
       ['done', 'review', 'paused', 'confirmed', 'undone', 'canceled'].includes(t.status) &&
       [t.body, t.prompt, t.original, t.created].every((v) => typeof v === 'string') &&
       Number.isFinite(Date.parse(t.created)),

@@ -4,7 +4,7 @@ import { zoneName, zoneDay, zones } from '@/shared/continuity/zones';
 import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
 import { displayDate } from '@/shared/continuity/display';
-import type { SharedProject } from '@/shared/continuity/project';
+import type { SharedProject, Turn } from '@/shared/continuity/project';
 import type { Access } from './coordination';
 
 type Reminder = NonNullable<SharedProject['reminders']>[number];
@@ -32,6 +32,80 @@ function changed(current: Reminder, initial: Reminder) {
   ] as const;
   return fields.some((field) => current[field] !== initial[field]);
 }
+export function ReminderReply({
+  project,
+  turn,
+  update,
+  restricted,
+}: {
+  project: SharedProject;
+  turn: Turn;
+  update: (p: SharedProject) => void;
+  restricted?: boolean;
+}) {
+  const item = project.reminders?.find((r) => r.created === turn.created);
+  if (item)
+    return (
+      <article className="studio-result space-y-2">
+        <strong>
+          {item.done ? 'Completado' : item.suspended ? 'En pausa' : 'En agenda'} · {item.body}
+        </strong>
+        <p>
+          {displayDate(item.date)} {item.time} · {zoneName(item.timeZone)}
+        </p>
+        <Link className="underline" href="/alertas">
+          Abrir agenda
+        </Link>
+      </article>
+    );
+  if (restricted) return <p>El perfil de gestión puede programar avisos.</p>;
+  function set(status: Turn['status'], value?: Reminder) {
+    const turns = project.turns?.map((t) =>
+      t !== turn
+        ? t
+        : {
+            ...t,
+            status,
+            ...(value && {
+              body: value.body,
+              taskId: value.taskId,
+              scope: 'task' as const,
+              alarm: {
+                date: value.date,
+                time: value.time,
+                timeZone: value.timeZone,
+                interval: value.interval,
+              },
+            }),
+          },
+    );
+    update({
+      ...project,
+      turns,
+      reminders: value
+        ? [...(project.reminders ?? []), { ...value, created: turn.created }]
+        : project.reminders,
+    });
+  }
+  if (turn.status === 'paused') return <Button onClick={() => set('review')}>Retomar aviso</Button>;
+  if (turn.status !== 'review' || !turn.alarm) return <p>Aviso retirado</p>;
+  return (
+    <article className="studio-result space-y-2">
+      <strong>Revisar recordatorio</strong>
+      <Editor
+        key={JSON.stringify(turn)}
+        project={project}
+        cancel={() => set('canceled')}
+        save={(r) => set('confirmed', r)}
+        initial={{ ...turn.alarm, created: '', body: turn.body, taskId: turn.taskId, done: false }}
+      />
+    </article>
+  );
+}
+function isOutdated(project: SharedProject, initial: Reminder) {
+  const current = project.reminders?.find((r) => r.created === initial.created);
+  return !!initial.created && (!current || changed(current, initial));
+}
 function Editor({
   project,
   initial,
@@ -44,14 +118,14 @@ function Editor({
   cancel: () => void;
 }) {
   const [value, set] = useState(initial);
-  const current = project.reminders?.find((r) => r.created === initial.created);
-  const stale = !!initial.created && (!current || changed(current, initial));
+  const invalidTime = !!value.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value.time);
+  const stale = isOutdated(project, initial);
   return (
     <form
       className="@container grid min-w-0 gap-3 rounded-panel border border-line bg-raised p-4 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!stale && value.body.trim())
+        if (!stale && !invalidTime && value.body.trim())
           save({
             ...value,
             body: value.body.trim(),
@@ -101,7 +175,7 @@ function Editor({
           <input
             className={control}
             type="time"
-            value={value.time ?? ''}
+            value={invalidTime ? '' : (value.time ?? '')}
             onChange={(e) => set({ ...value, time: e.target.value })}
           />
         </label>
@@ -132,6 +206,7 @@ function Editor({
           </select>
         </label>
       </div>
+      {invalidTime && <p role="alert">Revisa la hora indicada. Elige una hora válida.</p>}
       {stale && (
         <p role="alert">
           Este aviso cambió. Cancela y vuelve a abrirlo para revisar la última versión.
@@ -141,7 +216,7 @@ function Editor({
         <Button type="button" variant="secondary" onClick={cancel}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={stale || !value.body.trim()}>
+        <Button type="submit" disabled={stale || invalidTime || !value.body.trim()}>
           Guardar aviso
         </Button>
       </div>

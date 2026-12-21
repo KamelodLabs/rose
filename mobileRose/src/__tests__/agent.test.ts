@@ -122,3 +122,15 @@ it('groups a reminder by the selected civil day across midnight and daylight sav
   expect(zoneDay('America/Mexico_City', '', instant)).toBe('2026-07-05');
   expect(zoneDay(undefined, '2026-07-05', instant)).toBe('2026-07-05');
 });
+
+it('separates scheduling details from the reminder title and preserves the city', () => {
+  const row = log(
+    propose(start, 'aviso', 'Recuérdame revisar losa cada viernes a las 9 am en Tijuana'),
+  )[0];
+  expect(row).toMatchObject({
+    body: 'Revisar losa en Tijuana',
+    interval: 7,
+    timeZone: 'America/Tijuana',
+    time: '09:00',
+  });
+});

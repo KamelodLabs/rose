@@ -115,7 +115,11 @@ function Editor({ entry, index }: Item) {
             onChange={(date) => patch({ date })}
           />
           <ZonePicker value={entry.timeZone} choose={(timeZone) => patch({ timeZone })} />
-          <TimePicker value={entry.time ?? ''} onChange={(time) => patch({ time })} />
+          <TimePicker
+            label={entry.timeZone ? 'Hora de ' + zoneName(entry.timeZone) : undefined}
+            value={entry.time ?? ''}
+            onChange={(time) => patch({ time })}
+          />
           <Choices
             options={['Una vez', 'Diario', 'Semanal']}
             value={entry.interval === 1 ? 'Diario' : entry.interval === 7 ? 'Semanal' : 'Una vez'}

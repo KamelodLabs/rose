@@ -1,3 +1,4 @@
+import { reminderProposal } from './reminder';
 import { zoneName } from '@/shared/continuity/zones';
 import { asksShift, shiftText, shiftAnswer } from '@/shared/continuity/shift';
 import { costAnswer } from '@/shared/continuity/ledger';
@@ -217,6 +218,8 @@ export function respond(p: SharedProject, prompt: string, selected: string, memb
   if (/^(?:solo |sólo )?mi frente$/.test(words(prompt).trim()))
     return front(p, prompt, selected, member);
   const task = context(p, prompt, selected);
+  const proposal = reminderProposal(p, prompt, task);
+  if (proposal) return proposal;
   if (asksFiles(prompt)) {
     const turn = consultation(p, '', task);
     return { ...turn, prompt, body: 'Archivos · ' + (task?.title ?? p.name) };

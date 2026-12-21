@@ -4,7 +4,14 @@ import { measure, displayDate, reviewState } from '@/shared/continuity/display';
 import { ReportPhotos } from '@/shared/continuity/report-photos';
 import Link from 'next/link';
 import { Session, type ChatMessage } from '@/features/assistant';
-import { FileAnswer, asksFiles, respond, confirmDate, undoDate } from '@/features/continuity';
+import {
+  ReminderReply,
+  FileAnswer,
+  asksFiles,
+  respond,
+  confirmDate,
+  undoDate,
+} from '@/features/continuity';
 import type { FieldReport, SharedProject, Turn } from '@/shared/continuity/project';
 import { Button } from '@/shared/ui/button';
 
@@ -190,6 +197,8 @@ function Response({ restricted, p, turn, update, records }: Context & { turn: Tu
   const [page, setPage] = useState(-1);
   const ids = citations(turn);
   const reports = ids.flatMap((id) => records.get(id) ?? []);
+  if (turn.kind === 'aviso')
+    return <ReminderReply restricted={restricted} project={p} turn={turn} update={update} />;
   if (asksFiles(turn.prompt)) return <FileAnswer project={p} turn={turn} />;
   if (turn.kind === 'fecha')
     return <ScheduleReply restricted={restricted} p={p} turn={turn} update={update} />;
@@ -473,12 +482,15 @@ export function SharedSession({
         ...local,
         [ctx.p.id]: [
           ...extra,
-          turn.kind === 'fecha'
+          turn.kind !== 'consulta'
             ? {
                 ...turn,
                 kind: 'consulta',
                 status: 'done',
-                body: 'El perfil de gestión puede reprogramar actividades.',
+                body:
+                  turn.kind === 'aviso'
+                    ? 'El perfil de gestión puede programar avisos.'
+                    : 'El perfil de gestión puede reprogramar actividades.',
               }
             : turn,
         ],

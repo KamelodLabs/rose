@@ -33,7 +33,15 @@ function Dial({
     </View>
   );
 }
-export function TimePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function TimePicker({
+  value,
+  onChange,
+  label = 'Hora local',
+}: {
+  label?: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
   const [open, set] = useState(false);
   const [hour, h] = useState(9);
   const [minute, m] = useState(0);
@@ -51,13 +59,13 @@ export function TimePicker({ value, onChange }: { value: string; onChange: (v: s
     <>
       <Row
         icon="clock"
-        name="Hora local"
-        label="Hora local"
+        name={label}
+        label={label}
         detail={validTime(value) ? value || 'Sin hora' : 'Revisar hora'}
         onPress={start}
       />
       {open && (
-        <Sheet title="Hora local" close={() => set(false)}>
+        <Sheet title={label} close={() => set(false)}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Dial unit="hora" value={hour} change={h} />
             <AppText variant="title">:</AppText>

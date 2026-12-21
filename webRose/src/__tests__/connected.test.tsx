@@ -7,7 +7,14 @@ import { Session } from '@/features/assistant';
 import { SharedSession, Scope } from '@/app/shared-session';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { FileAnswer, ProjectPicker, Workday, respond, findWork } from '@/features/continuity';
+import {
+  ReminderReply,
+  FileAnswer,
+  ProjectPicker,
+  Workday,
+  respond,
+  findWork,
+} from '@/features/continuity';
 import type { SharedProject } from '@/shared/continuity/project';
 
 afterEach(() => window.history.replaceState(null, '', window.location.pathname));
@@ -1041,4 +1048,35 @@ it('groups a reminder by the selected civil day across midnight and daylight sav
   expect(zoneDay('America/Tijuana', '', instant)).toBe('2026-07-04');
   expect(zoneDay('America/Mexico_City', '', instant)).toBe('2026-07-05');
   expect(zoneDay(undefined, '2026-07-05', instant)).toBe('2026-07-05');
+});
+
+it('reviews the reminder prepared by Dosp before publishing and retains its identity', () => {
+  const turn = respond(
+    project,
+    'Recuérdame revisar losa cada viernes a las 9 am en Tijuana',
+    'task-002',
+  );
+  expect(turn).toMatchObject({
+    kind: 'aviso',
+    taskId: 'task-002',
+    status: 'review',
+    alarm: { interval: 7, time: '09:00', timeZone: 'America/Tijuana' },
+  });
+  expect(turn.body).toBe('Revisar losa en Tijuana');
+  const update = vi.fn();
+  render(<ReminderReply turn={turn} project={{ ...project, turns: [turn] }} update={update} />);
+  expect(update).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByPlaceholderText('Revisar losa'), {
+    target: { value: 'Validar cimbra' },
+  });
+  fireEvent.click(screen.getByText('Guardar aviso'));
+  const saved = update.mock.calls[0]![0];
+  expect(saved.reminders).toEqual([
+    expect.objectContaining({
+      created: turn.created,
+      body: 'Validar cimbra',
+      timeZone: 'America/Tijuana',
+    }),
+  ]);
+  expect(saved.turns[0].status).toBe('confirmed');
 });

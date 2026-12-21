@@ -1,3 +1,4 @@
+import { zones, zoneName, zoneDay } from './zones';
 const weekdays = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 function day(text: string, base: string) {
   const iso = text.match(/\d{4}-\d{2}-\d{2}/);
@@ -25,8 +26,29 @@ export function reminder(prompt: string, base: string) {
   const daily = /diari[oa]|cada día|todos los días/.test(text);
   const weekly =
     /semanal|cada semana/.test(text) || weekdays.some((w) => text.includes('cada ' + w));
-  return { date: day(text, base), time: clock(text), interval: daily ? 1 : weekly ? 7 : 0 };
+  const timeZone = zones.find((z) => text.includes(zoneName(z)!.toLowerCase()));
+  return {
+    date: day(text, zoneDay(timeZone, base)),
+    timeZone,
+    time: clock(text),
+    interval: daily ? 1 : weekly ? 7 : 0,
+  };
 }
 export function validTime(time?: string) {
   return !time || /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+}
+const command =
+  /^(?:por favor[, ]+)?(?:recu[ée]rdame|av[ií]same|recordar|recordatorio|(?:crea|crear|programa|programar|pon|poner) (?:un )?recordatorio(?: para)?)[ :]+/i;
+
+export function reminderTitle(prompt: string) {
+  const raw = prompt.trim().replace(command, '').trim();
+  const clean = raw
+    .replace(
+      /\b(?:cada |el )?(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\b|\b(?:pasado mañana|mañana|hoy|cada semana|todos los días|cada día)\b/gi,
+      ' ',
+    )
+    .replace(/\ba las? \d{1,2}(?::\d\d)?(?:\s*(?:am|pm)\b)?/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return clean ? clean[0]!.toUpperCase() + clean.slice(1) : raw;
 }

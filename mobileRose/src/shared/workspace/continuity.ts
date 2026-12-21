@@ -41,13 +41,20 @@ export function identify(state: Workspace) {
 
 function turns(p: Project) {
   return (p.history ?? [])
-    .filter((e) => e.kind === 'consulta' || e.kind === 'fecha')
+    .filter(
+      (e) =>
+        e.kind === 'consulta' || e.kind === 'fecha' || (e.kind === 'aviso' && e.sharedReminder),
+    )
     .map((e) => ({
       taskId: p.tasks[e.task]!.activityId!,
       created: e.created,
       prompt: e.prompt,
       body: e.body,
       kind: e.kind,
+      alarm:
+        e.kind === 'aviso'
+          ? { date: e.date, time: e.time, timeZone: e.timeZone, interval: e.interval }
+          : undefined,
       status: e.status,
       original: e.original,
       scope: e.scope ?? (/\bobra\b/i.test(e.prompt) ? 'project' : 'task'),
@@ -215,6 +222,13 @@ function report(r: Payload['reports'][number], save: Files, old?: Report): Repor
   };
 }
 
+function conversationSchedule(turn: Payload['turns'][number]) {
+  return {
+    date: turn.created.slice(0, 10),
+    interval: 0,
+    ...(turn.alarm ? { ...turn.alarm, sharedReminder: true } : {}),
+  };
+}
 function conversations(old: Project | undefined, project: Payload, tasks: Task[]) {
   const history = [...(old?.history ?? [])];
   for (const turn of project.turns ?? []) {
@@ -232,8 +246,7 @@ function conversations(old: Project | undefined, project: Payload, tasks: Task[]
       prompt: turn.prompt,
       created: turn.created,
       original: turn.original,
-      date: turn.created.slice(0, 10),
-      interval: 0,
+      ...conversationSchedule(turn),
       reference: project.reports.find((r) => r.id === turn.reportId)?.date ?? '',
       scope: turn.scope === 'project' ? 'project' : 'task',
     };
@@ -251,7 +264,8 @@ function reminders(old: Project | undefined, project: Payload, tasks: Task[]) {
       kind: 'aviso',
       status: r.done ? 'done' : 'confirmed',
       task,
-      prompt: r.body,
+      sharedReminder: history[index]?.sharedReminder,
+      prompt: history[index]?.sharedReminder ? history[index]!.prompt : r.body,
       body: r.body,
       created: r.created,
       original: '',

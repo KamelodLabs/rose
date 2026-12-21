@@ -252,3 +252,37 @@ it('refreshes inactive invitations and site details without overwriting private 
     expect(refreshInactive(p, remote, String, String)).toBe(p);
   }
 });
+
+it('confirms web reminder proposals once and keeps private drafts off the wire', () => {
+  const s = identify(createProject(initial, 'Puente', 'Acero'));
+  const raw = publishable(s.projects[0]!, String);
+  const pending = {
+    kind: 'aviso' as const,
+    taskId: raw.tasks[0]!.id,
+    body: 'Inspección',
+    prompt: 'Recuérdame inspección',
+    sourceIds: undefined,
+    dateChanges: undefined,
+    reportId: undefined,
+    created: '2026-12-21T10:10:00Z',
+    original: '',
+    scope: 'task' as const,
+    status: 'review' as const,
+    alarm: { date: '2026-12-28', time: '09:00', timeZone: 'America/Tijuana', interval: 7 },
+  };
+  const project = receive(
+    undefined,
+    { version: 1, project: { ...raw, turns: [pending] } },
+    String,
+    String,
+  );
+  const draft = propose({ ...s, projects: [project] }, 'aviso', 'Privado');
+  expect(publishable(draft.projects[0]!, String).turns).toHaveLength(1);
+  const result = publishable(transition(draft, 0, 'confirmed').projects[0]!, String);
+  expect(result.reminders).toHaveLength(1);
+  expect(result.reminders[0]).toMatchObject({ ...pending.alarm, created: pending.created });
+  expect(result.turns[0]?.status).toBe('confirmed');
+  const again = receive(project, { version: 2, project: result }, String, String);
+  expect(again.history).toHaveLength(1);
+  expect(publishable(again, String).turns[0]?.prompt).toBe(pending.prompt);
+});

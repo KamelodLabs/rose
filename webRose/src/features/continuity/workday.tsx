@@ -372,7 +372,7 @@ function Assignments({ project, member }: Pick<Access, 'project' | 'member'>) {
 }
 function Decisions({ project }: Pick<Access, 'project'>) {
   const list = (project.turns ?? [])
-    .filter((t) => t.kind === 'fecha' && (t.status === 'review' || t.status === 'paused'))
+    .filter((t) => t.kind !== 'consulta' && (t.status === 'review' || t.status === 'paused'))
     .reverse();
   const page = usePage(list, 'Propuestas de Dosp');
   if (!list.length) return null;
@@ -392,12 +392,18 @@ function Decisions({ project }: Pick<Access, 'project'>) {
           <span className="grid grow gap-1">
             <strong>{t.prompt}</strong>
             <span className="text-sm text-muted">
-              {t.original ? displayDate(t.original) : 'Sin fecha'} →{' '}
-              {t.body ? displayDate(t.body) : 'Por definir'}
+              {t.alarm ? (
+                'Aviso · ' + displayDate(t.alarm.date)
+              ) : (
+                <>
+                  {t.original ? displayDate(t.original) : 'Sin fecha'} →{' '}
+                  {t.body ? displayDate(t.body) : 'Por definir'}
+                </>
+              )}
             </span>
           </span>
           <span className="text-sm font-medium">
-            {t.status === 'paused' ? 'Retomar' : 'Revisar impacto'} →
+            {t.status === 'paused' ? 'Retomar' : t.alarm ? 'Revisar aviso' : 'Revisar impacto'} →
           </span>
         </Link>
       ))}
