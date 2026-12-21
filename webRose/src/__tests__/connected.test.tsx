@@ -5,7 +5,7 @@ import { Session } from '@/features/assistant';
 import { SharedSession, Scope } from '@/app/shared-session';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { Workday, respond, findWork } from '@/features/continuity';
+import { ProjectPicker, Workday, respond, findWork } from '@/features/continuity';
 import type { SharedProject } from '@/shared/continuity/project';
 
 const project: SharedProject = {
@@ -629,4 +629,34 @@ it('previews manual date changes and their impact before applying dependent date
   expect(impact.textContent).toMatch(/Acero.*23.*25/);
   fireEvent.click(screen.getByText('Cancelar'));
   expect(update).not.toHaveBeenCalled();
+});
+
+it('keeps favorites on this browser and only accepts an unambiguous obra search', () => {
+  const choose = vi.fn();
+  const other = { ...project, id: 'tower-002', name: 'Torre Sur', reports: [] };
+  const props = { choose, active: project.id, projects: [{ project }, { project: other }] };
+  function open() {
+    const dialog = document.querySelector('dialog[aria-label="Mis obras"]') as HTMLDialogElement;
+    dialog.showModal = () => dialog.setAttribute('open', '');
+    dialog.close = () => dialog.removeAttribute('open');
+    fireEvent.click(screen.getByRole('button', { name: 'Obra activa' }));
+  }
+  const view = render(<ProjectPicker {...props} />);
+  open();
+  fireEvent.click(screen.getByRole('button', { name: 'Favorita · Torre Sur' }));
+  view.unmount();
+  render(<ProjectPicker {...props} />);
+  open();
+  expect(
+    screen.getByRole('button', { name: 'Favorita · Torre Sur' }).getAttribute('aria-pressed'),
+  ).toBe('true');
+  const box = screen.getByRole('searchbox');
+  fireEvent.change(box, { target: { value: 'Colado' } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(choose).not.toHaveBeenCalled();
+  fireEvent.change(box, { target: { value: 'Súr torre' } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(choose).toHaveBeenCalledWith(other.id);
+  localStorage.removeItem('duspine.works.favorites');
+  localStorage.removeItem('duspine.works.recent');
 });

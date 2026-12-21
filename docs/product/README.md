@@ -102,3 +102,5 @@ Dosp distingue el estado de una incidencia del cálculo hipotético de impacto. 
 En Informes, una devolución permite crear una versión corregida del mismo período con una aclaración obligatoria. La nueva versión incorpora los registros actuales y conserva la referencia a la anterior, su decisión y sus fuentes. Cada versión se revisa por separado.
 
 La navegación web reúne Operación y Gestión desde cualquier sección, incluido Dosp. En tableta usa una barra lateral compacta con etiquetas y en teléfonos ofrece el Menú de obra en el encabezado además de los accesos inferiores.
+
+En la web, Mis obras busca por nombre o primera actividad sin distinguir acentos. Favoritas y las cinco últimas obras seleccionadas se guardan en el navegador. Una obra favorita no se repite en Recientes. Al cambiar de obra se conserva la sección y se descarta el enlace a la actividad o registro anterior.

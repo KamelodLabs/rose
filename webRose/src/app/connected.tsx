@@ -4,7 +4,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { PairedSurface } from './route-outlet';
 import { AgentChat, DospNotch } from '@/features/assistant';
 import type { Member } from '@/shared/continuity/coordination';
-import { Workday, useProjects, FindWork } from '@/features/continuity';
+import { Workday, useProjects, FindWork, ProjectPicker } from '@/features/continuity';
 import type { readLinkedPlan } from '@/features/schedule';
 import type { SharedProject } from '@/shared/continuity/project';
 import { AppShell } from '@/shared/ui/app-shell';
@@ -287,27 +287,22 @@ export function Connected({
       </>
     );
   const choose = (
-    <select
-      aria-label="Obra activa"
-      className="w-full max-w-48 truncate bg-canvas font-semibold"
-      value={choice}
-      onChange={(e) => {
-        if (e.target.value === 'local') {
+    <ProjectPicker
+      active={choice}
+      projects={projects}
+      choose={(id) => {
+        if (id === 'local') {
           setLocal(true);
           return;
         }
-        sessionStorage.setItem('duspine-project', e.target.value);
-        setActive(e.target.value);
+        const url = new URL(window.location.href);
+        url.hash = '';
+        url.searchParams.delete('tarea');
+        window.history.replaceState(null, '', url.pathname + url.search);
+        sessionStorage.setItem('duspine-project', id);
+        setActive(id);
       }}
-    >
-      {projects.map((s) => (
-        <option key={s.project.id} value={s.project.id}>
-          {s.project.name}
-        </option>
-      ))}
-      <option value="new">Nueva obra</option>
-      <option value="local">Obras locales anteriores</option>
-    </select>
+    />
   );
   const creating = !project;
   return (
