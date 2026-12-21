@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
+  Keyboard,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -18,34 +19,61 @@ type ScreenProps = {
 
 export function Screen({ children, footer, contentStyle }: ScreenProps) {
   const theme = useTheme();
+  const frame = useRef<ComponentRef<typeof View>>(null);
+  const [inset, setInset] = useState(0);
+  function measure() {
+    if (Platform.OS !== 'android') return;
+    frame.current?.measure?.((...bounds) => {
+      // Keyboard coordinates are screen-relative, including the workspace status above the tabs.
+      const [, , , height, , y] = bounds;
+      const keyboard = Keyboard.metrics();
+      setInset(keyboard ? Math.max(0, y + height - keyboard.screenY) : 0);
+    });
+  }
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const show = Keyboard.addListener('keyboardDidShow', measure);
+    const hide = Keyboard.addListener('keyboardDidHide', () => setInset(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === 'web' ? undefined : 'padding'}
+    <View
+      ref={frame}
+      collapsable={false}
+      style={{ flex: 1, paddingBottom: inset }}
+      onLayout={measure}
     >
-      <SafeAreaView
-        edges={['top', 'left', 'right']}
-        style={{ flex: 1, backgroundColor: theme.colors.canvas }}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView
-          contentContainerStyle={[
-            {
-              paddingHorizontal: theme.layout.screenPadding,
-              paddingTop: theme.spacing.lg,
-              paddingBottom: theme.spacing.xxl,
-              gap: theme.spacing.lg,
-            },
-            contentStyle,
-          ]}
-          keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets={false}
-          showsVerticalScrollIndicator={false}
+        <SafeAreaView
+          edges={['top', 'left', 'right']}
+          style={{ flex: 1, backgroundColor: theme.colors.canvas }}
         >
-          {children}
-        </ScrollView>
-        {footer}
-      </SafeAreaView>
-    </KeyboardAvoidingView>
+          <ScrollView
+            contentContainerStyle={[
+              {
+                paddingHorizontal: theme.layout.screenPadding,
+                paddingTop: theme.spacing.lg,
+                paddingBottom: theme.spacing.xxl,
+                gap: theme.spacing.lg,
+              },
+              contentStyle,
+            ]}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets={false}
+            showsVerticalScrollIndicator={false}
+          >
+            {children}
+          </ScrollView>
+          {footer}
+        </SafeAreaView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 

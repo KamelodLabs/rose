@@ -229,6 +229,7 @@ it('keeps synced history off the live log without losing its source', () => {
   expect(history.open).toBe(false);
   fireEvent.click(history.querySelector('summary')!);
   expect(screen.getByAltText('a.png').getAttribute('data-nimg')).toBeNull();
+  expect(screen.getByText(/Colado · Pendiente de revisión/)).toBeTruthy();
   expect(screen.getByText(/Ver fuente/).closest('a')?.hash).toBe('#report-001');
 });
 it('presents measured quantities and dates without raw storage syntax', () => {

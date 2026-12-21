@@ -1,3 +1,4 @@
+import { open } from '@/shared/workspace/workday';
 import { Orb } from '@/shared/ui/orb';
 import { Composer } from './composer';
 import { Mast, Row, dateLabel } from '@/shared/ui/section';
@@ -16,6 +17,7 @@ import {
   fieldMember,
   sourceReports,
   type Project,
+  type Report,
 } from '@/shared/workspace/model';
 import { useTheme } from '@/shared/theme/theme-provider';
 import { PageHeader } from '@/shared/ui/page-header';
@@ -55,6 +57,17 @@ function MemberBrief() {
   );
 }
 
+function sourceLabel(report: Report) {
+  const status =
+    report.mode === 'Incidencia'
+      ? open(report)
+        ? 'Abierta'
+        : 'Cerrada'
+      : (report.reviews?.[0]?.status ?? 'Pendiente de revisión');
+  return [report.title, status, report.authorName, dateLabel(report.date)]
+    .filter(Boolean)
+    .join(' · ');
+}
 function citation(project: Project, entry: Entry | undefined, blocked: boolean, query: string) {
   const count = entry?.sourceCount ?? project.tasks.length;
   if (blocked) return { label: 'Plan de obra · Tareas: ' + count, date: '' };
@@ -65,7 +78,7 @@ function citation(project: Project, entry: Entry | undefined, blocked: boolean, 
     : sourceReports(project, query)[0];
   if (!valid) return { label: 'Bitácora · Sin reporte vinculado', date: 'journal' };
   return {
-    label: valid.title + ' · ' + valid.files.length + ' adjuntos · ' + dateLabel(valid.date),
+    label: sourceLabel(valid),
     date: valid.reportId ?? valid.date,
   };
 }

@@ -67,3 +67,9 @@ En móvil, Jornada reúne los bloqueos abiertos, las actividades sin fecha y los
 hasta hoy. «7 días» anticipa los vencimientos de mañana a una semana, salvo los bloqueos,
 que siguen en Pendientes. «Terminadas» abre el plan para consultar la actividad. Los cierres
 quedan fuera de las recomendaciones de trabajo pendiente de Dosp en Inicio.
+
+En Campo móvil, el botón de guardado indica qué falta y permanece junto al teclado.
+Tras guardar, «Abrir en bitácora» recupera el reporte por su identificador. Escribir otro
+avance permite guardar un registro nuevo. En ambas plataformas, la fuente de Dosp muestra
+el estado actual de revisión del registro vinculado. Una medición pendiente puede aparecer
+en el resumen antes de que la apruebe un revisor.

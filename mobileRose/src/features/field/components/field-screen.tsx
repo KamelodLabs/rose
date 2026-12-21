@@ -1,3 +1,5 @@
+import { useRouter } from 'expo-router';
+import { useTheme } from '@/shared/theme/theme-provider';
 import { Quantity } from './quantity';
 import { CapturePhoto } from '@/shared/ui/capture-photo';
 import { Dictate } from '@/shared/ui/dictate';
@@ -36,23 +38,22 @@ export function FieldScreen() {
         />
       </Screen>
     );
-  return <ReportEditor key={task.activityId ?? task.title} />;
+  return (
+    <ReportEditor key={JSON.stringify([task.activityId ?? task.title, task.mode ?? 'Avance'])} />
+  );
 }
 
 const copy = {
   Avance: {
     title: 'Guardar reporte',
-    hint: 'Indica cantidad, unidad y trabajo realizado.',
     example: 'Describe el trabajo realizado',
   },
   Incidencia: {
     title: 'Guardar incidencia',
-    hint: 'Indica si el equipo puede seguir trabajando.',
     example: 'Describe lo ocurrido',
   },
   Evidencia: {
     title: 'Guardar evidencia',
-    hint: 'Adjunta al menos un archivo.',
     example: 'Contexto opcional',
   },
 };
@@ -85,17 +86,91 @@ function Blocker() {
     </View>
   );
 }
+function requirement(t: Task) {
+  if (t.mode === 'Evidencia') return 'Adjunta una foto o un PDF.';
+  if (t.mode === 'Incidencia') return 'Describe lo ocurrido en la nota.';
+  if (!t.quantity) return 'Indica la cantidad realizada.';
+  if (!t.unit.trim()) return 'Selecciona una unidad.';
+  if (!t.note.trim()) return 'Describe el trabajo en la nota.';
+  return 'Revisa la cantidad. Usa hasta 9 cifras y 3 decimales.';
+}
+
+function captureSummary(task: Task) {
+  return task.mode === 'Incidencia'
+    ? task.stopsWork
+      ? 'Bloquea la actividad'
+      : 'Sin bloqueo'
+    : task.mode === 'Evidencia'
+      ? 'Adjuntos · ' + task.files.length
+      : task.quantity + ' ' + task.unit;
+}
+function CaptureBar({
+  busy,
+  message,
+  saved,
+  submit,
+}: {
+  busy: boolean;
+  message: string;
+  saved: string;
+  submit: () => void;
+}) {
+  const { task, project, openRecord } = useWorkspace();
+  const { colors, layout } = useTheme();
+  const router = useRouter();
+  const report = saved && project.reports.find((r) => r.reportId === saved);
+  const ready = canSubmit(task);
+  const summary = captureSummary(task);
+  const hint = ready ? summary + ' · ' + task.title : requirement(task);
+  return (
+    <View
+      style={{
+        paddingHorizontal: layout.screenPadding,
+        paddingVertical: 10,
+        gap: 6,
+        borderTopWidth: 1,
+        borderColor: colors.line,
+        backgroundColor: colors.canvas,
+      }}
+    >
+      <AppText accessibilityLiveRegion="polite" variant="small" tone="muted">
+        {message || (busy ? 'Preparando adjunto…' : hint)}
+      </AppText>
+      {report ? (
+        <Button
+          label="Abrir en bitácora"
+          icon="file-text"
+          onPress={() => {
+            openRecord(saved);
+            router.push('/drive');
+          }}
+        />
+      ) : (
+        <Button
+          label={copy[task.mode ?? 'Avance'].title}
+          disabled={busy || !ready}
+          onPress={submit}
+        />
+      )}
+    </View>
+  );
+}
+
 function ReportEditor() {
   const { state, project, task, commit } = useWorkspace();
   const labels = copy[task.mode ?? 'Avance'];
 
+  const [saved, remember] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   function edit(patch: Partial<Task>) {
+    remember('');
     setMessage('');
     commit((s) => changeTask(s, patch));
   }
   async function chooseFile(uri?: string) {
+    remember('');
+    setMessage('');
     setBusy(true);
     try {
       const file = await pick(uri);
@@ -114,10 +189,22 @@ function ReportEditor() {
   }
   function submit() {
     Keyboard.dismiss();
-    if (commit((s) => finish(s))) setMessage('Reporte guardado en este dispositivo.');
+    let id = '';
+    const stored = commit((s) => {
+      const next = finish(s);
+      if (next !== s) id = next.projects[next.active]?.reports[0]?.reportId ?? '';
+      return next;
+    });
+    if (stored) {
+      remember(id);
+      setMessage('Reporte guardado en este dispositivo.');
+    }
   }
   return (
-    <Screen>
+    <Screen
+      contentStyle={{ gap: 12 }}
+      footer={<CaptureBar busy={busy} message={message} saved={saved} submit={submit} />}
+    >
       <Mast
         subtitle={project.name + ' · CAMPO'}
         title={task.title}
@@ -134,6 +221,23 @@ function ReportEditor() {
           .join(' · ')}
       </AppText>
       <Blocker />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <View style={{ flexGrow: 1, flexBasis: 115 }}>
+          <CapturePhoto
+            context={task.title}
+            disabled={busy}
+            accept={(uri) => void chooseFile(uri)}
+          />
+        </View>
+        <Button
+          style={{ flexGrow: 1 }}
+          label="Adjuntar foto o PDF"
+          icon="upload"
+          variant="secondary"
+          disabled={busy}
+          onPress={() => void chooseFile()}
+        />
+      </View>
       {task.mode === 'Incidencia' && (
         <Choices
           options={['Bloquea', 'Sin bloqueo']}
@@ -152,7 +256,7 @@ function ReportEditor() {
       />
       <Dictate value={task.note} limit={1200} onChange={(note) => edit({ note })} />
       <AppText variant="small" tone="muted">
-        {labels.hint} Borrador local automático.
+        El borrador se guarda en este dispositivo.
       </AppText>
       {task.files.map((f) => (
         <View key={f.uri}>
@@ -171,16 +275,6 @@ function ReportEditor() {
           />
         </View>
       ))}
-      <CapturePhoto context={task.title} disabled={busy} accept={(uri) => void chooseFile(uri)} />
-      <Button
-        label="Adjuntar foto o PDF"
-        icon="upload"
-        variant="secondary"
-        disabled={busy}
-        onPress={() => void chooseFile()}
-      />
-      <Button label={labels.title} disabled={busy || !canSubmit(task)} onPress={submit} />
-      {!!message && <AppText accessibilityLiveRegion="polite">{message}</AppText>}
     </Screen>
   );
 }

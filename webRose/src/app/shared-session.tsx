@@ -1,6 +1,6 @@
 'use client';
 import { useState, createContext, useContext, type ReactNode } from 'react';
-import { displayDate } from '@/shared/continuity/display';
+import { displayDate, reviewState } from '@/shared/continuity/display';
 import { AttachmentPhoto } from '@/shared/continuity/attachment';
 import Link from 'next/link';
 import { Session, type ChatMessage } from '@/features/assistant';
@@ -88,13 +88,22 @@ function Response({ restricted, p, turn, update }: Context & { turn: Turn }) {
       <p className="whitespace-pre-wrap">{turn.kind === 'fecha' ? dateStatus(turn) : turn.body}</p>
       {report && (
         <Link
-          className="flex items-center gap-2 text-sm underline"
+          className="flex items-center gap-3 rounded-control border border-line bg-canvas p-3 text-sm hover:bg-raised"
           href={'/evidencia#' + report.id}
         >
           {image && (
             <AttachmentPhoto file={image} className="h-12 w-16 rounded-control object-cover" />
           )}
-          {report.title} · {displayDate(report.date)} · Ver fuente
+          <span className="grid min-w-0 flex-1 gap-1">
+            <strong className="truncate">
+              {report.title} ·{' '}
+              {reviewState(report) === 'Pendiente' ? 'Pendiente de revisión' : reviewState(report)}
+            </strong>
+            <span className="text-xs text-muted">
+              {[report.authorName, displayDate(report.date)].filter(Boolean).join(' · ')}
+            </span>
+          </span>
+          <span className="shrink-0 font-medium underline">Ver fuente</span>
         </Link>
       )}
     </article>

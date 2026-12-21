@@ -116,6 +116,7 @@ it('creates a standalone workspace, adds evidence and saves a field report', asy
     <WorkspaceProvider>
       <HomeScreen />
       <FieldScreen />
+      <DriveScreen />
     </WorkspaceProvider>,
   );
   const type = async (label: string, v: string) =>
@@ -124,7 +125,7 @@ it('creates a standalone workspace, adds evidence and saves a field report', asy
   await type('Nombre de la obra', 'Torre');
   await type('Primera actividad', 'Losa');
   await press('Crear obra');
-  expect(screen.getByText('Torre')).toBeTruthy();
+  expect(screen.getAllByText('Torre')).toHaveLength(2);
   expect(screen.getByText('Jornada')).toBeTruthy();
   await type('Cantidad', '5');
   await press('m²');
@@ -148,6 +149,8 @@ it('creates a standalone workspace, adds evidence and saves a field report', asy
   expect(await screen.findByText('losa.pdf')).toBeTruthy();
   await press('Guardar reporte');
   expect(screen.getByText('Reporte guardado en este dispositivo.')).toBeTruthy();
+  await press('Abrir en bitácora');
+  expect(screen.getByText('Reporte')).toBeTruthy();
   expect(screen.getByLabelText('Nota de campo').props.value).toBe('');
 });
 
@@ -250,6 +253,7 @@ it('routes Dosp actions to their own draft and historical answers to the cited r
   await write('Buscar en el historial', 'acero');
   expect(screen.getByText('Consulta · Resumen')).toBeTruthy();
   await press('Listo');
+  expect(screen.getByText(/Fuente: Acero · Pendiente de revisión/)).toBeTruthy();
   await press('Abrir bitácora');
   expect(screen.getByText('Primero')).toBeTruthy();
   expect(screen.queryByText('Segundo')).toBeNull();
