@@ -6,7 +6,15 @@ import {
   attach,
   decode,
 } from '@/shared/workspace/model';
-import { fileChange, indexFiles, matches, previous, allFilters } from '@/shared/workspace/library';
+import {
+  fileResults,
+  fileTerms,
+  fileChange,
+  indexFiles,
+  matches,
+  previous,
+  allFilters,
+} from '@/shared/workspace/library';
 const s = createProject(initial, 'Torre', 'Colado');
 const photo = { name: 'armado.jpg', uri: 'file:///a', image: true };
 it('finds an annotated report in place without creating documents or exposing reader writes', () => {
@@ -33,4 +41,24 @@ it('moves all revisions together and rejects merging unrelated document series',
   expect(p.documents.map((d) => d.folder)).toEqual(['Nivel 1', 'Nivel 1']);
   const newer = attach(saved, { ...photo, uri: 'file:///c' }, 'project')(saved);
   expect(fileChange(newer, photo.uri, '')).toBe(newer);
+});
+
+it('finds files by activity and accent insensitive folder and filters PDFs', () => {
+  const base = s.projects[0]!;
+  const pdf = {
+    ...photo,
+    name: 'Norte.pdf',
+    uri: 'file:///b',
+    image: false,
+    folder: 'Cimentación',
+    taskId: 'task-001',
+  };
+  const project = {
+    ...base,
+    tasks: [{ ...base.tasks[0]!, activityId: 'task-001' }],
+    documents: [pdf, { ...pdf, taskId: 'task-002', uri: 'file:///c' }],
+  };
+  const q = fileTerms('Busca PDF de cimentacion en Colado', 'Colado');
+  expect(fileResults(project, 'task-001', q, true).map((r) => r.file.uri)).toEqual(['file:///b']);
+  expect(fileResults(project, undefined, q, true)).toHaveLength(2);
 });

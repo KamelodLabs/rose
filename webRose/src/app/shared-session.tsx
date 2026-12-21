@@ -4,7 +4,7 @@ import { measure, displayDate, reviewState } from '@/shared/continuity/display';
 import { ReportPhotos } from '@/shared/continuity/report-photos';
 import Link from 'next/link';
 import { Session, type ChatMessage } from '@/features/assistant';
-import { respond, confirmDate } from '@/features/continuity';
+import { FileAnswer, asksFiles, respond, confirmDate } from '@/features/continuity';
 import type { FieldReport, SharedProject, Turn } from '@/shared/continuity/project';
 import { Button } from '@/shared/ui/button';
 
@@ -99,6 +99,7 @@ function Response({ restricted, p, turn, update, records }: Context & { turn: Tu
   const [page, setPage] = useState(-1);
   const ids = citations(turn);
   const reports = ids.flatMap((id) => records.get(id) ?? []);
+  if (asksFiles(turn.prompt)) return <FileAnswer project={p} turn={turn} />;
   if (!restricted && turn.kind === 'fecha' && turn.status === 'review')
     return <Proposal p={p} turn={turn} update={update} />;
   return (

@@ -42,7 +42,11 @@ function describe(
 }
 function references(p: Project, r: Report) {
   return (p.history ?? [])
-    .filter((e) => (e.sourceId ? e.sourceId === r.reportId : e.reference === r.date))
+    .filter((e) =>
+      e.sourceId
+        ? e.sourceId === r.reportId || e.sourceIds?.includes(r.reportId ?? '')
+        : e.reference === r.date,
+    )
     .map((e) => e.prompt);
 }
 export type Indexed = ReturnType<typeof describe>;
@@ -94,5 +98,41 @@ export function fileChange(s: Workspace, uri: string, folder: string, meta?: Met
       if (d.uri === uri) return annotate(d, folder, meta);
       return move && sameSeries(source, d) ? annotate(d, folder) : d;
     }),
+  });
+}
+
+export function asksFiles(query: string) {
+  return (
+    /\b(archivos?|documentos?|pdfs?|planos?|carpetas?)\b/i.test(query) &&
+    !/(?:impacto|reprogram|cambia la fecha|incidencia|recordatorio)/i.test(query)
+  );
+}
+function simplify(term: string) {
+  return term
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+export function fileTerms(prompt: string, title?: string) {
+  const stop = new Set(
+    'muestra muestrame ensena ensename abre busca buscar ver dame los las un una de del la el en para con por mi esta toda obra archivos archivo documentos documento carpetas carpeta pdf pdfs'.split(
+      ' ',
+    ),
+  );
+  const words = (' ' + simplify(prompt) + ' ').replace(' ' + simplify(title ?? '') + ' ', ' ');
+  return words
+    .split(' ')
+    .filter((x) => !stop.has(x))
+    .join(' ');
+}
+export function fileResults(p: Project, task: string | undefined, query: string, pdf: boolean) {
+  const terms = simplify(query).split(' ').filter(Boolean);
+  return indexFiles(p).filter((item) => {
+    if (task && (item.task?.activityId ?? item.task?.title) !== task) return false;
+    if (pdf && !/\.pdf$/i.test(item.file.name)) return false;
+    const text = simplify(item.terms);
+    return terms.every((term) => text.includes(term));
   });
 }

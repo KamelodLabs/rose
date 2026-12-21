@@ -5,7 +5,7 @@ import { Sheet } from '@/shared/ui/picker';
 import { visits } from '@/shared/workspace/handoff';
 import { Row, Choices, Mast, dateLabel } from '@/shared/ui/section';
 import { Handoff } from './handoff';
-import { Document } from './document';
+import { Document } from '@/shared/ui/document';
 import { Documents } from './documents';
 import { ReviewLog } from './control';
 import { Incident, Reports } from './workday';

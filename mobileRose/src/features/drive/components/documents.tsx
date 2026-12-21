@@ -18,7 +18,7 @@ import {
 } from '@/shared/workspace/library';
 import type { Attachment } from '@/shared/workspace/model';
 import { Folder } from './control';
-import { Document } from './document';
+import { Document } from '@/shared/ui/document';
 
 type Filters = typeof allFilters;
 function Narrow({

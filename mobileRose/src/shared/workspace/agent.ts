@@ -1,3 +1,4 @@
+import { asksFiles } from './library';
 import { reminder, validTime } from './calendar';
 import {
   sameTask,
@@ -59,15 +60,18 @@ export function isDate(date: string) {
     nextDate(date, 0) === date
   );
 }
+function queryDraft(p: Project, prompt: string) {
+  const task = p.tasks[p.selected]!;
+  if (asksFiles(prompt)) return 'Archivos · ' + (/\bobra\b/i.test(prompt) ? p.name : task.title);
+  const memory = entries(p)
+    .filter((e) => e.kind === 'memoria' && e.status === 'confirmed' && e.task === p.selected)
+    .slice(-3)
+    .map((e) => 'Memoria: ' + e.body);
+  return [answer(p, prompt), ...memory].join('\n');
+}
 export function draft(p: Project, kind: Kind, prompt: string) {
   const task = p.tasks[p.selected]!;
-  if (kind === 'consulta') {
-    const memory = entries(p)
-      .filter((e) => e.kind === 'memoria' && e.status === 'confirmed' && e.task === p.selected)
-      .slice(-3)
-      .map((e) => 'Memoria: ' + e.body);
-    return [answer(p, prompt), ...memory].join('\n');
-  }
+  if (kind === 'consulta') return queryDraft(p, prompt);
   if (kind === 'fecha') return prompt.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? task.due;
   if (kind === 'informe') {
     const recent = p.reports.filter((r) => sameTask(r, task)).slice(0, 5);
@@ -87,6 +91,7 @@ export function draft(p: Project, kind: Kind, prompt: string) {
   return prompt;
 }
 function citations(p: Project, kind: Kind, prompt: string) {
+  if (asksFiles(prompt)) return { reference: '', sourceCount: 0 };
   const records = sourceReports(p, prompt);
   const source = kind === 'consulta' ? records[0] : undefined;
   return {

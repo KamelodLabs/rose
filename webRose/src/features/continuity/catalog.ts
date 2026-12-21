@@ -3,7 +3,7 @@ import type { FileRef, SharedProject, FieldReport, Filing } from '@/shared/conti
 type Source = { file: FileRef; report?: FieldReport; date: string; task?: string };
 function cited(p: SharedProject, r?: FieldReport) {
   if (!r) return [];
-  return p.turns?.filter((t) => t.reportId === r.id) ?? [];
+  return p.turns?.filter((t) => t.reportId === r.id || t.sourceIds?.includes(r.id)) ?? [];
 }
 export function catalog(p: SharedProject) {
   const docs: Source[] = p.documents.map((file) => ({
@@ -98,4 +98,45 @@ export function applyFiling(p: SharedProject, item: Item, edit: Filing) {
       return { ...d, folder: edit.folder, filing: [move, ...(d.filing ?? [])] };
     }),
   };
+}
+
+export function asksFiles(query: string) {
+  return (
+    /\b(archivos?|documentos?|pdfs?|planos?|carpetas?)\b/i.test(query) &&
+    !/(?:impacto|reprogram|cambia la fecha|incidencia|recordatorio)/i.test(query)
+  );
+}
+function simplify(term: string) {
+  return term
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+export function fileTerms(prompt: string, title?: string) {
+  const stop = new Set(
+    'muestra muestrame ensena ensename abre busca buscar ver dame los las un una de del la el en para con por mi esta toda obra archivos archivo documentos documento carpetas carpeta pdf pdfs'.split(
+      ' ',
+    ),
+  );
+  const words = (' ' + simplify(prompt) + ' ').replace(' ' + simplify(title ?? '') + ' ', ' ');
+  return words
+    .split(' ')
+    .filter((x) => !stop.has(x))
+    .join(' ');
+}
+export function fileResults(
+  p: SharedProject,
+  task: string | undefined,
+  query: string,
+  pdf: boolean,
+) {
+  const terms = simplify(query).split(' ').filter(Boolean);
+  return catalog(p).filter((item) => {
+    if (task && item.task !== task) return false;
+    if (pdf && !/\.pdf$/i.test(item.file.name)) return false;
+    const text = simplify(item.terms);
+    return terms.every((term) => text.includes(term));
+  });
 }

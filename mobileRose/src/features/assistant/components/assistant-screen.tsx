@@ -1,3 +1,5 @@
+import { asksFiles } from '@/shared/workspace/library';
+import { FileAnswer } from './file-answer';
 import { ReportPhotos } from '@/shared/ui/report-photos';
 import { open } from '@/shared/workspace/workday';
 import { Orb } from '@/shared/ui/orb';
@@ -194,6 +196,17 @@ function Measurements({ query, saved, rows }: { query: string; saved?: Entry; ro
   return <MoreSources key={saved?.created ?? query} rows={rows} />;
 }
 function Sources({ query, saved }: { query: string; saved?: Entry }) {
+  if (asksFiles(query))
+    return (
+      <FileAnswer
+        key={query}
+        prompt={query}
+        index={saved?.scope === 'project' ? undefined : saved?.task}
+      />
+    );
+  return <FieldSources query={query} saved={saved} />;
+}
+function FieldSources({ query, saved }: { query: string; saved?: Entry }) {
   const router = useRouter();
   const { project, task, openRecord, commit, state } = useWorkspace();
   const { colors, spacing } = useTheme();

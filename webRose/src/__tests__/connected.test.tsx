@@ -5,7 +5,7 @@ import { Session } from '@/features/assistant';
 import { SharedSession, Scope } from '@/app/shared-session';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { ProjectPicker, Workday, respond, findWork } from '@/features/continuity';
+import { FileAnswer, ProjectPicker, Workday, respond, findWork } from '@/features/continuity';
 import type { SharedProject } from '@/shared/continuity/project';
 
 const project: SharedProject = {
@@ -659,4 +659,24 @@ it('keeps favorites on this browser and only accepts an unambiguous obra search'
   expect(choose).toHaveBeenCalledWith(other.id);
   localStorage.removeItem('duspine.works.favorites');
   localStorage.removeItem('duspine.works.recent');
+});
+
+it('opens the live file catalog by activity and narrows PDF versions without mixing fronts', () => {
+  const doc = {
+    name: 'Norte.pdf',
+    data: 'data:application/pdf;base64,JVBERg==',
+    image: false,
+    folder: 'Cimentación',
+    taskId: 'task-001',
+  };
+  const site = { ...project, documents: [doc, { ...doc, name: 'Acero.pdf', taskId: 'task-002' }] };
+  const turn = respond(site, 'Busca PDF de cimentacion en Colado', 'task-002');
+  expect(turn.reportId).toBeUndefined();
+  render(<FileAnswer project={site} turn={turn} />);
+  expect(screen.getByRole('button', { name: 'Norte.pdf' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Acero.pdf' })).toBeNull();
+  fireEvent.change(screen.getByLabelText('Filtrar resultados de Drive'), {
+    target: { value: 'ausente' },
+  });
+  expect(screen.getByText(/Sin coincidencias/)).toBeTruthy();
 });

@@ -5,7 +5,7 @@ import type { FileRef } from '@/shared/continuity/project';
 
 import { Button } from '@/shared/ui/button';
 
-export function Preview({ file }: { file: FileRef }) {
+export function Preview({ file, label = file.name }: { file: FileRef; label?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const url = fileURL(file);
   return (
@@ -18,15 +18,15 @@ export function Preview({ file }: { file: FileRef }) {
         {file.image && (
           <AttachmentPhoto file={file} className="h-32 w-full rounded-lg object-cover" />
         )}
-        <span className="truncate">{file.name}</span>
+        <span className="truncate">{label}</span>
       </button>
       <dialog
         ref={ref}
-        aria-label={'Vista previa: ' + file.name}
+        aria-label={'Vista previa: ' + label}
         className="m-auto max-h-[90dvh] max-w-[94vw] rounded-xl bg-canvas p-4 text-ink backdrop:bg-black/50"
       >
         <div className="mb-4 flex flex-wrap items-center gap-4">
-          <strong className="grow break-all">{file.name}</strong>
+          <strong className="grow break-all">{label}</strong>
           <a href={url} download={file.name} className="text-sm underline">
             Descargar
           </a>

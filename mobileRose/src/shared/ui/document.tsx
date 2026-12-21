@@ -5,7 +5,7 @@ import { AppText } from '@/shared/ui/text';
 import { Stack } from '@/shared/ui/screen';
 import type { Attachment } from '@/shared/workspace/model';
 import { preview, release } from '@/shared/workspace/storage';
-export function Document({ file }: { file: Attachment }) {
+export function Document({ file, label = file.name }: { file: Attachment; label?: string }) {
   const [error, setError] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   useEffect(
@@ -31,12 +31,12 @@ export function Document({ file }: { file: Attachment }) {
       <Button
         icon={file.image ? 'image' : 'file-text'}
         variant="secondary"
-        label={file.name}
+        label={label}
         onPress={view}
       />
       {open && (
         <Image
-          accessibilityLabel={file.name}
+          accessibilityLabel={label}
           source={{ uri: open }}
           resizeMode="contain"
           style={{ height: 240, width: '100%' }}

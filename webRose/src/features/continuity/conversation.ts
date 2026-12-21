@@ -1,3 +1,4 @@
+import { asksFiles } from './catalog';
 import { decisions } from '@/shared/continuity/coordination';
 import type { SharedProject, Turn, Activity, FieldReport } from '@/shared/continuity/project';
 import {
@@ -191,23 +192,28 @@ export function respond(p: SharedProject, prompt: string, selected: string, memb
   if (/^(?:solo |sólo )?mi frente$/.test(words(prompt).trim()))
     return front(p, prompt, selected, member);
   const task = context(p, prompt, selected);
-  if (asksIncidents(prompt)) {
-    const rows = incidentRows(p.reports.filter((r) => !task || task.id === r.taskId));
-    return {
-      created: new Date().toISOString(),
-      prompt,
-      kind: 'consulta',
-      status: 'done',
-      original: '',
-      scope: task ? 'task' : 'project',
-      taskId: task?.id ?? p.tasks[0]!.id,
-      reportId: rows[0]?.id,
-      body: incidentSummary(p, rows),
-    };
+  if (asksFiles(prompt)) {
+    const turn = consultation(p, '', task);
+    return { ...turn, prompt, body: 'Archivos · ' + (task?.title ?? p.name) };
   }
+  if (asksIncidents(prompt)) return incidents(p, prompt, task);
   if (/impacto|consecuencia|retras[ao]|incidencia/i.test(prompt)) return assess(p, prompt, task);
   const turn = consultation(p, prompt, task);
   return /reprogram|cambia la fecha/i.test(prompt) ? plan(task, prompt, turn) : turn;
+}
+function incidents(p: SharedProject, prompt: string, task?: Activity): Turn {
+  const rows = incidentRows(p.reports.filter((r) => !task || task.id === r.taskId));
+  return {
+    created: new Date().toISOString(),
+    prompt,
+    kind: 'consulta',
+    status: 'done',
+    original: '',
+    scope: task ? 'task' : 'project',
+    taskId: task?.id ?? p.tasks[0]!.id,
+    reportId: rows[0]?.id,
+    body: incidentSummary(p, rows),
+  };
 }
 function assess(p: SharedProject, prompt: string, task?: Activity): Turn {
   const issue = latest(p.reports.filter((r) => holds(r) && (!task || task.id === r.taskId)));
