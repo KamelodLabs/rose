@@ -1,3 +1,4 @@
+import { refreshProfile } from './coordination';
 import { technical } from './formats';
 import { Platform } from 'react-native';
 import { useEffect, useRef, useState } from 'react';
@@ -122,7 +123,7 @@ async function applyRemote(state: Workspace, commit: Commit, projects: Remote[],
       local.push(receive(undefined, remote, write, read));
   }
   if (local.some((p, i) => p !== state.projects[i])) {
-    const next = { ...state, projects: local };
+    const next = refreshProfile(state, { ...state, projects: local });
     decode(JSON.stringify(next));
     commit((s) => (s === state ? next : acknowledge(s, state, local)));
   } else if (!conflict) revisions.set(state, revision);

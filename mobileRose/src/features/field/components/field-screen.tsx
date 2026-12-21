@@ -42,7 +42,14 @@ export function FieldScreen() {
     );
   return (
     <WorkspacePanes support={<ActivityHistory />}>
-      <ReportEditor key={JSON.stringify([task.activityId ?? task.title, task.mode ?? 'Avance'])} />
+      <ReportEditor
+        key={JSON.stringify([
+          state.active,
+          state.actor,
+          task.activityId ?? task.title,
+          task.mode ?? 'Avance',
+        ])}
+      />
     </WorkspacePanes>
   );
 }
@@ -227,7 +234,7 @@ function ReportEditor() {
       footer={<CaptureBar busy={busy} message={message} saved={saved} submit={submit} />}
     >
       <Mast
-        subtitle={project.name + ' · CAMPO'}
+        subtitle={project.name + ' · Campo · ' + (fieldMember(state)?.name ?? 'Perfil personal')}
         title={task.title}
         action={<ActivityPicker busy={busy} />}
       />
@@ -236,11 +243,7 @@ function ReportEditor() {
         value={task.mode ?? 'Avance'}
         select={(mode) => edit({ mode: mode as Task['mode'] })}
       />
-      <AppText variant="small" tone="muted">
-        {[task.owner, task.due && new Date(task.due + 'T12:00:00').toLocaleDateString('es-MX')]
-          .filter(Boolean)
-          .join(' · ')}
-      </AppText>
+      <Assignment task={task} />
       <Blocker />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <View style={{ flexGrow: 1, flexBasis: 115 }}>
@@ -395,5 +398,18 @@ function ActivityHistory() {
         }}
       />
     </>
+  );
+}
+
+function Assignment({ task }: { task: Task }) {
+  return (
+    <AppText variant="small" tone="muted">
+      {[
+        task.owner && 'Responsable: ' + task.owner,
+        task.due && new Date(task.due + 'T12:00:00').toLocaleDateString('es-MX'),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+    </AppText>
   );
 }

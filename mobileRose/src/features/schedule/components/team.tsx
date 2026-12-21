@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { entries, propose } from '@/shared/workspace/agent';
-import { selectProfile, team } from '@/shared/workspace/coordination';
+import { personalProfile, selectProfile, team } from '@/shared/workspace/coordination';
 import { Input } from '@/shared/ui/input';
 
 import { assign, pendingInvite, matchingMember, assignName } from '@/shared/workspace/operations';
@@ -102,18 +102,17 @@ export function Team({ close, settings = false }: { close: () => void; settings?
     return (
       <>
         <AppText>
-          Perfil local de {profile(entries(project)[state.actor]!.body).toLowerCase()} ·{' '}
-          {entries(project)[state.actor]?.body}
+          {project.draftOwner === 'revoked'
+            ? 'Cambió el equipo. Tus borradores siguen en el dispositivo. Vuelve a elegir un perfil para continuar.'
+            : 'Perfil local de ' +
+              profile(entries(project)[state.actor]!.body).toLowerCase() +
+              ' · ' +
+              entries(project)[state.actor]?.body}
         </AppText>
         <Button
           label="Volver al perfil personal"
           onPress={() => {
-            commit((s) => ({
-              ...s,
-              profiles: { ...s.profiles, [s.active]: '' },
-              actor: undefined,
-              role: undefined,
-            }));
+            commit(personalProfile);
             close();
           }}
         />

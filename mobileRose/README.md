@@ -57,3 +57,5 @@ Drive groups photos by local date in a two-column phone or three-column tablet g
 ## Parte de jornada
 
 En Campo puedes anotar ubicación, turno, clima, especialidad, personas, horas, equipo y materiales junto al avance. Abre el reporte en la bitácora para consultar los datos. Pide a Dosp «Último parte de jornada de la obra» y abre la fuente para verificar el registro. La consulta toma el último reporte con datos de jornada dentro del alcance elegido.
+
+En un dispositivo compartido, cambia de perfil en Plan para separar los borradores de cada persona. Los adjuntos pendientes quedan en el dispositivo. Si cambia el identificador de un integrante, vuelve a elegir el perfil. El nuevo integrante no hereda el borrador del anterior por tener el mismo nombre. Esta separación local evita mezclar capturas y requiere autenticación y autorización del servidor para su uso en producción.

@@ -1,5 +1,5 @@
 import { earnedQuantity } from './ledger';
-import { fieldMember, applyPatch, type Workspace, type Project } from './model';
+import { switchInputs, fieldMember, applyPatch, type Workspace, type Project } from './model';
 import type { Entry } from './agent';
 export type Member = {
   company?: string;
@@ -158,6 +158,30 @@ export function transitions(t: Thread): Action[] {
 }
 export const resolved = (t: Thread) => transitions(t)[0] === 'Reabrir';
 type Response = 'Devuelta' | 'Aprobada' | Action;
+function inputOwner(s: Workspace) {
+  const p = s.projects[s.active]!;
+  const name = s.profiles?.[s.active];
+  if (!name) return 'personal';
+  const id = p.members?.find((m) => m.name === name)?.id;
+  return id ? 'id:' + id : 'name:' + name;
+}
+function switchDrafts(before: Workspace, after: Workspace) {
+  const from = before.projects[before.active]!.draftOwner ?? inputOwner(before),
+    to = inputOwner(after);
+  if (from === to) return after;
+  return applyPatch(after, {
+    draftOwner: to,
+    tasks: after.projects[after.active]!.tasks.map((t) => switchInputs(t, from, to)),
+  });
+}
+export function personalProfile(s: Workspace): Workspace {
+  return switchDrafts(s, {
+    ...s,
+    profiles: { ...s.profiles, [s.active]: '' },
+    actor: undefined,
+    role: undefined,
+  });
+}
 export function selectProfile(s: Workspace, index: number, role: Member['role']) {
   if (s.actor !== undefined) return s;
   const p = s.projects[s.active]!;
@@ -166,22 +190,41 @@ export function selectProfile(s: Workspace, index: number, role: Member['role'])
   const members = team(p)!.map((m) =>
     m.name === entry.body ? { ...m, id: m.id ?? 'mobile-' + entry.created, role } : m,
   );
-  return {
+  return switchDrafts(s, {
     ...applyPatch(s, { members }),
     profiles: { ...s.profiles, [s.active]: entry.body },
     actor: index,
     role,
-  };
+  });
+}
+export function refreshProfile(before: Workspace, next: Workspace) {
+  if (before.actor === undefined) return next;
+  const p = next.projects[next.active]!;
+  const name = before.profiles?.[before.active];
+  const person = p.members?.find((m) => m.name === name);
+  if (
+    !person ||
+    (before.projects[before.active]!.draftOwner ?? inputOwner(before)) !== inputOwner(next)
+  ) {
+    const from = before.projects[before.active]!.draftOwner ?? inputOwner(before);
+    const tasks = p.tasks.map((task) => switchInputs(task, from, 'revoked'));
+    return applyPatch({ ...next, role: 'reader' }, { tasks, draftOwner: 'revoked' });
+  }
+  return { ...next, role: person.role };
+}
+function profileIndex(p: Project, name?: string) {
+  return (
+    p.history?.findIndex((e) => e.kind === 'equipo' && e.status === 'done' && e.body === name) ?? -1
+  );
 }
 export function restoreProfile(s: Workspace): Workspace {
   const p = s.projects[s.active]!;
   const name = s.profiles?.[s.active];
-  const actor =
-    p.history?.findIndex((e) => e.kind === 'equipo' && e.status === 'done' && e.body === name) ??
-    -1;
+  const actor = profileIndex(p, name);
   const member = p.members?.find((m) => m.name === name);
-  if (actor < 0 || !member) return { ...s, actor: undefined, role: undefined };
-  return { ...s, actor, role: member.role };
+  if (actor < 0) return name ? personalProfile(s) : { ...s, actor: undefined, role: undefined };
+  if (p.draftOwner && p.draftOwner !== inputOwner(s)) return { ...s, actor, role: 'reader' };
+  return { ...s, actor, role: member?.role ?? 'reader' };
 }
 export function canReview(s: Workspace) {
   if (s.actor === undefined || s.role !== 'reviewer') return false;

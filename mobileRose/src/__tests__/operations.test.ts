@@ -1,8 +1,21 @@
 import { annotate } from '@/shared/workspace/marks';
 import { fieldRows, valued } from '@/shared/workspace/ledger';
-import { initial, createProject, answer } from '@/shared/workspace/model';
+import {
+  changeTask,
+  finish,
+  decode,
+  initial,
+  createProject,
+  answer,
+} from '@/shared/workspace/model';
 import { identify, publishable, receive } from '@/shared/workspace/continuity';
-import { respondToItem, selectProfile, restoreProfile } from '@/shared/workspace/coordination';
+import {
+  refreshProfile,
+  personalProfile,
+  respondToItem,
+  selectProfile,
+  restoreProfile,
+} from '@/shared/workspace/coordination';
 it('lets an assigned field profile correct but not inspect a nonconformity and keeps its history offline', () => {
   const p = identify(createProject(initial, 'Torre', 'Colado')).projects[0]!;
   const snapshot = {
@@ -90,4 +103,52 @@ it('preserves the original and normalized photo marks in a round trip', () => {
   expect(
     annotate(marked, current, current.files[0]!, null).projects[0]!.reports[0]!.files[0]!.marks,
   ).toEqual([]);
+});
+
+it('keeps unsubmitted field details and photos private across local profiles and restarts', () => {
+  const p = identify(createProject(initial, 'Sur', 'Cimbra')).projects[0]!;
+  const project = receive(
+    undefined,
+    {
+      project: {
+        ...publishable(p, String),
+        members: [{ name: 'Ana', role: 'field', id: 'ana-123' }],
+      },
+      version: 1,
+    },
+    String,
+    String,
+  );
+  const personal = changeTask(
+    { ...initial, projects: [project] },
+    {
+      note: 'nota personal',
+      shiftLog: { location: 'Eje 22' },
+      files: [{ name: 'privada.jpg', uri: 'file:///private.jpg', image: true }],
+    },
+  );
+  const ana = selectProfile(personal, 0, 'field');
+  expect(ana.projects[0]!.tasks[0]).toMatchObject({ note: '', files: [] });
+  const pending = changeTask(ana, { note: 'nota Ana', quantity: '9', unit: 'm' });
+  const replaced = refreshProfile(pending, {
+    ...pending,
+    projects: [
+      { ...pending.projects[0]!, members: [{ name: 'Ana', id: 'ana-other', role: 'field' }] },
+    ],
+  });
+  expect(replaced.role).toBe('reader');
+  expect(replaced.projects[0]!.tasks[0]!.note).toBe('');
+  expect(personalProfile(replaced).projects[0]!.tasks[0]!.note).toBe('nota personal');
+  const home = personalProfile(decode(JSON.stringify(pending)));
+  expect(home.projects[0]!.tasks[0]).toMatchObject({
+    note: 'nota personal',
+    shiftLog: { location: 'Eje 22' },
+    files: [{ name: 'privada.jpg' }],
+  });
+  expect(JSON.stringify(publishable(home.projects[0]!, String))).not.toMatch(
+    /privada|nota personal|nota Ana|Eje 22/,
+  );
+  const sent = finish(selectProfile(home, 0, 'field')).projects[0]!.reports[0];
+  expect(sent?.note).toBe('nota Ana');
+  expect(JSON.stringify(sent)).not.toMatch(/privada|nota personal|Eje 22/);
 });

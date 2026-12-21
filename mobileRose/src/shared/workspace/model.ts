@@ -54,17 +54,20 @@ type Draft = {
   unit: string;
   files: Attachment[];
 };
-export type Task = Draft & {
+type FieldInput = Draft & {
+  mode?: Mode;
+  stopsWork?: boolean;
+  drafts?: Partial<Record<Mode, Draft>>;
+};
+export type Task = FieldInput & {
+  privateInputs?: Record<string, FieldInput>;
   plan?: PlanFields;
   duration?: number;
   milestone?: boolean;
   after?: string[];
   baseline?: string;
   done?: boolean;
-  stopsWork?: boolean;
   activityId?: string;
-  mode?: Mode;
-  drafts?: Partial<Record<Mode, Draft>>;
   owner?: string;
   title: string;
   due: string;
@@ -81,6 +84,7 @@ export type Report = Task & {
 };
 
 export type Project = Coordination & {
+  draftOwner?: string;
   planning?: Planning;
   digests?: Digest[];
   privateCopy?: boolean;
@@ -106,6 +110,24 @@ export type Workspace = {
 export const initial: Workspace = { version: 1, active: 0, projects: [] };
 
 const blank = { shiftLog: undefined, note: '', quantity: '', unit: '', files: [] };
+export function switchInputs(task: Task, from: string, to: string): Task {
+  if (from === to) return task;
+  const { note, quantity, unit, files, shiftLog, mode, stopsWork, drafts } = task;
+  const privateInputs = { ...task.privateInputs };
+  if (note || quantity || unit || files.length || shiftLog || stopsWork || drafts)
+    privateInputs[from] = { note, quantity, unit, files, shiftLog, mode, stopsWork, drafts };
+  const input = privateInputs[to];
+  delete privateInputs[to];
+  return {
+    ...task,
+    ...blank,
+    mode: undefined,
+    stopsWork: undefined,
+    drafts: undefined,
+    ...input,
+    privateInputs,
+  };
+}
 function task(title: string, due = ''): Task {
   return { ...blank, title: title.trim(), due, blocked: false };
 }
@@ -221,7 +243,7 @@ export function finish(state: Workspace, date = new Date().toISOString()) {
   const evidence = current.mode === 'Evidencia';
   const blocked = (issue && current.stopsWork === true) || current.blocked;
   const count = issue || evidence;
-  const { drafts, ...submitted } = current;
+  const { drafts, privateInputs, ...submitted } = current;
   const report = {
     ...submitted,
     issue: incident(current),
@@ -238,6 +260,7 @@ export function finish(state: Workspace, date = new Date().toISOString()) {
       t === current
         ? {
             ...current,
+            privateInputs,
             ...blank,
             drafts,
             blocked,
@@ -506,7 +529,7 @@ function validDraft(d: Draft) {
     list(d.files, attachment)
   );
 }
-function validDrafts(t: Task) {
+function validDrafts(t: FieldInput) {
   if (t.drafts === undefined) return true;
   return (
     !!t.drafts &&
@@ -520,15 +543,22 @@ function validDrafts(t: Task) {
     )
   );
 }
+function validInput(input: FieldInput) {
+  return (
+    validDraft(input) &&
+    validDrafts(input) &&
+    (input.mode === undefined || ['Avance', 'Incidencia', 'Evidencia'].includes(input.mode)) &&
+    (input.stopsWork === undefined || typeof input.stopsWork === 'boolean')
+  );
+}
 function validTask(t: Task) {
   return (
-    validShift(t.shiftLog) &&
-    [t.title, t.due, t.note, t.quantity, t.unit].every((v) => typeof v === 'string') &&
+    validInput(t) &&
+    typeof t.title === 'string' &&
+    typeof t.due === 'string' &&
     (t.owner === undefined || typeof t.owner === 'string') &&
-    validDrafts(t) &&
-    (t.mode === undefined || ['Avance', 'Incidencia', 'Evidencia'].includes(t.mode)) &&
     typeof t.blocked === 'boolean' &&
-    list(t.files, attachment)
+    (t.privateInputs === undefined || Object.values(t.privateInputs).every(validInput))
   );
 }
 function validEntry(e: Entry) {
