@@ -5,7 +5,7 @@ import { Agenda } from './agenda';
 import { usePage, useViewValue } from './window';
 
 import { displayDate, measure, reviewState } from '@/shared/continuity/display';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Capture } from './capture';
 import { Incident, Reports } from './workday-actions';
@@ -88,8 +88,24 @@ function evaluateLabel(member: Access['member'], report: FieldReport) {
     : 'Revisar reporte';
 }
 function Queue({ rows, active }: { rows: FieldReport[]; active?: string }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const list = ref.current;
+    const selected = list?.querySelector('[aria-current]');
+    if (!list || !selected) return;
+    const bounds = list.getBoundingClientRect();
+    const row = selected.getBoundingClientRect();
+    if (row.top < bounds.top || row.bottom > bounds.bottom)
+      list.scrollTop += row.top - bounds.top - (bounds.height - row.height) / 2;
+  }, [active]);
   return (
-    <nav className="review-queue" id="review-queue" aria-label="Reportes de Control" tabIndex={-1}>
+    <nav
+      ref={ref}
+      className="review-queue"
+      id="review-queue"
+      aria-label="Reportes de Control"
+      tabIndex={-1}
+    >
       {rows.map((r) => (
         <a key={r.id} href={'#' + r.id} aria-current={active === r.id ? 'true' : undefined}>
           <span className="flex flex-wrap items-center justify-between gap-1">
@@ -322,17 +338,15 @@ function Records({ project, update, section, member }: Access & { section: strin
 }
 function Assignments({ project, member }: Pick<Access, 'project' | 'member'>) {
   const today = new Date().toLocaleDateString('sv-SE');
-  const own = project.tasks.filter(
-    (t) =>
-      !t.done && !t.blocked && ((t.due && t.due <= today) || (member && t.owner === member.name)),
-  );
+  const own = project.tasks
+    .filter(
+      (t) =>
+        !t.done && !t.blocked && ((t.due && t.due <= today) || (member && t.owner === member.name)),
+    )
+    .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+  const page = usePage(own, 'Actividades por atender');
   return (
-    <>
-      {own.map((t) => (
-        <Link className={row} key={t.id} href={'/programa#' + t.id}>
-          {t.title} · {displayDate(t.due)} · {t.owner || 'Sin responsable'}
-        </Link>
-      ))}
+    <section>
       {member &&
         project.threads
           ?.filter((t) => t.events.some((e) => e.note.includes('@' + member.name)))
@@ -341,28 +355,88 @@ function Assignments({ project, member }: Pick<Access, 'project' | 'member'>) {
               Mención · {t.events.find((e) => e.note.includes('@' + member.name))?.note}
             </Link>
           ))}
-    </>
+
+      {own.length > 0 && <h2 className="font-semibold">Actividades por atender · {own.length}</h2>}
+      {page.controls}
+      {page.items.map((t) => (
+        <Link className={row} key={t.id} href={'/programa#' + t.id}>
+          <span className="grow font-medium">{t.title}</span>
+          <span className="text-sm text-muted">{t.owner || 'Sin responsable'}</span>
+          <span className="text-sm">
+            {t.due === today ? 'Hoy' : t.due ? displayDate(t.due) : 'Sin fecha'}
+          </span>
+        </Link>
+      ))}
+    </section>
   );
 }
-function Alerts({ project, update, member }: Access) {
+function Decisions({ project }: Pick<Access, 'project'>) {
+  const list = (project.turns ?? [])
+    .filter((t) => t.kind === 'fecha' && (t.status === 'review' || t.status === 'paused'))
+    .reverse();
+  const page = usePage(list, 'Propuestas de Dosp');
+  if (!list.length) return null;
   return (
-    <>
-      {project.tasks
-        .filter((t) => t.blocked)
-        .map((t) => (
+    <section
+      aria-label="Propuestas de Dosp"
+      className="rounded-xl border border-line bg-raised p-4"
+    >
+      <h2 className="font-semibold">Dosp · Propuestas pendientes · {list.length}</h2>
+      {page.controls}
+      {page.items.map((t) => (
+        <Link
+          key={t.created}
+          className={row + ' last:border-0 last:pb-0 hover:underline'}
+          href={'/asistente?' + new URLSearchParams({ tarea: t.taskId, propuesta: t.created })}
+        >
+          <span className="grid grow gap-1">
+            <strong>{t.prompt}</strong>
+            <span className="text-sm text-muted">
+              {t.original ? displayDate(t.original) : 'Sin fecha'} →{' '}
+              {t.body ? displayDate(t.body) : 'Por definir'}
+            </span>
+          </span>
+          <span className="text-sm font-medium">
+            {t.status === 'paused' ? 'Retomar' : 'Revisar impacto'} →
+          </span>
+        </Link>
+      ))}
+    </section>
+  );
+}
+function Alerts(props: Access) {
+  const { project, member } = props;
+  const blocks = usePage(
+    project.tasks.filter((t) => t.blocked),
+    'Bloqueos',
+  );
+  const claims = usePage(
+    project.claims?.filter((c) => c.status === 'En revisión') ?? [],
+    'Estimaciones por revisar',
+  );
+  return (
+    <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1.45fr)_minmax(21rem,1fr)]">
+      <div className="min-w-0 space-y-6">
+        {blocks.controls}
+        {blocks.items.map((t) => (
           <Link key={t.id} href={'/programa#' + t.id} className={row}>
             {t.title} · Bloqueada
           </Link>
         ))}
-      <Agenda project={project} member={member} update={update} />
-      {project.claims
-        ?.filter((c) => c.status === 'En revisión')
-        .map((c) => (
-          <Estimate key={c.id} project={project} update={update} member={member} claim={c} />
+        {!member && <Decisions project={project} />}
+        {claims.controls}
+        {claims.items.map((c) => (
+          <Estimate key={c.id} {...props} claim={c} />
         ))}
-      <Assignments project={project} member={member} />
-      <Inbox project={project} update={update} member={member} />
-    </>
+        <section className="space-y-2">
+          <Inbox {...props} />
+        </section>
+        <Assignments project={project} member={member} />
+      </div>
+      <div className="min-w-0 max-xl:order-first xl:sticky xl:top-20 xl:max-h-[calc(100dvh-7rem)] xl:overflow-auto xl:border-l xl:border-line xl:pl-6">
+        <Agenda {...props} />
+      </div>
+    </div>
   );
 }
 const labels: Record<string, string> = {
@@ -444,7 +518,7 @@ export function Workday({
       {section === 'campo' && (
         <FieldDesk key={recordKey(section, props)} {...props} taskId={taskId} />
       )}
-      {section === 'alertas' && <Alerts {...props} />}
+      {section === 'alertas' && <Alerts key={recordKey(section, props)} {...props} />}
       {section === 'archivos' && <Library {...props} readOnly={!!props.member} />}
       {section === 'costos' && <Costs {...props} />}
       {records && <Records key={recordKey(section, props)} {...props} section={section} />}

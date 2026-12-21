@@ -456,38 +456,90 @@ export function Controls(props: Access) {
 }
 const review = '/resumen?vista=control';
 const costs = '/resumen?vista=costos';
+function needsAttention(r: FieldReport) {
+  return r.mode === 'Incidencia' ? open(r) : r.reviews?.[0]?.status !== 'Aprobado';
+}
+function searchTerm(text: string) {
+  return text.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+}
+function queueDetail(r: FieldReport) {
+  return r.mode === 'Incidencia'
+    ? reviewState(r)
+    : (r.reviews?.[0]?.status ?? 'Pendiente de revisión');
+}
+function matchesReport(r: FieldReport, term: string) {
+  return (
+    !term ||
+    searchTerm([r.title, r.note, r.authorName, queueDetail(r), measure(r)].join(' ')).includes(term)
+  );
+}
 export function Inbox({ project: p, member, update }: Access) {
-  const links = [
-    ...p.reports
-      .filter((r) => (r.mode === 'Incidencia' ? open(r) : r.reviews?.[0]?.status !== 'Aprobado'))
-      .map((r) => [
-        review + '#' + r.id,
-        r.title + ' · ' + measure(r),
-        r.mode === 'Incidencia'
-          ? reviewState(r)
-          : (r.reviews?.[0]?.status ?? 'Pendiente de revisión'),
-      ]),
-  ];
+  const [query, set] = useState('');
+  const [mode, filter] = useState('');
+  const term = searchTerm(query);
+  const pending = p.reports.filter(needsAttention);
+  const active = p.threads?.filter((t) => !closed(t)) ?? [];
+  const list = pending.filter((r) => (!mode || r.mode === mode) && matchesReport(r, term));
+  const controls = active.filter(
+    (t) =>
+      (!mode || mode === 'control') &&
+      searchTerm([t.kind, t.owner, ...t.events.map((e) => e.note)].join(' ')).includes(term),
+  );
+  const key = JSON.stringify([mode, term]);
+  const reports = usePage(list, 'Reportes pendientes', key);
+  const threads = usePage(controls, 'Controles pendientes', key);
+  const total = active.length + pending.length;
   return (
     <>
-      <h2 className="font-semibold">
-        Controles y reportes por atender ·{' '}
-        {links.length + (p.threads?.filter((t) => !closed(t)).length ?? 0)}
-      </h2>
-      {p.threads
-        ?.filter((t) => !closed(t))
-        .map((t) => (
-          <div className="space-y-2" key={t.id}>
-            <Link href={review + '#' + t.id} className="font-medium underline">
-              {t.kind + ' · ' + t.events[0]!.note}
-            </Link>
-            <Discussion project={p} member={member} thread={t} update={update} />
-          </div>
-        ))}
-      {links.map(([href, label, detail]) => (
-        <Link key={href} href={href!} className={line + ' hover:bg-raised'}>
-          <span className="grow">{label}</span>
-          <span className="text-sm text-muted">{detail}</span>
+      <h2 className="font-semibold">Controles y reportes por atender · {total}</h2>
+      {total > 0 && (
+        <div className="flex flex-wrap gap-2">
+          <input
+            className="min-w-0 grow rounded-control border border-line bg-canvas p-2 text-sm"
+            type="search"
+            aria-label="Buscar entre pendientes"
+            placeholder="Actividad, persona o nota"
+            value={query}
+            onChange={(e) => set(e.target.value)}
+          />
+          <select
+            className="rounded-control border border-line bg-canvas p-2 text-sm"
+            aria-label="Tipo de pendiente"
+            value={mode}
+            onChange={(e) => filter(e.target.value)}
+          >
+            <option value="">Todos los tipos</option>
+            <option value="Incidencia">Incidencias</option>
+            <option value="control">Controles</option>
+            <option value="Avance">Avances</option>
+            <option value="Evidencia">Evidencias</option>
+          </select>
+        </div>
+      )}
+      {(mode || term) && (
+        <p className="text-sm text-muted" role="status">
+          {controls.length + list.length} coincidencias
+        </p>
+      )}
+      {threads.controls}
+      {threads.items.map((t) => (
+        <div className="space-y-2" key={t.id}>
+          <Link href={review + '#' + t.id} className="font-medium underline">
+            {t.kind + ' · ' + t.events[0]!.note}
+          </Link>
+          <Discussion project={p} member={member} thread={t} update={update} />
+        </div>
+      ))}
+      {reports.controls}
+      {reports.items.map((r) => (
+        <Link key={r.id} href={review + '#' + r.id} className={line + ' hover:bg-raised'}>
+          <span className="min-w-0 grow basis-48">
+            <span className="block font-medium">{r.title + ' · ' + measure(r)}</span>
+            <span className="block truncate text-sm text-muted">
+              {[displayDate(r.date), r.authorName, r.note].filter(Boolean).join(' · ')}
+            </span>
+          </span>
+          <span className="text-sm text-muted">{queueDetail(r)}</span>
         </Link>
       ))}
     </>

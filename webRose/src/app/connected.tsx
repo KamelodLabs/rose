@@ -201,6 +201,12 @@ function withIds(current?: SharedProject) {
     }
   );
 }
+function viewTarget(params: ReturnType<typeof useSearchParams>) {
+  return {
+    proposal: params.get('propuesta') ?? undefined,
+    taskId: params.get('tarea') ?? undefined,
+  };
+}
 function useView(projects: { project: SharedProject }[], active: string) {
   const path = usePathname();
   const params = useSearchParams();
@@ -209,7 +215,7 @@ function useView(projects: { project: SharedProject }[], active: string) {
   const project = active === 'new' ? undefined : withIds(current);
   return {
     section,
-    taskId: params.get('tarea') ?? undefined,
+    ...viewTarget(params),
     project,
     choice: active || project?.id || 'new',
   };
@@ -246,7 +252,7 @@ export function Connected({
     typeof window === 'undefined' ? '' : (sessionStorage.getItem('duspine-project') ?? ''),
   );
   const [local, setLocal] = useState(false);
-  const { section, taskId, project, choice } = useView(projects, active);
+  const { section, taskId, proposal, project, choice } = useView(projects, active);
   const [actors, setActors] = useState<Record<string, string>>(() => {
     if (typeof window === 'undefined') return {};
     try {
@@ -298,6 +304,7 @@ export function Connected({
         const url = new URL(window.location.href);
         url.hash = '';
         url.searchParams.delete('tarea');
+        url.searchParams.delete('propuesta');
         window.history.replaceState(null, '', url.pathname + url.search);
         sessionStorage.setItem('duspine-project', id);
         setActive(id);
@@ -307,7 +314,8 @@ export function Connected({
   const creating = !project;
   return (
     <SharedSession
-      key={sessionKey(project, section, member)}
+      key={JSON.stringify([sessionKey(project, section, member), proposal, taskId])}
+      proposal={proposal}
       restricted={!!member}
       member={member?.name}
       project={project}

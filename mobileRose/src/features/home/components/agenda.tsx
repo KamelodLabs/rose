@@ -13,10 +13,15 @@ import { Stack } from '@/shared/ui/screen';
 export function Agenda() {
   const { project } = useWorkspace();
   const pending = agenda(project);
+  const proposals = pending.filter(({ entry }) => entry.kind === 'fecha');
   const future = upcoming(project);
   return (
     <>
-      <AgendaGroup title="En tu agenda" rows={pending} />
+      <AgendaGroup title="Propuestas de Dosp" rows={proposals} />
+      <AgendaGroup
+        title="En tu agenda"
+        rows={pending.filter(({ entry }) => entry.kind !== 'fecha')}
+      />
       <AgendaGroup title="Próximos avisos" rows={future} />
     </>
   );
@@ -53,13 +58,19 @@ function AgendaGroup({ title, rows }: { title: string; rows: ReturnType<typeof a
             <AppText variant="label" tone="accent">
               {kinds[entry.kind]} · {project.tasks[entry.task]?.title}
             </AppText>
-            <AppText numberOfLines={2}>{entry.body || 'Continuar propuesta'}</AppText>
+            <AppText numberOfLines={2}>
+              {entry.kind === 'fecha' && entry.body
+                ? dateLabel(entry.body)
+                : entry.body || 'Continuar propuesta'}
+            </AppText>
             <AppText variant="small" tone="muted">
               {entry.status === 'confirmed'
                 ? entry.kind === 'aviso'
                   ? dateLabel(entry.date) + ' ' + (entry.time ?? '')
                   : 'Activo'
-                : 'Por revisar'}
+                : entry.status === 'paused'
+                  ? 'En pausa · Retomar'
+                  : 'Por revisar'}
             </AppText>
           </View>
           <Icon name="arrow-right" color={colors.focus} />

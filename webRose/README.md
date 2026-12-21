@@ -174,3 +174,5 @@ En Campo puedes anotar ubicación, turno, clima, especialidad, personas, horas, 
 Campo guarda el borrador y sus adjuntos en IndexedDB por obra, perfil, actividad y tipo. Selecciona de nuevo la misma actividad y tipo en el mismo navegador para retomarlo. Descártalo antes de dejar un equipo compartido. Al borrar los datos del navegador se pierden los borradores. Solo los registros enviados a bitácora se intercambian con otros dispositivos.
 
 En Dosp, abre Historial y elige Pendientes para localizar propuestas en revisión o en pausa. Retomar abre la revisión. Antes de confirmar una fecha, revisa qué actividades cambian. El filtro se aplica al historial disponible en el contexto elegido.
+
+Las propuestas de fecha que requieren revisión o quedaron en pausa se pueden abrir desde Alertas. Busca entre controles y reportes por actividad, persona o nota. Al abrir el resultado, Control muestra la página y la fila elegidas. Abrir una propuesta permite revisar su impacto antes de confirmar.

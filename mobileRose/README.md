@@ -61,3 +61,5 @@ En Campo puedes anotar ubicación, turno, clima, especialidad, personas, horas, 
 En un dispositivo compartido, cambia de perfil en Plan para separar los borradores de cada persona. Los adjuntos pendientes quedan en el dispositivo. Si cambia el identificador de un integrante, vuelve a elegir el perfil. El nuevo integrante no hereda el borrador del anterior por tener el mismo nombre. Esta separación local evita mezclar capturas y requiere autenticación y autorización del servidor para su uso en producción.
 
 En Dosp, abre Historial y elige Pendientes para localizar propuestas en revisión o en pausa. Retomar abre la revisión. Antes de confirmar una fecha, revisa qué actividades cambian. El filtro se aplica al historial disponible en el contexto elegido.
+
+Las propuestas de fecha que requieren revisión o quedaron en pausa se pueden abrir desde Inicio, en Propuestas de Dosp. La agenda separa los avisos futuros. Abrir una propuesta permite revisar su impacto antes de confirmar.

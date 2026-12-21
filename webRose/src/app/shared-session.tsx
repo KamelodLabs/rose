@@ -433,16 +433,18 @@ export function SharedSession({
   project,
   update,
   taskId,
+  proposal,
   children,
 }: {
   member?: string;
   restricted?: boolean;
   project?: SharedProject;
   taskId?: string;
+  proposal?: string;
   update: Context['update'];
   children: ReactNode;
 }) {
-  const [active, mark] = useState<string[]>([]);
+  const [active, mark] = useState<string[]>(() => (proposal ? [proposal] : []));
   const [selections, set] = useState<Record<string, string>>({});
   const [local, setLocal] = useState<Record<string, Turn[]>>({});
   const records = useMemo(
@@ -451,7 +453,7 @@ export function SharedSession({
   );
   if (!project) return children;
   const task =
-    taskId ?? selections[project.id] ?? sessionStorage.getItem('task:' + project.id) ?? '';
+    selections[project.id] ?? taskId ?? sessionStorage.getItem('task:' + project.id) ?? '';
   function select(id: string) {
     sessionStorage.setItem('task:' + project!.id, id);
     set({ ...selections, [project!.id]: id });

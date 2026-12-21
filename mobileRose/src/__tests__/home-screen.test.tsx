@@ -1,5 +1,5 @@
 import { Dimensions } from 'react-native';
-import { propose, nextDate, today } from '@/shared/workspace/agent';
+import { propose, nextDate, today, transition } from '@/shared/workspace/agent';
 import { TabOrb } from '@/shared/ui/orb';
 import { AssistantScreen } from '@/features/assistant';
 import { ScheduleScreen } from '@/features/schedule';
@@ -653,4 +653,17 @@ it('mantiene la lista visible al abrir otro reporte en tableta y distingue regis
   } finally {
     wide.mockRestore();
   }
+});
+
+it('separates paused Dosp schedule proposals from reminders on the workday', async () => {
+  const start = changeTask(createProject(initial, 'Torre', 'Cimbra'), { due: '2026-12-21' });
+  const state = transition(propose(start, 'fecha', 'Reprogramar Cimbra 2026-12-24'), 0, 'paused');
+  jest.mocked(load).mockReturnValueOnce({ state, recovered: false });
+  await render(
+    <WorkspaceProvider>
+      <HomeScreen />
+    </WorkspaceProvider>,
+  );
+  expect(screen.getByText('Propuestas de Dosp')).toBeTruthy();
+  expect(screen.getByText('En pausa · Retomar')).toBeTruthy();
 });

@@ -922,3 +922,46 @@ it('cites only the scoped daily log with saved shift data', () => {
   });
   expect(respond(site, 'Último parte de jornada', 'task-002').body).not.toContain('Apoyo A');
 });
+
+it('opens the selected pending date proposal from alerts without publishing it', () => {
+  const t = {
+    created: '2026-12-20T12:00:00Z',
+    scope: 'task',
+    prompt: 'Mover colado',
+    kind: 'fecha',
+    status: 'paused',
+    body: '2026-12-24',
+    original: '2026-12-21',
+    taskId: 'task-001',
+  } as const;
+  const p = { ...project, turns: [t] };
+  const update = vi.fn();
+  const view = render(<Workday project={p} update={update} section="alertas" />);
+  const link = screen.getByText(t.prompt).closest('a')!;
+  expect(new URL(link.href).searchParams.get('propuesta')).toBe(t.created);
+  function Live() {
+    const session = useContext(Session)!;
+    return <>{session.messages.map((m) => m.result)}</>;
+  }
+  view.rerender(
+    <SharedSession project={p} update={update} taskId={t.taskId} proposal={t.created}>
+      <Live />
+    </SharedSession>,
+  );
+  expect(screen.getByText('Retomar')).toBeTruthy();
+  expect(update).not.toHaveBeenCalled();
+});
+
+it('finds a pending report beyond the first page by note', () => {
+  const reports = Array.from({ length: 52 }, (_, i) => ({
+    ...project.reports[0]!,
+    id: 'item-' + i,
+    note: 'Revisión de acero ' + i,
+    reviews: [],
+  }));
+  render(<Workday project={{ ...project, reports }} update={vi.fn()} section="alertas" />);
+  fireEvent.change(screen.getByLabelText('Buscar entre pendientes'), {
+    target: { value: 'revision de acero 51' },
+  });
+  expect(screen.getByText(/Revisión de acero 51/).closest('a')?.hash).toBe('#item-51');
+});
