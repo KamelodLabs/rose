@@ -1,4 +1,4 @@
-import { propose } from '@/shared/workspace/agent';
+import { consultation, propose } from '@/shared/workspace/agent';
 import {
   createProject,
   attach,
@@ -153,4 +153,38 @@ it('keeps the named activity, measurement and source together across turns', () 
   const reply = propose(next, 'consulta', '¿De dónde sale?').projects[0]!.history?.at(-1);
   expect(reply?.sourceId).toBe('steel12');
   expect(reply?.body).toContain('12 kg');
+});
+
+it('separates review states, units and successive percentage readings', () => {
+  const p = createProject(initial, 'Torre', 'Colado').projects[0]!;
+  const row = { ...p.tasks[0]!, date: '2026-12-19' };
+  p.reports = [
+    {
+      ...row,
+      reportId: 'a',
+      quantity: '32',
+      unit: 'kg',
+      reviews: [{ status: 'Aprobado', date: '2026-12-21', note: '' }],
+    },
+    { ...row, reportId: 'b', quantity: '12', unit: 'kg' },
+    { ...row, reportId: 'c', quantity: '40', unit: '%' },
+    { ...row, reportId: 'd', quantity: '45', date: '2026-12-22', unit: '%' },
+    { ...row, reportId: 'e', quantity: '0,5', unit: 'kg' },
+  ];
+  const body = answer(p, '¿Cómo vamos?');
+  expect(body).toContain('Aprobado · 32 kg');
+  expect(body).toContain('Pendiente · 12.5 kg');
+  expect(body).toContain('Última lectura · 45 %');
+  expect(body).not.toContain('40 %');
+});
+
+it('keeps a private source for the assigned front without changing the project', () => {
+  const p = createProject(initial, 'Torre', 'Colado').projects[0]!;
+  p.tasks[0]!.owner = 'Ana';
+  p.reports = [{ ...p.tasks[0]!, reportId: 'a', date: '2026-12-20', quantity: '45', unit: 'm²' }];
+  const first = consultation(p, 'Solo mi frente', 'Ana');
+  expect(first.body).toContain('45 m²');
+  expect(consultation({ ...p, history: [first] }, '¿De dónde sale?', 'Ana').sourceId).toBe('a');
+  expect(consultation(p, 'Solo mi frente', 'Luis').sourceId).toBeUndefined();
+  expect(p.history ?? []).toHaveLength(0);
 });

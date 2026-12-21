@@ -66,3 +66,37 @@ it('keeps the cited measurement when asking where it came from', () => {
     respond({ ...changed, reports: [newer] }, '¿De dónde sale?', 'task-001').reportId,
   ).toBeUndefined();
 });
+
+it('separates review states, units and successive percentage readings', () => {
+  const p = { ...project };
+  const row = p.reports[0]!;
+  p.reports = [
+    {
+      ...row,
+      id: 'a',
+      quantity: '32',
+      unit: 'kg',
+      reviews: [{ status: 'Aprobado', date: '2026-12-21', note: '' }],
+    },
+    { ...row, id: 'b', quantity: '12', unit: 'kg' },
+    { ...row, id: 'c', quantity: '40', unit: '%' },
+    { ...row, id: 'd', quantity: '45', date: '2026-12-22', unit: '%' },
+    { ...row, id: 'e', quantity: '0,5', unit: 'kg' },
+  ];
+  const first = respond(p, '¿Cómo vamos?', '');
+  const body = first.body;
+  expect(body).toContain('Aprobado · 32 kg');
+  expect(body).toContain('Pendiente · 12.5 kg');
+  expect(body).toContain('Última lectura · 45 %');
+  expect(body).not.toContain('40 %');
+});
+
+it('uses team ownership for my front and never assumes an identity', () => {
+  const p = {
+    ...project,
+    tasks: project.tasks.map((t, i) => ({ ...t, owner: i ? 'Luis' : 'Ana' })),
+  };
+  expect(respond(p, 'Solo mi frente', '', 'Ana').body).toContain('45 m²');
+  expect(respond(p, 'Solo mi frente', 'task-001', 'Luis').reportId).toBeUndefined();
+  expect(respond(p, 'Solo mi frente', '').body).toContain('Selecciona');
+});

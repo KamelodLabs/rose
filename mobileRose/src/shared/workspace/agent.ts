@@ -3,6 +3,7 @@ import {
   sameTask,
   answer,
   update,
+  totalsQuery,
   sourceReports,
   impactTask,
   dateAllowed,
@@ -26,6 +27,7 @@ export type Kind = keyof typeof kinds;
 type Status = 'review' | 'paused' | 'confirmed' | 'canceled' | 'undone' | 'done';
 export type Entry = {
   sourceId?: string;
+  sourceIds?: string[];
   scope?: 'project' | 'task';
   kind: Kind;
   status: Status;
@@ -88,13 +90,16 @@ function citations(p: Project, kind: Kind, prompt: string) {
   const records = sourceReports(p, prompt);
   const source = kind === 'consulta' ? records[0] : undefined;
   return {
+    sourceIds:
+      source && (totalsQuery(prompt) || /de d[oó]nde|fuente/i.test(prompt))
+        ? records.flatMap((r) => r.reportId ?? [])
+        : undefined,
     sourceId: source?.reportId,
     reference: source?.date ?? '',
     sourceCount: /bloque|riesgo/i.test(prompt) ? p.tasks.length : records.length,
   };
 }
-export function propose(state: Workspace, kind: Kind, prompt: string, body?: string) {
-  const site = state.projects[state.active]!;
+function makeEntry(site: Project, kind: Kind, prompt: string, body?: string): Entry {
   const selected =
     kind === 'consulta' && !/\bobra\b/i.test(prompt)
       ? site.tasks.indexOf(impactTask(site, prompt))
@@ -113,7 +118,34 @@ export function propose(state: Workspace, kind: Kind, prompt: string, body?: str
     ...(kind === 'aviso' ? reminder(prompt, today()) : { date: today(), interval: 0 }),
     ...citations(p, kind, prompt),
   };
-  return update(state, { selected, history: [...entries(p), item] });
+  return item;
+}
+export function consultation(site: Project, prompt: string, member?: string): Entry {
+  if (!/^[¿\s]*(?:s[oó]lo )?mi frente[?.\s]*$/i.test(prompt))
+    return makeEntry(site, 'consulta', prompt);
+  const tasks = site.tasks.filter((t, i) => (member ? t.owner === member : i === site.selected));
+  const reports = site.reports.filter((r) => tasks.some((t) => sameTask(r, t)));
+  const result = makeEntry(
+    { ...site, reports },
+    'consulta',
+    member ? 'Avance de la obra' : 'Avance',
+  );
+  const title = member ? 'Actividades de ' + member : 'Actividad seleccionada';
+  return {
+    ...result,
+    prompt,
+    body: tasks.length
+      ? title + '\n' + result.body
+      : 'No tienes actividades asignadas en esta obra.',
+  };
+}
+export function propose(state: Workspace, kind: Kind, prompt: string, body?: string) {
+  const p = state.projects[state.active]!;
+  const item =
+    kind === 'consulta' && body === undefined
+      ? consultation(p, prompt)
+      : makeEntry(p, kind, prompt, body);
+  return update(state, { selected: item.task, history: [...entries(p), item] });
 }
 const allowed: Record<Status, Status[]> = {
   review: ['review', 'paused', 'canceled', 'confirmed'],

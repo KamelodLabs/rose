@@ -195,3 +195,13 @@ Fuente: Etapa 01 §10.1. Implicaciones técnicas:
 - Considerar desde el diseño el aviso de privacidad, las finalidades, los derechos ARCO y las
   políticas de conservación y eliminación.
 - Los proveedores de IA (DEC-013) reciben datos; el aviso de privacidad debe nombrarlos (Q-07).
+
+## Consultas de avance con Dosp
+
+«¿Cómo vamos?» agrupa los avances registrados por actividad, unidad y estado de revisión.
+Cada cantidad representa lo ejecutado en ese registro. Los porcentajes son lecturas y se usa
+solo la más reciente de cada grupo. «Último avance» consulta un único registro.
+«Solo mi frente» usa las actividades asignadas al perfil activo o la actividad seleccionada
+en el espacio personal. Sin selección ni perfil, la web pide precisar el frente.
+«¿De dónde sale?» recupera los identificadores citados aunque entren nuevos partes.
+Los enlaces abren los registros actuales, cuyo estado de revisión puede haber cambiado.

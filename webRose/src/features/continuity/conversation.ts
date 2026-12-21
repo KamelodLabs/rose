@@ -1,6 +1,13 @@
 import { decisions } from '@/shared/continuity/coordination';
 import type { SharedProject, Turn, Activity, FieldReport } from '@/shared/continuity/project';
-import { displayDate, measure, latest, measured } from '@/shared/continuity/display';
+import {
+  unitLabel,
+  reviewState,
+  displayDate,
+  measure,
+  latest,
+  measured,
+} from '@/shared/continuity/display';
 import { reviseDates } from './plan';
 import {
   holds,
@@ -89,23 +96,100 @@ function responseText(p: SharedProject, prompt: string, subject?: Activity, last
   if (isFollowUp(prompt) && !last) return 'La respuesta anterior no tiene un reporte disponible.';
   return decisions(p, prompt, subject?.id) ?? describe(p, subject, prompt, last);
 }
+function detailLine(recent: FieldReport | undefined, multiple: boolean) {
+  return recent && multiple ? '\nÚltimo registro · ' + recent.title + ' · ' + measure(recent) : '';
+}
+function breakdown(rows: FieldReport[]) {
+  const groups = new Map<string, { label: string; value: number; unit: string }>();
+  const ids: string[] = [];
+  for (const r of rows) {
+    const unit = unitLabel(r.unit.trim());
+    const status = reviewState(r);
+    const key = JSON.stringify([r.taskId, status, unit]);
+    const value = Number(r.quantity.replace(',', '.'));
+    if (!r.quantity.trim() || !Number.isFinite(value)) continue;
+    const previous = groups.get(key);
+    if (unit === '%' && previous) continue;
+    const label = [r.title, status, unit === '%' ? 'Última lectura' : '']
+      .filter(Boolean)
+      .join(' · ');
+    groups.set(key, { label, unit, value: value + (previous?.value ?? 0) });
+    ids.push(r.id);
+  }
+  const body = Array.from(
+    groups.values(),
+    ({ label, value, unit }) =>
+      label + ' · ' + value.toLocaleString('es-MX', { maximumFractionDigits: 8 }) + ' ' + unit,
+  ).join('\n');
+  const recent = rows.find((r) => r.id === ids[0]);
+  const detail = detailLine(recent, ids.length > groups.size);
+  return { body: body + detail, sourceIds: ids, reportId: ids[0] };
+}
+function analysis(p: SharedProject, base: Turn, task?: Activity): Turn {
+  if (isFollowUp(base.prompt)) {
+    const prior = p.turns?.findLast((t) => !task || t.scope === 'project' || t.taskId === task.id);
+    if (!prior?.sourceIds?.length) return base;
+    const byId = new Map(p.reports.map((r) => [r.id, r]));
+    const rows = prior.sourceIds.flatMap((id) => byId.get(id) ?? []);
+    if (!rows.length) return base;
+    return { ...base, taskId: prior.taskId, scope: prior.scope, ...breakdown(rows) };
+  }
+  if (
+    !progress.test(base.prompt) ||
+    /últim|ultim|foto|evidencia|recordatorio|alerta/i.test(base.prompt)
+  )
+    return base;
+  const rows = p.reports
+    .filter((r) => (!task || r.taskId === task.id) && measured(r))
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  const totals = breakdown(rows);
+  return totals.body ? { ...base, ...totals } : base;
+}
 function consultation(p: SharedProject, prompt: string, task?: Activity): Turn {
   const last = source(p, prompt, task);
   const cited = isFollowUp(prompt);
   const subject = cited && last ? p.tasks.find((t) => t.id === last.taskId) : task;
+  return analysis(
+    p,
+    {
+      created: new Date().toISOString(),
+      kind: 'consulta',
+      status: 'done',
+      prompt,
+      scope: subject ? 'task' : 'project',
+      taskId: subject?.id ?? p.tasks[0]!.id,
+      original: '',
+      reportId: last?.id,
+      body: responseText(p, prompt, subject, last),
+    },
+    task,
+  );
+}
+function front(p: SharedProject, prompt: string, selected: string, member?: string): Turn {
+  const tasks = p.tasks.filter((t) => (member ? t.owner === member : t.id === selected));
+  const ids = new Set(tasks.map((t) => t.id));
+  const result = consultation(
+    { ...p, reports: p.reports.filter((r) => ids.has(r.taskId)) },
+    'Avance de la obra',
+    member ? undefined : tasks[0],
+  );
+  if (!tasks.length)
+    return {
+      ...result,
+      prompt,
+      body: member
+        ? 'No tienes actividades asignadas en esta obra.'
+        : 'Selecciona una actividad o un perfil del equipo para consultar tu frente.',
+    };
   return {
-    created: new Date().toISOString(),
-    kind: 'consulta',
-    status: 'done',
+    ...result,
     prompt,
-    scope: subject ? 'task' : 'project',
-    taskId: subject?.id ?? p.tasks[0]!.id,
-    original: '',
-    reportId: last?.id,
-    body: responseText(p, prompt, subject, last),
+    body: (member ? 'Actividades de ' + member : 'Actividad seleccionada') + '\n' + result.body,
   };
 }
-export function respond(p: SharedProject, prompt: string, selected: string): Turn {
+export function respond(p: SharedProject, prompt: string, selected: string, member?: string): Turn {
+  if (/^(?:solo |sólo )?mi frente$/.test(words(prompt).trim()))
+    return front(p, prompt, selected, member);
   const task = context(p, prompt, selected);
   if (asksIncidents(prompt)) {
     const rows = incidentRows(p.reports.filter((r) => !task || task.id === r.taskId));

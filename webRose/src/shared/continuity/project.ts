@@ -49,6 +49,7 @@ export type Turn = {
   taskId: string;
   original: string;
   reportId?: string;
+  sourceIds?: string[];
   kind: 'consulta' | 'fecha';
   status: 'done' | 'review' | 'paused' | 'confirmed' | 'undone' | 'canceled';
 };

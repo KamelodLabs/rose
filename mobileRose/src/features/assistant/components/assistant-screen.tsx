@@ -6,7 +6,14 @@ import { Mast, Row, dateLabel } from '@/shared/ui/section';
 import { Sheet } from '@/shared/ui/picker';
 import { Reveal } from '@/shared/ui/reveal';
 import { History, Review } from './review';
-import { entries, propose, kinds, type Entry, type Kind } from '@/shared/workspace/agent';
+import {
+  consultation,
+  entries,
+  propose,
+  kinds,
+  type Entry,
+  type Kind,
+} from '@/shared/workspace/agent';
 import { useState } from 'react';
 import { Keyboard, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -17,6 +24,7 @@ import {
   changeTask,
   impactTask,
   fieldMember,
+  totalsQuery,
   sourceReports,
   type Project,
   type Report,
@@ -37,12 +45,20 @@ export function AssistantScreen() {
 
 function MemberBrief() {
   const { state, project, task } = useWorkspace();
-  const [query, choose] = useState('Resumen');
+  const [saved, choose] = useState<Entry>();
+  const query = saved?.prompt ?? 'Resumen';
   const [restricted, warn] = useState(false);
   function ask(kind: Kind, value: string) {
     Keyboard.dismiss();
     warn(kind !== 'consulta');
-    if (kind === 'consulta') choose(value);
+    if (kind === 'consulta')
+      choose(
+        consultation(
+          { ...project, selected: saved?.task ?? project.selected, history: saved ? [saved] : [] },
+          value,
+          name,
+        ),
+      );
   }
   const name = project.history?.[state.actor!]?.body ?? 'Equipo';
   const role = fieldMember(state)
@@ -62,9 +78,17 @@ function MemberBrief() {
           Este perfil solo permite consultas en Dosp. No se realizaron cambios.
         </AppText>
       )}
-      <Sources query={query} />
+      <Sources query={query} saved={saved} />
       <Stack>
-        {['Resumen', 'Último avance', 'Evidencias', 'Bloqueos', 'Incidencias', 'Impacto']
+        {[
+          'Resumen',
+          'Solo mi frente',
+          'Último avance',
+          'Evidencias',
+          'Bloqueos',
+          'Incidencias',
+          'Impacto',
+        ]
           .filter((item) => item !== query)
           .map((item) => (
             <Row key={item} label={item} onPress={() => ask('consulta', item)} icon="arrow-right" />
@@ -103,6 +127,37 @@ function citation(project: Project, entry: Entry | undefined, blocked: boolean, 
 function captureAction(evidence: boolean, blocked: boolean) {
   if (evidence) return 'Adjuntar evidencia en campo';
   return blocked ? 'Revisar bloqueo en campo' : 'Registrar avance';
+}
+function MoreSources({ rows }: { rows: Report[] }) {
+  const [expanded, toggle] = useState(false);
+  const { openRecord } = useWorkspace();
+  const router = useRouter();
+  if (rows.length < 2) return null;
+  return (
+    <Stack>
+      <Button
+        label={expanded ? 'Ocultar registros' : 'Revisar ' + rows.length + ' registros'}
+        onPress={() => toggle(!expanded)}
+      />
+      {expanded &&
+        rows.slice(1).map((r) => (
+          <Button
+            key={r.reportId ?? r.date}
+            label={r.quantity + ' ' + r.unit + ' · ' + sourceLabel(r)}
+            onPress={() => {
+              openRecord(r.reportId ?? r.date);
+              router.push('/drive');
+            }}
+          />
+        ))}
+    </Stack>
+  );
+}
+function additional(project: Project, saved: Entry | undefined, query: string) {
+  if (!saved) return totalsQuery(query) ? sourceReports(project, query) : [];
+  if (!saved.sourceIds?.length) return [];
+  const byId = new Map(project.reports.map((r) => [r.reportId, r]));
+  return saved.sourceIds.flatMap((id) => byId.get(id) ?? []);
 }
 function Sources({ query, saved }: { query: string; saved?: Entry }) {
   const router = useRouter();
@@ -147,6 +202,7 @@ function Sources({ query, saved }: { query: string; saved?: Entry }) {
           </AppText>
           <Icon name="arrow-right" color={colors.onContext} size={18} />
         </Pressable>
+        <MoreSources rows={additional(project, saved, query)} />
       </Stack>
 
       {showCapture && (

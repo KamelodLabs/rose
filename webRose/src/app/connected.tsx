@@ -309,6 +309,7 @@ export function Connected({
     <SharedSession
       key={sessionKey(project, section, member)}
       restricted={!!member}
+      member={member?.name}
       project={project}
       update={update}
       taskId={taskId}

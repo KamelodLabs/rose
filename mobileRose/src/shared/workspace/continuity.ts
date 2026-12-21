@@ -37,6 +37,7 @@ function turns(p: Project) {
       status: e.status,
       original: e.original,
       scope: e.scope ?? (/\bobra\b/i.test(e.prompt) ? 'project' : 'task'),
+      sourceIds: e.sourceIds,
       reportId: e.sourceId ?? p.reports.find((r) => r.date === e.reference)?.reportId,
     }));
 }
@@ -199,6 +200,7 @@ function conversations(old: Project | undefined, project: Payload, tasks: Task[]
     const index = history.findIndex((e) => e.created === turn.created && e.kind === turn.kind);
     const entry: Entry = {
       kind: turn.kind,
+      sourceIds: turn.sourceIds,
       sourceId: turn.reportId,
       status: turn.status,
       task,

@@ -254,26 +254,81 @@ function scopedReports(p: Project, query: string) {
   const target = impactTask(p, query);
   return all ? p.reports : p.reports.filter((r) => sameTask(r, target));
 }
+function priorSources(p: Project) {
+  const prior = p.history?.findLast((e) => e.task === p.selected || e.scope === 'project');
+  if (prior?.sourceIds?.length) {
+    const byId = new Map(p.reports.map((r) => [r.reportId, r]));
+    return prior.sourceIds.flatMap((id) => byId.get(id) ?? []);
+  }
+  if (!prior?.sourceId) return [];
+  return p.reports.filter((r) => r.reportId === prior.sourceId);
+}
 export function sourceReports(p: Project, query: string) {
   if (asksIncidents(query)) return incidentRows(scopedReports(p, query));
   if (/recordatorio|alerta/i.test(query)) return [];
-  if (asksSource.test(query)) {
-    const prior = p.history?.findLast((e) => e.task === p.selected || e.scope === 'project');
-    if (!prior?.sourceId) return [];
-    return p.reports.filter((r) => r.reportId === prior.sourceId);
-  }
+  if (asksSource.test(query)) return priorSources(p);
   if (/impacto|consecuencia|retras[ao]|incidencia/i.test(query)) {
     const task = impactTask(p, query);
     return p.reports.filter((r) => sameTask(r, task) && holds(r));
   }
   const rows = scopedReports(p, query);
   const related = progress.test(query) ? rows.filter(measured) : rows;
+  if (totalsQuery(query)) return readings(related);
   const eligible = /evidencia|foto|documento/i.test(query)
     ? related.filter((r) => r.files.length > 0)
     : related;
   return newestFirst(eligible);
 }
-// Only the cited record and count are consumed. Avoid sorting the whole journal.
+export function totalsQuery(query: string) {
+  return (
+    progress.test(query) &&
+    !/[úu]ltim|foto|evidencia|documento|recordatorio|alerta|impacto|incidencia|riesgo|bloque/i.test(
+      query,
+    )
+  );
+}
+function group(r: Report) {
+  const unit = r.unit.trim().replace(/^m2$/i, 'm²').replace(/^m3$/i, 'm³');
+  const status = r.reviews?.[0]?.status ?? 'Pendiente';
+  return { key: JSON.stringify([r.activityId ?? r.title, status, unit]), unit, status };
+}
+function readings(rows: Report[]) {
+  const seen = new Set<string>();
+  return rows
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+    .filter((r) => {
+      if (!r.quantity.trim() || !Number.isFinite(Number(r.quantity.replace(',', '.'))))
+        return false;
+      const { unit, key } = group(r);
+      if (unit !== '%') return true;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+function breakdown(rows: Report[]) {
+  const totals = new Map<string, { report: Report; value: number }>();
+  for (const report of rows) {
+    const { key } = group(report);
+    const value = (totals.get(key)?.value ?? 0) + Number(report.quantity.replace(',', '.'));
+    totals.set(key, { report, value });
+  }
+  const body = Array.from(totals.values(), ({ report, value }) => {
+    const { unit, status } = group(report);
+    return [
+      report.title,
+      status,
+      unit === '%' ? 'Última lectura' : '',
+      value.toLocaleString('es-MX', { maximumFractionDigits: 8 }) + ' ' + unit,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }).join('\n');
+  const recent = rows[0];
+  return recent && rows.length > totals.size
+    ? body + '\nÚltimo registro · ' + recent.title + ' · ' + recent.quantity + ' ' + recent.unit
+    : body;
+}
 function newestFirst(rows: Report[]) {
   let index = 0;
   let latest = -Infinity;
@@ -311,7 +366,9 @@ export function impactTask(p: Project, query: string) {
 }
 export function answer(p: Project, query: string) {
   if (asksSource.test(query)) {
-    const record = sourceReports(p, query)[0];
+    const rows = sourceReports(p, query);
+    if (rows.length > 1) return breakdown(rows);
+    const record = rows[0];
     return record
       ? [record.title, record.quantity + ' ' + record.unit, record.note].filter(Boolean).join(' · ')
       : 'La respuesta anterior no tiene un reporte disponible.';
@@ -322,6 +379,10 @@ export function answer(p: Project, query: string) {
     query,
     /\bobra\b/i.test(query) ? undefined : impactTask(p, query).activityId,
   );
+  if (!decision && totalsQuery(query)) {
+    const text = breakdown(sourceReports(p, query));
+    if (text) return text;
+  }
   return decision ?? fieldAnswer(p, query);
 }
 function fileCount(p: Project, t: Task) {

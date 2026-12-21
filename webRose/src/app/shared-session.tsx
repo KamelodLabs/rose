@@ -1,6 +1,6 @@
 'use client';
 import { useState, createContext, useContext, type ReactNode } from 'react';
-import { displayDate, reviewState } from '@/shared/continuity/display';
+import { measure, displayDate, reviewState } from '@/shared/continuity/display';
 import { ReportPhotos } from '@/shared/continuity/report-photos';
 import Link from 'next/link';
 import { Session, type ChatMessage } from '@/features/assistant';
@@ -78,16 +78,31 @@ function Proposal({ p, turn, update }: Context & { turn: Turn }) {
     </div>
   );
 }
+function citations(turn: Turn) {
+  return turn.sourceIds ?? (turn.reportId ? [turn.reportId] : []);
+}
 function Response({ restricted, p, turn, update }: Context & { turn: Turn }) {
-  const report = p.reports.find((r) => r.id === turn.reportId);
+  const [expanded, setExpanded] = useState(false);
+  const ids = citations(turn);
+  const records = new Map(p.reports.map((r) => [r.id, r]));
+  const reports = ids.flatMap((id) => records.get(id) ?? []);
 
   if (!restricted && turn.kind === 'fecha' && turn.status === 'review')
     return <Proposal p={p} turn={turn} update={update} />;
   return (
     <article tabIndex={-1} className="studio-result space-y-2">
       <p className="whitespace-pre-wrap">{turn.kind === 'fecha' ? dateStatus(turn) : turn.body}</p>
-      {report && (
-        <div className="flex items-center gap-3 rounded-control border border-line bg-canvas p-3 text-sm">
+      {reports.length < ids.length && <p>Hay fuentes que ya no están disponibles.</p>}
+      {reports.length > 1 && (
+        <Button variant="secondary" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? 'Ocultar registros' : 'Revisar ' + reports.length + ' registros'}
+        </Button>
+      )}
+      {(expanded ? reports : reports.slice(0, 1)).map((report) => (
+        <div
+          key={report.id}
+          className="flex items-center gap-3 rounded-control border border-line bg-canvas p-3 text-sm"
+        >
           <ReportPhotos report={report} compact />
           <Link
             className="flex min-w-0 flex-1 items-center gap-2 hover:underline"
@@ -101,13 +116,15 @@ function Response({ restricted, p, turn, update }: Context & { turn: Turn }) {
                   : reviewState(report)}
               </strong>
               <span className="text-xs text-muted">
-                {[report.authorName, displayDate(report.date)].filter(Boolean).join(' · ')}
+                {[measure(report), report.authorName, displayDate(report.date)]
+                  .filter(Boolean)
+                  .join(' · ')}
               </span>
             </span>
             <span className="shrink-0 font-medium underline">Ver fuente</span>
           </Link>
         </div>
-      )}
+      ))}
     </article>
   );
 }
@@ -175,12 +192,14 @@ function HistoryList({ ctx, turns }: { ctx: Context; turns: Turn[] }) {
   );
 }
 export function SharedSession({
+  member,
   restricted,
   project,
   update,
   taskId,
   children,
 }: {
+  member?: string;
   restricted?: boolean;
   project?: SharedProject;
   taskId?: string;
@@ -204,7 +223,7 @@ export function SharedSession({
     restricted,
   };
   function send(text: string) {
-    const turn = respond(ctx.p, text, task);
+    const turn = respond(ctx.p, text, task, member);
     mark((ids) => [...ids, turn.created]);
     if (restricted) {
       setLocal({
