@@ -120,6 +120,7 @@ export function publishable(p: Project, read: (uri: string) => string) {
       quantity: r.quantity,
       unit: r.unit,
       note: r.note,
+      shiftLog: r.shiftLog,
       blocked: r.blocked,
       files: r.files.map(file),
       reviews: r.reviews,

@@ -1,3 +1,4 @@
+import { fields, keys, shiftText } from '@/shared/workspace/shift';
 import { open, issueStatus } from '@/shared/workspace/workday';
 import { ReportPhotos } from '@/shared/ui/report-photos';
 import { usePage } from '@/shared/ui/pages';
@@ -13,7 +14,7 @@ import { ReviewLog } from './control';
 import { Incident, Reports } from './workday';
 import { Input } from '@/shared/ui/input';
 import { useMemo, useState } from 'react';
-import { Share } from 'react-native';
+import { Share, View } from 'react-native';
 import { useWorkspace } from '@/shared/workspace/provider';
 import { pick } from '@/shared/workspace/storage';
 import { recentReports, attach, type Report } from '@/shared/workspace/model';
@@ -30,7 +31,14 @@ function ReportDetail({ report }: { report: Report }) {
   async function share() {
     setError(false);
     const status = report.blocked ? 'Bloqueada' : 'En seguimiento';
-    const message = [project.name, date, summary, status, report.note].join('\n');
+    const message = [
+      project.name,
+      date,
+      summary,
+      status,
+      report.note,
+      shiftText(report.shiftLog),
+    ].join('\n');
     try {
       await Share.share({ message });
     } catch {
@@ -44,6 +52,16 @@ function ReportDetail({ report }: { report: Report }) {
       </AppText>
       <AppText variant="heading">{summary}</AppText>
       <AppText>{report.note}</AppText>
+      {keys
+        .filter((k) => report.shiftLog?.[k]?.trim())
+        .map((k) => (
+          <View key={k} style={{ flexDirection: 'row', gap: 8 }}>
+            <AppText tone="muted" style={{ width: '40%' }}>
+              {fields[k]}
+            </AppText>
+            <AppText style={{ flex: 1 }}>{report.shiftLog?.[k]}</AppText>
+          </View>
+        ))}
       <AppText>{report.blocked ? 'Bloqueada al registrar' : 'En seguimiento al registrar'}</AppText>
       <ReportPhotos report={report} />
       {report.files

@@ -1,4 +1,5 @@
 'use client';
+import { fields, keys, shiftText } from '@/shared/continuity/shift';
 import { PhotoLibrary } from './photo-library';
 import { Agenda } from './agenda';
 import { usePage, useViewValue } from './window';
@@ -166,6 +167,18 @@ function RecordCard({
         </time>
       </div>
       <p>{r.note}</p>
+      {r.shiftLog && (
+        <dl className="grid grid-cols-2 gap-3 rounded-control bg-raised p-3 text-sm wrap-anywhere">
+          {keys
+            .filter((k) => r.shiftLog?.[k]?.trim())
+            .map((k) => (
+              <div key={k}>
+                <dt className="text-xs text-muted">{fields[k]}</dt>
+                <dd>{r.shiftLog?.[k]}</dd>
+              </div>
+            ))}
+        </dl>
+      )}
       <p className={muted}>
         <State report={r} /> {r.authorName} ·{' '}
         {r.blocked ? 'Bloqueada al registrar' : 'Sin bloqueo al registrar'}
@@ -228,7 +241,7 @@ function Records({ project, update, section, member }: Access & { section: strin
   );
   const records = project.reports
     .filter((r) =>
-      [r.title, r.note, r.unit, r.authorName, ...r.files.map((f) => f.name)]
+      [r.title, r.note, r.unit, shiftText(r.shiftLog), r.authorName, ...r.files.map((f) => f.name)]
         .join(' ')
         .toLowerCase()
         .includes(query.toLowerCase()),
@@ -415,7 +428,7 @@ export function Workday({
     return () => window.removeEventListener('hashchange', reveal);
   }, [section]);
   const activities = section === 'programa';
-  const records = ['campo', 'evidencia', 'control', 'resumen'].includes(section);
+  const records = ['evidencia', 'control', 'resumen'].includes(section);
   return (
     <section data-view={section} className="workday mx-auto space-y-5 text-ink">
       <Header {...props} section={section} />
@@ -428,7 +441,9 @@ export function Workday({
       {section === 'equipo' && <Team {...props} />}
       {section === 'control' && <Controls {...props} />}
       {activities && <Program {...props} readOnly={!!props.member} />}
-      {section === 'campo' && <Entry {...props} taskId={taskId} />}
+      {section === 'campo' && (
+        <FieldDesk key={recordKey(section, props)} {...props} taskId={taskId} />
+      )}
       {section === 'alertas' && <Alerts {...props} />}
       {section === 'archivos' && <Library {...props} readOnly={!!props.member} />}
       {section === 'costos' && <Costs {...props} />}
@@ -497,5 +512,25 @@ function RecordsTitle({
         'Bitácora · ' + total
       )}
     </h2>
+  );
+}
+
+function FieldDesk({ taskId, ...props }: Access & { taskId?: string }) {
+  const canLog = !props.member || props.member.role === 'field';
+  return (
+    <div
+      className={
+        canLog ? 'grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : ''
+      }
+    >
+      {canLog && (
+        <div className="min-w-0 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-7rem)] xl:overflow-auto">
+          <Entry {...props} taskId={taskId} />
+        </div>
+      )}
+      <div className="min-w-0 space-y-4">
+        <Records {...props} section="campo" />
+      </div>
+    </div>
   );
 }

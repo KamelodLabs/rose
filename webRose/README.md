@@ -166,3 +166,7 @@ En Archivos, selecciona varios documentos, arrástralos o pega archivos con el
 foco en el área de carga. Revisa la carpeta y actividad antes de confirmar.
 Se omiten archivos vacíos, incompatibles, mayores de 10 MB e idénticos a la
 última versión del mismo nombre, carpeta y actividad.
+
+## Parte de jornada
+
+En Campo puedes anotar ubicación, turno, clima, especialidad, personas, horas, equipo y materiales junto al avance. Abre el reporte en la bitácora para consultar los datos. Pide a Dosp «Último parte de jornada de la obra» y abre la fuente para verificar el registro. La consulta toma el último reporte con datos de jornada dentro del alcance elegido.

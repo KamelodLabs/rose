@@ -53,3 +53,7 @@ Drive can inspect activities from a locally stored Project XML, Primavera P6 XML
 Drive also searches a partial local IFC STEP index by name, type, number or GUID. It recognizes single-line records of common building elements up to 4 MB and 5,000 matches. Use the web viewer for geometry.
 
 Drive groups photos by local date in a two-column phone or three-column tablet grid. Select JPEG, PNG or WebP files in report order to open the system print dialog with expo-print. The layout embeds local originals without marks and limits embedded data to 24 million base64 characters.
+
+## Parte de jornada
+
+En Campo puedes anotar ubicación, turno, clima, especialidad, personas, horas, equipo y materiales junto al avance. Abre el reporte en la bitácora para consultar los datos. Pide a Dosp «Último parte de jornada de la obra» y abre la fuente para verificar el registro. La consulta toma el último reporte con datos de jornada dentro del alcance elegido.

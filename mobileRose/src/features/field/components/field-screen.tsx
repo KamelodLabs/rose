@@ -1,3 +1,4 @@
+import { ShiftDetails } from './shift-details';
 import { useRouter } from 'expo-router';
 import { useTheme } from '@/shared/theme/theme-provider';
 import { Quantity } from './quantity';
@@ -273,6 +274,14 @@ function ReportEditor() {
         placeholder={labels.example}
         value={task.note}
         onChangeText={(note) => edit({ note })}
+      />
+      <ShiftDetails
+        value={task.shiftLog}
+        edit={(shiftLog) => {
+          remember('');
+          setMessage('');
+          editText({ shiftLog });
+        }}
       />
       <Dictate value={task.note} limit={1200} onChange={(note) => edit({ note })} />
       <AppText variant="small" tone="muted">

@@ -1,3 +1,4 @@
+import { shiftText } from './shift';
 import { delayAtEnd, earliest } from './planning';
 import type { Project as Site, Task, Report as RecordRow, Workspace } from './model';
 const taskId = (t: Task) => t.activityId ?? t.title;
@@ -114,7 +115,14 @@ export function period(p: Site, from: string, to: string): Site {
         source: recordId(r),
         date: r.date,
         title,
-        text: [r.quantity + ' ' + r.unit, r.note, r.authorName, state, last(r)?.reason]
+        text: [
+          r.quantity + ' ' + r.unit,
+          r.note,
+          shiftText(r.shiftLog),
+          r.authorName,
+          state,
+          last(r)?.reason,
+        ]
           .filter(Boolean)
           .join(' · '),
       };

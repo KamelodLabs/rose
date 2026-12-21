@@ -1,4 +1,5 @@
 'use client';
+import { fields, keys, type Shift } from '@/shared/continuity/shift';
 import { VoiceNote } from './voice-note';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/shared/ui/button';
@@ -62,6 +63,7 @@ function record(task: Activity, mode: Mode, data: FormData, files: FileRef[]): F
   const progress = mode === 'Avance';
   return {
     id: crypto.randomUUID(),
+    shiftLog: details(data),
     date: new Date().toISOString(),
     taskId: task.id,
     title: task.title,
@@ -102,6 +104,7 @@ function Entry({
       tasks: project.tasks.map((t) => (t.id === task.id ? { ...t, blocked: r.blocked } : t)),
     });
     e.currentTarget.reset();
+    e.currentTarget.querySelector('details')?.removeAttribute('open');
     change('');
     set([]);
     tell('Registro añadido a la bitácora de ' + task.title + '.');
@@ -125,6 +128,7 @@ function Entry({
         className={input + ' min-h-20'}
         placeholder={mode === 'Incidencia' ? 'Describe la incidencia' : '¿Qué cambió en obra?'}
       />
+      <ShiftFields />
       {active && <VoiceNote key={message} note={note} change={change} />}
       {note.length > 1200 && <p role="alert">Acorta la nota en {note.length - 1200} caracteres.</p>}
       <div className="flex flex-wrap gap-3">
@@ -213,5 +217,38 @@ export function Capture({ taskId, ...props }: ProgramProps & { taskId?: string; 
           )),
         )}
     </section>
+  );
+}
+
+function details(data: FormData) {
+  const values: Shift = {};
+  for (const key of keys) {
+    const value = String(data.get('day-' + key) ?? '').trim();
+    if (value) values[key] = value;
+  }
+  return Object.keys(values).length ? values : undefined;
+}
+function ShiftFields() {
+  return (
+    <details className="rounded-control border border-line text-sm">
+      <summary className="cursor-pointer p-3 font-medium">Datos de jornada</summary>
+      <div className="grid gap-3 p-3 pt-0 sm:grid-cols-2">
+        {keys.map((key) => (
+          <label key={key} className="grid min-w-0 gap-1">
+            {fields[key]}
+            {key === 'shift' ? (
+              <select className={input} name="day-shift">
+                <option value="">Sin especificar</option>
+                <option>Mañana</option>
+                <option>Tarde</option>
+                <option>Noche</option>
+              </select>
+            ) : (
+              <input className={input + ' min-w-0'} name={'day-' + key} maxLength={180} />
+            )}
+          </label>
+        ))}
+      </div>
+    </details>
   );
 }

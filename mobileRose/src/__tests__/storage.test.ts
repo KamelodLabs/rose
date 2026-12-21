@@ -125,3 +125,11 @@ it('recovers the preceding edit when the latest draft is damaged and keeps unsav
   save(next, modified);
   expect(load()).toEqual({ state: next, recovered: false });
 });
+
+it('recovers shift details alongside the latest local note', () => {
+  const state = createProject(initial, 'Puente', 'Apoyo');
+  save(state);
+  const next = changeTask(state, { shiftLog: { location: 'Eje 2' }, note: 'Avance' });
+  save(next, state);
+  expect(load().state).toEqual(next);
+});

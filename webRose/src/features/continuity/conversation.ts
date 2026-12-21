@@ -1,3 +1,4 @@
+import { asksShift, shiftText, shiftAnswer } from '@/shared/continuity/shift';
 import { costAnswer } from '@/shared/continuity/ledger';
 import { asksFiles } from './catalog';
 import { decisions } from '@/shared/continuity/coordination';
@@ -215,6 +216,7 @@ export function respond(p: SharedProject, prompt: string, selected: string, memb
   }
   if (asksIncidents(prompt)) return incidents(p, prompt, task);
   if (/impacto|consecuencia|retras[ao]|incidencia/i.test(prompt)) return assess(p, prompt, task);
+  if (asksShift(prompt)) return shiftResponse(p, prompt, task);
   const turn = consultation(p, prompt, task);
   return /reprogram|cambia la fecha/i.test(prompt) ? plan(task, prompt, turn) : turn;
 }
@@ -304,4 +306,21 @@ export function undoDate(p: SharedProject, turn: Turn): SharedProject {
     return p;
   }
   return { ...p, tasks, turns: p.turns.map((t) => (t === turn ? { ...t, status: 'undone' } : t)) };
+}
+
+function shiftResponse(p: SharedProject, prompt: string, task?: Activity): Turn {
+  const row = latest(
+    p.reports.filter((r) => (!task || task.id === r.taskId) && shiftText(r.shiftLog)),
+  );
+  return {
+    created: new Date().toISOString(),
+    prompt,
+    kind: 'consulta',
+    status: 'done',
+    original: '',
+    scope: task ? 'task' : 'project',
+    taskId: task?.id ?? p.tasks[0]!.id,
+    reportId: row?.id,
+    body: shiftAnswer(row),
+  };
 }

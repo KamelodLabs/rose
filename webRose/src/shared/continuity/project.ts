@@ -1,3 +1,4 @@
+import { validShift, type Shift } from './shift';
 import type { Digest, Issue } from './workday';
 import type { Planning, PlanFields } from './calendar';
 export type Filing = { date: string; title: string; tags: string; note: string; folder: string };
@@ -48,6 +49,7 @@ export type Activity = {
 };
 type Review = { reviewer?: string; date: string; status: 'Observado' | 'Aprobado'; note: string };
 export type FieldReport = {
+  shiftLog?: Shift;
   issue?: Issue;
   authorId?: string;
   authorName?: string;
@@ -201,6 +203,7 @@ function validDecisions(reviews?: Review[]) {
 function validReport(report: FieldReport) {
   return (
     validId(report?.id) &&
+    validShift(report.shiftLog) &&
     validIssue(report.issue) &&
     Number.isFinite(Date.parse(report.date)) &&
     [report.title, report.note, report.quantity, report.unit].every((v) => typeof v === 'string') &&

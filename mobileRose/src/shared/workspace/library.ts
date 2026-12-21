@@ -1,3 +1,4 @@
+import { shiftText } from './shift';
 import { technical } from './formats';
 import {
   sameTask,
@@ -36,7 +37,7 @@ function describe(
   const owners = [task?.owner, report?.authorName].filter((s): s is string => !!s);
   const cited = report ? references(p, report) : [];
   const date = report?.date ?? file.added ?? '';
-  const terms = [...searchable(file), report?.note, report?.mode, task?.title, ...owners, ...cited]
+  const terms = [...searchable(file), ...reportTerms(report), task?.title, ...owners, ...cited]
     .join(' ')
     .toLowerCase();
   return { file, report, task, owners, date, cited, terms };
@@ -154,4 +155,8 @@ export function compareBytes(a: Uint8Array, b: Uint8Array) {
     b.length.toLocaleString('es-MX') +
     ' bytes'
   );
+}
+
+function reportTerms(report?: Report) {
+  return [report?.note, shiftText(report?.shiftLog), report?.mode];
 }

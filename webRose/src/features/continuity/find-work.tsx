@@ -1,4 +1,5 @@
 'use client';
+import { shiftText } from '@/shared/continuity/shift';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@/shared/ui/icon';
@@ -43,7 +44,9 @@ function* index(p: SharedProject): Generator<Result> {
       group: 'Evidencia',
       href: '/evidencia#' + r.id,
       label: r.title + ' · ' + measure(r),
-      detail: [reviewState(r), r.note, r.authorName, files].filter(Boolean).join(' · '),
+      detail: [reviewState(r), r.note, shiftText(r.shiftLog), r.authorName, files]
+        .filter(Boolean)
+        .join(' · '),
     };
   }
   yield* directory(p);

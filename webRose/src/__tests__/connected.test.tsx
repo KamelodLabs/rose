@@ -884,3 +884,27 @@ it('stages multiple Drive files, detects duplicates and versions within the batc
     { name: 'a.pdf', version: 1, folder: 'Norte' },
   ]);
 });
+
+it('includes the current shift in only the submitted record', () => {
+  const update = vi.fn();
+  render(<Workday project={project} update={update} section="campo" />);
+  const form = screen.getByRole('textbox', { name: 'Nota de campo' }).closest('form')!;
+  fireEvent.change(form.querySelector('[name=day-location]')!, { target: { value: ' Eje 2 ' } });
+  fireEvent.change(form.querySelector('[name=note]')!, { target: { value: 'Acero' } });
+  fireEvent.change(form.querySelector('[name=quantity]')!, { target: { value: '5' } });
+  fireEvent.submit(form);
+  expect(update.mock.calls[0]![0].reports[0].shiftLog).toEqual({ location: 'Eje 2' });
+  expect(form.querySelector('[name=day-location]')).toHaveProperty('value', '');
+});
+
+it('cites only the scoped daily log with saved shift data', () => {
+  const site = {
+    ...project,
+    reports: [{ ...project.reports[0]!, shiftLog: { people: '8', location: 'Apoyo A' } }],
+  };
+  expect(respond(site, 'Último parte de jornada', 'task-001')).toMatchObject({
+    reportId: 'report-001',
+    body: expect.stringContaining('Apoyo A'),
+  });
+  expect(respond(site, 'Último parte de jornada', 'task-002').body).not.toContain('Apoyo A');
+});

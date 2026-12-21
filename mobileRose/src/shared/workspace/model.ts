@@ -1,3 +1,4 @@
+import { shiftText, asksShift, shiftAnswer, validShift, type Shift } from './shift';
 import { costAnswer } from './ledger';
 import type { Coordination } from './coordination';
 import { decisions } from './decisions';
@@ -46,7 +47,13 @@ export type Attachment = {
   added?: string;
 };
 type Mode = 'Avance' | 'Incidencia' | 'Evidencia';
-type Draft = { note: string; quantity: string; unit: string; files: Attachment[] };
+type Draft = {
+  shiftLog?: Shift;
+  note: string;
+  quantity: string;
+  unit: string;
+  files: Attachment[];
+};
 export type Task = Draft & {
   plan?: PlanFields;
   duration?: number;
@@ -98,7 +105,7 @@ export type Workspace = {
 };
 export const initial: Workspace = { version: 1, active: 0, projects: [] };
 
-const blank = { note: '', quantity: '', unit: '', files: [] };
+const blank = { shiftLog: undefined, note: '', quantity: '', unit: '', files: [] };
 function task(title: string, due = ''): Task {
   return { ...blank, title: title.trim(), due, blocked: false };
 }
@@ -138,11 +145,11 @@ export function addTask(state: Workspace, title: string, due: string) {
 function switchMode(task: Task, mode: Mode) {
   const from = task.mode ?? 'Avance';
   if (from === mode) return task;
-  const { note, files, quantity, unit } = task;
-  const drafts = { ...task.drafts, [from]: { note, files, quantity, unit } };
+  const { note, files, quantity, unit, shiftLog } = task;
+  const drafts = { ...task.drafts, [from]: { note, files, quantity, unit, shiftLog } };
   const incoming = drafts[mode] ?? blank;
   delete drafts[mode];
-  return { ...task, ...incoming, mode, drafts };
+  return { ...task, ...incoming, shiftLog: incoming.shiftLog, mode, drafts };
 }
 
 export function dateAllowed(tasks: Task[], index: number, due: string) {
@@ -173,7 +180,7 @@ export function changeTask(state: Workspace, patch: Partial<Task>) {
   if (
     state.actor !== undefined &&
     Object.keys(patch).some(
-      (k) => !['mode', 'files', 'quantity', 'note', 'unit', 'stopsWork'].includes(k),
+      (k) => !['mode', 'shiftLog', 'files', 'quantity', 'note', 'unit', 'stopsWork'].includes(k),
     )
   )
     return state;
@@ -319,6 +326,7 @@ export function sourceReports(p: Project, query: string) {
     return p.reports.filter((r) => sameTask(r, task) && holds(r));
   }
   const rows = scopedReports(p, query);
+  if (asksShift(query)) return newestFirst(rows.filter((r) => shiftText(r.shiftLog))).slice(0, 1);
   const related = progress.test(query) ? rows.filter(measured) : rows;
   if (totalsQuery(query)) return readings(related);
   const eligible = /evidencia|foto|documento/i.test(query)
@@ -425,6 +433,7 @@ export function answer(p: Project, query: string) {
       : 'La respuesta anterior no tiene un reporte disponible.';
   }
   if (asksIncidents(query)) return incidentSummary(p, sourceReports(p, query));
+  if (asksShift(query)) return shiftAnswer(sourceReports(p, query)[0]);
   const decision = projectDecision(p, query);
   if (!decision && totalsQuery(query)) {
     const text = breakdown(sourceReports(p, query));
@@ -492,6 +501,7 @@ function attachment(f: Attachment) {
 function validDraft(d: Draft) {
   return (
     !!d &&
+    validShift(d.shiftLog) &&
     [d.note, d.quantity, d.unit].every((v) => typeof v === 'string') &&
     list(d.files, attachment)
   );
@@ -512,6 +522,7 @@ function validDrafts(t: Task) {
 }
 function validTask(t: Task) {
   return (
+    validShift(t.shiftLog) &&
     [t.title, t.due, t.note, t.quantity, t.unit].every((v) => typeof v === 'string') &&
     (t.owner === undefined || typeof t.owner === 'string') &&
     validDrafts(t) &&

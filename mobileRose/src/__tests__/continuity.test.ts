@@ -1,4 +1,5 @@
 import {
+  answer,
   createProject,
   addTask,
   initial,
@@ -179,4 +180,22 @@ it('keeps filing metadata and local file identity when versions move', () => {
   const result = receive(before, { version: 3, project: incoming }, write, () => 'YQ==');
   expect(write).toHaveBeenCalledTimes(1);
   expect(result.documents[1]?.uri).toEqual(jpg.uri);
+});
+
+it('keeps shift details private per mode until a report is saved', () => {
+  const base = identify(createProject(initial, 'Puente', 'Apoyo'));
+  const shiftLog = { location: 'Eje A-17', people: '8', shift: 'Tarde' };
+  const draft = changeTask(base, { note: 'Armado', quantity: '7', unit: 'm²', shiftLog });
+  const incident = changeTask(draft, { mode: 'Incidencia' });
+  expect(incident.projects[0]!.tasks[0]!.shiftLog).toBeUndefined();
+  expect(JSON.stringify(publishable(incident.projects[0]!, String))).not.toContain('Eje A-17');
+  const restored = changeTask(incident, { mode: 'Avance' });
+  expect(restored.projects[0]!.tasks[0]!.shiftLog).toEqual(shiftLog);
+  const done = finish(restored).projects[0]!;
+  expect(done.tasks[0]!.shiftLog).toBeUndefined();
+  expect(answer(done, 'Último parte de jornada')).toContain('Eje A-17');
+  const wire = publishable(done, String);
+  expect(
+    receive(undefined, { project: wire, version: 1 }, String, String).reports[0]!.shiftLog,
+  ).toEqual(shiftLog);
 });

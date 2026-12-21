@@ -37,7 +37,7 @@ type Session = {
   state: Workspace;
   project: Project;
   task: Task;
-  editText: (patch: { note: string } | { quantity: string }) => void;
+  editText: (patch: { note: string } | { quantity: string } | Pick<Task, 'shiftLog'>) => void;
   commit: (change: (s: Workspace) => Workspace) => boolean;
   projects: () => void;
 };

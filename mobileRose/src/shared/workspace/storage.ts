@@ -1,3 +1,4 @@
+import { validShift } from './shift';
 import { identity } from './continuity';
 import { technical } from './formats';
 import { Directory, File, Paths } from 'expo-file-system';
@@ -26,7 +27,8 @@ function restoreDraft(state: Workspace, key: string, name: string) {
   if (typeof draft.note !== 'string' || typeof draft.quantity !== 'string')
     throw new Error('Invalid draft');
   const task = p.tasks[p.selected]!;
-  const next = { ...task, note: draft.note, quantity: draft.quantity };
+  if (!validShift(draft.shiftLog)) throw Error('Invalid field details');
+  const next = { ...task, shiftLog: draft.shiftLog, note: draft.note, quantity: draft.quantity };
   p.tasks[p.selected] = next;
   lastDraft = text;
   return state;
@@ -72,8 +74,8 @@ function replace(name: string, data: string) {
 export function save(state: Workspace, textBase?: Workspace) {
   if (revision && textBase && checked === textBase) {
     const p = state.projects[state.active]!;
-    const { note, quantity } = p.tasks[p.selected]!;
-    const data = JSON.stringify({ revision, note, quantity });
+    const { note, quantity, shiftLog } = p.tasks[p.selected]!;
+    const data = JSON.stringify({ revision, note, quantity, shiftLog });
     if (lastDraft) replace('draft-backup', lastDraft);
     replace('draft', data);
     lastDraft = data;
