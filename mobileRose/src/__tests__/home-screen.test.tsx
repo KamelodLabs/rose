@@ -8,6 +8,9 @@ import { render, screen, fireEvent } from '@testing-library/react-native';
 import { WorkspaceProvider } from '@/shared/workspace/provider';
 import { FieldScreen } from '@/features/field';
 import { HomeScreen } from '@/features/home';
+import { createProject, initial } from '@/shared/workspace/model';
+import { includeTeam, selectProfile } from '@/shared/workspace/coordination';
+import { load } from '@/shared/workspace/storage';
 
 jest.mock('expo-router', () => ({
   useFocusEffect: jest.fn(),
@@ -30,10 +33,30 @@ jest.mock('react-native-safe-area-context', () => {
 });
 
 jest.mock('@/shared/workspace/storage', () => ({
-  load: () => ({ state: { version: 1, active: 0, projects: [] }, recovered: false }),
+  load: jest.fn(() => ({ state: { version: 1, active: 0, projects: [] }, recovered: false })),
   save: jest.fn(),
   pick: async () => ({ name: 'losa.pdf', uri: 'file:///losa.pdf', image: false }),
 }));
+
+it('keeps execution and read-only permissions consistent in Dosp', async () => {
+  for (const role of ['field', 'reader'] as const) {
+    const site = createProject(initial, 'Torre', 'Acero');
+    site.projects[0]!.history = includeTeam([], [{ name: 'Ana', role }]);
+    jest
+      .mocked(load)
+      .mockReturnValueOnce({ state: selectProfile(site, 0, role), recovered: false });
+    const view = await render(
+      <WorkspaceProvider>
+        <AssistantScreen />
+      </WorkspaceProvider>,
+    );
+    expect(screen.getByText(/Ana · Acero/)).toBeTruthy();
+    expect(Boolean(screen.queryByRole('button', { name: 'Registrar avance' }))).toBe(
+      role === 'field',
+    );
+    await view.unmount();
+  }
+});
 
 it('creates a standalone workspace, adds evidence and saves a field report', async () => {
   await render(

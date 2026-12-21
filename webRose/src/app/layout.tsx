@@ -96,7 +96,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
     </AppShell>
   );
   return (
-    <html lang="es-MX" className="h-full antialiased">
+    <html lang="es-MX" data-scroll-behavior="smooth" className="h-full antialiased">
       <body className="min-h-full">
         {process.env.NODE_ENV === 'development' && process.env.DUSPINE_LOCAL_ORIGIN ? (
           <Suspense fallback={<Skeleton className="h-16 w-full" />}>

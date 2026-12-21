@@ -9,7 +9,14 @@ import { useState } from 'react';
 import { Keyboard, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useWorkspace } from '@/shared/workspace/provider';
-import { answer, update, changeTask, sourceReports, type Project } from '@/shared/workspace/model';
+import {
+  answer,
+  update,
+  changeTask,
+  fieldMember,
+  sourceReports,
+  type Project,
+} from '@/shared/workspace/model';
 import { useTheme } from '@/shared/theme/theme-provider';
 import { PageHeader } from '@/shared/ui/page-header';
 import { Button } from '@/shared/ui/button';
@@ -20,17 +27,32 @@ import { Screen, Stack } from '@/shared/ui/screen';
 
 export function AssistantScreen() {
   const { task, focused, state } = useWorkspace();
-  if (state.actor !== undefined)
-    return (
-      <Screen>
-        <PageHeader
-          title="Dosp"
-          description="Perfil de consulta. Cambia al perfil personal en Plan para preparar acciones."
-        />
-        <Sources query="Resumen" />
-      </Screen>
-    );
+  if (state.actor !== undefined) return <MemberBrief key={state.actor + ':' + task.title} />;
   return <LocalAgent key={task.title + ':' + focused} />;
+}
+
+function MemberBrief() {
+  const { state, project, task } = useWorkspace();
+  const [query, choose] = useState('Resumen');
+  const name = project.history?.[state.actor!]?.body ?? 'Equipo';
+  const role = fieldMember(state)
+    ? 'Ejecución'
+    : state.role === 'reviewer'
+      ? 'Revisión'
+      : 'Lectura';
+  return (
+    <Screen>
+      <PageHeader title="Dosp" description={name + ' · ' + task.title + ' · ' + role} />
+      <Sources query={query} />
+      <Stack>
+        {['Resumen', 'Último avance', 'Evidencias', 'Bloqueos', 'Impacto']
+          .filter((item) => item !== query)
+          .map((item) => (
+            <Row key={item} label={item} onPress={() => choose(item)} icon="arrow-right" />
+          ))}
+      </Stack>
+    </Screen>
+  );
 }
 
 function citation(project: Project, entry: Entry | undefined, blocked: boolean) {
@@ -93,19 +115,20 @@ function Sources({ query, saved }: { query: string; saved?: Entry }) {
         </Pressable>
       </Stack>
 
-      <Button
-        label={action}
-        icon={evidence ? 'image' : 'workflow'}
-        disabled={state.actor !== undefined}
-        onPress={() => {
-          commit((s) =>
-            changeTask(s, {
-              mode: evidence ? 'Evidencia' : task.blocked ? 'Incidencia' : 'Avance',
-            }),
-          );
-          router.push('/campo');
-        }}
-      />
+      {(state.actor === undefined || fieldMember(state)) && (
+        <Button
+          label={action}
+          icon={evidence ? 'image' : 'workflow'}
+          onPress={() => {
+            commit((s) =>
+              changeTask(s, {
+                mode: evidence ? 'Evidencia' : task.blocked ? 'Incidencia' : 'Avance',
+              }),
+            );
+            router.push('/campo');
+          }}
+        />
+      )}
     </Stack>
   );
 }
