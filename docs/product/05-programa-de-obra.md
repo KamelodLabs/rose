@@ -292,3 +292,8 @@ obra puede aplicar la propuesta. **Descartar fecha** mantiene el programa anteri
 
 En el entorno de desarrollo vinculado, la confirmación se replica a la web. El estado **Al día**
 indica que terminó el intercambio. Fuera de ese entorno los cambios permanecen en el dispositivo.
+
+Al editar fechas en el inspector, Programa muestra el cambio en la entrega y compara el fin
+actual y propuesto de cada sucesora afectada. Cancelar conserva las fechas compartidas.
+Al guardar, el navegador inicia el envío sin esperar a la siguiente consulta periódica.
+«Al día» indica que no quedan operaciones pendientes de envío en ese navegador.

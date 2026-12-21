@@ -613,3 +613,20 @@ it('creates a scheduled reminder in the chosen activity and limits editing to th
   expect(screen.queryByText('Nuevo recordatorio')).toBeNull();
   expect(screen.getByRole('checkbox').hasAttribute('disabled')).toBe(true);
 });
+
+it('previews manual date changes and their impact before applying dependent dates', () => {
+  const update = vi.fn();
+  const tasks = [
+    { ...project.tasks[0]!, due: '2026-12-22' },
+    { ...project.tasks[1]!, due: '2026-12-23', after: ['task-001'] },
+  ];
+  render(<Workday project={{ ...project, tasks }} section="programa" update={update} />);
+  fireEvent.click(screen.getByLabelText('Editar fechas de Colado'));
+  fireEvent.change(screen.getByLabelText('Fin previsto'), { target: { value: '2026-12-24' } });
+  const impact = screen.getByLabelText('Impacto en el programa');
+  expect(impact.textContent).toContain('Se retrasa 2 días');
+  expect(impact.textContent).toContain('1 sucesora afectada');
+  expect(impact.textContent).toMatch(/Acero.*23.*25/);
+  fireEvent.click(screen.getByText('Cancelar'));
+  expect(update).not.toHaveBeenCalled();
+});

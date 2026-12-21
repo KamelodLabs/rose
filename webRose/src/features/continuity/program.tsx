@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { mobileCsv } from '@/shared/continuity/mobile-csv';
 import { impact } from '@/shared/continuity/workday';
+import { displayDate } from '@/shared/continuity/display';
 import { start } from '@/shared/continuity/calendar';
 import { Settings, Predecessors, Progress, groups, Views, useHistory } from './planning';
 import { ContextThreads, type Access } from './coordination';
@@ -124,36 +125,65 @@ function draftRows(tasks: Activity[], draft: Activity, original: Activity) {
     return { error: (e as Error).message };
   }
 }
+function completion(axis: ReturnType<typeof calculate>) {
+  return axis.critical.size ? displayDate(iso(axis.end)) : 'Sin fecha';
+}
+function difference(days: number) {
+  if (!Number.isFinite(days)) return 'Cambio de calendario';
+  if (!days) return 'Sin cambio de plazo';
+  const count = Math.abs(days);
+  return (days > 0 ? 'Se retrasa ' : 'Se adelanta ') + count + (count === 1 ? ' día' : ' días');
+}
 function Impact({ tasks, next, task }: { tasks: Activity[]; next: Activity[]; task: Activity }) {
   const result = next.find((t) => t.id === task.id)!;
-  const count = next.filter((t, i) => t.id !== task.id && tasks[i]?.due !== t.due).length;
-  const before = calculate(tasks),
-    after = calculate(next);
+  const original = new Map(tasks.map((t) => [t.id, t]));
+  const affected = next.filter((t) => t.id !== task.id && original.get(t.id)?.due !== t.due);
+  const before = calculate(tasks);
+  const after = calculate(next);
   return (
-    <div className="sm:col-span-3">
-      <strong>Revisar cambio · {task.title}</strong>
+    <section
+      className="col-span-full grid gap-3 rounded-control border border-line bg-raised p-3 text-sm"
+      aria-label="Impacto en el programa"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-1">
+        <strong>Fin de obra</strong>
+        <span className="font-medium text-primary" role="status">
+          {difference(after.end - before.end)}
+        </span>
+      </div>
       <p>
-        {result.due && (
-          <span className="block">
-            Inicio previsto · {date(start(result))} · {lengthOf(result)} d
-          </span>
-        )}
-        Fin previsto: {date(task.due)} → {date(result.due)} ·{' '}
-        {count === 1 ? '1 sucesora afectada' : count + ' sucesoras afectadas'}
+        {completion(before)} → {completion(after)}
       </p>
-      {after.critical.size > 0 && (
-        <p>
-          Fin de obra: {date(iso(before.end))} → {date(iso(after.end))}
-        </p>
-      )}
-      <details className="mt-2">
-        <summary className="cursor-pointer text-sm font-medium">
-          Comparar fechas por actividad
-        </summary>
-        <Comparison tasks={tasks} next={next} />
-      </details>
-    </div>
+      <div className="max-h-52 overflow-auto">
+        <table className="w-full text-left text-xs tabular-nums">
+          <thead className="sticky top-0 bg-raised text-muted">
+            <tr>
+              <th className="py-2">Actividad</th>
+              <th>Fin actual</th>
+              <th>Propuesta</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[result, ...affected].map((t) => (
+              <tr key={t.id} className="border-t border-line">
+                <th className="max-w-32 break-words py-2 pr-2 font-medium">{t.title}</th>
+                <td className="pr-2">{displayDate(original.get(t.id)?.due)}</td>
+                <td className="font-semibold">{displayDate(t.due)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-muted">
+        {affected.length === 1 ? '1 sucesora afectada' : affected.length + ' sucesoras afectadas'}
+        {result.due && ' · Inicio ' + displayDate(start(result)) + ' · ' + lengthOf(result) + ' d'}
+      </p>
+    </section>
   );
+}
+function changedDates(tasks: Activity[], next: Activity[], task: Activity) {
+  if (!task.title) return false;
+  return next.some((t, i) => tasks[i]?.due !== t.due || tasks[i]?.duration !== t.duration);
 }
 function Fields({
   draft,
@@ -228,6 +258,11 @@ function Fields({
     </>
   );
 }
+function adjusted(next: Activity[] | undefined, draft: Activity) {
+  return next?.find((t) => t.id === draft.id)?.due !== draft.due
+    ? 'Se ajustó el fin por las dependencias o el calendario.'
+    : '';
+}
 function Editor({
   proposal,
   task,
@@ -253,13 +288,8 @@ function Editor({
   }, [expanded]);
   const patch = (change: Partial<Activity>) => set({ ...draft, ...change });
   const { error, next } = draftRows(tasks, draft, task);
-  const notice = proposal
-    ? null
-    : next
-        ?.filter((t, i) => t.due !== (t.id === draft.id ? draft.due : tasks[i]?.due))
-        .map((t) => t.title + ' → ' + date(t.due))
-        .join(' · ');
-
+  const preview = next && (proposal || changedDates(tasks, next, task)) ? next : undefined;
+  const notice = adjusted(next, draft);
   function submit(e: FormEvent) {
     e.preventDefault();
     if (next) {
@@ -277,8 +307,8 @@ function Editor({
       onSubmit={submit}
       className="grid gap-4 rounded-xl border border-line bg-raised p-5 sm:grid-cols-3"
     >
-      {proposal && next && <Impact tasks={tasks} next={next} task={task} />}
       {expanded && <Fields tasks={tasks} draft={draft} patch={patch} />}
+      {preview && <Impact tasks={tasks} next={preview} task={task} />}
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
         {!expanded && (
           <Button type="button" variant="secondary" onClick={() => expand(true)}>

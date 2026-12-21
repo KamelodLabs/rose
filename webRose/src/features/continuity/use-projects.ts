@@ -1,4 +1,5 @@
 'use client';
+import { exchangeQueue } from './exchange-queue';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Change, SharedProject, Snapshot } from '@/shared/continuity/project';
 
@@ -68,10 +69,24 @@ function copyReplica({ projects, pending }: Replica): Replica {
     ],
   };
 }
+function enqueue(replica: Replica, project: SharedProject, paired: boolean): Replica {
+  const { projects, pending } = replica;
+  const previous = projects.find((s) => s.project.id === project.id);
+  const version = previous?.version ?? 0;
+  const base = version + pending.filter((p) => p.project.id === project.id).length;
+  const change = { operation: crypto.randomUUID(), base, project };
+  return {
+    projects: previous
+      ? projects.map((s) => (s === previous ? { version, project } : s))
+      : [...projects, { version, project }],
+    pending: paired ? [...pending, change] : [],
+  };
+}
 export function useProjects(paired: boolean) {
   const [replica, setReplica] = useState<Replica>({ projects: [], pending: [] });
   const [status, setStatus] = useState(paired ? 'Conectando' : 'Abriendo obras');
   const current = useRef(replica);
+  const queue = useRef<ReturnType<typeof exchangeQueue> | null>(null);
   const [conflict, setConflict] = useState(false);
   const [ready, setReady] = useState(false);
   const replace = useCallback(
@@ -88,7 +103,7 @@ export function useProjects(paired: boolean) {
   );
   useEffect(() => {
     let stopped = false;
-    let timer: ReturnType<typeof setTimeout>;
+    const sync = exchangeQueue(tick, () => current.current.pending.length > 0);
     async function tick() {
       const before = current.current;
       try {
@@ -101,11 +116,10 @@ export function useProjects(paired: boolean) {
         }
         setConflict(false);
         if (before !== next) replace(next);
+        if (next.pending.length) sync.request();
         setStatus(next.pending.length ? 'Guardando' : 'Al día');
       } catch {
         if (!stopped) setStatus('Sin conexión · Cambios locales');
-      } finally {
-        if (!stopped) timer = setTimeout(tick, current.current.pending.length ? 1200 : 3000);
       }
     }
     void cache(paired)
@@ -119,30 +133,26 @@ export function useProjects(paired: boolean) {
       .finally(() => {
         if (!stopped) {
           setReady(true);
-          if (paired) void tick();
+          if (paired) {
+            queue.current = sync;
+            void sync.start();
+          }
         }
       });
     return () => {
       stopped = true;
-      clearTimeout(timer);
+      queue.current = null;
+      sync.stop();
     };
   }, [replace, paired]);
   function update(project: SharedProject) {
-    const { projects, pending } = current.current;
-    const previous = projects.find((s) => s.project.id === project.id);
-    const version = previous?.version ?? 0;
-    const base = version + pending.filter((p) => p.project.id === project.id).length;
-    const change = { operation: crypto.randomUUID(), base, project };
-    replace({
-      projects: previous
-        ? projects.map((s) => (s === previous ? { version, project } : s))
-        : [...projects, { version, project }],
-      pending: paired ? [...pending, change] : [],
-    });
+    replace(enqueue(current.current, project, paired));
     setStatus('Guardando');
+    queue.current?.request();
   }
   function preserveCopy() {
     replace(copyReplica(current.current));
+    queue.current?.request();
     setConflict(false);
   }
   return { projects: replica.projects, update, status, conflict, preserveCopy, ready };
