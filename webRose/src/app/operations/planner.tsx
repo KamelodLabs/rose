@@ -1,5 +1,5 @@
 'use client';
-import { TimelineBar, Connectors, calculate } from '@/features/continuity';
+import { Inspector, TimelineBar, Connectors, calculate } from '@/features/continuity';
 import { csv } from './handoff';
 import { Crew, PersonPicker } from '@/shared/ui/person-picker';
 import { crew, useTeam } from './team';
@@ -377,7 +377,14 @@ function LocalGantt({
                         1,
                         Date.parse(draft.due) / 86400000 - first + 2 - durationDays,
                       );
-                      edit?.({ ...t, startDay, durationDays });
+                      edit?.({
+                        ...t,
+                        startDay,
+                        durationDays:
+                          durationDays === Math.ceil(t.durationDays)
+                            ? t.durationDays
+                            : durationDays,
+                      });
                     }}
                   />
                 </td>
@@ -432,6 +439,7 @@ function Board({ plan, edit }: { plan: Plan; edit?: (t: Task) => void }) {
         />
       </div>
       <div className="plan-meta">
+        <MobileCsv rows={rows} start={plan.start} />
         <span role="status">
           Resultados · {rows.length} / {plan.tasks.length}
         </span>
@@ -439,7 +447,6 @@ function Board({ plan, edit }: { plan: Plan; edit?: (t: Task) => void }) {
           Descargar vista
         </button>
       </div>
-      <MobileCsv rows={rows} start={plan.start} />
       {!rows.length && <p>Sin coincidencias. Revisa los filtros de actividad.</p>}
       {mode === 'Gantt' && rows.length ? (
         <LocalGantt plan={plan} rows={rows.slice(0, limit)} edit={edit} />
@@ -495,32 +502,35 @@ export function Planner({ work, prompt = '' }: { work: Workspace; prompt?: strin
   return (
     <div className="operations">
       <article className="work-plan">
-        <h2>
-          Plan de trabajo <span className="plan-version">V{data.length}</span>
-        </h2>
-        <p>{sourceName(work)} · Los cambios se guardan en versiones sin modificar el original.</p>
-        {!canEdit ? <p>Solo lectura · Puedes consultar fechas y buscar actividades.</p> : null}
-        {editing && canEdit ? (
-          <Crew.Provider value={crew(group)}>
-            <Draft plan={plan} task={editing} publish={publish} close={() => edit(undefined)} />
-          </Crew.Provider>
-        ) : (
-          <>
-            {canEdit ? (
-              <button
-                data-primary=""
-                onClick={() =>
-                  edit({ name: '', id: uuid(), owner: '', startDay: 1, durationDays: 1, after: [] })
-                }
-              >
-                Nueva actividad
-              </button>
-            ) : null}
-            <Board plan={plan} edit={canEdit ? edit : undefined} />
-            <Versions data={data} initial={initial} canEdit={canEdit} publish={publish} />
-          </>
+        <div className="plan-initial">
+          <h2>
+            {sourceName(work)} <span className="plan-version">V{data.length}</span>
+          </h2>
+          <span className="text-xs text-muted">
+            {canEdit
+              ? 'Cada versión conserva el original.'
+              : 'Solo lectura · Puedes consultar fechas y buscar actividades.'}
+          </span>
+          {canEdit ? (
+            <button
+              data-primary=""
+              onClick={() =>
+                edit({ name: '', id: uuid(), owner: '', startDay: 1, durationDays: 1, after: [] })
+              }
+            >
+              Nueva actividad
+            </button>
+          ) : null}
+        </div>
+        {editing && canEdit && (
+          <Inspector title={editing.name} close={() => edit(undefined)}>
+            <Crew.Provider value={crew(group)}>
+              <Draft plan={plan} task={editing} publish={publish} close={() => edit(undefined)} />
+            </Crew.Provider>
+          </Inspector>
         )}
-
+        <Board plan={plan} edit={canEdit ? edit : undefined} />
+        <Versions data={data} initial={initial} canEdit={canEdit} publish={publish} />
         <p role="status">{feedback}</p>
       </article>
     </div>

@@ -426,7 +426,7 @@ function Forecast({ task, tasks }: { task: Activity; tasks: Activity[] }) {
   );
 }
 
-function Inspector({
+export function Inspector({
   close,
   children,
   title,
@@ -438,10 +438,14 @@ function Inspector({
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const panel = ref.current!;
+    const previous = document.activeElement;
     if (panel.showModal) panel.showModal();
     else panel.open = true;
     panel.querySelector<HTMLElement>('form input:not([readonly]),form summary')?.focus();
-    return () => panel.close?.();
+    return () => {
+      panel.close?.();
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
+    };
   }, []);
   return (
     <dialog

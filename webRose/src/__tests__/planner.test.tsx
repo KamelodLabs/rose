@@ -58,3 +58,36 @@ it('reviews relative Gantt moves before publishing', () => {
   fireEvent.click(screen.getByText('Revisar cambios'));
   expect(screen.getByText(/Patio · Día 1 → Día 2/)).toBeTruthy();
 });
+it('returns to the filtered timeline after cancelling an edit', () => {
+  render(
+    <Planner
+      work={{
+        ...work,
+        id: 'preserve',
+        plan: { title: 'Patio', days: 1, rows: [{ name: 'Trazo', startDay: 1, durationDays: 1 }] },
+      }}
+    />,
+  );
+  const search = screen.getByLabelText('Actividad o responsable');
+  fireEvent.change(search, { target: { value: 'Tra' } });
+  fireEvent.click(screen.getByLabelText('Editar Trazo'));
+  fireEvent.click(screen.getByText('Cancelar edición'));
+  expect((screen.getByLabelText('Actividad o responsable') as HTMLInputElement).value).toBe('Tra');
+});
+it('keeps fractional work durations when moving by one date', () => {
+  render(
+    <Planner
+      work={{
+        ...work,
+        id: 'partial',
+        plan: {
+          title: 'Patio',
+          days: 1,
+          rows: [{ name: 'Trazo', startDay: 1, durationDays: 0.5 }],
+        },
+      }}
+    />,
+  );
+  fireEvent.keyDown(screen.getByLabelText('Editar fechas de Trazo'), { key: 'ArrowRight' });
+  expect((screen.getByLabelText('Duración en días') as HTMLInputElement).value).toBe('0.5');
+});

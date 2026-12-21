@@ -5,3 +5,4 @@ export { useProjects } from './use-projects';
 export { respond, confirmDate } from './conversation';
 export { TimelineBar } from './timeline';
 export { Connectors } from './links';
+export { Inspector } from './program';
