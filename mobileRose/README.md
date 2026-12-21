@@ -47,3 +47,5 @@ Dosp keeps an in-session unsent message per activity for the personal profile. W
 On wide screens Plan opens Semana with a Monday-to-Sunday grid and a detail pane. Semana retains program order when dates change. Tap a row outside the visible week to reach its due date. Agenda groups by status and due date.
 
 Drive shows the newest journal entries first. On tablets the selected document or report stays beside the filtered list. Long activity and author filters have their own search and pagination.
+
+Drive can inspect activities from a locally stored Project XML, Primavera P6 XML or XER file. Search by activity name or ID. This read-only native preview supports UTF-8 files up to 2 MB and 5,000 activities. It uses saxes to read XML events without executing referenced content.

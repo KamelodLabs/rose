@@ -1,3 +1,4 @@
+import { PlanPreview } from './plan-preview';
 import { technical } from '@/shared/workspace/formats';
 import { useEffect, useState } from 'react';
 import { Image } from 'react-native';
@@ -51,6 +52,8 @@ export function Document({ file, label = file.name }: { file: Attachment; label?
 }
 
 function Original({ file, label }: { file: Attachment; label: string }) {
+  const format = technical(file.name);
+  const plan = ['xml', 'xer'].includes(format);
   const [message, tell] = useState('');
   const [saving, set] = useState(false);
   async function save() {
@@ -68,8 +71,14 @@ function Original({ file, label }: { file: Attachment; label: string }) {
     <Stack>
       <AppText variant="heading">{label}</AppText>
       <AppText tone="muted">
-        Original {technical(file.name).toUpperCase()} · Sin vista previa en este dispositivo.
+        Original {format.toUpperCase()} ·{' '}
+        {plan
+          ? 'Lectura local, sin modificar el plan.'
+          : format === 'mpp'
+            ? 'Para ver las actividades, guarda una copia XML desde Project.'
+            : 'Sin vista previa en este dispositivo.'}
       </AppText>
+      {plan && <PlanPreview uri={file.uri} format={format} />}
       <Button
         variant="secondary"
         label={saving ? 'Guardando…' : 'Guardar una copia'}
