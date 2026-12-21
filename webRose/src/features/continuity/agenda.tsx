@@ -138,20 +138,19 @@ function Card({
   const task = access.project.tasks.find((t) => t.id === item.taskId);
   return (
     <div className="flex flex-wrap items-center gap-3 border-b border-line py-3">
-      <input
-        type="checkbox"
-        className="size-5 accent-primary"
-        aria-label={item.body}
-        disabled={!!access.member}
-        checked={item.done}
-        onChange={() => replace(toggle(item))}
-      />
+      <label className="work-select">
+        <input
+          type="checkbox"
+          className="size-5 accent-primary"
+          aria-label={item.body}
+          disabled={!!access.member}
+          checked={item.done}
+          onChange={() => replace(toggle(item))}
+        />
+      </label>
       <div className="grid min-w-0 flex-1 gap-1">
         <strong className="break-words text-sm">{item.body}</strong>
-        <Link
-          className="truncate text-sm text-muted hover:underline"
-          href={'/programa#' + item.taskId}
-        >
+        <Link className="work-reference truncate" href={'/programa#' + item.taskId}>
           {task?.title}
         </Link>
       </div>

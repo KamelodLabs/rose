@@ -597,6 +597,15 @@
   }
 }
 
+:root {
+  --work-target: 36px;
+  --site-compact-width: 88px;
+}
+@media (pointer: coarse) {
+  :root {
+    --work-target: 48px;
+  }
+}
 .workspace-trigger {
   display: none;
 }
@@ -660,14 +669,14 @@
 }
 @media screen and (48rem <= width < 64rem) {
   .site-body {
-    margin-left: 88px;
+    margin-left: var(--site-compact-width);
   }
   .site-tabs {
     display: none;
   }
   .site-index {
     display: flex;
-    width: 88px;
+    width: var(--site-compact-width);
   }
   .site-index .site-logo {
     justify-content: center;

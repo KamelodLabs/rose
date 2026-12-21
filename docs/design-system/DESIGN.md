@@ -770,3 +770,9 @@ colors locally. This is not resolver output or accessibility certification.
 - Formal accessibility and visual evidence beyond the automated checks in this change.
 - The modules' ground on the dark appearance (provisionally KDL neutral-900), and whether Dosp's
   notch reaches the mobile app and shares its conversation with the home.
+
+## 10. Work controls and selection
+
+The compact web rail uses 88 px to retain text labels. Below 768 px the work menu opens as a native dialog. The full rail is 218 px. These values replace the original 248 px sidebar specification. The Duspine web adapter maps work targets to 36 px for a mouse and 48 px for coarse pointers. The native adapter keeps the existing 44 pt minimum and uses a 48 pt favorite action.
+
+Selecting a schedule row keeps its position. The selection bar opens a separate change preview. Cancel returns to the same selection without applying draft edits. Indirect changes carry a dependency label. Selected state, focus and critical status must remain identifiable without color.

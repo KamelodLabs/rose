@@ -106,7 +106,7 @@ function Proof({
         <>
           <ReportPhotos report={row} compact />
           {source && (
-            <Link className="underline" href={'/evidencia#' + row.id}>
+            <Link className="work-reference" href={'/evidencia#' + row.id}>
               Ver evidencia · {row.authorName} · {displayDate(row.date)}
             </Link>
           )}
@@ -236,7 +236,7 @@ function Version({ project, member, update, digest }: Access & { digest: Digest 
       </p>
       {digest.correction && (
         <div className="my-3 border-l-2 border-line pl-3">
-          <a className="text-sm underline" href={'#' + digest.correction.source}>
+          <a className="work-reference" href={'#' + digest.correction.source}>
             Corrección de v{digest.correction.version} · {digest.correction.author}
           </a>
           <p>{digest.correction.note}</p>

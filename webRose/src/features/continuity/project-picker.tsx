@@ -109,6 +109,7 @@ export function ProjectPicker({ projects, active, choose }: Props) {
   const [recent, remember] = useState(() => load('recent'));
   const [warning, warn] = useState(false);
   const current = projects.find((row) => row.project.id === active)?.project;
+  const currentName = current?.name ?? 'Nueva obra';
   const results = visible ? groups(projects, query.trim(), favorites, recent) : [];
   function select(id: string) {
     dialog.current?.close();
@@ -129,8 +130,8 @@ export function ProjectPicker({ projects, active, choose }: Props) {
     <>
       <button
         aria-label="Obra activa"
-        aria-description={current?.name}
-        title={current?.name ?? 'Nueva obra'}
+        aria-describedby="active-project-name"
+        title={currentName}
         aria-haspopup="dialog"
         className="flex min-h-11 max-w-full items-center gap-2 rounded-control px-2 font-semibold hover:bg-raised"
         onClick={() => {
@@ -140,7 +141,9 @@ export function ProjectPicker({ projects, active, choose }: Props) {
           search.current?.focus();
         }}
       >
-        <span className="max-w-48 truncate">{current?.name ?? 'Nueva obra'}</span>
+        <span id="active-project-name" className="max-w-48 truncate">
+          {currentName}
+        </span>
         <Icon name="chevron-down" size={16} className="shrink-0" />
       </button>
       <dialog

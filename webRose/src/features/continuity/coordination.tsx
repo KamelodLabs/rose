@@ -539,7 +539,7 @@ export function Overview({ project: p }: ProgramProps) {
           {p.reports
             .filter((r) => r.taskId === t.id)
             .map((r) => (
-              <Link className="text-sm underline" key={r.id} href={'/evidencia#' + r.id}>
+              <Link className="work-reference" key={r.id} href={'/evidencia#' + r.id}>
                 {measure(r)} · {reviewState(r)}
               </Link>
             ))}

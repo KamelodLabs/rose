@@ -1195,3 +1195,138 @@
     background: var(--raised);
   }
 }
+
+/* Product controls keep the schedule grid compact and expose a larger touch target. */
+.workday .work-select {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--work-target);
+  min-height: var(--work-target);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.workday .work-select input {
+  inline-size: 18px;
+  block-size: 18px;
+  cursor: inherit;
+}
+.workday .work-select:has(:disabled) {
+  cursor: default;
+}
+.work-select:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.work-reference {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--work-target);
+  width: fit-content;
+  max-width: 100%;
+  padding-inline: 0.375rem;
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+  font-weight: 550;
+  text-decoration: underline;
+  text-decoration-color: var(--control-line);
+  text-underline-offset: 0.2em;
+  color: var(--chart-financial);
+}
+@media (hover: hover) {
+  .work-reference:hover,
+  .work-select:not(:has(:disabled)):hover {
+    background: var(--context);
+    color: var(--on-context);
+  }
+}
+
+.selection-dock {
+  position: fixed;
+  inset-inline: var(--site-width) 0;
+  bottom: 1.5rem;
+  z-index: 38;
+  display: flex;
+  align-items: center;
+  max-width: calc(100% - 1rem);
+  width: fit-content;
+  margin: auto;
+  background: var(--ink);
+  color: var(--canvas);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+  border-radius: 16px;
+  padding: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.selection-dock span {
+  padding-inline: 12px;
+}
+.selection-dock button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 10px;
+  border-radius: 12px;
+}
+.selection-dock button:first-of-type {
+  background: var(--canvas);
+  color: var(--ink);
+}
+.selection-dock button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+}
+.selection-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  background: var(--canvas);
+  color: var(--ink);
+  width: min(42rem, 96vw);
+  max-height: 88dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 20px 20px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+}
+.selection-dialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+.selection-dialog header {
+  position: sticky;
+  top: 0;
+  background: var(--canvas);
+  padding-block: 12px;
+  z-index: 1;
+}
+.selection-dialog label {
+  min-width: 0;
+  flex: 1 1 9rem;
+}
+.selection-dialog :where(input, select, summary, button) {
+  min-height: var(--work-target);
+}
+.selection-dialog summary {
+  display: list-item;
+  padding: 10px 0;
+}
+@media (max-width: 63.99rem) {
+  .selection-dock {
+    inset-inline: var(--site-compact-width) 0;
+  }
+}
+@media (width < 48rem) {
+  .selection-dock {
+    inset-inline: 0;
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+  .selection-dialog {
+    padding-inline: 12px;
+  }
+  .selection-dialog label {
+    flex-basis: 100%;
+  }
+}

@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { Icon } from '@/shared/ui/icon';
+import { displayDate } from '@/shared/continuity/display';
 import type { Activity } from '@/shared/continuity/project';
 import { shift, type Scenario } from '@/shared/continuity/calendar';
 import { Button } from '@/shared/ui/button';
@@ -36,7 +39,18 @@ function preview(tasks: Activity[], selection: Selection, snapshot?: Scenario) {
 }
 const display = (t: Activity) =>
   [t.due || 'Sin fecha', t.owner, t.plan?.front].filter(Boolean).join(' · ');
-export function Comparison({ tasks, next }: { tasks: Activity[]; next: Activity[] }) {
+function formatted(t: Activity) {
+  return [displayDate(t.due), t.owner, t.plan?.front].filter(Boolean).join(' · ');
+}
+export function Comparison({
+  tasks,
+  next,
+  selected,
+}: {
+  tasks: Activity[];
+  next: Activity[];
+  selected?: string[];
+}) {
   const changes = next.flatMap((t, i) =>
     display(t) !== display(tasks[i]!) ? [{ before: tasks[i]!, after: t }] : [],
   );
@@ -46,9 +60,14 @@ export function Comparison({ tasks, next }: { tasks: Activity[]; next: Activity[
     <div className="max-h-60 overflow-y-auto text-sm" role="status">
       {changes.map(({ before, after }) => (
         <div key={before.id} className="grid gap-2 border-b border-line py-2 sm:grid-cols-3">
-          <strong>{after.title}</strong>
-          <span className="text-muted">{display(before)}</span>
-          <span>→ {display(after)}</span>
+          <strong>
+            {after.title}
+            {!!selected?.length && !selected.includes(after.id) && (
+              <span className="block text-xs font-normal text-muted">Por dependencia</span>
+            )}
+          </strong>
+          <span className="text-muted">{formatted(before)}</span>
+          <span>→ {formatted(after)}</span>
         </div>
       ))}
     </div>
@@ -69,8 +88,8 @@ export function ScenarioImpact({ tasks, next }: { tasks: Activity[]; next: Activ
           : changed.length + ' actividades con cambio de fecha'}
       </strong>
       <p>
-        Fin de obra: {before.critical.size ? iso(before.end) : 'Sin fecha'} →{' '}
-        {after.critical.size ? iso(after.end) : 'Sin fecha'}
+        Fin de obra: {before.critical.size ? displayDate(iso(before.end)) : 'Sin fecha'} →{' '}
+        {after.critical.size ? displayDate(iso(after.end)) : 'Sin fecha'}
       </p>
       {!!entered.length && <p>Entran en ruta crítica: {entered.map((t) => t.title).join(', ')}</p>}
       {!!left.length && <p>Salen de ruta crítica: {left.map((t) => t.title).join(', ')}</p>}
@@ -125,17 +144,79 @@ function scenarioState(project: Props['project'], name: string, selection: Selec
     next,
     error,
     changed,
-    applyLabel: snapshot ? 'Aplicar fechas del escenario' : 'Aplicar a ' + selection.ids.length,
-    scenarioLabel: scenarios.length
-      ? 'Comparar fechas'
-      : selection.ids.length
-        ? 'Guardar propuesta'
+    applyLabel: snapshot ? 'Aplicar fechas del escenario' : 'Aplicar cambios',
+    scenarioLabel: selection.ids.length
+      ? 'Guardar propuesta'
+      : scenarios.length
+        ? 'Comparar fechas'
         : 'Guardar fechas actuales',
     canCompare: scenarios.length > 0 || project.tasks.some((t) => t.due),
     showPreview: !!snapshot || selection.ids.length > 0,
   };
 }
 export function Batch(props: Props) {
+  return (
+    <>
+      <BatchEditor {...props} selected={[]} />
+      {props.selected.length > 0 && <SelectionTools {...props} />}
+    </>
+  );
+}
+function SelectionTools(props: Props) {
+  const panel = useRef<HTMLDialogElement>(null);
+  const [editing, set] = useState(false);
+  const amount = props.selected.length;
+  function edit() {
+    const d = panel.current!;
+    set(true);
+    if (d.showModal) d.showModal();
+    else d.setAttribute('open', '');
+  }
+  function close() {
+    const d = panel.current!;
+    if (d.close) d.close();
+    else d.removeAttribute('open');
+    set(false);
+  }
+  const label = amount === 1 ? '1 actividad' : amount + ' actividades';
+  return createPortal(
+    <>
+      <div className="selection-dock" role="group" aria-label="Acciones de selección">
+        <span aria-live="polite">{label}</span>
+        <button type="button" aria-haspopup="dialog" onClick={edit}>
+          Editar selección
+        </button>
+        <button type="button" aria-label="Limpiar selección" onClick={props.clear}>
+          <Icon name="x" />
+        </button>
+      </div>
+      <dialog
+        ref={panel}
+        aria-label="Editar selección"
+        className="selection-dialog"
+        onClose={() => set(false)}
+      >
+        <header className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">Editar {label}</h2>
+          <Button variant="ghost" onClick={close}>
+            Cancelar
+          </Button>
+        </header>
+        {editing && (
+          <BatchEditor
+            {...props}
+            clear={() => {
+              close();
+              props.clear();
+            }}
+          />
+        )}
+      </dialog>
+    </>,
+    document.body,
+  );
+}
+function BatchEditor(props: Props) {
   const { project, selected, clear, save } = props;
   const [name, select] = useState('');
   const [days, move] = useState(0);
@@ -168,7 +249,7 @@ export function Batch(props: Props) {
   }
   return (
     <div className="grid gap-3 text-sm">
-      {selected.length > 0 && !snapshot && (
+      {selected.length > 0 && (
         <div className="flex flex-wrap items-end gap-3 rounded-xl bg-raised p-4">
           <label className="grid gap-1">
             Mover días
@@ -199,9 +280,6 @@ export function Batch(props: Props) {
               placeholder="Conservar"
             />
           </label>
-          <Button size="sm" variant="ghost" onClick={clear}>
-            Limpiar selección
-          </Button>
         </div>
       )}
       {canCompare && (
@@ -213,7 +291,7 @@ export function Batch(props: Props) {
               programa.
             </p>
             {next && <SaveScenario project={project} update={props.update} rows={next} />}
-            {Boolean(scenarios.length) && (
+            {!selected.length && Boolean(scenarios.length) && (
               <select
                 value={name}
                 aria-label="Comparar escenario"
@@ -223,7 +301,7 @@ export function Batch(props: Props) {
                 <option value="">Programa actual</option>
                 {scenarios.map((s) => (
                   <option key={s.name} value={s.name}>
-                    {s.name} · {s.created.slice(0, 10)}
+                    {s.name} · {displayDate(s.created)}
                   </option>
                 ))}
               </select>
@@ -245,7 +323,7 @@ export function Batch(props: Props) {
           {next && (
             <>
               <ScenarioImpact tasks={project.tasks} next={next} />
-              <Comparison tasks={project.tasks} next={next} />
+              <Comparison tasks={project.tasks} next={next} selected={selected} />
             </>
           )}
           <div>

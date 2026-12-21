@@ -350,7 +350,7 @@ it('reviews dependencies, rejects cycles and leaves cancellation unpublished', (
   click('Vincular actividades');
   pick('Colado');
   pick('Acero');
-  expect(screen.getByText(/^→ 2026-12-11 · Ana/)).toBeTruthy();
+  expect(screen.getByText(/^→ 11 dic 2026 · Ana/)).toBeTruthy();
   click('Cancelar vínculo');
   expect(update).not.toHaveBeenCalled();
   click('Vincular actividades');
@@ -481,8 +481,8 @@ it('hands off dated activities only and respects the selected rows', () => {
     { id: 'extra', title: 'Pendiente', blocked: false, due: '' },
   ];
   render(<Workday project={{ ...project, tasks }} update={vi.fn()} section="programa" />);
-  fireEvent.click(screen.getByText('Copiar fechas para la app'));
-  const field = screen.getByLabelText('Fechas para la app') as HTMLTextAreaElement;
+  fireEvent.click(screen.getByText('Exportar fechas en CSV'));
+  const field = screen.getByLabelText('Actividades y fechas en CSV') as HTMLTextAreaElement;
   expect(field.value).toBe('Tarea,Fecha\nColado,2026-12-24\nAcero,2026-12-24');
   fireEvent.click(screen.getByLabelText('Seleccionar Acero'));
   expect(field.value).toBe('Tarea,Fecha\nAcero,2026-12-24');

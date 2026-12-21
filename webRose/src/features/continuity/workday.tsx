@@ -179,7 +179,7 @@ function Records({ project, update, section, member }: Access & { section: strin
               member={member}
             />
             {section === 'campo' || section === 'resumen' ? (
-              <Link className="text-sm underline" href={'/resumen?vista=control#' + r.id}>
+              <Link className="work-reference" href={'/resumen?vista=control#' + r.id}>
                 Revisar en Control
               </Link>
             ) : r.mode === 'Incidencia' ? (

@@ -616,12 +616,14 @@ function Grid({
                   <td>
                     <div className="flex items-center gap-1 pl-2">
                       {!readOnly && (
-                        <input
-                          type="checkbox"
-                          aria-label={'Seleccionar ' + t.title}
-                          checked={selection.ids.includes(t.id)}
-                          onChange={() => selection.toggle(t.id)}
-                        />
+                        <label className="work-select">
+                          <input
+                            type="checkbox"
+                            aria-label={'Seleccionar ' + t.title}
+                            checked={selection.ids.includes(t.id)}
+                            onChange={() => selection.toggle(t.id)}
+                          />
+                        </label>
                       )}
                       <button
                         className="schedule-name grid min-w-40 gap-1 p-4 text-left"
@@ -1003,15 +1005,15 @@ function MobileTransfer({
   }
   return (
     <details className="text-sm" onToggle={() => tell('')}>
-      <summary className="cursor-pointer py-2">Copiar fechas para la app</summary>
+      <summary className="cursor-pointer py-2">Exportar fechas en CSV</summary>
       <p>
         Se incluyen {dated.length} de {visible.length} actividades{' '}
         {selected.length ? 'seleccionadas visibles' : 'visibles'}. Solo se copian nombres y fechas
         de fin. Las actividades sin fecha se omiten.
       </p>
       <p className="my-2 text-muted">
-        En la app abre Plan → Crear tarea → Importar CSV. Pega el texto y revisa los nombres antes
-        de agregar las tareas. No se actualizan tareas existentes.
+        Usa esta copia para otra obra o una hoja de cálculo. Al importar en la app, se crean tareas
+        nuevas.
       </p>
       {error ? (
         <p role="alert">{error}</p>
@@ -1020,7 +1022,7 @@ function MobileTransfer({
           <textarea
             readOnly
             rows={4}
-            aria-label="Fechas para la app"
+            aria-label="Actividades y fechas en CSV"
             className={control + ' w-full'}
             value={csv}
             onFocus={(e) => e.target.select()}

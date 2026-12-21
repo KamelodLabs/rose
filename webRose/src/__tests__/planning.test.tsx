@@ -66,9 +66,16 @@ it('previews a group shift before applying and permits undo and redo', () => {
   const view = render(draw(p));
   fireEvent.click(screen.getByLabelText('Seleccionar Acero'));
   fireEvent.click(screen.getByLabelText('Seleccionar Colado'));
+  expect(screen.queryByLabelText('Mover días')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Editar selección' }));
+  fireEvent.change(screen.getByLabelText('Mover días'), { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  expect(update).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Editar selección' }));
+  expect((screen.getByLabelText('Mover días') as HTMLInputElement).value).toBe('0');
   fireEvent.change(screen.getByLabelText('Mover días'), { target: { value: '2' } });
   expect(update).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText('Aplicar a 2'));
+  fireEvent.click(screen.getByText('Aplicar cambios'));
   view.rerender(draw(update.mock.calls[0]![0]));
   fireEvent.click(screen.getByText('Deshacer'));
   view.rerender(draw(update.mock.calls[1]![0]));

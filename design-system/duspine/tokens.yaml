@@ -63,7 +63,10 @@ primitive:
   layout:
     web:
       max-width: 1440px
-      sidebar: 248px
+      sidebar: 218px
+      compact-sidebar: 88px
+      work-target: 36px
+      touch-target: 48px
       topbar: 64px
       content-gutter: 32px
     mobile:

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { displayDate } from '@/shared/continuity/display';
 import Link from 'next/link';
 import { progress } from '@/shared/continuity/calendar';
 import { percentage } from '@/shared/continuity/ledger';
@@ -12,7 +13,7 @@ function next(t: Activity, today: string) {
   if (t.done) return 'Terminada';
   if (t.blocked) return 'Bloqueada';
   if (!t.due) return 'Sin fecha';
-  return t.due < today ? 'Vencida' : t.due;
+  return t.due < today ? 'Vencida · ' + displayDate(t.due) : displayDate(t.due);
 }
 export function DigestRow({
   project,
