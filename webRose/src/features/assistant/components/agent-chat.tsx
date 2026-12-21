@@ -120,15 +120,11 @@ export function AgentChat({ opening, greeting, intro, introLink, replies }: Agen
 
   useEffect(() => {
     if (messages.length === 0) return;
-    const latest = endRef.current?.parentElement
-      ?.querySelectorAll('.studio-result')
-      .item(messages.length / 2 - 1);
+    const panel = endRef.current?.parentElement;
+    const results = panel?.querySelectorAll<HTMLElement>('[role="log"] .studio-result');
+    const latest = results?.item(results.length - 1);
     if (latest) {
-      if (latest instanceof HTMLElement) latest.focus({ preventScroll: true });
-      latest.scrollIntoView?.({
-        block:
-          latest.getBoundingClientRect().height > window.innerHeight * 0.65 ? 'start' : 'nearest',
-      });
+      revealResult(latest, panel);
       return;
     }
     endRef.current?.scrollIntoView?.({ block: 'end', behavior: 'auto' });
@@ -202,4 +198,12 @@ export function AgentChat({ opening, greeting, intro, introLink, replies }: Agen
       />
     </div>
   );
+}
+
+function revealResult(latest: HTMLElement, panel?: HTMLElement | null) {
+  latest.focus({ preventScroll: true });
+  const boundary =
+    panel?.querySelector('.composer')?.getBoundingClientRect().top ?? window.innerHeight;
+  const covered = latest.getBoundingClientRect().bottom > boundary - 24;
+  latest.scrollIntoView?.({ block: covered ? 'start' : 'nearest' });
 }

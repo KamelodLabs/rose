@@ -264,10 +264,25 @@ export function Estimate({ claim, project, update, member }: Access & { claim: C
 function Ledger(props: Access) {
   const { project } = props;
   const [search, find] = useViewValue(project.id, 'cost-query', '');
-  const [selected, select] = useState(project.rates?.[0]?.taskId);
+  const [selected, select] = useViewValue<string | null | undefined>(
+    project.id,
+    'partida',
+    undefined,
+  );
   const all = useMemo(() => fieldRows(project), [project]);
   const rows = all.filter((row) => row.title.toLowerCase().includes(search.trim().toLowerCase()));
-  const page = usePage(rows, 'Páginas de partidas', search);
+  const page = usePage(
+    rows,
+    'Páginas de partidas',
+    search,
+    (r) => 'partida-' + encodeURIComponent(r.id),
+  );
+  const active =
+    selected === undefined
+      ? page.anchor
+        ? rows.find((r) => 'partida-' + encodeURIComponent(r.id) === page.anchor)?.id
+        : project.rates?.[0]?.taskId
+      : selected;
   return (
     <section className="cost-book">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
@@ -291,14 +306,16 @@ function Ledger(props: Access) {
       </div>
       {!rows.length && <p className="py-4">Sin partidas para esta búsqueda.</p>}
       {page.items.map(({ id, title, approved, pending, rate, unit }) => {
-        const open = selected === id;
+        const anchor = 'partida-' + encodeURIComponent(id);
+        const open = active === id;
         return (
           <div key={id}>
             <button
               type="button"
               className="cost-row"
+              id={anchor}
               aria-expanded={open}
-              onClick={() => select(open ? undefined : id)}
+              onClick={() => select(open ? null : id)}
             >
               <strong>
                 <span aria-hidden="true">{open ? '−' : '+'} </span>

@@ -1,3 +1,4 @@
+import { asksBudget, budgetReview, budgetSummary } from '@rose/plan-review/budget';
 import type { Rate } from './coordination';
 import type { SharedProject as Site } from './project';
 const unit = (s: string) => s.toLowerCase().trim().replace('²', '2').replace('³', '3');
@@ -105,7 +106,8 @@ function priceLine(p: Site, rate: Rate) {
   ].join('\n');
 }
 export function costAnswer(p: Site, query: string, id?: string) {
-  if (!/presupuesto|costos?\b|estimar|estimaci[oó]n(?:es)?|precio unitario/i.test(query)) return;
+  if (!asksBudget(query)) return;
+  if (!id && p.tasks.length > 1) return budgetSummary(budgetItems(p));
   const rows = fieldRows(p).filter((row) => !id || row.id === id);
   return (
     rows
@@ -118,5 +120,15 @@ export function costAnswer(p: Site, query: string, id?: string) {
           (row.rate ? priceLine(p, row.rate) : 'Sin precio'),
       )
       .join('\n\n') || 'Sin partidas en este alcance.'
+  );
+}
+
+export function budgetItems(p: Site) {
+  return budgetReview(
+    fieldRows(p).map((row) => ({
+      ...row,
+      accepted: row.rate ? earnedQuantity(p, row.rate) : undefined,
+    })),
+    p.claims,
   );
 }

@@ -1,3 +1,5 @@
+import { asksBudget } from '@rose/plan-review/budget';
+import { BudgetResult } from './budget-result';
 import { Maintenance } from './maintenance';
 import { asksResources } from '@rose/plan-review';
 import { ResourceResult } from '@/shared/ui/resources';
@@ -209,6 +211,8 @@ function Measurements({ query, saved, rows }: { query: string; saved?: Entry; ro
   return <MoreSources key={saved?.created ?? query} rows={rows} />;
 }
 function Sources({ query, saved }: { query: string; saved?: Entry }) {
+  if (saved?.scope === 'project' && asksBudget(query) && !asksFiles(query))
+    return <BudgetResult key={saved.created} prompt={query} />;
   if (asksResources(query)) return <ResourceResult saved={saved} />;
   if (asksFiles(query))
     return (

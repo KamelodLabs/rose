@@ -1,4 +1,5 @@
 'use client';
+import { asksBudget } from '@rose/plan-review/budget';
 import { asksResources, auditLabels } from '@rose/plan-review';
 import { usePrivateMemory, MemoryEditor } from './private-memory';
 import {
@@ -19,6 +20,7 @@ import {
   AuditReply,
   AuditRunner,
   Maintenance,
+  BudgetResult,
   ResourceResult,
   useViewValue,
   ReportReply,
@@ -208,6 +210,15 @@ function ReviewNotice({ created, reports }: { created: string; reports: FieldRep
   );
 }
 function Response(props: Context & { turn: Turn }) {
+  if (showBudget(props.turn))
+    return (
+      <BudgetResult
+        created={props.turn.created}
+        key={props.turn.created}
+        project={props.p}
+        prompt={props.turn.prompt}
+      />
+    );
   if (props.turn.kind === 'consulta' && asksResources(props.turn.prompt))
     return <ResourceResult tasks={props.p.tasks} turn={props.turn} />;
   if (props.turn.audit && !props.restricted)
@@ -653,5 +664,11 @@ function useActiveSession(
     JSON.stringify([project?.id, member, proposal, taskId]),
     'session-active',
     proposal ? [proposal] : [],
+  );
+}
+
+function showBudget(t: Turn) {
+  return (
+    t.kind === 'consulta' && t.scope === 'project' && asksBudget(t.prompt) && !asksFiles(t.prompt)
   );
 }

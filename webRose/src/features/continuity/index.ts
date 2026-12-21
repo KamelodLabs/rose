@@ -22,3 +22,5 @@ export { useViewValue } from './window';
 export { ResourceResult } from './resources';
 
 export { Maintenance } from './maintenance';
+
+export { BudgetResult } from './budget-result';
