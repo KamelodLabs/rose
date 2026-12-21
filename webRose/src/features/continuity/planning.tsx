@@ -164,9 +164,13 @@ export function groups(rows: Activity[]) {
   return [...fronts].sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }));
 }
 type Settings = ProgramProps & { view: Omit<View, 'name'>; restore: (v: View) => void };
+function hasFilter(view: Settings['view']) {
+  return !!view.query || view.filter !== 'Todas';
+}
 export function Views({ project, update, readOnly, view, restore }: Settings) {
   const [name, set] = useState('');
   const views = project.planning?.views ?? [];
+  if (!views.length && (readOnly || !hasFilter(view))) return null;
   const duplicate = views.some((v) => v.name === name.trim());
   function save() {
     update({
@@ -177,7 +181,9 @@ export function Views({ project, update, readOnly, view, restore }: Settings) {
   }
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer py-2">Vistas guardadas · {views.length}</summary>
+      <summary className="cursor-pointer py-2">
+        {views.length ? 'Mis vistas' : 'Guardar filtro'}
+      </summary>
       <div className="flex flex-wrap items-center gap-2 py-2">
         {views.map((v) => (
           <Button key={v.name} size="sm" variant="secondary" onClick={() => restore(v)}>

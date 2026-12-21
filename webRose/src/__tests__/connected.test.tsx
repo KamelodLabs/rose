@@ -459,3 +459,13 @@ it('collapses a front, compares baseline dates and simulates a delay without sav
   expect(screen.getByText(/desplazaría 3 días/)).toBeTruthy();
   expect(update).not.toHaveBeenCalled();
 });
+it('opens the same activity from the board and its month and hides empty filters', () => {
+  const tasks = [{ ...project.tasks[0]!, due: '2026-12-24' }];
+  render(<Workday project={{ ...project, tasks }} update={vi.fn()} section="programa" />);
+  expect(screen.queryByText('Mis vistas')).toBeNull();
+  fireEvent.click(screen.getByText('Tablero'));
+  expect(screen.getByText('Programadas · 1')).toBeTruthy();
+  fireEvent.click(screen.getByText('Calendario'));
+  fireEvent.click(screen.getByText('Colado'));
+  expect((screen.getByLabelText('Fin previsto') as HTMLInputElement).value).toBe('2026-12-24');
+});

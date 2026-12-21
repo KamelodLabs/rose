@@ -5,7 +5,7 @@ import { PairedSurface } from './route-outlet';
 import { AgentChat, DospNotch } from '@/features/assistant';
 import type { Member } from '@/shared/continuity/coordination';
 import { Workday, useProjects, FindWork } from '@/features/continuity';
-import { readLinkedPlan } from './read-linked-plan';
+import type { readLinkedPlan } from '@/features/schedule';
 import type { SharedProject } from '@/shared/continuity/project';
 import { AppShell } from '@/shared/ui/app-shell';
 import { AgentOrb } from '@/shared/ui/agent-orb';
@@ -135,7 +135,7 @@ function Opening({ project, member }: { project: SharedProject; member?: Member 
     </div>
   );
 }
-function NewProject({ create }: { create: (p: SharedProject) => void }) {
+function NewProject({ create, paired }: { paired: boolean; create: (p: SharedProject) => void }) {
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
@@ -186,7 +186,9 @@ function NewProject({ create }: { create: (p: SharedProject) => void }) {
       </label>
       <Button type="submit">Crear obra</Button>
       <p className="text-sm text-muted">
-        Si ya creaste la obra en el móvil vinculado, aparecerá aquí al conectarse.
+        {paired
+          ? 'Si ya creaste la obra en el móvil vinculado, aparecerá aquí al conectarse.'
+          : 'Esta obra se guardará en este navegador.'}
       </p>
     </form>
   );
@@ -231,11 +233,15 @@ function WorkspaceTools({ project, status }: { project?: SharedProject; status: 
 export function Connected({
   children,
   localShell,
+  paired,
+  readPlan,
 }: {
   children: ReactNode;
   localShell: ReactNode;
+  paired: boolean;
+  readPlan: typeof readLinkedPlan;
 }) {
-  const { projects, update, status, conflict, preserveCopy, ready } = useProjects();
+  const { projects, update, status, conflict, preserveCopy, ready } = useProjects(paired);
   const [active, setActive] = useState(() =>
     typeof window === 'undefined' ? '' : (sessionStorage.getItem('duspine-project') ?? ''),
   );
@@ -275,7 +281,7 @@ export function Connected({
           className="fixed bottom-20 right-4 z-50"
           onClick={() => setLocal(false)}
         >
-          Volver al espacio compartido
+          Volver a mis obras
         </Button>
         {localShell}
       </>
@@ -331,6 +337,7 @@ export function Connected({
           value={
             creating ? (
               <NewProject
+                paired={paired}
                 create={(p) => {
                   update(p);
                   sessionStorage.setItem('duspine-project', p.id);
@@ -339,6 +346,7 @@ export function Connected({
               />
             ) : (
               <Surface
+                readPlan={readPlan}
                 key={project.id + ':' + (member?.name ?? '')}
                 project={project}
                 member={member}
@@ -359,6 +367,7 @@ export function Connected({
   );
 }
 function Surface({
+  readPlan,
   member,
   switchTo,
   project,
@@ -369,6 +378,7 @@ function Surface({
   project: SharedProject;
   section: string;
   member?: Member;
+  readPlan: typeof readLinkedPlan;
   switchTo: (name: string) => void;
   update: (p: SharedProject) => void;
   taskId?: string;
@@ -382,7 +392,7 @@ function Surface({
       update={update}
       section={section}
       taskId={taskId}
-      readPlan={readLinkedPlan}
+      readPlan={readPlan}
     />
   );
 }

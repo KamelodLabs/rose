@@ -909,3 +909,49 @@
 .operations .local-chart .schedule-table tr:hover td {
   background-color: var(--raised);
 }
+.program-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.75rem;
+}
+.program-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: var(--line);
+  gap: 1px;
+  border: 1px solid var(--line);
+  font-size: 0.8rem;
+}
+.program-month > * {
+  background: var(--canvas);
+  padding: 0.5rem;
+}
+.program-month > div {
+  min-height: 5.5rem;
+}
+.program-month button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  margin-top: 0.35rem;
+  background: var(--raised);
+  border-left: 3px solid var(--chart-financial);
+  padding: 0.35rem;
+  border-radius: 4px;
+}
+@container (max-width:38rem) {
+  .program-month {
+    display: block;
+  }
+  .program-month > strong,
+  .program-month > [data-empty='true'] {
+    display: none;
+  }
+  .program-month > div {
+    min-height: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .plan-tabs {
+    flex-wrap: wrap;
+  }
+}

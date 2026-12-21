@@ -1,4 +1,5 @@
 'use client';
+import { Modes, PlanningView, type Mode } from './planning-views';
 import { TimelineBar, Ruler } from './timeline';
 import { Connectors, LinkTools, useLinks } from './links';
 import { ImportReview } from './import-review';
@@ -308,7 +309,8 @@ function matches(t: Activity, filter: string, critical: Set<string>) {
 function status(task: Activity) {
   if (task.done) return 'Terminada';
   if (task.blocked) return 'Bloqueada';
-  return task.milestone ? 'Hito' : 'En curso';
+  if (!task.due) return 'Sin programar';
+  return task.milestone ? 'Hito' : 'Programada';
 }
 
 function Front({
@@ -717,7 +719,8 @@ export function Program(props: Access) {
   const [zoom, scale] = useState(1);
   const [query, search] = useState('');
   const [filter, choose] = useState('Todas');
-  const [gantt, toggle] = useState(true);
+  const [mode, toggle] = useState<Mode>('Gantt');
+  const gantt = mode === 'Gantt';
   const { save, undo, redo } = useHistory(props);
   const links = useLinks(tasks, save);
   const [selected, select] = useState<string[]>([]);
@@ -726,6 +729,7 @@ export function Program(props: Access) {
     select((s) => (s.includes(id) ? s.filter((v) => v !== id) : [...s, id]));
   }
   const { task, proposal, open, dismiss } = useInspector(links);
+  const pick = links.active && !props.readOnly ? links.choose : open;
   const axis = calculate(tasks);
   const rows = tasks.filter(
     (t) =>
@@ -745,14 +749,13 @@ export function Program(props: Access) {
       }}
     >
       <div className="plan-tools relative flex flex-wrap items-center gap-2">
-        <div className="plan-tabs" role="group" aria-label="Vista del programa">
-          <button aria-pressed={gantt} onClick={() => toggle(true)}>
-            Gantt
-          </button>
-          <button aria-pressed={!gantt} onClick={() => toggle(false)}>
-            Tabla
-          </button>
-        </div>
+        <Modes
+          mode={mode}
+          choose={(m) => {
+            links.close();
+            toggle(m);
+          }}
+        />
         <input
           className={control + ' min-w-0 grow'}
           placeholder="Buscar actividad o responsable"
@@ -791,11 +794,11 @@ export function Program(props: Access) {
       <div className="plan-options">
         <Views
           {...props}
-          view={{ query, filter, gantt }}
+          view={{ query, filter, gantt, mode }}
           restore={(v) => {
             search(v.query);
             choose(v.filter);
-            toggle(v.gantt);
+            toggle(v.mode ?? (v.gantt ? 'Gantt' : 'Tabla'));
             select([]);
           }}
         />
@@ -824,19 +827,21 @@ export function Program(props: Access) {
           {!proposal && <TaskChat task={task} {...props} />}
         </Inspector>
       )}
-      {page.controls}
-      <Grid
-        project={project}
-        today={today}
-        selection={{ ids: selected, toggle: check }}
-        readOnly={props.readOnly}
-        rows={page.items}
-        axis={axis}
-        edit={links.active && !props.readOnly ? links.choose : open}
-        owner={owner}
-        zoom={zoom}
-        gantt={gantt}
-      />
+      <PlanningView mode={mode} rows={rows} open={pick}>
+        {page.controls}
+        <Grid
+          project={project}
+          today={today}
+          selection={{ ids: selected, toggle: check }}
+          readOnly={props.readOnly}
+          rows={page.items}
+          axis={axis}
+          edit={pick}
+          owner={owner}
+          zoom={zoom}
+          gantt={gantt}
+        />
+      </PlanningView>
       <QuickAdd tasks={tasks} save={save} readOnly={props.readOnly} />
       <PlanActions
         actions={{ save, undo, redo }}

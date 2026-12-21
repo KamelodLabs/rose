@@ -1,4 +1,4 @@
-'use server';
+'use client';
 import { readProgramFile } from '../lib/program-import';
 import type { Activity } from '@/shared/continuity/project';
 
@@ -6,12 +6,7 @@ export async function readLinkedPlan(
   file: File,
   start: string,
 ): Promise<{ rows: Activity[]; message: string }> {
-  if (
-    process.env.NODE_ENV !== 'development' ||
-    !process.env.DUSPINE_LOCAL_ORIGIN ||
-    file.size > 8 * 1024 * 1024
-  )
-    return { rows: [], message: 'Elige un archivo de hasta 8 MB.' };
+  if (file.size > 8 * 1024 * 1024) return { rows: [], message: 'Elige un archivo de hasta 8 MB.' };
   const result = readProgramFile(new Uint8Array(await file.arrayBuffer()));
   if (!result.ok) return { rows: [], message: result.message };
   const first = result.program.calendar.startsOn || start;

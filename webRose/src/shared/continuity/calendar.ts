@@ -9,7 +9,13 @@ export type PlanFields = {
   unit?: string;
   baselineStart?: string;
 };
-export type View = { name: string; query: string; filter: string; gantt: boolean };
+export type View = {
+  name: string;
+  query: string;
+  filter: string;
+  gantt: boolean;
+  mode?: 'Gantt' | 'Tabla' | 'Tablero' | 'Calendario';
+};
 export type Scenario = { name: string; created: string; dates: { id: string; due: string }[] };
 export type Planning = { views?: View[]; scenarios?: Scenario[] };
 type Dates = { due: string; plan?: PlanFields; duration?: number; milestone?: boolean };

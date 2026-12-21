@@ -125,6 +125,13 @@ function scenarioState(project: Props['project'], name: string, selection: Selec
     next,
     error,
     changed,
+    applyLabel: snapshot ? 'Aplicar fechas del escenario' : 'Aplicar a ' + selection.ids.length,
+    scenarioLabel: scenarios.length
+      ? 'Comparar fechas'
+      : selection.ids.length
+        ? 'Guardar propuesta'
+        : 'Guardar fechas actuales',
+    canCompare: scenarios.length > 0 || project.tasks.some((t) => t.due),
     showPreview: !!snapshot || selection.ids.length > 0,
   };
 }
@@ -134,7 +141,17 @@ export function Batch(props: Props) {
   const [days, move] = useState(0);
   const [owner, assign] = useState('');
   const [front, group] = useState('');
-  const { scenarios, snapshot, next, error, changed, showPreview } = scenarioState(project, name, {
+  const {
+    scenarios,
+    snapshot,
+    next,
+    error,
+    changed,
+    showPreview,
+    applyLabel,
+    scenarioLabel,
+    canCompare,
+  } = scenarioState(project, name, {
     ids: selected,
     days,
     owner,
@@ -187,31 +204,33 @@ export function Batch(props: Props) {
           </Button>
         </div>
       )}
-      <details className="text-sm">
-        <summary className="cursor-pointer">Escenarios de fechas · {scenarios.length}</summary>
-        <div className="grid gap-2 py-2">
-          <p className="text-muted">
-            Compara versiones bajo las dependencias y calendarios actuales. Guardar no cambia el
-            programa.
-          </p>
-          {next && <SaveScenario project={project} update={props.update} rows={next} />}
-          {scenarios.length > 0 && (
-            <select
-              value={name}
-              aria-label="Comparar escenario"
-              className={input}
-              onChange={(e) => select(e.target.value)}
-            >
-              <option value="">Programa actual</option>
-              {scenarios.map((s) => (
-                <option key={s.name} value={s.name}>
-                  {s.name} · {s.created.slice(0, 10)}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-      </details>
+      {canCompare && (
+        <details className="text-sm">
+          <summary className="cursor-pointer">{scenarioLabel}</summary>
+          <div className="grid gap-2 py-2">
+            <p className="text-muted">
+              Compara versiones bajo las dependencias y calendarios actuales. Guardar no cambia el
+              programa.
+            </p>
+            {next && <SaveScenario project={project} update={props.update} rows={next} />}
+            {Boolean(scenarios.length) && (
+              <select
+                value={name}
+                aria-label="Comparar escenario"
+                className={input}
+                onChange={(e) => select(e.target.value)}
+              >
+                <option value="">Programa actual</option>
+                {scenarios.map((s) => (
+                  <option key={s.name} value={s.name}>
+                    {s.name} · {s.created.slice(0, 10)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        </details>
+      )}
       {showPreview && (
         <>
           {snapshot && (
@@ -231,7 +250,7 @@ export function Batch(props: Props) {
           )}
           <div>
             <Button size="sm" disabled={!changed} onClick={apply}>
-              {snapshot ? 'Aplicar fechas del escenario' : 'Aplicar a ' + selected.length}
+              {applyLabel}
             </Button>
           </div>
         </>

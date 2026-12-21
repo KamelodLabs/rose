@@ -16,6 +16,7 @@ import {
 } from '@/features/projects';
 import { AppShell } from '@/shared/ui/app-shell';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { readLinkedPlan } from '@/features/schedule';
 import { Connected } from './connected';
 
 export const metadata: Metadata = {
@@ -98,13 +99,15 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="es-MX" data-scroll-behavior="smooth" className="h-full antialiased">
       <body className="min-h-full">
-        {process.env.NODE_ENV === 'development' && process.env.DUSPINE_LOCAL_ORIGIN ? (
-          <Suspense fallback={<Skeleton className="h-16 w-full" />}>
-            <Connected localShell={local}>{children}</Connected>
-          </Suspense>
-        ) : (
-          local
-        )}
+        <Suspense fallback={<Skeleton className="h-16 w-full" />}>
+          <Connected
+            readPlan={readLinkedPlan}
+            paired={process.env.NODE_ENV === 'development' && !!process.env.DUSPINE_LOCAL_ORIGIN}
+            localShell={local}
+          >
+            {children}
+          </Connected>
+        </Suspense>
       </body>
     </html>
   );

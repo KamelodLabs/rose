@@ -213,7 +213,7 @@ Para quitar un vínculo elige el mismo par en el mismo orden. Escape cancela la 
 Las flechas del Gantt conectan las barras visibles en escritorio. El editor conserva la lista
 completa de predecesoras y los desfases aunque un filtro o la página oculte alguna barra.
 
-Desde **Escenarios de fechas** puedes comparar una alternativa con las dependencias y los
+Desde **Comparar fechas** puedes comparar una alternativa con las dependencias y los
 calendarios vigentes. Selecciona **Salir** para volver sin sustituir las fechas del programa.
 
 ### Selección de actividades importadas
@@ -246,3 +246,21 @@ anterior se pliega para priorizar el documento original. Arrastra una barra o us
 izquierda y derecha para proponer un cambio. Mayús con las flechas ajusta la duración.
 Revisa el efecto en las sucesoras antes de confirmar una versión. Si no hay fecha de arranque,
 la regla muestra días relativos. Los datos del plan local y del vinculado se mantienen separados.
+
+### Programa en el navegador
+
+El acceso normal a Programa usa el almacenamiento de este navegador para la obra. El archivo
+Excel se procesa en el dispositivo. Si el libro no indica el comienzo, selecciona la fecha de
+arranque antes de elegir el archivo. Revisa las filas y confirma la selección. La navegación entre
+Gantt, Tabla, Tablero y Calendario conserva la obra y los filtros. El calendario agrupa por fecha
+de fin y el tablero por estado. Una actividad programada no implica que haya avance aprobado.
+
+**Guardar filtro** aparece tras buscar o filtrar. **Mis vistas** recupera esa combinación y la
+vista utilizada. **Guardar fechas actuales** conserva los vencimientos. Al desplazar una selección
+puedes guardar la propuesta sin aplicarla. **Comparar fechas** permite revisar el impacto antes de
+cambiar la programación. Los escenarios no guardan responsables, cantidades ni calendarios.
+
+El almacenamiento depende del perfil y origen web. No borres los datos del navegador si necesitas
+conservar la obra. No hay sincronización entre dispositivos en esta modalidad. El selector
+**Obras locales anteriores** da acceso al planificador anterior y sus versiones sin migrarlas.
+La conexión de desarrollo con el emulador utiliza un almacén independiente.

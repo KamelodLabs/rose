@@ -1,4 +1,4 @@
-import { inflateRawSync } from 'node:zlib';
+import { inflateSync } from 'fflate';
 
 const END_OF_DIRECTORY = 0x06054b50;
 const DIRECTORY_ENTRY = 0x02014b50;
@@ -56,11 +56,17 @@ function inflate(data: Uint8Array, view: DataView, entry: ZipEntry): Uint8Array 
   if (view.getUint32(local, true) !== LOCAL_HEADER) throw new ZipFormatError('broken local header');
   const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
   const raw = data.subarray(start, start + entry.compressedSize);
-  if (entry.method === 0) return raw;
+  if (raw.length !== entry.compressedSize) throw new ZipFormatError('truncated entry');
+  if (entry.method === 0) {
+    if (raw.length !== entry.size) throw new ZipFormatError('invalid size');
+    return raw;
+  }
   if (entry.method !== 8) throw new ZipFormatError(`unsupported compression ${entry.method}`);
   if (entry.size > MAX_ENTRY_BYTES) throw new ZipFormatError('entry too large');
   // The declared size caps the output, so a forged entry cannot inflate past it.
-  return inflateRawSync(raw, { maxOutputLength: Math.max(entry.size, 1) });
+  const bytes = inflateSync(raw, { out: new Uint8Array(entry.size + 1) });
+  if (bytes.length !== entry.size) throw new ZipFormatError('invalid size');
+  return bytes;
 }
 
 function guarded<T>(run: () => T): T {

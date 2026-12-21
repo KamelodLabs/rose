@@ -4,9 +4,9 @@ import type { Change, SharedProject, Snapshot } from '@/shared/continuity/projec
 
 type Replica = { projects: Snapshot[]; pending: Change[] };
 const headers = { 'x-duspine': 'continuity-v1', 'Content-Type': 'application/json' };
-function cache(write?: Replica) {
+function cache(paired: boolean, write?: Replica) {
   return new Promise<Replica>((resolve, reject) => {
-    const db = indexedDB.open('duspine-workspace', 1);
+    const db = indexedDB.open(paired ? 'duspine-workspace' : 'duspine-browser', 1);
     db.onerror = () => reject(db.error);
     db.onupgradeneeded = () => db.result.createObjectStore('replica');
     db.onsuccess = () => {
@@ -68,17 +68,24 @@ function copyReplica({ projects, pending }: Replica): Replica {
     ],
   };
 }
-export function useProjects() {
+export function useProjects(paired: boolean) {
   const [replica, setReplica] = useState<Replica>({ projects: [], pending: [] });
-  const [status, setStatus] = useState('Conectando');
+  const [status, setStatus] = useState(paired ? 'Conectando' : 'Abriendo obras');
   const current = useRef(replica);
   const [conflict, setConflict] = useState(false);
   const [ready, setReady] = useState(false);
-  const replace = useCallback((next: Replica) => {
-    current.current = next;
-    setReplica(next);
-    void cache(next).catch(() => setStatus('No se pudo guardar en este navegador'));
-  }, []);
+  const replace = useCallback(
+    (next: Replica) => {
+      current.current = next;
+      setReplica(next);
+      void cache(paired, next)
+        .then(() => {
+          if (!paired && current.current === next) setStatus('Guardado en este navegador');
+        })
+        .catch(() => setStatus('No se pudo guardar en este navegador'));
+    },
+    [paired],
+  );
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -101,24 +108,25 @@ export function useProjects() {
         if (!stopped) timer = setTimeout(tick, current.current.pending.length ? 1200 : 3000);
       }
     }
-    void cache()
+    void cache(paired)
       .then((saved) => {
         if (stopped) return;
         current.current = saved;
         setReplica(saved);
+        if (!paired) setStatus('En este navegador');
       })
       .catch(() => setStatus('Sin caché local'))
       .finally(() => {
         if (!stopped) {
           setReady(true);
-          void tick();
+          if (paired) void tick();
         }
       });
     return () => {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [replace]);
+  }, [replace, paired]);
   function update(project: SharedProject) {
     const { projects, pending } = current.current;
     const previous = projects.find((s) => s.project.id === project.id);
@@ -129,7 +137,7 @@ export function useProjects() {
       projects: previous
         ? projects.map((s) => (s === previous ? { version, project } : s))
         : [...projects, { version, project }],
-      pending: [...pending, change],
+      pending: paired ? [...pending, change] : [],
     });
     setStatus('Guardando');
   }
