@@ -154,3 +154,10 @@ coincidente por documento. Las páginas de imagen sin capa de texto requieren
 lectura visual. No se ejecutan formularios, scripts ni enlaces de los documentos.
 
 Evidencia agrupa las fotos por fecha local de registro. La selección se mantiene entre filtros y reportes de la misma obra. El informe de impresión usa los originales sin marcas en orden de selección, con autor, fecha, estado y referencia al reporte.
+
+La lectura de XLS binario usa [SheetJS CE](https://docs.sheetjs.com/) 0.20.3
+(Apache-2.0) desde la distribución oficial. El lector se ejecuta en un trabajador
+local con un límite de 20 segundos y 100 000 valores para XLS. Se muestran valores
+guardados, sin ejecutar macros ni fórmulas. Las fechas numéricas de XLS pueden
+aparecer como números de serie. Dosp consulta las hojas visibles de XLS y XLSX y
+las filas de CSV. Cita la primera fila coincidente por archivo.

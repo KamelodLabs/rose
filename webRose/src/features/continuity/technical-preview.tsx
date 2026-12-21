@@ -4,8 +4,9 @@ import { IfcView } from './ifc-view';
 import { readPackage, type DocumentIndex } from './package-reader';
 import { DwgView, DxfView } from './drawing-view';
 import { drawing, dwg, revit } from './drawing';
-import { useMemo, useState } from 'react';
-import { cellReference, readWorkbook, type Sheet } from '@/shared/lib/xlsx';
+import { loadSheets, type Location } from './sheet-citation';
+import { useMemo, useState, useEffect } from 'react';
+import { createSheet, cellReference, readWorkbook, type Sheet } from '@/shared/lib/xlsx';
 import type { FileRef } from '@/shared/continuity/project';
 import { technical } from './formats';
 import { usePage } from './window';
@@ -24,7 +25,10 @@ function inspect(file: FileRef) {
     if (format === 'dwg') return { dwg: dwg(file.data) };
     if (format === 'dxf') return { dxf: drawing(file.data) };
     if (format === 'xlsx')
-      return readWorkbook(Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0))).sheets;
+      return readWorkbook(
+        Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0)),
+        true,
+      ).sheets;
     if (format === 'csv')
       return [csvSheet(Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0)))];
     return unsupported(format);
@@ -113,14 +117,21 @@ function Grid({ sheet, rows, columns }: { sheet: Sheet; rows: number[]; columns:
     </div>
   );
 }
-function SheetReader({ sheets }: { sheets: Sheet[] }) {
-  const [index, select] = useState(0);
+function SheetReader({ sheets, location }: { sheets: Sheet[]; location?: Location }) {
+  const [index, select] = useState(location?.sheet ?? 0);
+  const [focus, focusRow] = useState(location?.row);
   const [query, set] = useState('');
   const sheet = sheets[index];
   const { rows, columns, count } = useMemo(() => tableData(sheet, query), [sheet, query]);
-  const [start, move] = useState(0);
+  const [start, move] = useState(
+    () => Math.floor(Math.max(0, columns.indexOf(location?.col ?? 1)) / 32) * 32,
+  );
   const offset = start < columns.length ? start : 0;
-  const page = usePage(rows, 'Celdas del libro', JSON.stringify([index, query]));
+  const page = usePage(
+    focus ? rows.filter((r) => r === focus) : rows,
+    'Celdas del libro',
+    JSON.stringify([index, query]),
+  );
   return (
     <section className="grid grid-cols-1 gap-3">
       <div className="flex flex-wrap gap-2">
@@ -128,6 +139,7 @@ function SheetReader({ sheets }: { sheets: Sheet[] }) {
           aria-label="Hoja de cálculo"
           value={index}
           onChange={(e) => {
+            focusRow(undefined);
             select(Number(e.target.value));
             move(0);
           }}
@@ -144,14 +156,27 @@ function SheetReader({ sheets }: { sheets: Sheet[] }) {
           aria-label="Buscar valor"
           placeholder="Buscar valor"
           value={query}
-          onChange={(e) => set(e.target.value)}
+          onChange={(e) => {
+            focusRow(undefined);
+            set(e.target.value);
+          }}
           className="min-w-0 flex-1 rounded-control border border-line bg-canvas p-2"
         />
       </div>
-      <p role="status">
-        {rows.length === 1 ? '1 fila visible' : rows.length + ' filas visibles'} ·{' '}
-        {count === 1 ? '1 celda con valor' : count + ' celdas con valor'} · Sin recalcular fórmulas.
-      </p>
+      {focus ? (
+        <button
+          type="button"
+          className="text-left underline"
+          onClick={() => {
+            focusRow(undefined);
+            move(0);
+          }}
+        >
+          Fila {focus} · Mostrar toda la hoja
+        </button>
+      ) : (
+        <SheetCount rows={rows.length} count={count} />
+      )}
       {columns.length > 32 && (
         <div className="flex gap-3">
           <button
@@ -181,10 +206,11 @@ function SheetReader({ sheets }: { sheets: Sheet[] }) {
     </section>
   );
 }
-export function TechnicalPreview({ file }: { file: FileRef }) {
+export function TechnicalPreview({ file, location }: { file: FileRef; location?: Location }) {
   const data = useMemo(() => inspect(file), [file]);
   const type = mediaType(technical(file.name));
   if (type) return <Media file={file} type={type} />;
+  if (technical(file.name) === 'xls') return <Legacy location={location} data={file.data} />;
   if (technical(file.name) === 'ifc')
     return (
       <div className="w-[min(76vw,54rem)] text-sm">
@@ -196,7 +222,7 @@ export function TechnicalPreview({ file }: { file: FileRef }) {
       {typeof data === 'string' ? (
         <p>{data}</p>
       ) : Array.isArray(data) ? (
-        <SheetReader sheets={data} />
+        <SheetReader location={location} sheets={data} />
       ) : data.document ? (
         <DocumentReader index={data.document} />
       ) : 'dwg' in data ? (
@@ -262,5 +288,40 @@ function unsupported(format: string) {
     'Original ' +
     format.toUpperCase() +
     ' guardado sin vista previa. Descárgalo para abrirlo en una aplicación compatible.'
+  );
+}
+
+function Legacy({ data, location }: { data: string; location?: Location }) {
+  const [result, set] = useState<Sheet[] | null>();
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadSheets(data, 'xls', controller.signal)
+      .then((value) => set(value.map((s) => createSheet(s.name, s.cells))))
+      .catch(() => {
+        if (!controller.signal.aborted) set(null);
+      });
+    return () => controller.abort();
+  }, [data]);
+  if (result === undefined) return <p role="status">Abriendo libro XLS…</p>;
+  if (!result)
+    return (
+      <p className="max-w-md">
+        No se pudieron leer valores en hojas visibles. Descarga el original o guarda una copia XLSX.
+        El lector XLS admite hasta 100 000 valores.
+      </p>
+    );
+  return (
+    <section className="grid w-[min(76vw,48rem)] gap-3 text-sm">
+      <p>XLS · Valores guardados de hojas visibles, sin formato ni celdas de error.</p>
+      <SheetReader location={location} sheets={result} />
+    </section>
+  );
+}
+function SheetCount({ rows, count }: { rows: number; count: number }) {
+  return (
+    <p role="status">
+      {rows === 1 ? '1 fila visible' : rows + ' filas visibles'} ·{' '}
+      {count === 1 ? '1 celda con valor' : count + ' celdas con valor'} · Sin recalcular fórmulas.
+    </p>
   );
 }

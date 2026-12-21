@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from 'react';
 import { AttachmentPhoto, fileURL, mime } from '@/shared/continuity/attachment';
 import type { FileRef } from '@/shared/continuity/project';
 
+import type { Location } from './sheet-citation';
 import { technical, technicalTypes } from './formats';
 import { PdfReader } from './pdf-reader';
 import { TechnicalPreview } from './technical-preview';
@@ -12,10 +13,12 @@ export function Preview({
   file,
   label = file.name,
   pageNumber,
+  location,
 }: {
   file: FileRef;
   label?: string;
   pageNumber?: number;
+  location?: Location;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [show, setShow] = useState(false);
@@ -53,7 +56,7 @@ export function Preview({
           </Button>
         </div>
         {technical(file.name) ? (
-          show && <TechnicalPreview file={file} />
+          show && <TechnicalPreview location={location} file={file} />
         ) : file.image ? (
           <AttachmentPhoto
             file={file}

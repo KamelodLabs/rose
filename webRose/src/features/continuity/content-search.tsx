@@ -1,3 +1,4 @@
+import { sheetCitation, loadSheets, type Location } from './sheet-citation';
 import { citation } from './pdf-document';
 import { useEffect, useMemo, useState } from 'react';
 import type { SharedProject, FileRef } from '@/shared/continuity/project';
@@ -6,7 +7,13 @@ import { readPackage } from './package-reader';
 import { technical } from './formats';
 import { Preview } from './files';
 import { usePage } from './window';
-type Match = { pageNumber?: number; file: FileRef; excerpt: string; title: string };
+type Match = {
+  location?: Location;
+  pageNumber?: number;
+  file: FileRef;
+  excerpt: string;
+  title: string;
+};
 function match(file: FileRef, terms: string[]): Match | undefined {
   const data = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
   const doc = readPackage(technical(file.name), data);
@@ -28,9 +35,7 @@ function useSearch(files: FileRef[], query: string) {
       const file = files[count++];
       if (!file) return;
       try {
-        const result = /\.pdf$/i.test(file.name)
-          ? await pdfMatch(file, terms, controller.signal)
-          : match(file, terms);
+        const result = await searchFile(file, terms, controller.signal);
         if (result) results.push(result);
       } catch {
         errors++;
@@ -57,12 +62,12 @@ function Extracts({ files, query }: { files: FileRef[]; query: string }) {
         {errors > 0 ? ' · Sin texto o sin lectura ' + errors : ''}
       </p>
       {page.controls}
-      {page.items.map(({ file, title, excerpt, pageNumber }, index) => (
+      {page.items.map(({ file, title, excerpt, pageNumber, location }, index) => (
         <section
           key={index}
           className="space-y-2 rounded-control border border-line p-3 text-sm wrap-anywhere"
         >
-          <Preview file={file} label={file.name} pageNumber={pageNumber ?? 1} />
+          <Preview location={location} file={file} label={file.name} pageNumber={pageNumber ?? 1} />
           <p className="font-semibold">
             {title}
             {file.version ? ' · v' + file.version : ''}
@@ -96,7 +101,9 @@ export function ContentSearch({
           (file) =>
             /\.pdf$/i.test(file.name) ||
             (!pdf &&
-              ['docx', 'bcf', 'bcfzip', 'zip', 'bc3', 'xer', 'xml'].includes(technical(file.name))),
+              ['xls', 'xlsx', 'csv', 'docx', 'bcf', 'bcfzip', 'zip', 'bc3', 'xer', 'xml'].includes(
+                technical(file.name),
+              )),
         ),
     [project, task, pdf],
   );
@@ -113,7 +120,7 @@ export function ContentSearch({
           ? 'Ocultar citas del contenido'
           : pdf
             ? 'Buscar dentro de PDF'
-            : 'Buscar dentro de DOCX, PDF, BCF, BC3, ZIP y programas XML o XER'}{' '}
+            : 'Buscar dentro de Excel, CSV, DOCX, PDF, BCF, BC3, ZIP y programas XML o XER'}{' '}
         · {files.length}
       </button>
       {active && <Extracts files={files} query={query} />}
@@ -121,7 +128,13 @@ export function ContentSearch({
   );
 }
 
-async function pdfMatch(file: FileRef, terms: string[], signal: AbortSignal) {
+async function searchFile(file: FileRef, terms: string[], signal: AbortSignal) {
+  const format = technical(file.name);
+  if (['csv', 'xls', 'xlsx'].includes(format)) {
+    const found = sheetCitation(await loadSheets(file.data, format, signal), terms);
+    return found ? { file, ...found } : undefined;
+  }
+  if (!/\.pdf$/i.test(file.name)) return match(file, terms);
   const found = await citation(file.data, terms, signal);
   if (found) return { file, ...found };
 }
