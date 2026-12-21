@@ -11,6 +11,7 @@ import {
   publishable,
   receive,
   reconcile,
+  refreshInactive,
   signature,
   type Remote,
 } from './continuity';
@@ -118,16 +119,31 @@ async function applyRemote(state: Workspace, commit: Commit, projects: Remote[],
     if (next) local[state.active] = next;
     else conflict = true;
   }
-  for (const remote of projects) {
-    if (!local.some((p) => p.link?.id === remote.project.id))
-      local.push(receive(undefined, remote, write, read));
-  }
+  const pending = refreshPortfolio(local, projects, state.active);
   if (local.some((p, i) => p !== state.projects[i])) {
     const next = refreshProfile(state, { ...state, projects: local });
     decode(JSON.stringify(next));
     commit((s) => (s === state ? next : acknowledge(s, state, local)));
-  } else if (!conflict) revisions.set(state, revision);
+  } else if (!conflict && !pending) revisions.set(state, revision);
+  if (pending && !conflict) return 'Hay obras pendientes de actualizar';
   return describe(p, conflict);
+}
+
+function refreshPortfolio(local: Project[], projects: Remote[], active: number) {
+  const positions = new Map(local.map((p, i) => [p.link?.id, i]));
+  let pending = false;
+  for (const remote of projects) {
+    const index = positions.get(remote.project.id);
+    if (index === active) continue;
+    try {
+      if (index === undefined) local.push(receive(undefined, remote, write, read));
+      else local[index] = refreshInactive(local[index]!, remote, write, read);
+    } catch {
+      // A missing attachment in another project must not block the active one.
+      pending = true;
+    }
+  }
+  return pending;
 }
 
 function describe(p: Project | undefined, conflict: boolean) {

@@ -8,7 +8,14 @@ import {
   decode,
   resolveBlock,
 } from '@/shared/workspace/model';
-import { identify, publishable, receive, reconcile } from '@/shared/workspace/continuity';
+import {
+  identify,
+  publishable,
+  receive,
+  reconcile,
+  refreshInactive,
+  stageUpload,
+} from '@/shared/workspace/continuity';
 import { propose, transition } from '@/shared/workspace/agent';
 
 import { respondToItem, selectProfile } from '@/shared/workspace/coordination';
@@ -220,4 +227,28 @@ it('keeps an archived site and restores it without changing task identities', ()
   );
   expect(back.site?.archived).toBe(false);
   expect(back.tasks[0]?.activityId).toBe(p.tasks[0]?.activityId);
+});
+
+it('refreshes inactive invitations and site details without overwriting private drafts or pending changes', () => {
+  const raw = publishable(identify(createProject(initial, 'Puente', 'Trazo')).projects[0]!, String);
+  const old = receive(
+    undefined,
+    { version: 1, project: { ...raw, members: [{ name: 'Eva', role: 'reader' }] } },
+    String,
+    String,
+  );
+  old.tasks[0]!.note = 'Borrador';
+  const remote = { version: 2, project: { ...raw, name: 'Puente sur', members: [] } };
+  const updated = refreshInactive(old, remote, String, String);
+  expect(updated.name).toBe('Puente sur');
+  expect(updated.members).toEqual([]);
+  expect(updated.tasks[0]!.note).toBe('Borrador');
+  for (const p of [
+    updated,
+    { ...old, name: 'Cambio pendiente' },
+    stageUpload(old),
+    { ...old, privateCopy: true },
+  ]) {
+    expect(refreshInactive(p, remote, String, String)).toBe(p);
+  }
 });

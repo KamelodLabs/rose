@@ -297,3 +297,15 @@ export function receive(
   next.link!.signature = signature(next);
   return next;
 }
+
+// Refresh the picker without sending edits from a different workspace.
+export function refreshInactive(
+  old: Project,
+  remote: Remote,
+  write: SaveFile,
+  read: Files['read'],
+) {
+  if (!old.link || old.privateCopy || old.outbox || old.link.id !== remote.project.id) return old;
+  if (remote.version <= old.link.version || reconcile(old, remote.version) !== 'pull') return old;
+  return receive(old, remote, write, read);
+}
