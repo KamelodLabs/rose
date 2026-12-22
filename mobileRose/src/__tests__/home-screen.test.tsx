@@ -122,10 +122,13 @@ it('permits the Android permission dialog and cancels an actual background recor
   const prior = AppState.currentState;
   const cancel = jest.fn();
   let background!: () => void;
-  const listen = jest.spyOn(AppState, 'addEventListener').mockImplementation((_, fn) => {
-    background = () => fn('background');
+  const listen = AppState.addEventListener;
+  AppState.addEventListener = (event, fn) => {
+    if (event !== 'change') return listen(event, fn);
+    const notify = fn as (state: 'background') => void;
+    background = () => notify('background');
     return { remove: jest.fn() };
-  });
+  };
   try {
     AppState.currentState = 'active';
     jest.mocked(recordLocal).mockImplementationOnce(async (listener) => {
@@ -147,7 +150,7 @@ it('permits the Android permission dialog and cancels an actual background recor
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Dictado interrumpido.')).toBeTruthy();
   } finally {
-    listen.mockRestore();
+    AppState.addEventListener = listen;
     AppState.currentState = prior;
   }
 });
