@@ -128,9 +128,9 @@ function Narrow({
     </>
   );
 }
-function fileTitle({ file, task }: Indexed) {
-  const camera = file.image && /^[a-f0-9-]{36}\.jpe?g$/i.test(file.name);
-  return file.filing?.[0]?.title || (camera && task ? 'Foto de ' + task.title : file.name);
+function fileTitle({ file, label }: Indexed) {
+  const title = file.filing?.[0]?.title;
+  return title && title !== file.name ? title : label;
 }
 function Tile({ item, open, selected }: { item: Indexed; open: () => void; selected: boolean }) {
   const { file, date, task, report } = item;
@@ -238,6 +238,35 @@ export function Documents({
     </Stack>
   );
 }
+function Citation({ prompt, dates }: Indexed['cited'][number]) {
+  const [open, show] = useState(false);
+  const page = usePage(dates, prompt, true);
+  return (
+    <>
+      <Button
+        variant="quiet"
+        label={
+          'Dosp · ' +
+          prompt +
+          ' · ' +
+          (dates.length === 1 ? '1 consulta' : dates.length + ' consultas')
+        }
+        expanded={open}
+        onPress={() => show(!open)}
+      />
+      {open && (
+        <>
+          {page.controls}
+          {page.items.map((d, i) => (
+            <AppText key={d + i} tone="muted">
+              {new Date(d).toLocaleString('es-MX')}
+            </AppText>
+          ))}
+        </>
+      )}
+    </>
+  );
+}
 export function FileInfo({ item, close }: { item: Indexed; close: () => void }) {
   const { file, report, task, owners, cited } = item;
   const { state, project, openRecord } = useWorkspace();
@@ -265,8 +294,8 @@ export function FileInfo({ item, close }: { item: Indexed; close: () => void }) 
           }}
         />
       )}
-      {cited.map((prompt, i) => (
-        <AppText key={i}>Dosp · {prompt}</AppText>
+      {cited.map(({ prompt, dates }) => (
+        <Citation key={prompt} prompt={prompt} dates={dates} />
       ))}
       {older && <Comparison file={file} older={older} />}
       {state.actor === undefined && (

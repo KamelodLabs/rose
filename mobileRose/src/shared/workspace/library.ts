@@ -1,3 +1,4 @@
+import { fileCitations, evidenceLabel } from '@rose/plan-review/filing';
 import { shiftText } from './shift';
 import { technical } from './formats';
 import {
@@ -12,6 +13,15 @@ import {
 type Source = { file: Attachment; report?: Report };
 export type Metadata = { title: string; tags: string; note: string };
 export function indexFiles(p: Project) {
+  const lookup = fileCitations(
+    (p.history ?? []).map((e) => ({
+      prompt: e.prompt,
+      created: e.created,
+      reportId: e.sourceId,
+      sourceIds: e.sourceIds,
+      reference: e.reference,
+    })),
+  );
   const sources: Source[] = p.documents.map((file) => ({ file }));
   p.reports.forEach((report) => report.files.forEach((file) => sources.push({ file, report })));
   const tasks = new Map(p.tasks.map((t) => [t.activityId, t]));
@@ -22,7 +32,7 @@ export function indexFiles(p: Project) {
     return p.tasks.find((t) => sameTask(report, t));
   }
   return sources
-    .map((source) => describe(source, p, resolve(source)))
+    .map((source) => describe(source, lookup, resolve(source)))
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 function searchable(file: Attachment) {
@@ -31,25 +41,24 @@ function searchable(file: Attachment) {
 }
 function describe(
   { file, report }: Source,
-  p: Project,
+  lookup: ReturnType<typeof fileCitations>,
   task: Project['tasks'][number] | undefined,
 ) {
   const owners = [task?.owner, report?.authorName].filter((s): s is string => !!s);
-  const cited = report ? references(p, report) : [];
+  const cited = report ? lookup(report.reportId, report.date) : [];
   const date = report?.date ?? file.added ?? '';
-  const terms = [...searchable(file), ...reportTerms(report), task?.title, ...owners, ...cited]
+  const label = evidenceLabel(file, task?.title, report?.files);
+  const terms = [
+    label,
+    ...searchable(file),
+    ...reportTerms(report),
+    task?.title,
+    ...owners,
+    ...cited.map((c) => c.prompt),
+  ]
     .join(' ')
     .toLowerCase();
-  return { file, report, task, owners, date, cited, terms };
-}
-function references(p: Project, r: Report) {
-  return (p.history ?? [])
-    .filter((e) =>
-      e.sourceId
-        ? e.sourceId === r.reportId || e.sourceIds?.includes(r.reportId ?? '')
-        : e.reference === r.date,
-    )
-    .map((e) => e.prompt);
+  return { file, label, report, task, owners, date, cited, terms };
 }
 export type Indexed = ReturnType<typeof describe>;
 export const allFilters = { kind: 'Todo', owner: '', activity: '', date: '', recent: false };

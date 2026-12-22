@@ -368,6 +368,38 @@ it('marks the current Dosp tab with a physical indicator', async () => {
   await screen.rerender(<TabOrb focused />);
   expect(screen.getByTestId('current-tab', { includeHiddenElements: true })).toBeTruthy();
 });
+it('shows the dates behind repeated Dosp citations in Drive', async () => {
+  const saved = finish(
+    changeTask(createProject(initial, 'Sur', 'Cimbra'), {
+      mode: 'Evidencia',
+      files: [{ name: 'losa.pdf', image: false, uri: 'local' }],
+    }),
+  );
+  const p = saved.projects[0]!;
+  const entry = propose(saved, 'consulta', 'Resumen').projects[0]!.history![0]!;
+  const dates = ['2026-05-10T12:10:00Z', '2026-05-10T12:40:00Z'];
+  const state = update(saved, {
+    history: dates.map((created) => ({
+      ...entry,
+      created,
+      sourceId: p.reports[0]!.reportId,
+      reference: p.reports[0]!.date,
+    })),
+  });
+  jest.mocked(load).mockReturnValueOnce({ state, recovered: false });
+  await render(
+    <WorkspaceProvider>
+      <DriveScreen />
+    </WorkspaceProvider>,
+  );
+  await fireEvent.press(screen.getByText('losa.pdf'));
+  const name = 'Dosp · Resumen · 2 consultas';
+  await fireEvent.press(screen.getByRole('button', { name, expanded: false }));
+  for (const d of dates) expect(screen.getByText(new Date(d).toLocaleString('es-MX'))).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name, expanded: true }));
+  expect(screen.queryByText(new Date(dates[0]!).toLocaleString('es-MX'))).toBeNull();
+});
+
 it('switches activities inside field and finds its evidence directly in Drive', async () => {
   await render(
     <WorkspaceProvider>

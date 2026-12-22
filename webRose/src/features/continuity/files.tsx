@@ -49,7 +49,10 @@ export function Preview({
         className="m-auto max-h-[90dvh] max-w-[94vw] rounded-xl bg-canvas p-4 text-ink backdrop:bg-black/50"
       >
         <div className="mb-4 flex flex-wrap items-center gap-4">
-          <strong className="grow break-all">{label}</strong>
+          <div className="grow break-all">
+            <strong>{label}</strong>
+            {label !== file.name && <p className="text-sm text-muted">{file.name}</p>}
+          </div>
           <a href={url} download={file.name} className="text-sm underline">
             Descargar
           </a>

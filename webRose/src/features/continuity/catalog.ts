@@ -1,3 +1,4 @@
+import { fileCitations, evidenceLabel } from '@rose/plan-review/filing';
 import { technical } from './formats';
 import type { FileRef, SharedProject, FieldReport, Filing } from '@/shared/continuity/project';
 
@@ -17,11 +18,13 @@ export function documentAnchors(files: FileRef[]) {
     .reverse();
 }
 type Source = { anchor?: string; file: FileRef; report?: FieldReport; date: string; task?: string };
-function cited(p: SharedProject, r?: FieldReport) {
-  if (!r) return [];
-  return p.turns?.filter((t) => t.reportId === r.id || t.sourceIds?.includes(r.id)) ?? [];
+function describeSource(item: Source, activity: SharedProject['tasks'][number] | undefined) {
+  const label = evidenceLabel(item.file, activity?.title, item.report?.files);
+  const authors = [activity?.owner, item.report?.authorName].filter((s): s is string => !!s);
+  return { label, authors };
 }
 export function catalog(p: SharedProject) {
+  const lookup = fileCitations(p.turns ?? []);
   const anchors = documentAnchors(p.documents);
   const docs: Source[] = p.documents.map((file, i) => ({
     anchor: anchors[i],
@@ -39,10 +42,11 @@ export function catalog(p: SharedProject) {
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((item) => {
       const activity = resolve(item.task);
-      const authors = [activity?.owner, item.report?.authorName].filter((s): s is string => !!s);
-      const turns = cited(p, item.report);
+      const { authors, label } = describeSource(item, activity);
+      const turns = item.report ? lookup(item.report.id) : [];
       const entry = item.file.filing?.[0];
       const terms = [
+        label,
         item.file.name,
         item.file.folder,
         activity?.title,
@@ -54,7 +58,7 @@ export function catalog(p: SharedProject) {
         entry?.note,
         entry?.tags,
       ];
-      return { ...item, activity, authors, turns, terms: terms.join(' ').toLowerCase() };
+      return { ...item, label, activity, authors, turns, terms: terms.join(' ').toLowerCase() };
     });
 }
 export type Item = ReturnType<typeof catalog>[number];

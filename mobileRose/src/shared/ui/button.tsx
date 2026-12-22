@@ -11,6 +11,7 @@ type ButtonProps = {
   variant?: ButtonVariant;
   icon?: IconName;
   disabled?: boolean;
+  expanded?: boolean;
   accessibilityHint?: string;
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -29,6 +30,7 @@ export function Button({
   variant = 'primary',
   icon,
   disabled = false,
+  expanded,
   accessibilityHint,
   fullWidth = false,
   style,
@@ -53,7 +55,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, expanded }}
       disabled={disabled}
       onPress={onPress}
       hitSlop={4}

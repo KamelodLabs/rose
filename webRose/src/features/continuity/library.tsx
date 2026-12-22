@@ -112,7 +112,7 @@ function Details(props: Props) {
       id={item.anchor}
       className="grid min-w-0 content-start gap-2 border-t border-line pt-4 text-sm"
     >
-      <Preview file={file} />
+      <Preview file={file} label={item.label} />
       <Caption file={file} />{' '}
       <p>
         {activity?.title ?? 'Obra'} · {file.folder || 'General'}{' '}
@@ -124,8 +124,19 @@ function Details(props: Props) {
           Ver registro · {report.mode ?? 'Campo'} →
         </Link>
       )}
-      {turns.map((t) => (
-        <p key={t.created}>Dosp · {t.prompt}</p>
+      {turns.map(({ prompt, dates }) => (
+        <details key={prompt} className="min-w-0 break-words">
+          <summary className="cursor-pointer py-2">
+            Dosp · {prompt} · {dates.length === 1 ? '1 consulta' : dates.length + ' consultas'}
+          </summary>
+          <ol className="max-h-44 overflow-auto text-muted">
+            {dates.map((d, i) => (
+              <li key={d + i}>
+                <time dateTime={d}>{displayDate(d)}</time>
+              </li>
+            ))}
+          </ol>
+        </details>
       ))}
       <Compare {...props} />{' '}
       {!!edits.length && (

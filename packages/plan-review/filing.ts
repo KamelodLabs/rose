@@ -71,3 +71,49 @@ export function toggleFiles<F>(selected: Set<F>, files: F[]) {
   }
   return next;
 }
+
+type Reference = {
+  prompt: string;
+  created: string;
+  reportId?: string;
+  sourceIds?: string[];
+  reference?: string;
+};
+export function fileCitations(history: Reference[]) {
+  const grouped = new Map<string, Map<string, string[]>>();
+  for (const entry of history) {
+    const keys = new Set(entry.sourceIds);
+    if (entry.reportId) keys.add(entry.reportId);
+    if (!keys.size && entry.reference) keys.add('legacy:' + entry.reference);
+    for (const key of keys) {
+      const prompts = grouped.get(key) ?? new Map<string, string[]>();
+      const dates = prompts.get(entry.prompt) ?? [];
+      dates.push(entry.created);
+      prompts.set(entry.prompt, dates);
+      grouped.set(key, prompts);
+    }
+  }
+  return (id?: string, date?: string) => {
+    const merged = new Map(grouped.get(id ?? ''));
+    for (const [prompt, dates] of grouped.get('legacy:' + date) ?? []) {
+      merged.set(prompt, [...(merged.get(prompt) ?? []), ...dates]);
+    }
+    return Array.from(merged, ([prompt, dates]) => ({
+      prompt,
+      dates: [...dates].sort().reverse(),
+    }));
+  };
+}
+
+export function evidenceLabel<T extends { image: boolean; name: string }>(
+  file: T,
+  activity?: string,
+  files?: T[],
+) {
+  if (!activity || !file.image || !/^[a-f0-9-]{36}\.jpe?g$/i.test(file.name)) return file.name;
+  const photos = files?.filter((f) => f.image) ?? [];
+  const index = photos.indexOf(file);
+  const position =
+    index >= 0 && photos.length > 1 ? ' ' + (index + 1) + ' de ' + photos.length : '';
+  return 'Foto de ' + activity + (position ? ' ·' + position : '');
+}
