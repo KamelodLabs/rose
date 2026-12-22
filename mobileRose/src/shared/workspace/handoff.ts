@@ -1,3 +1,4 @@
+import { readCsv } from '@rose/plan-review/csv';
 import { entries, isDate } from './agent';
 import type { Project } from './model';
 
@@ -74,22 +75,35 @@ export function transferParts(p: Project) {
   return parts;
 }
 
+function scheduleHeader(header?: string[]) {
+  return header?.[0]?.toLowerCase() === 'tarea' && header[1]?.toLowerCase() === 'fecha';
+}
+
+function taskRows(csv: string) {
+  if (csv.length > 65536) throw Error('Reduce el texto a 65 536 caracteres.');
+  const table: string[][] = [];
+  const { cells } = readCsv(new TextEncoder().encode(csv.trim()));
+  for (const { row, col, value } of cells) {
+    if (col > 2 || row > 101)
+      throw Error('Usa solo Tarea y Fecha, con un máximo de 100 actividades.');
+    const line = (table[row - 1] ??= []);
+    line[col - 1] = value.trim();
+  }
+  const [header, ...rows] = table;
+  if (!scheduleHeader(header) || !rows.length) throw Error('Usa Tarea,Fecha y de 1 a 100 filas.');
+  return rows;
+}
 export function parseSchedule(csv: string, p: Project) {
-  const [header, ...lines] = csv.trim().split(/\r?\n/);
-  if (!/^tarea[,;]fecha$/i.test(header ?? '') || !lines.length || lines.length > 100)
-    throw new Error('Usa Tarea,Fecha y de 1 a 100 filas.');
   const seen = new Set(p.tasks.map((t) => t.title.toLowerCase()));
-  return lines.map((line, i) => {
-    const [title, due, ...rest] = line.split(header![5]!).map((cell) => cell.trim());
-    if (
-      !title ||
-      title.length > 100 ||
-      !due ||
-      !isDate(due) ||
-      rest.length ||
-      seen.has(title.toLowerCase())
-    )
-      throw new Error('Fila ' + (i + 2) + ': revisa duplicados y formato Tarea,AAAA-MM-DD.');
+  return taskRows(csv).map((row, i) => {
+    const [title, due] = row ?? [];
+    const prefix = 'Fila ' + (i + 2) + ': ';
+    if (!title || title.length > 100 || /[\r\n]/.test(title))
+      throw Error(prefix + 'escribe una actividad de hasta 100 caracteres en una línea.');
+    if (seen.has(title.toLowerCase()))
+      throw Error(prefix + '«' + title + '» ya existe en la obra o en otra fila.');
+    if (!due || !isDate(due))
+      throw Error(prefix + 'revisa la fecha de «' + title + '». Usa AAAA-MM-DD.');
     seen.add(title.toLowerCase());
     return { title, due };
   });

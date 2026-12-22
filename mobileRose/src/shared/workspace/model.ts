@@ -184,6 +184,16 @@ export function applyPatch(state: Workspace, patch: Partial<Project>): Workspace
   };
 }
 
+export function appendSchedule(
+  state: Workspace,
+  project: Project,
+  rows: { title: string; due: string }[],
+) {
+  if (state.projects[state.active] !== project || !rows.length) return state;
+  const tasks = project.tasks.concat(rows.map((r) => task(r.title, r.due)));
+  return update(state, { tasks, selected: project.tasks.length });
+}
+
 export function addTask(state: Workspace, title: string, due: string) {
   const { tasks } = state.projects[state.active]!;
   if (!title.trim() || tasks.some((t) => t.title.toLowerCase() === title.trim().toLowerCase()))

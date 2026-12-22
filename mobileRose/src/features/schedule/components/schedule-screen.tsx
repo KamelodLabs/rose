@@ -35,7 +35,9 @@ function NewTask({ close }: { close: () => void }) {
   const [title, set] = useState('');
   const [owner, choose] = useState('');
   const [date, pick] = useState('');
+  const [importing, toggle] = useState(false);
   const invalid = addTask(state, title, date) === state;
+  if (importing) return <ImportSchedule close={() => toggle(false)} done={close} />;
   return (
     <Sheet title="Nueva actividad" close={close}>
       <Input
@@ -63,7 +65,12 @@ function NewTask({ close }: { close: () => void }) {
             close();
         }}
       />
-      <ImportSchedule />
+      <Button
+        variant="secondary"
+        disabled={!!(title || owner || date)}
+        label="Importar CSV"
+        onPress={() => toggle(true)}
+      />
     </Sheet>
   );
 }

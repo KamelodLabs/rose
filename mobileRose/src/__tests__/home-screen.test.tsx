@@ -24,7 +24,7 @@ import {
   finish,
 } from '@/shared/workspace/model';
 import { includeTeam, selectProfile } from '@/shared/workspace/coordination';
-import { load } from '@/shared/workspace/storage';
+import { load, pickSchedule } from '@/shared/workspace/storage';
 
 jest.mock('@/shared/ui/local-dictation', () => ({
   recordLocal: jest.fn(async (listener: { result: (s: string) => void }) => ({
@@ -66,6 +66,7 @@ jest.mock('react-native-safe-area-context', () => {
 });
 
 jest.mock('@/shared/workspace/storage', () => ({
+  pickSchedule: jest.fn(),
   loadStartup: async () => jest.requireMock('@/shared/workspace/storage').load(),
   load: jest.fn(() => ({ state: { version: 1, active: 0, projects: [] }, recovered: false })),
   originalBytes: async (uri: string) =>
@@ -393,6 +394,32 @@ it('switches activities inside field and finds its evidence directly in Drive', 
   expect(screen.getByText('Ver registro')).toBeTruthy();
 });
 
+it('previews a picked schedule, rejects duplicate names and adds corrected rows together', async () => {
+  const state = createProject(initial, 'Sur', 'Cimbra');
+  jest.mocked(load).mockReturnValueOnce({ state, recovered: false });
+  jest.mocked(pickSchedule).mockResolvedValueOnce('Tarea,Fecha\nCimbra,2027-04-01');
+  await render(
+    <WorkspaceProvider>
+      <ScheduleScreen />
+    </WorkspaceProvider>,
+  );
+  const press = async (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+  await press('Crear tarea');
+  await press('Importar CSV');
+  await press('Elegir archivo CSV');
+  expect(screen.getByText(/Cimbra» ya existe/)).toBeTruthy();
+  expect(screen.queryByText('Confirmar importación')).toBeNull();
+  await fireEvent.changeText(
+    screen.getByLabelText('O pega las columnas Tarea y Fecha'),
+    'Tarea,Fecha\n"Acero, eje A",2027-04-01\nColado,2027-04-02',
+  );
+  await press('Revisar fechas');
+  expect(screen.getByText('2 actividades nuevas')).toBeTruthy();
+  await press('Confirmar importación');
+  expect(screen.getByText('Acero, eje A')).toBeTruthy();
+  expect(screen.getByText('Colado')).toBeTruthy();
+  expect(screen.getByText('Cimbra')).toBeTruthy();
+});
 it('reviews long chains by page and finds successors without applying the draft', async () => {
   const site = createProject(initial, 'Sur', 'Cimbra');
   const tasks = Array.from({ length: 51 }, (_, i) => ({

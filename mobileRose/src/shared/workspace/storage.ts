@@ -103,6 +103,24 @@ export function save(state: Workspace, textBase?: Workspace) {
   checked = state;
 }
 
+export async function pickSchedule() {
+  const selected = await File.pickFileAsync({
+    mimeTypes: [
+      'text/csv',
+      'text/comma-separated-values',
+      'text/plain',
+      'text/tab-separated-values',
+      'application/vnd.ms-excel',
+    ],
+  });
+  if (selected.canceled) return null;
+  const file = selected.result;
+  if (file.size > 65536) throw Error('Elige un CSV de hasta 64 KB.');
+  const bytes = await file.bytes();
+  if (bytes.length > 65536) throw Error('Elige un CSV de hasta 64 KB.');
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+
 export async function pick(photoUri?: string, documents = false): Promise<Attachment | null> {
   if (photoUri) return persist(new File(photoUri));
   const selected = await File.pickFileAsync({

@@ -5,71 +5,116 @@ import { Input } from '@/shared/ui/input';
 import { Stack } from '@/shared/ui/screen';
 import { useWorkspace } from '@/shared/workspace/provider';
 import { parseSchedule } from '@/shared/workspace/handoff';
-import { addTask } from '@/shared/workspace/model';
+import { appendSchedule } from '@/shared/workspace/model';
+import { pickSchedule } from '@/shared/workspace/storage';
+import { usePage } from '@/shared/ui/pages';
+import { Sheet } from '@/shared/ui/picker';
+import { dateLabel } from '@/shared/ui/section';
 
-export function ImportSchedule() {
+type Rows = ReturnType<typeof parseSchedule>;
+function Preview({ rows }: { rows: Rows }) {
+  const page = usePage(rows, 'csv', true);
+  return (
+    <Stack>
+      <AppText variant="heading">
+        {rows.length === 1 ? '1 actividad nueva' : rows.length + ' actividades nuevas'}
+      </AppText>
+      {page.controls}
+      {page.items.map((r) => (
+        <AppText key={r.title}>
+          {r.title} · {dateLabel(r.due)}
+        </AppText>
+      ))}
+    </Stack>
+  );
+}
+
+export function ImportSchedule({ close, done }: { close: () => void; done: () => void }) {
   const { project, commit } = useWorkspace();
-  const [open, setOpen] = useState(false);
   const [csv, setCsv] = useState('');
-  const [error, setError] = useState('');
-  const [preview, setPreview] = useState('');
-  function inspect() {
+  const [error, tell] = useState('');
+  const [busy, wait] = useState(false);
+  const [review, setReview] = useState<{ project: typeof project; rows: Rows }>();
+  function edit(text: string) {
+    setCsv(text);
+    tell('');
+    setReview(undefined);
+  }
+  function inspect(text: string) {
     try {
-      setPreview(
-        parseSchedule(csv, project)
-          .map((t) => t.due + ' · ' + t.title)
-          .join('\n'),
-      );
-      setError('');
+      setReview({ project, rows: parseSchedule(text, project) });
+      tell('');
     } catch (e) {
-      setError((e as Error).message);
+      tell((e as Error).message);
+    }
+  }
+  async function choose() {
+    wait(true);
+    try {
+      const text = await pickSchedule();
+      if (text !== null) {
+        edit(text);
+        inspect(text);
+      }
+    } catch (e) {
+      tell(
+        (e as Error).message.includes('64 KB')
+          ? 'Elige un CSV de hasta 64 KB.'
+          : 'No se pudo leer el archivo. Elige un CSV en UTF-8.',
+      );
+    } finally {
+      wait(false);
     }
   }
   function apply() {
-    try {
-      const rows = parseSchedule(csv, project);
-      if (commit((s) => rows.reduce((state, t) => addTask(state, t.title, t.due), s))) {
-        setOpen(false);
-        setCsv('');
-        setPreview('');
-      }
-    } catch (e) {
-      setError((e as Error).message);
-      setPreview('');
+    if (!review) return;
+    if (commit((s) => appendSchedule(s, review.project, review.rows))) done();
+    else {
+      setReview(undefined);
+      tell('No se confirmó la importación. Revisa las actividades y vuelve a comprobar las filas.');
     }
   }
   return (
-    <Stack>
-      <Button
-        label={open ? 'Cerrar importación' : 'Importar CSV'}
-        variant="secondary"
-        onPress={() => setOpen(!open)}
-      />
-      {open && (
+    <Sheet title="Importar CSV" closeLabel="Volver" close={close}>
+      <AppText>{project.name} · Hasta 100 actividades nuevas. Las existentes se conservan.</AppText>
+      {!!error && (
+        <AppText accessibilityRole="alert" tone="danger">
+          {error}
+        </AppText>
+      )}
+      {review ? (
+        <Stack>
+          <Button label="Confirmar importación" onPress={apply} />
+          <Button label="Editar filas" variant="quiet" onPress={() => setReview(undefined)} />
+          <Preview rows={review.rows} />
+        </Stack>
+      ) : (
         <>
+          <Button
+            label={busy ? 'Leyendo archivo…' : 'Elegir archivo CSV'}
+            disabled={busy}
+            onPress={choose}
+          />
           <Input
-            label="Pega las filas: Tarea,Fecha"
+            label="O pega las columnas Tarea y Fecha"
             multiline
-            maxLength={12000}
+            editable={!busy}
             value={csv}
-            onChangeText={(v) => {
-              setCsv(v);
-              setPreview('');
-              setError('');
-            }}
+            maxLength={65537}
+            onChangeText={edit}
             placeholder={'Tarea,Fecha\nAcero,2027-02-04'}
           />
-          {!!error && <AppText tone="danger">{error}</AppText>}
-          {preview ? (
-            <>
-              <AppText>{preview}</AppText>
-              <Button label="Confirmar importación" onPress={apply} />
-            </>
-          ) : (
-            <Button label="Revisar fechas" onPress={inspect} />
-          )}
+          <AppText tone="muted">
+            Fechas AAAA-MM-DD. Separa las columnas con coma, punto y coma o tabulación.
+          </AppText>
+          <Button
+            label="Revisar fechas"
+            variant="secondary"
+            disabled={busy || !csv.trim()}
+            onPress={() => inspect(csv)}
+          />
         </>
       )}
-    </Stack>
+    </Sheet>
   );
 }

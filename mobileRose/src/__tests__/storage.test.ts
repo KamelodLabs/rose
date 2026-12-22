@@ -1,5 +1,5 @@
 import { createProject, initial, changeTask } from '@/shared/workspace/model';
-import { loadStartup, load, save, pick, saveCopy } from '@/shared/workspace/storage';
+import { loadStartup, load, save, pick, pickSchedule, saveCopy } from '@/shared/workspace/storage';
 
 jest.mock('expo-file-system', () => {
   const files = new Map<string, string>();
@@ -137,4 +137,20 @@ it('recovers shift details alongside the latest local note', () => {
   const next = changeTask(state, { shiftLog: { location: 'Eje 2' }, note: 'Avance' });
   save(next, state);
   expect(load().state).toEqual(next);
+});
+
+it('reads the selected CSV without saving a duplicate and limits its size', async () => {
+  const { File } = jest.requireMock('expo-file-system');
+  const bytes = jest.fn(async () => new TextEncoder().encode('Tarea,Fecha'));
+  File.pickFileAsync
+    .mockResolvedValueOnce({ canceled: true })
+    .mockResolvedValueOnce({ canceled: false, result: { size: 65537, bytes } })
+    .mockResolvedValueOnce({ canceled: false, result: { size: 11, bytes } });
+  expect(await pickSchedule()).toBeNull();
+  expect(File.pickFileAsync).toHaveBeenLastCalledWith({
+    mimeTypes: expect.arrayContaining(['text/comma-separated-values', 'text/csv']),
+  });
+  await expect(pickSchedule()).rejects.toThrow('64 KB');
+  expect(bytes).not.toHaveBeenCalled();
+  expect(await pickSchedule()).toBe('Tarea,Fecha');
 });

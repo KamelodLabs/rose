@@ -18,6 +18,18 @@ it('exports only business data and previews valid schedules', () => {
   expect(() => parseSchedule('Tarea,Fecha\nColado,2027-03-01', base.projects[0]!)).toThrow();
   expect(() => parseSchedule('Tarea,Fecha\nAcero,2027-02-29', base.projects[0]!)).toThrow();
 });
+it('checks the complete batch, including blank rows and ambiguous dates', () => {
+  const project = base.projects[0]!;
+  const parse = (rows: string) => parseSchedule('Tarea;Fecha\n' + rows, project);
+  expect(parse('A;2028-02-29')).toEqual([{ title: 'A', due: '2028-02-29' }]);
+  expect(() => parse('A;2028-02-29\n\nB;2028-03-01')).toThrow('Fila 3');
+  expect(() => parse('A;03/04/2027')).toThrow('AAAA-MM-DD');
+  expect(() => parse('A;2028-02-29\na;2028-03-01')).toThrow('ya existe');
+  expect(() => parse('A;2028-02-29;Ana')).toThrow('solo Tarea');
+  expect(() => parse(Array.from({ length: 101 }, (_, i) => i + ';2027-01-01').join('\n'))).toThrow(
+    '100 actividades',
+  );
+});
 it('prevents self approval and read-only mutations', () => {
   const report = finish(changeTask(base, { quantity: '1', unit: 'm', note: 'Inspección' }));
   const id = report.projects[0]!.reports[0]!.date;
