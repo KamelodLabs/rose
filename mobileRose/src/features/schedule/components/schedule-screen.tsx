@@ -67,6 +67,72 @@ function NewTask({ close }: { close: () => void }) {
     </Sheet>
   );
 }
+type Change = { before: Task; after: Task };
+function dates({ before, after }: Change) {
+  return (
+    <AppText key={before.activityId ?? before.title}>
+      {before.title} · {dateLabel(before.due)} → {dateLabel(after.due)}
+    </AppText>
+  );
+}
+function normalize(value: string) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+}
+function ReviewSuccessors({ changes, close }: { changes: Change[]; close: () => void }) {
+  const [query, set] = useState('');
+  const term = normalize(query);
+  const index = useMemo(
+    () => changes.map(({ before: t }) => normalize([t.title, t.owner, frontOf(t)].join(' '))),
+    [changes],
+  );
+  const matches = term ? changes.filter((_, i) => index[i]!.includes(term)) : changes;
+  const page = usePage(matches, term, true);
+  return (
+    <Sheet title="Sucesoras" closeLabel="Volver" close={close} fullHeight>
+      <Input
+        label="Buscar sucesoras"
+        placeholder="Actividad, responsable o frente"
+        autoCorrect={false}
+        autoCapitalize="none"
+        onChangeText={set}
+      />
+      <View testID="successor-pages">{page.controls}</View>
+      {!matches.length && <AppText>No hay coincidencias.</AppText>}
+      {page.items.map((c) => (
+        <View key={c.before.activityId ?? c.before.title}>
+          {dates(c)}
+          <AppText tone="muted">
+            {[frontOf(c.before), c.before.owner].filter(Boolean).join(' · ')}
+          </AppText>
+        </View>
+      ))}
+    </Sheet>
+  );
+}
+function Successors({ changes }: { changes: Change[] }) {
+  const [open, show] = useState(false);
+  if (!changes.length) return null;
+  if (changes.length <= 3)
+    return (
+      <>
+        <AppText variant="heading">También se reprograman</AppText>
+        {changes.map(dates)}
+      </>
+    );
+  const last = changes.reduce((a, b) => (b.after.due > a.after.due ? b : a));
+  return (
+    <>
+      <AppText variant="heading" accessibilityLiveRegion="polite">
+        {changes.length} sucesoras cambian de fecha
+      </AppText>
+      <AppText tone="muted">Última en terminar</AppText>
+      {dates(last)}
+      <Button variant="secondary" label="Revisar sucesoras" onPress={() => show(true)} />
+      {open && <ReviewSuccessors changes={changes} close={() => show(false)} />}
+    </>
+  );
+}
+
 function DateImpact({
   task,
   proposal,
@@ -76,16 +142,9 @@ function DateImpact({
 }) {
   return (
     <>
-      {proposal?.changes && proposal.changes.length > 1 && (
-        <AppText variant="heading">También se reprograman</AppText>
+      {proposal?.changes && (
+        <Successors changes={proposal.changes.filter((c) => c.before !== task)} />
       )}
-      {proposal?.changes
-        ?.filter((c) => c.before !== task)
-        .map((c) => (
-          <AppText key={c.before.activityId ?? c.before.title}>
-            {c.before.title} · {dateLabel(c.before.due)} → {dateLabel(c.after.due)}
-          </AppText>
-        ))}
       {proposal?.error && (
         <AppText accessibilityRole="alert" tone="danger">
           {proposal.error}

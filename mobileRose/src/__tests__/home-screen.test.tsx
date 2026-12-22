@@ -9,7 +9,7 @@ import { ScheduleScreen } from '@/features/schedule';
 import { DriveScreen } from '@/features/drive';
 /* eslint-disable @typescript-eslint/no-require-imports */
 import type { ReactNode } from 'react';
-import { act, render, screen, fireEvent } from '@testing-library/react-native';
+import { act, render, screen, fireEvent, within } from '@testing-library/react-native';
 import { WorkspaceProvider } from '@/shared/workspace/provider';
 import { FieldScreen } from '@/features/field';
 import { HomeScreen } from '@/features/home';
@@ -393,6 +393,45 @@ it('switches activities inside field and finds its evidence directly in Drive', 
   expect(screen.getByText('Ver registro')).toBeTruthy();
 });
 
+it('reviews long chains by page and finds successors without applying the draft', async () => {
+  const site = createProject(initial, 'Sur', 'Cimbra');
+  const tasks = Array.from({ length: 51 }, (_, i) => ({
+    ...site.projects[site.active]!.tasks[0]!,
+    title: i ? 'Sector ' + i : 'Cimbra',
+    activityId: 'activity-' + i,
+    after: i ? ['activity-' + (i - 1)] : [],
+    owner: i === 32 ? 'Ángel' : 'Clara',
+    due: nextDate(today(), i),
+  }));
+  const state = update(site, { tasks });
+  jest.mocked(load).mockReturnValueOnce({ state, recovered: false });
+  await render(
+    <WorkspaceProvider>
+      <ScheduleScreen />
+    </WorkspaceProvider>,
+  );
+  await fireEvent.press(screen.getByText('Cimbra'));
+  const press = async (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+  await press('Fecha objetivo');
+  await press('Mañana');
+  expect(screen.getByText('50 sucesoras cambian de fecha')).toBeTruthy();
+  expect(screen.getByText(/^Sector 50 · .*→/)).toBeTruthy();
+  await press('Revisar sucesoras');
+  expect(screen.getByText('1–24 de 50')).toBeTruthy();
+  expect(screen.queryByText(/^Sector 32 · .*→/)).toBeNull();
+  const pages = within(screen.getByTestId('successor-pages'));
+  await fireEvent.press(pages.getByRole('button', { name: 'Siguiente' }));
+  expect(screen.getByText('25–48 de 50')).toBeTruthy();
+  await fireEvent.changeText(
+    screen.getByPlaceholderText('Actividad, responsable o frente'),
+    'angel',
+  );
+  expect(screen.getByText(/^Sector 32 · .*→/)).toBeTruthy();
+  expect(screen.queryByText(/^Sector 33 · .*→/)).toBeNull();
+  await press('Volver');
+  await press('Descartar fecha');
+  expect(screen.queryByText('Revisar sucesoras')).toBeNull();
+});
 it('previews a field date and allows cancellation before changing the plan', async () => {
   const site = createProject(initial, 'Sur', 'Cimbra');
   jest.mocked(load).mockReturnValueOnce({ state: site, recovered: false });
