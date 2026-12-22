@@ -892,6 +892,43 @@ it('restores the query for the same history entry and isolates other projects', 
   expect(screen.getByLabelText('Buscar actividades')).toHaveProperty('value', '');
 });
 
+it('lets the reviewer include marks with attribution and return to untouched originals', () => {
+  const marks = [
+    { author: 'Clara', date: '2026-12-21', points: [[5000, 5000]] as [number, number][] },
+  ];
+  const report = {
+    ...project.reports[0]!,
+    files: [{ image: true, name: 'pila.jpg', data: 'Yg==', marks }],
+  };
+  const original = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '');
+  };
+  const update = vi.fn();
+  try {
+    render(
+      <Workday project={{ ...project, reports: [report] }} update={update} section="evidencia" />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Fotos' }));
+    fireEvent.click(screen.getByLabelText('Seleccionar pila.jpg'));
+    fireEvent.click(screen.getByText('Preparar informe'));
+    const proof = document.querySelector<HTMLDialogElement>('.photo-proof')!;
+    const img = proof.querySelector('img')!;
+    Object.defineProperties(img, { naturalWidth: { value: 600 }, naturalHeight: { value: 800 } });
+    fireEvent.load(img);
+    const toggle = within(proof).getByLabelText(/Incluir marcas/);
+    expect(proof.querySelector('svg')).toBeNull();
+    fireEvent.click(toggle);
+    expect(proof.querySelector('circle')?.getAttribute('cx')).toBe('3750');
+    expect(within(proof).getByText('Marcas de Clara')).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(proof.querySelector('svg')).toBeNull();
+    expect(update).not.toHaveBeenCalled();
+  } finally {
+    HTMLDialogElement.prototype.showModal = original;
+  }
+});
+
 it('keeps a cross-report photo selection through filters but isolates workspaces', () => {
   const r = project.reports[0]!;
   const site = {

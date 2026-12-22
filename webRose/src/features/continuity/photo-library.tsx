@@ -1,6 +1,7 @@
 import { useState, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { ReportPhotos, type MarkEditor } from '@/shared/continuity/report-photos';
+import { PhotoInk } from '@/shared/continuity/photo-ink';
 import { AttachmentPhoto } from '@/shared/continuity/attachment';
 import type { SharedProject, FieldReport, FileRef } from '@/shared/continuity/project';
 import { displayDate, reviewState } from '@/shared/continuity/display';
@@ -30,6 +31,57 @@ function day(shot: Shot) {
   const s = shot.report.date;
   return displayDate(s.length === 10 ? s : new Date(s).toLocaleDateString('sv-SE'));
 }
+function ProofPhoto({
+  file,
+  marked,
+  ready,
+  failed,
+}: {
+  file: FileRef;
+  marked: boolean;
+  ready: () => void;
+  failed: () => void;
+}) {
+  const [ratio, size] = useState(0);
+  const marks = marked ? file.marks : undefined;
+  return (
+    <div className="relative h-64 w-full" style={{ containerType: 'size' }}>
+      <AttachmentPhoto
+        file={file}
+        onSize={(value) => {
+          size(value);
+          ready();
+        }}
+        onError={failed}
+        className="h-full w-full object-contain"
+      />
+      {!!ratio && !!marks?.length && <PhotoInk ratio={ratio} marks={marks} />}
+    </div>
+  );
+}
+
+function MarkChoice({
+  count,
+  checked,
+  toggle,
+}: {
+  count: number;
+  checked: boolean;
+  toggle: (value: boolean) => void;
+}) {
+  if (!count) return null;
+  return (
+    <label className="flex min-h-11 items-center gap-2 text-sm">
+      <input
+        className="size-5 accent-primary"
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => toggle(e.target.checked)}
+      />
+      Incluir marcas en {count} {count === 1 ? 'foto' : 'fotos'}
+    </label>
+  );
+}
 function PrintView({
   selected,
   name,
@@ -42,7 +94,10 @@ function PrintView({
   const ref = useRef<HTMLDialogElement>(null);
   const [failed, fail] = useState(false);
   const [title, set] = useState('Informe fotográfico');
-  const [loaded, count] = useState(0);
+  const [loaded, count] = useState(new Set<string>());
+  const [marked, toggle] = useState(false);
+  const annotated = selected.filter(({ file }) => file.marks?.length).length;
+  const ready = selected.every(({ key }) => loaded.has(key));
   return createPortal(
     <dialog
       ref={(node) => {
@@ -52,17 +107,17 @@ function PrintView({
       onClose={close}
       className="photo-proof m-auto max-h-[92dvh] w-[min(94vw,54rem)] rounded-panel bg-canvas text-ink backdrop:bg-black/60"
     >
-      <div className="sticky top-0 flex flex-wrap items-center gap-3 border-b border-line bg-canvas p-4 print:hidden">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-line bg-canvas p-4 print:hidden">
         <input
           aria-label="Título del informe"
-          className="min-w-0 flex-1 rounded-control border border-line bg-canvas p-2"
+          className="min-w-0 basis-full sm:flex-1 rounded-control border border-line bg-canvas p-2"
           value={title}
           onChange={(e) => set(e.target.value)}
           maxLength={100}
         />
         <Button
           size="sm"
-          disabled={failed || loaded < selected.length || !title.trim()}
+          disabled={failed || !ready || !title.trim()}
           onClick={() => window.print()}
         >
           Imprimir o guardar PDF
@@ -70,6 +125,7 @@ function PrintView({
         <Button variant="secondary" size="sm" onClick={() => ref.current?.close()}>
           Cerrar
         </Button>
+        <MarkChoice count={annotated} checked={marked} toggle={toggle} />
         {failed && (
           <p role="alert">Hay imágenes sin cargar. Retíralas de la selección para imprimir.</p>
         )}
@@ -78,8 +134,8 @@ function PrintView({
         <header>
           <h2 className="text-xl font-semibold wrap-anywhere">{title}</h2>
           <p>
-            {name} · {selected.length} {selected.length === 1 ? 'foto' : 'fotos'} · Originales sin
-            marcas
+            {name} · {selected.length} {selected.length === 1 ? 'foto' : 'fotos'} ·{' '}
+            {marked && annotated ? 'Con marcas' : 'Originales sin marcas'}
           </p>
         </header>
         {selected.map(({ key, file, report }, i) => (
@@ -87,16 +143,19 @@ function PrintView({
             key={key}
             className="grid break-inside-avoid gap-4 border-t border-line py-4 sm:grid-cols-2"
           >
-            <AttachmentPhoto
+            <ProofPhoto
               file={file}
-              onSize={() => count((n) => n + 1)}
-              onError={() => fail(true)}
-              className="max-h-64 w-full object-contain"
+              marked={marked}
+              ready={() => count((prev) => new Set(prev).add(key))}
+              failed={() => fail(true)}
             />
             <figcaption className="space-y-2 text-sm wrap-anywhere">
               <strong>
                 {i + 1}. {report.title}
               </strong>
+              {marked && !!file.marks?.length && (
+                <p>Marcas de {Array.from(new Set(file.marks.map((m) => m.author))).join(', ')}</p>
+              )}
               <p>{report.note}</p>
               <p>
                 {displayDate(report.date)} · {report.authorName || 'Sin autor'}

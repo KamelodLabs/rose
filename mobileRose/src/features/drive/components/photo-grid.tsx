@@ -9,18 +9,59 @@ import { Sheet } from '@/shared/ui/picker';
 import { Input } from '@/shared/ui/input';
 import { useWorkspace } from '@/shared/workspace/provider';
 import type { Indexed } from '@/shared/workspace/library';
-import { photoReport } from './photo-report';
+import { Choices } from '@/shared/ui/section';
+import { PhotoInk } from '@/shared/ui/photo-ink';
+import { markAuthors, photoReport } from './photo-report';
 type Props = { items: Indexed[]; all: Indexed[]; selected: string; inspect: (uri: string) => void };
+function ProofImage({
+  file,
+  ratio,
+  marked,
+  load,
+}: {
+  file: Indexed['file'];
+  ratio: number;
+  marked: boolean;
+  load: (value: number) => void;
+}) {
+  const [width, size] = useState(0);
+  const [failed, fail] = useState(false);
+  if (failed)
+    return <AppText tone="danger">No se pudo abrir {file.name}. Retírala de la selección.</AppText>;
+  return (
+    <View style={{ height: 165, width: '100%' }} onLayout={(e) => size(e.nativeEvent.layout.width)}>
+      <Image
+        accessibilityLabel={file.name}
+        source={{ uri: file.uri }}
+        resizeMode="contain"
+        style={{ height: '100%', width: '100%' }}
+        onLoad={(e) => load(e.nativeEvent.source.width / e.nativeEvent.source.height)}
+        onError={() => fail(true)}
+      />
+      {marked && !!file.marks?.length && width > 0 && ratio > 0 && (
+        <PhotoInk ratio={ratio} frame={{ width, height: 165 }} marks={file.marks} />
+      )}
+    </View>
+  );
+}
 function Proof({ items, name, close }: { items: Indexed[]; name: string; close: () => void }) {
   const [title, set] = useState('Informe fotográfico');
   const [message, tell] = useState('');
   const [busy, wait] = useState(false);
+  const [mode, choose] = useState('Originales');
+  const [ratios, loaded] = useState(new Map<string, number>());
+  const annotated = items.filter(({ file }) => file.marks?.length).length;
+  const marked = mode === 'Con marcas' && annotated > 0;
+  const ready = items.every(({ file }) => ratios.has(file.uri));
   async function print() {
     wait(true);
     tell('');
     try {
       const { printAsync } = await import('expo-print');
-      const html = photoReport(name, title, items, (uri) => new File(uri).base64Sync());
+      const html = photoReport(name, title, items, {
+        read: (uri) => new File(uri).base64Sync(),
+        ratios: marked ? ratios : undefined,
+      });
       await printAsync({ html });
     } catch (error) {
       tell(
@@ -35,23 +76,30 @@ function Proof({ items, name, close }: { items: Indexed[]; name: string; close: 
   return (
     <Sheet title="Preparar informe" close={close}>
       <Input label="Título del informe" value={title} onChangeText={set} maxLength={100} />
-      <AppText>{name} · Originales sin marcas</AppText>
+      <AppText>
+        {name} · {items.length} {items.length === 1 ? 'foto' : 'fotos'}
+      </AppText>
+      {annotated > 0 && (
+        <Choices options={['Originales', 'Con marcas']} value={mode} select={choose} />
+      )}
       <Button
         label={busy ? 'Preparando…' : 'Imprimir o guardar PDF'}
-        disabled={busy || !title.trim() || !items.length}
+        disabled={!ready || busy || !title.trim() || !items.length}
         onPress={print}
       />
       {!!message && <AppText tone="danger">{message}</AppText>}
       {items.map(({ file, task, report }, i) => (
         <Stack key={file.uri}>
-          <Image
-            source={{ uri: file.uri }}
-            resizeMode="contain"
-            style={{ height: 165, width: '100%' }}
+          <ProofImage
+            file={file}
+            marked={marked}
+            ratio={ratios.get(file.uri) ?? 0}
+            load={(ratio) => loaded((prev) => new Map(prev).set(file.uri, ratio))}
           />
           <AppText variant="heading">
             {i + 1}. {task?.title || file.name}
           </AppText>
+          {marked && !!file.marks?.length && <AppText>{markAuthors(file)}</AppText>}
           <AppText>{report?.note}</AppText>
         </Stack>
       ))}
