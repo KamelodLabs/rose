@@ -3,7 +3,7 @@ import { exchangeQueue } from './exchange-queue';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Change, SharedProject, Snapshot } from '@/shared/continuity/project';
 
-type Replica = { session?: string; projects: Snapshot[]; pending: Change[] };
+type Replica = { rejected?: string[]; session?: string; projects: Snapshot[]; pending: Change[] };
 const headers = { 'x-duspine': 'continuity-v1', 'Content-Type': 'application/json' };
 function cache(paired: boolean, write?: Replica) {
   return new Promise<Replica>((resolve, reject) => {
@@ -55,15 +55,24 @@ function mergeProjects(state: Replica, update: Update) {
   });
 }
 
+function protectRejected(state: Replica, incoming: Snapshot[]) {
+  if (!state.rejected?.length) return incoming;
+  const retained = state.projects.filter((s) => state.rejected!.includes(s.project.id));
+  const local = new Map(retained.map((s) => [s.project.id, s]));
+  const projects = incoming.map((s) => local.get(s.project.id) ?? s);
+  for (const s of retained) if (!projects.includes(s)) projects.push(s);
+  return projects;
+}
+
 async function pull(state: Replica, response: Response) {
   const update: Update = await response.json();
-  const projects = mergeProjects(state, update);
+  const projects = protectRejected(state, mergeProjects(state, update));
   const session = response.headers.get('x-duspine-session') ?? undefined;
   const same =
     session === state.session &&
     projects.length === state.projects.length &&
     projects.every((s, i) => s === state.projects[i]);
-  const next = same ? state : { projects, pending: state.pending, session };
+  const next = same ? state : { ...state, projects, session };
   if (Number.isInteger(update.revision)) revisions.set(next, update.revision);
   return next;
 }
@@ -83,6 +92,19 @@ export async function exchange(state: Replica) {
   if (response.body) await response.body.cancel();
   return sendPending(state, change);
 }
+function rejectedChange(state: Replica, change: Change): Replica {
+  const id = change.project.id;
+  const pending = state.pending.slice(1);
+  const newer = pending.find((c) => c.project.id === id);
+  // Each queued edit is a complete snapshot. The rejected write consumed no version.
+  if (newer)
+    return {
+      ...state,
+      pending: pending.map((c) => (c.project.id === id ? { ...c, base: c.base - 1 } : c)),
+    };
+  return { ...state, pending, rejected: [...(state.rejected ?? []), id] };
+}
+
 async function sendPending(state: Replica, change: Change) {
   const result = await fetch('/dev-sync', {
     method: 'POST',
@@ -90,23 +112,26 @@ async function sendPending(state: Replica, change: Change) {
     body: JSON.stringify(change),
     signal: AbortSignal.timeout(15000),
   });
+  if (result.status === 400 && result.headers.get('x-duspine') === 'continuity-v1')
+    return rejectedChange(state, change);
   if (result.status === 409) return null;
   if (!result.ok || result.headers.get('x-duspine') !== 'continuity-v1') throw Error();
   const { version } = await result.json();
   if (version !== change.base + 1) throw Error();
   return {
-    session: state.session,
+    ...state,
     projects: state.projects.map((s) =>
       s.project.id === change.project.id ? { ...s, version } : s,
     ),
     pending: state.pending.slice(1),
   };
 }
-function copyReplica({ projects, pending }: Replica): Replica {
+function copyReplica({ projects, pending, rejected }: Replica): Replica {
   const first = pending[0]!.project.id;
   const latest = projects.find((s) => s.project.id === first)!.project;
   const project = { ...latest, id: crypto.randomUUID(), name: latest.name + ' · Copia local' };
   return {
+    rejected,
     projects: [...projects.filter((s) => s.project.id !== first), { version: 0, project }],
     pending: [
       ...pending.filter((c) => c.project.id !== first),
@@ -121,6 +146,7 @@ export function enqueue(replica: Replica, project: SharedProject, paired: boolea
   const base = version + pending.filter((p) => p.project.id === project.id).length;
   const change = { operation: crypto.randomUUID(), base, project };
   const next = {
+    rejected: replica.rejected?.filter((id) => id !== project.id),
     session: replica.session,
     projects: previous
       ? projects.map((s) => (s === previous ? { version, project } : s))
@@ -131,6 +157,12 @@ export function enqueue(replica: Replica, project: SharedProject, paired: boolea
   if (since !== undefined) revisions.set(next, since);
   return next;
 }
+function syncStatus(state: Replica) {
+  if (state.pending.length) return 'Guardando';
+  if (state.rejected?.length) return 'Cambios rechazados · Solo en este navegador';
+  return 'Al día';
+}
+
 export function useProjects(paired: boolean) {
   const [replica, setReplica] = useState<Replica>({ projects: [], pending: [] });
   const [status, setStatus] = useState(paired ? 'Conectando' : 'Abriendo obras');
@@ -166,7 +198,7 @@ export function useProjects(paired: boolean) {
         setConflict(false);
         if (before !== next) replace(next);
         if (next.pending.length) sync.request();
-        setStatus(next.pending.length ? 'Guardando' : 'Al día');
+        setStatus(syncStatus(next));
       } catch {
         if (!stopped) setStatus('Sin conexión · Cambios locales');
       }
@@ -204,5 +236,6 @@ export function useProjects(paired: boolean) {
     queue.current?.request();
     setConflict(false);
   }
-  return { projects: replica.projects, update, status, conflict, preserveCopy, ready };
+  const { projects, rejected } = replica;
+  return { projects, rejected, update, status, conflict, preserveCopy, ready };
 }

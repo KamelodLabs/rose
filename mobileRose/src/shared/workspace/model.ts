@@ -112,7 +112,7 @@ export type Project = Coordination & {
   planning?: Planning;
   digests?: Digest[];
   privateCopy?: boolean;
-  outbox?: { operation: string; snapshot: Project };
+  outbox?: { operation: string; snapshot: Project; rejected?: boolean };
   link?: { id: string; version: number; signature: string };
   history?: Entry[];
   name: string;

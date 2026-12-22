@@ -63,3 +63,62 @@ it('keeps unchanged snapshots by identity and restores server order without stal
   expect(fetch.mock.calls[0]![1].headers['x-duspine-session']).toBe('local');
   await expect(exchange(state)).rejects.toThrow('Missing project');
 });
+
+it('keeps a rejected edit locally across pulls without blocking other works or retrying invalid data', async () => {
+  const other = { ...project, id: 'other', name: 'Sur' };
+  const first = enqueue(
+    { projects: [{ project, version: 3 }], pending: [] },
+    { ...project, name: 'Norte' },
+    true,
+  );
+  const get = () => new Response(null, { status: 204, headers });
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(get())
+    .mockResolvedValueOnce(new Response(null, { status: 400, headers }))
+    .mockResolvedValueOnce(get())
+    .mockResolvedValueOnce(Response.json({ version: 1 }, { headers }))
+    .mockResolvedValueOnce(
+      Response.json(
+        {
+          revision: 4,
+          projects: [
+            { project, version: 4 },
+            { project: other, version: 1 },
+          ],
+        },
+        { headers },
+      ),
+    );
+  vi.stubGlobal('fetch', fetch);
+  const held = await exchange(enqueue(first, other, true));
+  expect(held?.pending.map((c) => c.project.id)).toEqual(['other']);
+  const sent = await exchange(held!);
+  const refreshed = await exchange(sent!);
+  expect(fetch).toHaveBeenCalledTimes(5);
+  expect(refreshed?.projects[0]).toMatchObject({ version: 3, project: { name: 'Norte' } });
+  expect(refreshed?.rejected).toEqual(['p']);
+  const corrected = enqueue(refreshed!, { ...project, name: 'Prado Norte' }, true);
+  expect(corrected.pending[0]!.base).toBe(3);
+  expect(corrected.rejected).toEqual([]);
+});
+
+it('rebases only confirmed invalid snapshots and preserves uncertain changes', async () => {
+  const first = enqueue({ projects: [], pending: [] }, project, true);
+  const second = enqueue(first, { ...project, name: 'Avance' }, true);
+  const get = () => new Response(null, { status: 204, headers });
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(get())
+      .mockResolvedValueOnce(new Response(null, { status: 400 }))
+      .mockResolvedValueOnce(get())
+      .mockResolvedValueOnce(new Response(null, { status: 400, headers })),
+  );
+  await expect(exchange(second)).rejects.toThrow();
+  expect(second.pending).toHaveLength(2);
+  const next = await exchange(second);
+  expect(next?.pending).toEqual([{ ...second.pending[1], base: 0 }]);
+  expect(next?.rejected).toBeUndefined();
+});

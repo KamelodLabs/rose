@@ -137,7 +137,8 @@ function BridgeNotice({ status }: { status: string }) {
   return (
     <View style={{ paddingTop: 32, paddingHorizontal: 16 }}>
       <AppText tone="muted">{status}</AppText>
-      {status.includes('simultáneos') && (
+      {(status.includes('simultáneos') ||
+        (project.outbox?.rejected && !!project.link?.version)) && (
         <Button
           label="Guardar una copia local y abrir la versión compartida"
           onPress={() => void preserveCopy(commit, project.link?.id).catch(() => setFailed(true))}

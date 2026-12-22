@@ -165,7 +165,12 @@ type Payload = ReturnType<typeof publishable>;
 export type Remote = { project: Payload; version: number };
 export const signature = (p: Project) => JSON.stringify(publishable(p, (uri) => uri));
 export function stageUpload(p: Project): Project {
-  if (p.outbox) return p;
+  if (p.outbox) {
+    // Only a definitive validation rejection can be replaced. A lost response must replay its ID.
+    if (!p.outbox.rejected || signature(p) === signature(p.outbox.snapshot)) return p;
+    const corrected = { ...p, outbox: undefined };
+    return signature(corrected) === p.link!.signature ? corrected : stageUpload(corrected);
+  }
   return { ...p, outbox: { operation: identity(), snapshot: p } };
 }
 export function ackUpload(p: Project, version: number): Project {

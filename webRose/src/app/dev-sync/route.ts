@@ -62,7 +62,7 @@ export async function POST(request: Request) {
   if (!allowed(request)) return new Response(null, { status: 404 });
   if (new URL(request.url).searchParams.get('voice') === 'es') return voice(request, headers);
   const change = await request.json().catch(() => null);
-  if (!validChange(change)) return new Response(null, { status: 400 });
+  if (!validChange(change)) return new Response(null, { status: 400, headers });
   const version = publish(change);
   return Response.json({ version }, { status: version === null ? 409 : 200, headers });
 }

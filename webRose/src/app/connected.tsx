@@ -290,6 +290,22 @@ export function Connected(props: ConnectedProps) {
     />
   );
 }
+function RejectedNotice({
+  project,
+  rejected,
+}: {
+  project?: { id: string } | null;
+  rejected?: string[];
+}) {
+  if (!project || !rejected?.includes(project.id)) return null;
+  return (
+    <p role="alert" className="p-4">
+      La obra no se pudo compartir. Los cambios siguen en este navegador. Revisa los datos y vuelve
+      a guardar.
+    </p>
+  );
+}
+
 function OpenWorkspace({
   children,
   localShell,
@@ -367,6 +383,7 @@ function OpenWorkspace({
         notifications={<WorkspaceTools project={project} status={status} />}
         agent={project ? <DospNotch key={project.id} replies={answers(project)} /> : null}
       >
+        <RejectedNotice project={project} rejected={source.rejected} />
         {conflict && (
           <div role="alert" className="p-4">
             Otra persona actualizó la obra.{' '}

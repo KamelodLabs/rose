@@ -397,3 +397,26 @@ it('asks for complete data for new, private and pending projects', () => {
     {},
   );
 });
+
+it('keeps a rejected snapshot until corrected and replays uncertain uploads without changing their identity', () => {
+  const site = identify(createProject(initial, 'Prado', 'Trazo'));
+  const task = site.projects[0]!;
+  const shared = receive(
+    undefined,
+    { project: publishable(task, String), version: 1 },
+    String,
+    String,
+  );
+  const staged = stageUpload({ ...shared, name: 'Prado Norte' });
+  const rejected = { ...staged, outbox: { ...staged.outbox!, rejected: true } };
+  const recovered = decode(JSON.stringify({ ...site, projects: [rejected] })).projects[0]!;
+  expect(stageUpload(recovered)).toBe(recovered);
+  const edited = { ...staged, name: 'Prado Sur' };
+  expect(stageUpload(edited)).toBe(edited);
+  const replacement = stageUpload({ ...recovered, name: 'Prado Sur' });
+  expect(replacement.outbox!.operation).not.toBe(staged.outbox!.operation);
+  expect(replacement.outbox!.snapshot.name).toBe('Prado Sur');
+  expect(replacement.outbox!.snapshot.outbox).toBeUndefined();
+  expect(replacement.link?.version).toBe(1);
+  expect(stageUpload({ ...recovered, name: shared.name }).outbox).toBeUndefined();
+});

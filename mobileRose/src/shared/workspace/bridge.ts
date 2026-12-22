@@ -31,6 +31,7 @@ function write(data: string, name: string) {
   return file.uri;
 }
 
+const rejected = Symbol();
 async function request(body?: string, revision?: number, state?: Workspace) {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 12000);
@@ -44,10 +45,10 @@ async function request(body?: string, revision?: number, state?: Workspace) {
         signal: abort.signal,
       },
     );
-    if (response.status === 409 && response.headers.get('x-duspine') === 'continuity-v1')
-      return null;
-    if (!response.ok || response.headers.get('x-duspine') !== 'continuity-v1')
-      throw Error('Unconfirmed workspace');
+    if (response.headers.get('x-duspine') !== 'continuity-v1') throw Error('Unconfirmed workspace');
+    if (body && response.status === 400) return rejected;
+    if (response.status === 409) return null;
+    if (!response.ok) throw Error('Unconfirmed workspace');
     if (response.status === 204) return undefined;
     return await response.json();
   } finally {
@@ -56,6 +57,7 @@ async function request(body?: string, revision?: number, state?: Workspace) {
 }
 
 async function send(p: Project) {
+  if (p.outbox?.rejected) return stageUpload(p);
   const { operation, snapshot } = p.outbox!;
   const result = await request(
     JSON.stringify({
@@ -64,6 +66,7 @@ async function send(p: Project) {
       project: publishable(snapshot, read),
     }),
   );
+  if (result === rejected) return { ...p, outbox: { ...p.outbox!, rejected: true } };
   return result ? ackUpload(p, result.version) : null;
 }
 async function exchange(p: Project, remote?: Remote) {
@@ -132,13 +135,18 @@ async function applyRemote(
     if (next) local[state.active] = next;
     else conflict = true;
   }
+  const current = local[state.active];
   const pending = refreshPortfolio(local, projects, state.active);
   if (local.some((p, i) => p !== state.projects[i])) {
     const next = refreshProfile(state, { ...state, projects: local });
     assertWorkspace(next);
     commit((s) => (s === state ? next : acknowledge(s, state, local)));
   } else if (!conflict && !pending) revisions.set(state, revision);
-  if (pending && !conflict) return 'Hay obras pendientes de actualizar';
+  return portfolioStatus(current, conflict, pending);
+}
+
+function portfolioStatus(p: Project | undefined, conflict: boolean, pending: boolean) {
+  if (pending && !conflict && !p?.outbox?.rejected) return 'Hay obras pendientes de actualizar';
   return describe(p, conflict);
 }
 
@@ -160,6 +168,9 @@ function refreshPortfolio(local: Project[], projects: Remote[], active: number) 
 }
 
 function describe(p: Project | undefined, conflict: boolean) {
+  if (p?.outbox?.rejected)
+    return 'Cambio rechazado · Guardado solo aquí. Revisa los datos de la obra.';
+  if (p?.outbox && !conflict) return 'Guardando cambios';
   if (p?.privateCopy) return 'Copia local · No se comparte';
   return conflict ? 'Hay cambios simultáneos. Tu versión sigue guardada aquí.' : 'Al día';
 }

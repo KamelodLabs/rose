@@ -71,7 +71,9 @@ it('refuses foreign origins, absent enablement, production and invalid identitie
   wrong.headers.set('host', 'localhost:42158');
   expect((await GET(wrong)).status).toBe(404);
   expect((await POST(request(first, 'https://other.test'))).status).toBe(404);
-  expect((await POST(request({ ...first, project: { ...project, id: '' } }))).status).toBe(400);
+  const invalid = await POST(request({ ...first, project: { ...project, id: '' } }));
+  expect(invalid.status).toBe(400);
+  expect(invalid.headers.get('x-duspine')).toBe('continuity-v1');
   expect((await GET(new Request(origin + '/dev-sync'))).status).toBe(404);
   vi.stubEnv('NODE_ENV', 'production');
   expect((await GET(request())).status).toBe(404);
