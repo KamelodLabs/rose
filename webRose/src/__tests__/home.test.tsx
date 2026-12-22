@@ -1,11 +1,12 @@
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const navigation = vi.hoisted(() => ({ pathname: '/' }));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => navigation.pathname,
+  useSearchParams: () => new URLSearchParams('vista=costos'),
 }));
 
 vi.mock('next/link', () => ({
@@ -20,26 +21,26 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-import HomePage from '@/app/page';
-import ResumenPage from '@/app/resumen/page';
+import { Desk } from '@/app/desk';
+import { Overview } from '@/app/resumen/overview';
 import { AppShell } from '@/shared/ui/app-shell';
 
 describe('Duspine home', () => {
-  it('opens on a one-line reading, without a dashboard in the conversation', async () => {
-    render(await HomePage());
+  it('opens with an architectural drawing and a first project action', async () => {
+    render(<Desk work={null} welcome={<button>Crear obra</button>} />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Hola, Uziel.' })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 1, name: 'Tu primera obra' })).toBeDefined();
+    expect(screen.getByRole('img', { name: /Estructura/ })).toBeDefined();
+    expect(screen.getByRole('img', { name: 'Dosp' })).toBeDefined();
+    expect(screen.getByText('Crear obra')).toBeDefined();
+    expect(screen.queryByText('Primera obra')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Pregunta al asistente' })).toBeNull();
+  });
+  it('exposes only usable composer actions inside an active workspace', () => {
+    render(<Desk work={{ id: 'current', name: 'Norte', activities: [], issues: [] }} />);
     expect(screen.getByRole('img', { name: /Asistente de obra/ })).toBeDefined();
-    expect(screen.getByText(/Revisé el corte de las 09:42/)).toBeDefined();
-    expect(screen.getByText('2 hitos en riesgo').tagName).toBe('STRONG');
-    expect(screen.queryByText('63.7%')).toBeNull();
-    // Resumen left the navigation: the summary is Dosp's, so Dosp opens it from its reading.
-    expect(screen.getByRole('link', { name: /Ver resumen/ }).getAttribute('href')).toBe('/resumen');
-    const colado = screen.getByRole('button', { name: 'Colado N-04' });
-    expect(colado.getAttribute('title')).toBe('Explica qué falta en el colado N-04');
-    expect(screen.queryByRole('heading', { name: 'Indicadores del corte' })).toBeNull();
-    // The composer holds the question over its tools: attach and send (dictation only shows where
-    // the browser can recognise speech, which jsdom cannot).
+    expect(document.querySelector('.grain-horizon')).toBeTruthy();
+    expect(document.querySelector('.composer-grain')).toBeTruthy();
     const composer = screen.getByRole('textbox', { name: 'Pregunta al asistente' }).closest('form');
     expect(
       within(composer!)
@@ -50,17 +51,42 @@ describe('Duspine home', () => {
 });
 
 describe('Duspine overview', () => {
-  it('composes the dashboard from every feature', async () => {
-    render(await ResumenPage());
-
-    expect(screen.getByRole('heading', { level: 1, name: 'Resumen de obra' })).toBeDefined();
-    expect(screen.getAllByText('63.7%').length).toBeGreaterThan(0);
-    expect(screen.getByRole('img', { name: /Curva S de avance/ })).toBeDefined();
-    expect(screen.getByRole('heading', { name: 'Ruta crítica' })).toBeDefined();
-    expect(screen.getByText('Resumen de bitácora')).toBeDefined();
-    expect(screen.getByRole('table', { name: /Obras activas/ })).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Ver programa' })).toBeDefined();
-    expect(screen.getByText(/Datos locales de demostración/)).toBeDefined();
+  it('uses the same incident folio and singular counts across Dosp and summary', () => {
+    const work = {
+      name: 'Sur',
+      id: 'sur',
+      issues: [{ number: 1, title: 'Acceso', place: 'Sur', status: 'open' }],
+      activities: [{ name: 'Losa', program: 'Obra', critical: false, underWay: true }],
+    };
+    render(<Desk work={work} />);
+    expect(screen.getByText('1 incidencia pendiente')).toBeDefined();
+    expect(screen.getByText(/1 actividad vigente/)).toBeDefined();
+    expect(screen.getByRole('link', { name: /INC-001/ }).getAttribute('href')).toBe(
+      '/evidencia?incidencia=1',
+    );
+    expect(screen.getByText('Losa')).toBeDefined();
+    cleanup();
+    render(<Overview work={work} />);
+    expect(screen.getByRole('link', { name: /INC-001/ }).getAttribute('href')).toBe(
+      '/evidencia?incidencia=1',
+    );
+  });
+  it('uses selected project records instead of a fixture dashboard', () => {
+    render(
+      <Overview
+        work={{
+          name: 'Norte',
+          id: 'norte',
+          issues: [],
+          activities: [{ name: 'Losa', program: 'Obra', critical: false, underWay: true }],
+        }}
+      />,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Norte' })).toBeDefined();
+    expect(screen.getByText('Losa')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Imprimir o guardar PDF' })).toBeDefined();
+    expect(screen.queryByText('63.7%')).toBeNull();
+    expect(screen.getByRole('button', { name: /Descargar reporte/ })).toBeDefined();
   });
 });
 
@@ -93,8 +119,8 @@ describe('Duspine shell', () => {
     expect(homeLinks.some((link) => link.getAttribute('aria-current') === 'page')).toBe(true);
     const campoLinks = screen.getAllByRole('link', { name: 'Campo' });
     expect(campoLinks.every((link) => link.getAttribute('aria-current') === null)).toBe(true);
-    // The summary is Dosp's, so it has no link of its own; Drive is now Evidencia.
-    expect(screen.queryByRole('link', { name: 'Resumen' })).toBeNull();
+
+    expect(screen.getAllByRole('link', { name: 'Resumen' })).toHaveLength(2);
     expect(screen.queryByRole('link', { name: 'Drive' })).toBeNull();
     const evidencia = screen.getAllByRole('link', { name: 'Evidencia' });
     expect(evidencia.every((link) => link.getAttribute('href') === '/evidencia')).toBe(true);
@@ -102,55 +128,45 @@ describe('Duspine shell', () => {
     expect(screen.queryByRole('searchbox')).toBeNull();
   });
 
-  it('shows the brand as its name alone and spells Dosp with the orb for its o', () => {
-    renderShell('/');
-
-    const rail = screen.getByRole('navigation', { name: 'Navegación principal' }).closest('aside')!;
-    // The logo is the word, with no mark beside it.
-    const brand = rail.firstElementChild!;
-    expect(brand.textContent).toBe('Duspine');
-    expect(brand.querySelector('svg, .agent-orb')).toBeNull();
-    // Dosp's link has no glyph: the orb, in black and white, is its mark and the o of its name.
-    const dosp = within(rail).getByRole('link', { name: 'Dosp' });
-    const orbs = [...dosp.querySelectorAll('.agent-orb')];
-    expect(dosp.querySelector('svg')).toBeNull();
-    expect(orbs).toHaveLength(2);
-    expect(orbs.every((orb) => orb.classList.contains('text-ink'))).toBe(true);
-  });
-
-  it('boxes the current route’s icon, not its row, and runs grain through the rail labels', () => {
+  it('anchors the brand and separates operations from personal settings', () => {
     renderShell('/programa');
-
-    const rail = screen.getByRole('navigation', { name: 'Navegación principal' }).closest('aside')!;
-    const tabs = screen.getByRole('navigation', { name: 'Navegación móvil' });
-    // Every mark sits in a box, which globals.css shows on the current route (`aria-current`); the
-    // row itself takes no fill and no hue, only the text colour.
-    for (const nav of [rail, tabs]) {
-      const links = within(nav).getAllByRole('link');
-      expect(links.every((link) => link.firstElementChild?.classList.contains('nav-box'))).toBe(
-        true,
-      );
-      const current = within(nav).getByRole('link', { name: 'Programa' });
-      expect(current.querySelector('.nav-box > svg')).not.toBeNull();
-      expect(current.className).not.toMatch(/\bbg-/);
-      expect(current.classList.contains('text-ink')).toBe(true);
-      expect(within(nav).getByRole('link', { name: 'Campo' }).classList).toContain('text-muted');
-    }
-    const current = within(rail).getByRole('link', { name: 'Programa' });
-    // Every rail label takes a ramp of grain in its letters; no halo is drawn round the marks.
-    const labels = [...rail.querySelectorAll('a [data-ramp]')];
-    expect(labels).toHaveLength(5);
-    expect(labels.every((label) => label.classList.contains('nav-label'))).toBe(true);
-    expect(within(current).getByText('Programa').hasAttribute('data-ramp')).toBe(true);
-    const canvases = [...rail.querySelectorAll('canvas')];
-    expect(canvases.filter((canvas) => !canvas.closest('.agent-orb'))).toHaveLength(0);
-    // The wordmark's parts carry the text their grain copies draw.
-    const parts = [...rail.querySelectorAll('.brand-grain')].map((part) =>
-      part.getAttribute('data-text'),
+    const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
+    expect(within(nav).getByText('Operación')).toBeDefined();
+    expect(within(nav).getByRole('link', { name: 'Programa' }).getAttribute('aria-current')).toBe(
+      'page',
     );
-    expect(parts).toEqual(['D', 'uspine']);
+    expect(screen.getByRole('link', { name: 'Duspine' }).querySelector('svg')).not.toBeNull();
+    expect(screen.getByRole('link', { name: /Mi espacio/ }).getAttribute('href')).toBe(
+      '/resumen?vista=equipo',
+    );
   });
-
+  it('marks the selected management view independently from the overview', () => {
+    renderShell('/resumen');
+    const index = screen.getByRole('navigation', { name: 'Navegación principal' });
+    expect(within(index).getByRole('link', { name: 'Costos' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    expect(within(index).getByRole('link', { name: 'Resumen' }).hasAttribute('aria-current')).toBe(
+      false,
+    );
+  });
+  it('provides management destinations in the phone menu directly from Dosp', () => {
+    renderShell('/');
+    const menu = screen.getByRole('button', { name: 'Menú de obra' });
+    const dialog = document.querySelector('dialog.workspace-menu') as HTMLDialogElement;
+    dialog.showModal = () => dialog.setAttribute('open', '');
+    fireEvent.click(menu);
+    for (const [label, area] of [
+      ['Archivos', 'archivos'],
+      ['Control', 'control'],
+      ['Costos', 'costos'],
+      ['Perfil y equipo', 'equipo'],
+    ] as const) {
+      expect(within(dialog).getByRole('link', { name: label }).getAttribute('href')).toBe(
+        '/resumen?vista=' + area,
+      );
+    }
+  });
   it('shows counts on navigation links', () => {
     renderShell('/');
 
@@ -158,14 +174,14 @@ describe('Duspine shell', () => {
     expect(screen.getAllByRole('link', { name: 'Alertas, 3 abiertas' })).toHaveLength(2);
   });
 
-  it('keeps the top bar controls everywhere and floats them without a bar', () => {
+  it('keeps the top bar controls everywhere and shows the workspace context', () => {
     for (const pathname of ['/', '/programa']) {
       renderShell(pathname);
       const banner = screen.getByRole('banner');
-      expect(banner.hasAttribute('data-floating')).toBe(true);
+      expect(banner.classList.contains('site-bar')).toBe(true);
       expect(within(banner).getByText('Selector de prueba')).toBeDefined();
       expect(within(banner).getByText('Avisos de prueba')).toBeDefined();
-      expect(within(banner).getByText('Modo demo')).toBeDefined();
+      expect(within(banner).getByText('Obra')).toBeDefined();
       cleanup();
     }
   });

@@ -83,6 +83,31 @@ describe('Duspine mobile theme', () => {
     const [physical, financial] = chartTokens[appearance];
     expected['chart-physical'] = kdl[`primitive-color-${physical}`];
     expected['chart-financial'] = kdl[`primitive-color-${financial}`];
+    // A2 overrides retain KDL roles while using the local product palette.
+    const product = colorsIn(yaml, /([\w-]+): '(#[\da-f]{6})'/gi);
+    for (const key of Object.keys(expected)) {
+      if (
+        [
+          'canvas',
+          'control-line',
+          'inset',
+          'raised',
+          'ink',
+          'muted',
+          'line',
+          'primary',
+          'primary-hover',
+          'primary-pressed',
+          'on-primary',
+          'context',
+          'on-context',
+          'chart-physical',
+          'info',
+          'info-bg',
+        ].includes(key)
+      )
+        expected[key] = product[key];
+    }
     expect(Object.values(expected)).not.toContain(undefined);
     expect(colorsIn(web, /--([\w-]+): (#[\da-f]{6});/gi)).toEqual(expected);
     expect(colorsIn(yaml, /([\w-]+): '(#[\da-f]{6})'/gi)).toEqual(expected);
@@ -123,7 +148,7 @@ describe('Duspine mobile theme', () => {
     },
   );
 
-  it('keeps app chrome and configured assets on the interim palette', () => {
+  it('keeps app chrome and configured assets on the Duspine Glacial palette', () => {
     const layout = read('webRose/src/app/layout.tsx');
     const icon = read('webRose/public/favicon.svg');
     const { expo } = JSON.parse(read('mobileRose/app.json'));

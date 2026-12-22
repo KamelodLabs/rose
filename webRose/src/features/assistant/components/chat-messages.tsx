@@ -318,12 +318,16 @@ export function ChatTurns({ messages, phase, steps, busy }: ChatTurnsProps) {
         message.role === 'user' ? (
           <UserMessage key={message.id} text={message.text} files={message.files} />
         ) : (
-          <AgentMessage
-            key={message.id}
-            text={message.text}
-            link={message.link}
-            state={phase === 'speaking' && index === messages.length - 1 ? 'speaking' : 'idle'}
-          />
+          <Fragment key={message.id}>
+            {message.result ?? (
+              <AgentMessage
+                key={message.id}
+                text={message.text}
+                link={message.link}
+                state={phase === 'speaking' && index === messages.length - 1 ? 'speaking' : 'idle'}
+              />
+            )}
+          </Fragment>
         ),
       )}
       {busy ? <ThinkingStage phase={phase} steps={steps} /> : null}

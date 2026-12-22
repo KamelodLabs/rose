@@ -1,6 +1,8 @@
 'use client';
 
+import { Session } from '../hooks/session';
 import {
+  useContext,
   useEffect,
   useId,
   useRef,
@@ -13,7 +15,7 @@ import {
 } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { Icon } from '@/shared/ui/icon';
-import { useDictation } from '../hooks/use-dictation';
+import { useDictation } from '@/shared/ui/use-dictation';
 import type { ChatFile } from '../model/conversation';
 import { ComposerGrain, type GrainRelease } from './composer-grain';
 import { FileChip } from './file-chip';
@@ -115,7 +117,7 @@ type ToolsProps = {
 function ComposerTools({ waveRef, onFiles, dictation, canSend }: ToolsProps) {
   return (
     <div className="relative flex items-center gap-1 px-2 pt-1 pb-2">
-      <AttachButton onFiles={onFiles} />
+      {useContext(Session)?.attachments !== false && <AttachButton onFiles={onFiles} />}
       <div ref={waveRef} className="flex h-9 min-w-0 flex-1 items-center px-2">
         {/* Polite, like a status, but the page's status is Dosp's stage. */}
         <p aria-live="polite" className="truncate text-xs text-muted">
@@ -152,6 +154,7 @@ function ComposerTools({ waveRef, onFiles, dictation, canSend }: ToolsProps) {
 }
 
 type ComposerProps = {
+  bounded?: boolean;
   draft: string;
   onDraftChange: (value: string) => void;
   onSend: (prompt: string, files: ChatFile[]) => void;
@@ -179,6 +182,7 @@ export function Composer({
   busy,
   fade,
   horizonRef,
+  bounded,
   onListenChange,
   children,
 }: ComposerProps) {
@@ -200,7 +204,10 @@ export function Composer({
     dictation.abort();
     // The words turn to grain where they stand, before the field lets them go.
     grainRef.current?.release();
-    onSend(draft, files.map(toChatFile));
+    onSend(
+      draft,
+      files.map((file) => ({ ...toChatFile(file), source: file })),
+    );
     onDraftChange('');
     clear();
   }
@@ -244,15 +251,6 @@ export function Composer({
           className="pointer-events-none absolute inset-x-0 -top-10 -bottom-6 -z-10 bg-gradient-to-t from-canvas from-60% to-transparent"
         />
       ) : null}
-      {/*
-       * The horizon lies along the foot of the screen, under everything on the opening screen. In
-       * the composer's layer it shows over the fade but under the field once the composer docks,
-       * so its site stands behind the field; then it dims to half, to stay behind the reading.
-       */}
-      <GrainHorizon
-        ref={horizonRef}
-        className={cn(HORIZON_PLACE, 'transition-opacity duration-700', fade && 'opacity-50')}
-      />
       <form
         onSubmit={submit}
         onMouseDown={pressBox}
@@ -262,7 +260,7 @@ export function Composer({
           ref={grainRef}
           field={fieldRef}
           wave={waveRef}
-          empty={draft.length === 0}
+          empty={!bounded && draft.length === 0}
           hint={hint}
           voice={dictation.listening ? dictation.level : null}
         />
@@ -292,6 +290,24 @@ export function Composer({
         />
       </form>
       {children}
+      <Horizon bounded={bounded} fade={fade} horizonRef={horizonRef} />
     </div>
+  );
+}
+function Horizon({
+  bounded,
+  fade,
+  horizonRef,
+}: Pick<ComposerProps, 'bounded' | 'fade' | 'horizonRef'>) {
+  if (bounded && fade) return null;
+  return (
+    <GrainHorizon
+      ref={horizonRef}
+      className={
+        bounded
+          ? 'dosp-skyline'
+          : cn(HORIZON_PLACE, 'transition-opacity duration-700', fade && 'opacity-50')
+      }
+    />
   );
 }

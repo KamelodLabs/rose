@@ -1,3 +1,4 @@
+import { RevisionReview } from './revision-review';
 import { Card } from '@/shared/ui/card';
 import type { ChangeAction } from '../model/change-state';
 import type { ImportAction } from '../model/import-state';
@@ -11,7 +12,7 @@ import {
 import { dayDate, formatDate } from '../model/program-format';
 import { ProgramGantt } from './program-gantt';
 import { ProgramHistory } from './program-history';
-import { ProgramToday } from './program-today';
+import { WorkingToday } from './working-today';
 import { ProgramWorkspace } from './program-workspace';
 
 /**
@@ -72,6 +73,7 @@ function summaryOf(revision: ProgramRevision): RevisionSummary {
 }
 
 type ProgramCardProps = {
+  projectId?: string;
   /** The obra's programs and the revision in view of one of them. */
   view: ProgramView;
   /** Reads and saves an upload (DEC-028). */
@@ -86,7 +88,7 @@ type ProgramCardProps = {
  * One of the obra's programs at one of its revisions, with the picker between programs, what the
  * revision allows, and the upload, which starts afresh for each revision in view.
  */
-export function ProgramCard({ view, upload, change, today }: ProgramCardProps) {
+export function ProgramCard({ view, upload, change, today, projectId }: ProgramCardProps) {
   const { revision } = view;
   return (
     <Card className="overflow-hidden" aria-labelledby="programa-maestro-title">
@@ -107,13 +109,31 @@ export function ProgramCard({ view, upload, change, today }: ProgramCardProps) {
       >
         {revision && view.currentId ? (
           <>
+            <p className="px-4 py-2 text-sm text-muted">
+              Línea base importada · R{revision.revision}
+            </p>
             <Legend revision={revision} />
-            <div className="overflow-x-auto border-t border-line">
+            <div
+              role="region"
+              aria-label="Cronograma desplazable"
+              tabIndex={0}
+              className="overflow-x-auto border-t border-line focus-visible:outline-focus"
+            >
               <div className="min-w-[67rem] px-4">
                 <ProgramGantt program={revision.program} today={today} />
               </div>
             </div>
-            <ProgramToday program={revision.program} today={today} />
+            <RevisionReview
+              key={view.currentId + ':' + revision.revision}
+              scope={view.currentId + ':' + revision.revision}
+              current={revision.program}
+              previous={view.previous}
+            />
+            <WorkingToday
+              scope={projectId + '/' + view.currentId + ':' + revision.revision}
+              source={revision.program}
+              today={today}
+            />
             <ProgramHistory
               programId={view.currentId}
               revisions={view.revisions}

@@ -1,35 +1,57 @@
-import type { Metadata } from 'next';
-import { AlertDigest, getAlerts } from '@/features/alerts';
-import { getBriefing, InsightDigest } from '@/features/assistant';
-import { getKpis, OverviewPage } from '@/features/overview';
-import { getDemoPortfolio, ProjectsTable } from '@/features/projects';
-import { CriticalPathSummary, getSchedule } from '@/features/schedule';
-
-export const metadata: Metadata = {
-  title: 'Resumen',
-};
-
-export default async function ResumenPage() {
-  const [projects, kpis, schedule, alerts, briefing] = await Promise.all([
-    getDemoPortfolio(),
-    getKpis(),
-    getSchedule(),
-    getAlerts(),
-    getBriefing(),
-  ]);
-  // Out of the menu (DEC-016), the summary is demo: its figures are the portfolio's first obra's.
-  const [project] = projects;
-  if (!project) throw new Error('No hay obras de demostración.');
-
+import { RouteOutlet } from '../route-outlet';
+import { Control } from '../operations/control';
+import { Finance } from '../operations/finance';
+import { Documents } from '../operations/documents';
+import Link from 'next/link';
+import { Team } from '../operations/team';
+import { FirstProject, chooseProject, getProjects, saveProject } from '@/features/projects';
+import { workspace } from '../workspace';
+import { Overview } from './overview';
+export const metadata = { title: 'Resumen' };
+export default function ResumenPage(props: PageProps<'/resumen'>) {
   return (
-    <OverviewPage
-      project={project}
-      kpis={kpis}
-      curve={schedule.curve}
-      criticalPath={<CriticalPathSummary items={schedule.criticalPath} />}
-      alerts={<AlertDigest alerts={alerts} />}
-      insight={<InsightDigest insights={briefing.insights} />}
-      portfolio={<ProjectsTable projects={projects} />}
-    />
+    <RouteOutlet>
+      <LocalResumenPage {...props} />
+    </RouteOutlet>
+  );
+}
+async function LocalResumenPage({ searchParams }: PageProps<'/resumen'>) {
+  const work = await workspace();
+  if (!work) return <FirstProject save={saveProject} />;
+  const { vista, archivo } = await searchParams;
+  const tabs = [
+    ['general', 'Resumen'],
+    ['control', 'Control'],
+    ['costos', 'Costos'],
+    ['archivos', 'Archivos'],
+    ['equipo', 'Equipo'],
+  ] as const;
+  return (
+    <>
+      <nav className="ops-tabs print:hidden lg:hidden" aria-label="Vistas de obra">
+        {tabs.map(([key, title]) => (
+          <Link
+            key={key}
+            href={'/resumen?vista=' + key}
+            aria-current={(vista ?? 'general') === key ? 'page' : undefined}
+          >
+            {title}
+          </Link>
+        ))}
+      </nav>
+      <div className="operations" key={work.id}>
+        {vista === 'control' ? <Control work={work} /> : null}
+        {vista === 'costos' ? <Finance work={work} /> : null}
+        {vista === 'archivos' ? (
+          <Documents work={work} target={typeof archivo === 'string' ? archivo : undefined} />
+        ) : null}
+        {vista === 'equipo' ? (
+          <Team id={work.id} projects={await getProjects()} choose={chooseProject} />
+        ) : null}
+      </div>
+      {!tabs.slice(1).some(([key]) => vista === key) ? (
+        <Overview key={work.id} work={work} />
+      ) : null}
+    </>
   );
 }

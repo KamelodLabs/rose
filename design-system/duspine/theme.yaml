@@ -4,13 +4,9 @@ affinity: A2
 appearances:
   - light
   - amoled
-status: interim-base-palette
-brand: native
-custom-visual-identity: deferred
+status: product-palette
+brand: duspine
+custom-visual-identity: duspine-glacial
 product-manifest: ../../kamelod.product.yaml
 palette-source: ../kamelod/dist/css/native.css
-note: >-
-  Duspine temporarily uses the KDL Native light and AMOLED colors; a dark
-  system selects AMOLED. This is a local palette mapping, not a resolved A2
-  theme or a brand endorsement. Both apps follow system appearance locally.
-  Custom visual identity is deferred.
+note: Local A2 mapping using KDL semantic roles and Duspine Glacial colors. Not resolver-certified.

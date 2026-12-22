@@ -1,3 +1,7 @@
+import { RouteOutlet } from '../route-outlet';
+import { ProgramScope } from '../operations/team';
+import { Planner } from '../operations/planner';
+import { workspace } from '../workspace';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { FirstProject, getActiveProject, saveProject } from '@/features/projects';
@@ -27,21 +31,43 @@ const single = (value: string | string[] | undefined) =>
  * the form to create one, since programs are saved under an obra.
  */
 async function ProgramSection({ searchParams }: ProgramSectionProps) {
-  const [project, { programa, revision }] = await Promise.all([getActiveProject(), searchParams]);
+  const [project, { programa, revision, plan }] = await Promise.all([
+    getActiveProject(),
+    searchParams,
+  ]);
   if (!project) return <FirstProject save={saveProject} />;
   const view = await getProgramView(project.id, {
     program: single(programa),
     revision: single(revision),
   });
   // Keyed by obra: an upload or a change open in one obra never carries over to another.
+  const work = await workspace();
   return (
-    <ProgramCard
-      key={project.id}
-      view={view}
-      upload={submitProgramFile.bind(null, project.id)}
-      change={changeProgram.bind(null, project.id)}
-      today={todayIso()}
-    />
+    <>
+      {work ? (
+        <details
+          key={work.id + work.plan?.scope}
+          id="plan-local"
+          open={plan !== 'original' && (!revision || plan === 'local')}
+          className="plan-disclosure mb-5 rounded-container border border-line bg-surface p-4"
+        >
+          <summary className="cursor-pointer py-1 font-display text-lg font-semibold text-primary">
+            Plan de trabajo · Calendario y dependencias
+          </summary>
+          <Planner work={work} />
+        </details>
+      ) : null}
+      <ProgramScope id={project.id}>
+        <ProgramCard
+          projectId={project.id}
+          key={project.id}
+          view={view}
+          upload={submitProgramFile.bind(null, project.id)}
+          change={changeProgram.bind(null, project.id)}
+          today={todayIso()}
+        />
+      </ProgramScope>
+    </>
   );
 }
 
@@ -54,7 +80,14 @@ function ProgramFallback() {
   );
 }
 
-export default function ProgramaPage({ searchParams }: PageProps<'/programa'>) {
+export default function ProgramaPage(props: PageProps<'/programa'>) {
+  return (
+    <RouteOutlet>
+      <LocalProgramaPage {...props} />
+    </RouteOutlet>
+  );
+}
+function LocalProgramaPage({ searchParams }: PageProps<'/programa'>) {
   return (
     <SchedulePage
       program={

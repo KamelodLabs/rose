@@ -11,6 +11,7 @@ type ButtonProps = {
   variant?: ButtonVariant;
   icon?: IconName;
   disabled?: boolean;
+  expanded?: boolean;
   accessibilityHint?: string;
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -29,6 +30,7 @@ export function Button({
   variant = 'primary',
   icon,
   disabled = false,
+  expanded,
   accessibilityHint,
   fullWidth = false,
   style,
@@ -43,7 +45,7 @@ export function Button({
         : 'transparent';
   const border =
     variant === 'secondary'
-      ? theme.colors.controlLine
+      ? theme.colors.line
       : variant === 'danger'
         ? theme.colors.danger
         : 'transparent';
@@ -53,7 +55,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, expanded }}
       disabled={disabled}
       onPress={onPress}
       hitSlop={4}
@@ -73,13 +75,15 @@ export function Button({
         },
         fullWidth && { alignSelf: 'stretch' },
         pressed && variant === 'primary' && { backgroundColor: theme.colors.primaryPressed },
-        pressed && variant !== 'primary' && { opacity: 0.78 },
+        pressed && variant !== 'primary' && { backgroundColor: theme.colors.inset },
         disabled && { opacity: 0.5 },
         style,
       ]}
     >
       {icon ? <Icon name={icon} size={16} color={textColor} /> : null}
-      <AppText style={{ color: textColor, fontSize: 14, lineHeight: 18, fontWeight: '600' }}>
+      <AppText
+        style={{ flexShrink: 1, color: textColor, fontSize: 14, lineHeight: 18, fontWeight: '600' }}
+      >
         {label}
       </AppText>
     </Pressable>

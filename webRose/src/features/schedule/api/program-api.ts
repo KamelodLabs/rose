@@ -30,14 +30,15 @@ export async function getProgramView(
     programs[0];
   if (!current) return { programs, currentId: null, revisions: [], revision: null };
   const number = revisionNumber(requested.revision);
-  return {
-    programs,
-    currentId: current.id,
-    revisions: listRevisions(database, projectId, current.id),
-    revision:
-      (number === null ? null : selectRevision(database, projectId, current.id, number)) ??
-      selectRevision(database, projectId, current.id),
-  };
+  const revision =
+    (number === null ? null : selectRevision(database, projectId, current.id, number)) ??
+    selectRevision(database, projectId, current.id);
+  const revisions = listRevisions(database, projectId, current.id);
+  const older = revisions.find((item) => item.revision < (revision?.revision ?? 0));
+  const previous = older
+    ? selectRevision(database, projectId, current.id, older.revision)?.program
+    : undefined;
+  return { programs, currentId: current.id, revisions, revision, previous };
 }
 
 /** An activity of a program in force, for another module to point at, such as an incidencia. */

@@ -7,3 +7,4 @@ export {
   type Sheet,
   type SheetCell,
 } from './workbook';
+export { openZip, type ZipArchive } from './zip';

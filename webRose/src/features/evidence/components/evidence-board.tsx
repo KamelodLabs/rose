@@ -111,6 +111,7 @@ function EmptyCard({ projectName, dragging, onOpen }: EmptyCardProps) {
 }
 
 type EvidenceBoardProps = {
+  initialId?: string;
   projectName: string;
   issues: Issue[];
   /** The activities of the obra's programs in force, those under way today first. */
@@ -130,8 +131,10 @@ function nextCode(issues: readonly Issue[]): string {
 type Panel = { id: string; leaving: boolean };
 
 /** Which detail is open beside the list: pressing a card opens it, or closes it if it is that one. */
-function usePanel() {
-  const [panel, setPanel] = useState<Panel | null>(null);
+function usePanel(initialId?: string) {
+  const [panel, setPanel] = useState<Panel | null>(
+    initialId ? { id: initialId, leaving: false } : null,
+  );
   const close = () => {
     if (!panel || panel.leaving) return;
     document
@@ -187,6 +190,7 @@ function DetailPanel({ detail, issues, today, change }: DetailPanelProps) {
  * a glance in place. The photos open in the inspector, from the list or the detail alike.
  */
 export function EvidenceBoard({
+  initialId,
   projectName,
   issues,
   activities,
@@ -199,7 +203,7 @@ export function EvidenceBoard({
   const [shot, setShot] = useState<SceneShot | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const photos = usePhotoPicks(PHOTOS_MAX);
-  const detail = usePanel();
+  const detail = usePanel(initialId);
   const empty = issues.length === 0;
 
   const open = () => {

@@ -1,8 +1,10 @@
+import { TabOrb } from '@/shared/ui/orb';
+import { WorkspaceProvider } from '@/shared/workspace/provider';
 import { useFonts } from 'expo-font';
 import { Tabs } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { StatusBar, type ColorValue } from 'react-native';
+import { Platform, StatusBar, type ColorValue } from 'react-native';
 import { ThemeProvider, useTheme } from '@/shared/theme/theme-provider';
 import { Icon } from '@/shared/ui/icon';
 
@@ -18,16 +20,19 @@ function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: theme.colors.onContext,
-        tabBarActiveBackgroundColor: theme.colors.context,
+        tabBarHideOnKeyboard: true,
+        animation: 'none',
+        tabBarActiveTintColor: theme.colors.focus,
+        tabBarActiveBackgroundColor: theme.colors.raised,
         tabBarInactiveTintColor: theme.colors.muted,
         tabBarStyle: {
+          ...(Platform.OS === 'web' ? { height: 68, paddingBottom: 8, paddingTop: 4 } : {}),
           backgroundColor: theme.colors.surface,
           borderTopColor: theme.colors.line,
         },
         tabBarLabelStyle: {
           fontFamily: theme.fonts.sans,
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: '600',
         },
         sceneStyle: { backgroundColor: theme.colors.canvas },
@@ -38,14 +43,14 @@ function TabsLayout() {
         options={{
           title: 'Inicio',
           tabBarIcon: ({ color }) => (
-            <Icon name="dashboard" size={22} color={tabColor(color, theme.colors.onContext)} />
+            <Icon name="slab" size={22} color={tabColor(color, theme.colors.onContext)} />
           ),
         }}
       />
       <Tabs.Screen
         name="programa"
         options={{
-          title: 'Programa',
+          title: 'Plan',
           tabBarIcon: ({ color }) => (
             <Icon name="layers" size={22} color={tabColor(color, theme.colors.onContext)} />
           ),
@@ -72,10 +77,8 @@ function TabsLayout() {
       <Tabs.Screen
         name="asistente"
         options={{
-          title: 'Asistente',
-          tabBarIcon: ({ color }) => (
-            <Icon name="chart-line" size={22} color={tabColor(color, theme.colors.onContext)} />
-          ),
+          title: 'Dosp',
+          tabBarIcon: ({ focused }) => <TabOrb focused={focused} />,
         }}
       />
     </Tabs>
@@ -100,12 +103,12 @@ export default function RootLayout() {
     }
   }, [loaded, error]);
 
-  if (!loaded && !error) return null;
-
   return (
     <ThemeProvider>
       <SystemStatusBar />
-      <TabsLayout />
+      <WorkspaceProvider ready={loaded || !!error}>
+        <TabsLayout />
+      </WorkspaceProvider>
     </ThemeProvider>
   );
 }

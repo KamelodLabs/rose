@@ -23,6 +23,13 @@ identity:
       - startup gradients
       - invented precision
 primitive:
+  section:
+    index: '#f6f6f7'
+    divider: '#dfdfe3'
+    signal: '#1f4b61'
+    secondary: '#9ebac0'
+    paper: '#f3fbfc'
+
   typography:
     family:
       display: Space Grotesk, Instrument Sans, ui-sans-serif, system-ui, sans-serif
@@ -56,7 +63,10 @@ primitive:
   layout:
     web:
       max-width: 1440px
-      sidebar: 248px
+      sidebar: 218px
+      compact-sidebar: 88px
+      work-target: 36px
+      touch-target: 48px
       topbar: 64px
       content-gutter: 32px
     mobile:
@@ -66,22 +76,22 @@ primitive:
 semantic:
   light:
     color:
-      canvas: '#F1F3F4'
+      canvas: '#FFFFFF'
       surface: '#FFFFFF'
-      raised: '#FBFCFD'
-      inset: '#E1E3E4'
-      ink: '#191C1D'
-      muted: '#444748'
-      line: '#C4C7C8'
-      control-line: '#747879'
-      primary: '#E4002B'
-      primary-hover: '#C20025'
-      primary-pressed: '#9F001E'
+      raised: '#F6F6F7'
+      inset: '#EEEEF0'
+      ink: '#1c1c1e'
+      muted: '#616167'
+      line: '#DFDFE3'
+      control-line: '#89898f'
+      primary: '#1C1C1E'
+      primary-hover: '#353537'
+      primary-pressed: '#080809'
       on-primary: '#FFFFFF'
-      context: '#E3F3FF'
-      on-context: '#001E2C'
+      context: '#EAF1F6'
+      on-context: '#162F3C'
       focus: '#1F4B61'
-      chart-physical: '#9F001E'
+      chart-physical: '#404046'
       chart-financial: '#1F4B61'
       danger: '#BA1A1A'
       danger-bg: '#FCE8E6'
@@ -89,26 +99,26 @@ semantic:
       warning-bg: '#FFF1D6'
       success: '#146C2E'
       success-bg: '#E5F4E8'
-      info: '#001E2C'
-      info-bg: '#E3F3FF'
+      info: '#162F3C'
+      info-bg: '#EAF1F6'
   amoled:
     color:
       canvas: '#000000'
       surface: '#0B0D0E'
       raised: '#16191B'
       inset: '#000000'
-      ink: '#F1F3F4'
-      muted: '#C4C7C8'
-      line: '#444748'
+      ink: '#F5F5F7'
+      muted: '#B7B7BC'
+      line: '#333336'
       control-line: '#9EA2A3'
-      primary: '#FF7186'
-      primary-hover: '#FFB3BA'
-      primary-pressed: '#FFDAD7'
-      on-primary: '#50000F'
-      context: '#003549'
-      on-context: '#E3F3FF'
+      primary: '#F5F5F7'
+      primary-hover: '#DFDFE3'
+      primary-pressed: '#C7C7CC'
+      on-primary: '#16191B'
+      context: '#1C2B34'
+      on-context: '#EAF1F6'
       focus: '#9CC6E0'
-      chart-physical: '#FFB3BA'
+      chart-physical: '#DFDFE3'
       chart-financial: '#9CC6E0'
       danger: '#FFB4AB'
       danger-bg: '#410E0B'
@@ -116,8 +126,8 @@ semantic:
       warning-bg: '#442A00'
       success: '#8DD99B'
       success-bg: '#123C22'
-      info: '#E3F3FF'
-      info-bg: '#003549'
+      info: '#EAF1F6'
+      info-bg: '#1C2B34'
 typography:
   role:
     display-lg:

@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { project } from '../components/working-today';
 import { ProgramToday } from '../components/program-today';
 import type { WorkProgram } from '../model/program';
 import { todayIso } from '../model/program-format';
@@ -9,6 +10,12 @@ import { sampleProgram } from './program-fixture';
 /** PRELIMINARES days 1–6 and CIMENTACIÓN 7–30 are critical; INSTALACIONES 31–38 has 2 days. */
 const names = (items: { activity: { name: string } }[]) => items.map((item) => item.activity.name);
 
+it('uses working dates for the lookahead without changing the imported baseline', () => {
+  const task = sampleProgram.activities[1]!;
+  const moved = project(sampleProgram, { start: '2027-01-01', tasks: [{ ...task, startDay: 9 }] });
+  expect(readToday(moved, 1).groups.pronto[0]?.days).toBe(8);
+  expect(task.startDay).toBe(7);
+});
 describe('readToday', () => {
   it('puts every activity in one group against today, with what it should have done', () => {
     const reading = readToday(sampleProgram, 20);

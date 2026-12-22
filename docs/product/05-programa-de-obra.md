@@ -188,3 +188,112 @@ cuidan que cada programa tenga a lo más una vigente y un borrador.
 Son una propuesta para el esquema de Postgres, no una decisión: el responsable de la API decide nombres
 y endpoints. Cuando exista el endpoint, solo cambian `getProgramView`, `submitProgramFile` y
 `changeProgram` (activar, descartar, cerrar y eliminar) del feature `schedule`.
+
+## Programa en el espacio vinculado
+
+La escala del Gantt comparte fechas entre las filas. Ajustar muestra el intervalo completo.
+Las ampliaciones 2× y 4× dan espacio para trabajar en periodos cortos. Arrastra una barra para
+mover la actividad o su extremo derecho para cambiar la duración. Con la barra enfocada, usa
+las flechas horizontales para moverla y Mayús con flechas para ajustar su duración. También se
+puede abrir el editor directamente. Los hitos no tienen duración.
+
+Antes de guardar, revisa las fechas propuestas, la repercusión sobre las sucesoras y el fin de
+obra. Escape descarta el borrador. La consulta «Si Acero se retrasa dos días, ¿qué cambia?»
+en Dosp estima el impacto sin publicar cambios.
+
+La aplicación móvil abre la agenda por prioridad y fecha. En el detalle se puede revisar una
+fecha objetivo, comprobar las dependencias inmediatas y aplicar o descartar. Si la nueva
+fecha exige desplazar otras actividades, usa la vista previa del Gantt en la web.
+
+### Vínculos y escenarios
+
+Selecciona **Vincular actividades**, elige primero la predecesora y después la sucesora por
+nombre o barra. Revisa el fin de obra, la ruta crítica y las fechas afectadas antes de confirmar.
+Para quitar un vínculo elige el mismo par en el mismo orden. Escape cancela la selección.
+Las flechas del Gantt conectan las barras visibles en escritorio. El editor conserva la lista
+completa de predecesoras y los desfases aunque un filtro o la página oculte alguna barra.
+
+Desde **Comparar fechas** puedes comparar una alternativa con las dependencias y los
+calendarios vigentes. Selecciona **Salir** para volver sin sustituir las fechas del programa.
+
+### Selección de actividades importadas
+
+En el programa vinculado, revisa la fecha de cada fila y desmarca las actividades que no quieras
+incorporar. Los nombres que ya existen se omiten. Si falta una predecesora, incluye su fila o
+desmarca la sucesora antes de continuar. No se conectan actividades solo por coincidir el nombre.
+Para Excel se conservan los vínculos fin a inicio con desfase entero entre −365 y 365 días.
+La vista previa indica cuántas relaciones se omitieron y muestra los ajustes de fecha.
+Cancelar la importación descarta la selección sin cambiar el programa.
+
+### Trabajo en el programa vinculado
+
+En **Gantt**, las barras y las actividades comparten fila. En tabletas estrechas, cambia a
+**Tabla** para asignar responsables y entrar a Campo. La tabla incluye inicio, predecesoras,
+avance y diferencia en días naturales respecto al fin de la línea base. El signo positivo indica
+retraso. Al plegar un frente se ocultan sus filas sin cambiar la selección ni las dependencias.
+
+Para capturar una serie, escribe en **Añadir actividad** y pulsa Intro. Se conservan responsable
+y fecha para la siguiente fila. Los filtros siguen activos y pueden ocultar la actividad añadida.
+
+Abre el nombre de una actividad con fecha y despliega **Dosp · Simular retraso**. El cálculo usa
+las fechas guardadas, incluso si estás editando un borrador. Cambiar los días de simulación no
+publica cambios. Escape cierra el panel y descarta el borrador.
+
+### Programa local y revisiones
+
+En la vista local, **Plan de trabajo** se abre al entrar al programa. Al consultar una revisión
+anterior se pliega para priorizar el documento original. Arrastra una barra o usa las flechas
+izquierda y derecha para proponer un cambio. Mayús con las flechas ajusta la duración.
+Revisa el efecto en las sucesoras antes de confirmar una versión. Si no hay fecha de arranque,
+la regla muestra días relativos. Los datos del plan local y del vinculado se mantienen separados.
+
+### Programa en el navegador
+
+El acceso normal a Programa usa el almacenamiento de este navegador para la obra. El archivo
+Excel se procesa en el dispositivo. Si el libro no indica el comienzo, selecciona la fecha de
+arranque antes de elegir el archivo. Revisa las filas y confirma la selección. La navegación entre
+Gantt, Tabla, Tablero y Calendario conserva la obra y los filtros. El calendario agrupa por fecha
+de fin y el tablero por estado. Una actividad programada no implica que haya avance aprobado.
+
+**Guardar filtro** aparece tras buscar o filtrar. **Mis vistas** recupera esa combinación y la
+vista utilizada. **Guardar fechas actuales** conserva los vencimientos. Al desplazar una selección
+puedes guardar la propuesta sin aplicarla. **Comparar fechas** permite revisar el impacto antes de
+cambiar la programación. Los escenarios no guardan responsables, cantidades ni calendarios.
+
+El almacenamiento depende del perfil y origen web. No borres los datos del navegador si necesitas
+conservar la obra. No hay sincronización entre dispositivos en esta modalidad. El selector
+**Obras locales anteriores** da acceso al planificador anterior y sus versiones sin migrarlas.
+La conexión de desarrollo con el emulador utiliza un almacén independiente.
+
+Para llevar fechas a la app, filtra o selecciona actividades y abre **Copiar fechas para la app**.
+Se exportan hasta 100 nombres con fecha de fin. En Plan → Crear tarea → Importar CSV revisa
+las filas antes de agregarlas. Esta transferencia puntual no incluye responsables, vínculos,
+avance ni adjuntos. Los duplicados requieren revisión.
+
+### Revisión y trazado en el Gantt
+
+La revisión de Dosp identifica actividades abiertas bloqueadas, vencidas, sin fecha o con fin
+posterior a la línea base. Prioriza la ruta crítica y muestra hasta cinco accesos directos.
+**Por revisar** reúne la lista completa. Una actividad terminada queda fuera de esta revisión.
+
+**Ampliar cronograma** deja fijos los nombres y libera espacio para las barras. La línea vertical
+marca el día local. La escala semanal comienza los lunes. Al arrastrar en una fila sin fecha
+se propone un intervalo con los días laborables de su calendario. Revisa el inicio, el fin y
+las sucesoras antes de guardar. También puedes abrir la actividad con el teclado y editar fechas.
+
+### Decisiones desde la agenda móvil
+
+En **Revisión**, Dosp reúne actividades abiertas sin fecha, bloqueadas, vencidas o posteriores
+a la línea base. Al abrir una actividad programada puedes simular uno, tres o siete días de
+retraso sin modificar la agenda. Para reprogramar, elige **Fecha objetivo**. La propuesta
+muestra el fin anterior y nuevo de cada sucesora que debe moverse. Respeta los calendarios y las
+esperas, conserva la holgura disponible y no mueve trabajo terminado. Solo quien administra la
+obra puede aplicar la propuesta. **Descartar fecha** mantiene el programa anterior.
+
+En el entorno de desarrollo vinculado, la confirmación se replica a la web. El estado **Al día**
+indica que terminó el intercambio. Fuera de ese entorno los cambios permanecen en el dispositivo.
+
+Al editar fechas en el inspector, Programa muestra el cambio en la entrega y compara el fin
+actual y propuesto de cada sucesora afectada. Cancelar conserva las fechas compartidas.
+Al guardar, el navegador inicia el envío sin esperar a la siguiente consulta periódica.
+«Al día» indica que no quedan operaciones pendientes de envío en ese navegador.

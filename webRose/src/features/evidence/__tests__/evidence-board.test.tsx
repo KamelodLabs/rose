@@ -56,7 +56,7 @@ function fillReport() {
   pick([grieta()]);
   fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Fuga' } });
   fireEvent.change(screen.getByLabelText('Dónde'), { target: { value: 'Sótano' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Calidad' }));
+  fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'quality' } });
 }
 
 function missing(label: string): string[] {
@@ -139,15 +139,15 @@ describe('reporting an incidencia', () => {
       target: { value: 'Grieta en la columna C-4' },
     });
     fireEvent.change(screen.getByLabelText('Dónde'), { target: { value: 'Nivel 3' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Seguridad' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Crítica' }));
+    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'safety' } });
+    fireEvent.change(screen.getByLabelText('Prioridad'), { target: { value: 'critical' } });
     fireEvent.click(screen.getByRole('button', { name: /Actividad del programa/ }));
     const underWay = screen.getByRole('group', { name: 'En curso hoy' });
     fireEvent.click(within(underWay).getByRole('option', { name: 'Colado de losa N3' }));
     expect(
       screen.getByRole('button', { name: 'Actividad del programa Colado de losa N3' }),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Mañana' }));
+    fireEvent.change(screen.getByLabelText('Fecha límite'), { target: { value: '2026-12-11' } });
     fireEvent.change(screen.getByLabelText('Comentarios'), {
       target: { value: 'Se avisó al residente.' },
     });

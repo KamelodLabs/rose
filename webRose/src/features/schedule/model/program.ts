@@ -105,6 +105,7 @@ export type ProgramSummary = {
 
 /** What the Programa page shows: the obra's programs and a revision of the one in view. */
 export type ProgramView = {
+  previous?: WorkProgram;
   programs: ProgramSummary[];
   /** The program in view; `null` while the obra has none. */
   currentId: string | null;

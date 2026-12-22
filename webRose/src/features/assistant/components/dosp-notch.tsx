@@ -160,7 +160,10 @@ function Notch({ pathname, replies, conversation }: NotchProps) {
           place={moduleName(pathname)}
           conversation={conversation}
           suggestions={notchSuggestions(replies, pathname, asked)}
-          onAsk={send}
+          onAsk={(text) => {
+            fieldRef.current?.focus({ preventScroll: true });
+            send(text);
+          }}
           onClose={close}
           fieldRef={fieldRef}
         />
@@ -194,6 +197,6 @@ function Notch({ pathname, replies, conversation }: NotchProps) {
 export function DospNotch({ replies }: { replies: AgentReply[] }) {
   const pathname = usePathname();
   const conversation = useAgentConversation(replies);
-  if (pathname === '/') return null;
+  if (pathname === '/' || pathname === '/asistente') return null;
   return <Notch pathname={pathname} replies={replies} conversation={conversation} />;
 }

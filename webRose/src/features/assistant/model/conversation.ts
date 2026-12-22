@@ -10,6 +10,7 @@ export type ChatLink = {
 
 /** A hand-written answer the demo assistant gives to a known prompt. */
 export type AgentReply = {
+  resolve?: (prompt: string) => { text: string; link: ChatLink } | undefined;
   prompt: string;
   /** Short name on the suggestion chip; the chip still asks the full `prompt`. */
   label: string;
@@ -26,13 +27,11 @@ export type AgentReply = {
   steps?: AgentStep[];
 };
 
-/** A file attached to a question. The demo keeps its name and kind only; nothing is uploaded. */
-export type ChatFile = {
-  name: string;
-  kind: 'image' | 'file';
-};
+/** A file attached to a question. The composer hands the original to the local vault. */
+export type ChatFile = { source?: File; doc?: string; name: string; kind: 'image' | 'file' };
 
 export type ChatMessage = {
+  result?: import('react').ReactNode;
   id: string;
   role: 'agent' | 'user';
   text: string;
@@ -42,8 +41,8 @@ export type ChatMessage = {
 };
 
 export const fallbackReply: Pick<ChatMessage, 'text' | 'link'> = {
-  text: 'Estoy en modo demostración y no hay un modelo conectado, así que todavía no puedo responder preguntas abiertas. Prueba una de las lecturas preparadas o abre la bitácora completa.',
-  link: { href: '/asistente', label: 'Abrir bitácora y patrones' },
+  text: 'No encuentro una respuesta en los registros locales. Consulta el programa, las incidencias, los avances o las alertas.',
+  link: { href: '/resumen', label: 'Revisar resumen' },
 };
 
 function normalize(value: string): string {
@@ -56,6 +55,8 @@ export function findReply(
   replies: AgentReply[],
 ): Pick<AgentReply, 'text' | 'link' | 'steps'> {
   const query = normalize(prompt);
+  const resolved = replies[0]?.resolve?.(prompt);
+  if (resolved) return resolved;
   const match =
     replies.find((reply) => normalize(reply.prompt) === query) ??
     replies.find((reply) => reply.keywords.some((keyword) => query.includes(keyword)));

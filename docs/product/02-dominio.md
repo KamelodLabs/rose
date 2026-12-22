@@ -195,3 +195,66 @@ Fuente: Etapa 01 §10.1. Implicaciones técnicas:
 - Considerar desde el diseño el aviso de privacidad, las finalidades, los derechos ARCO y las
   políticas de conservación y eliminación.
 - Los proveedores de IA (DEC-013) reciben datos; el aviso de privacidad debe nombrarlos (Q-07).
+
+## Consultas de avance con Dosp
+
+«¿Cómo vamos?» agrupa los avances registrados por actividad, unidad y estado de revisión.
+Cada cantidad representa lo ejecutado en ese registro. Los porcentajes son lecturas y se usa
+solo la más reciente de cada grupo. «Último avance» consulta un único registro.
+«Solo mi frente» usa las actividades asignadas al perfil activo o la actividad seleccionada
+en el espacio personal. Sin selección ni perfil, la web pide precisar el frente.
+«¿De dónde sale?» recupera los identificadores citados aunque entren nuevos partes.
+Los enlaces abren los registros actuales, cuyo estado de revisión puede haber cambiado.
+
+## Drive y consultas de archivos
+
+La consulta de archivos de Dosp usa el catálogo actual de la obra o actividad. Permite
+buscar por nombres, etiquetas, carpeta y autor, filtrar PDF y volver al reporte de origen.
+La búsqueda no inspecciona el interior de los adjuntos.
+
+Drive conserva originales de hasta 10 MB por archivo. La captura en Campo mantiene su
+selector de fotos y PDF. En web, el visor XLSX permite buscar valores guardados sin ejecutar
+fórmulas ni macros. Omite las filas y columnas sin valores y conserva las coordenadas.
+Para DWG se inspecciona la cabecera y se busca una miniatura PNG incrustada sin extraer geometría.
+El visor DXF admite líneas, círculos y polilíneas rectas en planta del bloque ENTITIES en texto.
+Se puede filtrar por capa, ampliar, desplazar y encuadrar. La vista parcial omite otros objetos
+y requiere comprobar las cotas en el original. CSV, XER, BC3, IFC y XML
+tienen una lectura inicial de texto en UTF-8 de hasta 48 KiB, sin ejecutar contenido.
+La descarga conserva los bytes originales. En móvil, los formatos técnicos se recuperan
+como copias en una carpeta elegida por el usuario.
+
+## Reprogramar con Dosp
+
+Una propuesta permite revisar las fechas de la actividad y las sucesoras afectadas antes de
+confirmar. Se conservan los calendarios laborales, la duración y las esperas de los vínculos.
+Al pausar se conserva la fecha editada. Al confirmar se registra cada fecha anterior y nueva
+con el identificador de su actividad. Deshacer requiere que todas las fechas afectadas sigan
+vigentes y que el programa resultante respete sus dependencias.
+
+### Cantidades disponibles por partida
+
+Costos separa el avance aprobado del pendiente por actividad y unidad. Las lecturas de porcentaje sustituyen la lectura anterior del mismo estado según la fecha del reporte. Las demás cantidades se suman. Una observación, una incidencia o una fotografía sin avance no incrementan la cantidad estimable.
+
+El importe por estimar se limita al avance aprobado en la unidad presupuestada y al volumen contratado. Se descuentan las estimaciones en revisión y aprobadas. Una devolución libera su reserva. Dosp consulta los mismos datos por actividad o para toda la obra. La aprobación de la estimación no acredita un pago.
+
+### Cola de revisión
+
+Control prioriza incidencias abiertas y reportes pendientes. En web, la selección enlaza al reporte y conserva el comentario de revisión por reporte mientras se cambia de fila o filtro en la misma obra y perfil. En Bitácora móvil, Por revisar agrupa los avances y evidencias pendientes u observados y las incidencias abiertas. Cerrados reúne aprobados e incidencias cerradas. Las visitas permanecen en Todo. La revisión móvil requiere un perfil revisor distinto del autor. Las incidencias conservan su propio flujo de verificación.
+
+### Consulta local de documentos en web
+
+Desde Archivos y las respuestas de Dosp, DOCX permite consultar párrafos del cuerpo, BCF los temas y comentarios y ZIP los nombres y tamaños declarados de entradas. Dosp devuelve la primera sección coincidente de cada archivo del alcance seleccionado. Los fragmentos dependen del catálogo disponible al consultar. No equivalen a una copia histórica de la respuesta.
+
+El lector limita las partes XML a 2 MiB en total por documento y los paquetes BCF a 500 temas. No reproduce el formato de Word ni reconstruye el modelo BIM. No ejecuta macros ni solicita vínculos externos. La descarga conserva el archivo original incluso cuando la vista previa falla.
+
+### Precios de catálogos BC3
+
+La consulta en Drive muestra conceptos y precios declarados. En Costos se puede elegir un concepto con una tarifa única en MXN y unidad compatible, revisar la cantidad y guardar la partida. Cambiar una partida existente requiere justificación. Se conserva la referencia al archivo, versión y código en los movimientos. El flujo no convierte divisas, descompone conceptos ni importa mediciones. Los capítulos, tarifas múltiples, precios ambiguos y cantidades con precisión monetaria superior a centavos requieren revisión.
+
+### Marcas sobre fotos de reporte
+
+Cada marca se guarda en una capa independiente del original. Tocar dibuja un círculo y arrastrar crea un trazo. Se almacenan hasta 48 trazos por foto, con autor, fecha y hasta 512 puntos normalizados respecto de la imagen sin márgenes. Cada autor puede deshacer su último trazo si sigue al final de la lista. La descarga original no contiene marcas. El perfil de lectura puede ocultar la capa sin modificarla.
+
+### Volver al contexto de trabajo
+
+La entrada de historial del navegador conserva la consulta, vista, escala y filtro de Programa y las consultas de Evidencia, Control, Campo, Archivos y Costos. Se separan por obra y destino. Los vínculos directos a objetos abren su propia selección, incluso fuera de las primeras 40 filas. La búsqueda global ignora mayúsculas y acentos y reconstruye el índice cuando cambia la obra.

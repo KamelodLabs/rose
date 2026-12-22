@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type Ref } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { AgentOrb, type OrbHandle, type OrbState } from '@/shared/ui/agent-orb';
 import { useAgentConversation } from '../hooks/use-agent-conversation';
@@ -39,17 +39,17 @@ type GreetingProps = {
  */
 function Greeting({ orb, orbRef, greeting, intro, introLink }: GreetingProps) {
   return (
-    <header className="flex flex-col items-center overflow-x-clip pt-8 text-center sm:pt-[clamp(1.5rem,8vh,4.5rem)]">
+    <header className="flex flex-col items-center overflow-x-clip pt-8 text-center sm:pt-[clamp(1.5rem,6vh,4rem)]">
       <AgentOrb
         ref={orbRef}
         state={orb}
-        size={184}
-        halo={2.1}
+        size={128}
+        halo={1.6}
         label={`Asistente de obra, ${stateLabel[orb]}`}
         className="rise"
       />
       <h1
-        className="rise relative mt-10 text-[2.25rem] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[2.75rem]"
+        className="rise relative mt-7 break-words max-w-full text-[2.25rem] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[2.75rem]"
         style={riseAt(1)}
       >
         {greeting}
@@ -72,6 +72,7 @@ function Greeting({ orb, orbRef, greeting, intro, introLink }: GreetingProps) {
 }
 
 type AgentChatProps = {
+  opening?: ReactNode;
   greeting: string;
   /** One-line opening reading; `**…**` marks what to read first. */
   intro: string;
@@ -86,7 +87,7 @@ type AgentChatProps = {
  * nods when a question is sent. Dosp thinks on a stage in the conversation itself, where the answer
  * will appear, because the top scrolls away as the conversation grows.
  */
-export function AgentChat({ greeting, intro, introLink, replies }: AgentChatProps) {
+export function AgentChat({ opening, greeting, intro, introLink, replies }: AgentChatProps) {
   const { messages, phase, steps, busy, send } = useAgentConversation(replies);
   const [draft, setDraft] = useState('');
   const [dictating, setDictating] = useState(false);
@@ -119,17 +120,46 @@ export function AgentChat({ greeting, intro, introLink, replies }: AgentChatProp
 
   useEffect(() => {
     if (messages.length === 0) return;
-    endRef.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' });
+    const panel = endRef.current?.parentElement;
+    const results = panel?.querySelectorAll<HTMLElement>('[role="log"] .studio-result');
+    const latest = results?.item(results.length - 1);
+    if (latest) {
+      revealResult(latest, panel);
+      return;
+    }
+    endRef.current?.scrollIntoView?.({ block: 'end', behavior: 'auto' });
   }, [messages.length, busy]);
 
   return (
-    <div className="relative mx-auto flex w-full max-w-[46rem] flex-col">
-      <Greeting orb={orb} orbRef={orbRef} greeting={greeting} intro={intro} introLink={introLink} />
+    <div
+      className="relative mx-auto flex w-full max-w-[46rem] flex-col"
+      data-conversation={started ? 'thread' : 'opening'}
+    >
+      {opening ? (
+        <header className="daily-intro">
+          <AgentOrb
+            ref={orbRef}
+            state={orb}
+            size={started ? 54 : 144}
+            halo={1.55}
+            label={`Asistente de obra, ${stateLabel[orb]}`}
+          />
+          <div>{opening}</div>
+        </header>
+      ) : (
+        <Greeting
+          orb={orb}
+          orbRef={orbRef}
+          greeting={greeting}
+          intro={intro}
+          introLink={introLink}
+        />
+      )}
 
       <section
         aria-label="Conversación"
         role="log"
-        className={cn('relative flex flex-col gap-7', started && 'mt-12')}
+        className={cn('relative flex flex-col gap-7', started && 'mt-6')}
       >
         <ChatTurns messages={messages} phase={phase} steps={steps} busy={busy} />
         {/* Once the conversation starts, the questions left follow the last reply once it is in. */}
@@ -143,6 +173,7 @@ export function AgentChat({ greeting, intro, introLink, replies }: AgentChatProp
       </section>
 
       <Composer
+        bounded={!!opening}
         draft={draft}
         onDraftChange={changeDraft}
         onSend={ask}
@@ -156,7 +187,7 @@ export function AgentChat({ greeting, intro, introLink, replies }: AgentChatProp
           <SuggestionChips
             suggestions={suggestions}
             onSend={ask}
-            className="rise relative mt-4 sm:justify-center [--rise:3]"
+            className="rise relative mt-4 flex-wrap justify-center [mask-image:none] [--rise:3]"
           />
         )}
       </Composer>
@@ -167,4 +198,12 @@ export function AgentChat({ greeting, intro, introLink, replies }: AgentChatProp
       />
     </div>
   );
+}
+
+function revealResult(latest: HTMLElement, panel?: HTMLElement | null) {
+  latest.focus({ preventScroll: true });
+  const boundary =
+    panel?.querySelector('.composer')?.getBoundingClientRect().top ?? window.innerHeight;
+  const covered = latest.getBoundingClientRect().bottom > boundary - 24;
+  latest.scrollIntoView?.({ block: covered ? 'start' : 'nearest' });
 }

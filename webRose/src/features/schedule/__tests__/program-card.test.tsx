@@ -1,5 +1,5 @@
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
@@ -403,7 +403,9 @@ describe('ProgramCard', () => {
     // With nothing missing the list goes, and the button is armed.
     expect(screen.queryByRole('list', { name: 'Para activar' })).toBeNull();
     expect(activate.hasAttribute('disabled')).toBe(false);
-    fireEvent.click(activate);
+    await act(async () => {
+      fireEvent.click(activate);
+    });
 
     expect(
       await screen.findByText('Revisión 1 activada: desde ahora el avance se mide contra ella.'),
@@ -417,7 +419,9 @@ describe('ProgramCard', () => {
     expect(router.replace).toHaveBeenCalledWith('/programa?programa=1', { scroll: false });
 
     // At its address the program shows in force, and the line still says what happened.
-    moveTo(view);
+    await act(async () => {
+      moveTo(view);
+    });
     expect(within(revisionLine(2)).getByText('Vigente')).toBeDefined();
     expect(
       screen.getByText('Revisión 1 activada: desde ahora el avance se mide contra ella.'),

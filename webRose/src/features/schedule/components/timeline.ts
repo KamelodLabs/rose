@@ -4,7 +4,7 @@
  * any width) and the S-curve's 0–100 axis.
  */
 export const TIMELINE_GRID =
-  'grid grid-cols-[minmax(10rem,1.5fr)_4.5rem_7.5rem_minmax(40rem,5fr)_2.75rem]';
+  'section-timeline grid grid-cols-[7rem_3.5rem_7.5rem_minmax(40rem,5fr)_2.75rem] sm:grid-cols-[minmax(10rem,1.5fr)_4.5rem_8.5rem_minmax(40rem,5fr)_2.75rem]';
 
 /** Most period labels the header shows; with more periods, labels skip some. */
 export const MAX_PERIOD_LABELS = 12;

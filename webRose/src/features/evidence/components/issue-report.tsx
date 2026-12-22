@@ -15,7 +15,8 @@ import { modifierKey } from '../hooks/use-page-shortcuts';
 import type { PhotoPicks } from '../hooks/use-photo-picks';
 import { useRecordForm, type Saved } from '../hooks/use-record-form';
 import { SEAL_MS, SENDING_MS, type ReportDraft, type ScenePhase } from '../lib/grain-report';
-import { dueChoices, formatDay } from '../model/format';
+import { PersonPicker } from '@/shared/ui/person-picker';
+import { dueChoices } from '../model/format';
 import {
   ASSIGNEE_MAX,
   COMMENTS_MAX,
@@ -36,7 +37,7 @@ import { EvidenceScene, type SceneShot } from './evidence-scene';
 import { FormError } from './form-error';
 import { PhotoStage } from './photo-stage';
 import { RecordBar } from './record-bar';
-import { ActivityField, ChoiceField, NoteField, TextField, TitleField } from './report-fields';
+import { ActivityField, ChoiceField, NoteField, TitleField } from './report-fields';
 
 type ReportValues = {
   title: string;
@@ -131,10 +132,11 @@ function ReportHead({
         onChange={(title) => set({ title })}
         onNext={() => place.current?.focus()}
       />
-      <TextField
+      <PersonPicker
+        place
         label="Dónde"
         name="place"
-        icon="pin"
+
         required
         inputRef={place}
         value={values.place}
@@ -167,6 +169,7 @@ type ReportDetailsProps = {
  * when, and its comments, which take what room the column has left beside the photos.
  */
 function ReportDetails({ values, set, activities, recentAssignees, today }: ReportDetailsProps) {
+  const dates = useId();
   return (
     <div className="report-fields">
       <ChoiceField
@@ -181,7 +184,7 @@ function ReportDetails({ values, set, activities, recentAssignees, today }: Repo
         value={values.activity}
         onChange={(activity) => set({ activity })}
       />
-      <TextField
+      <PersonPicker
         label="Responsable"
         name="assignee"
         value={values.assignee}
@@ -190,19 +193,22 @@ function ReportDetails({ values, set, activities, recentAssignees, today }: Repo
         recent={recentAssignees}
         onChange={(assignee) => set({ assignee })}
       />
-      <ChoiceField
-        label="Fecha límite"
-        options={dueChoices(today).map((choice) => ({ value: choice.day, label: choice.label }))}
-        value={values.dueOn}
-        onChange={(dueOn) => set({ dueOn })}
-        after={
-          values.dueOn ? (
-            <span key={values.dueOn} className="odometer ml-1 text-xs text-muted">
-              {formatDay(values.dueOn)}
-            </span>
-          ) : null
-        }
-      />
+      <label className="crew-picker">
+        Fecha límite
+        <input
+          type="date"
+          list={dates}
+          value={values.dueOn ?? ''}
+          onChange={(e) => set({ dueOn: e.target.value || null })}
+        />
+      </label>
+      <datalist id={dates}>
+        {dueChoices(today).map((c) => (
+          <option key={c.day} value={c.day}>
+            {c.label}
+          </option>
+        ))}
+      </datalist>
       <NoteField
         label="Comentarios"
         value={values.note}

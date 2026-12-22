@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Session } from './session';
+import { useContext, useCallback, useEffect, useRef, useState } from 'react';
 import {
   findReply,
   type AgentReply,
@@ -10,11 +11,11 @@ import {
 } from '../model/conversation';
 
 /** Simulated delays: long enough to watch Dosp work, short enough not to annoy. */
-export const THINKING_MS = 2600;
+export const THINKING_MS = 480;
 /** Added for each step an answer takes: two sheets read, a wall of four courses built. */
 export const STEP_MS: Record<AgentStep, number> = { reading: 3400, building: 3200 };
 /** The thinking stage's exit: its sign falls away and the orb hops to its seat by the answer. */
-export const LANDING_MS = 700;
+export const LANDING_MS = 210;
 export const SPEAKING_MS = 2600;
 
 /**
@@ -30,6 +31,7 @@ export type AgentPhase = 'idle' | 'thinking' | AgentStep | 'landing' | 'speaking
  * Swap `findReply` for the assistant endpoint when apiRose exposes one.
  */
 export function useAgentConversation(replies: AgentReply[]) {
+  const session = useContext(Session);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [phase, setPhase] = useState<AgentPhase>('idle');
   /** The steps the current turn takes before it answers. */
@@ -79,5 +81,11 @@ export function useAgentConversation(replies: AgentReply[]) {
     [busy, later, replies],
   );
 
+  if (session) {
+    const phase = session.activity ?? 'idle';
+    const steps: AgentStep[] =
+      phase === 'building' ? ['reading', 'building'] : phase === 'reading' ? ['reading'] : [];
+    return { ...session, phase: phase as AgentPhase, steps, busy: phase !== 'idle' };
+  }
   return { messages, phase, steps, busy, send };
 }

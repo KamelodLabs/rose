@@ -174,7 +174,11 @@ function readSheet(zip: ZipArchive, path: string, name: string, context: Context
 }
 
 /** Paths of the worksheets in workbook order, resolved through the workbook's relationships. */
-function sheetTargets(zip: ZipArchive, workbook: XmlElement): { name: string; path: string }[] {
+function sheetTargets(
+  zip: ZipArchive,
+  workbook: XmlElement,
+  visibleOnly: boolean,
+): { name: string; path: string }[] {
   const relations = readPart(zip, 'xl/_rels/workbook.xml.rels');
   const targets = new Map(
     (relations ? childrenNamed(relations, 'Relationship') : []).map((relation) => [
@@ -184,6 +188,7 @@ function sheetTargets(zip: ZipArchive, workbook: XmlElement): { name: string; pa
   );
   const sheets = childNamed(workbook, 'sheets');
   return (sheets ? childrenNamed(sheets, 'sheet') : []).flatMap((sheet) => {
+    if (visibleOnly && sheet.attributes.state && sheet.attributes.state !== 'visible') return [];
     const idKey = Object.keys(sheet.attributes).find((key) => key.endsWith(':id'));
     const target = idKey ? targets.get(sheet.attributes[idKey]) : undefined;
     if (!target) return [];
@@ -192,12 +197,12 @@ function sheetTargets(zip: ZipArchive, workbook: XmlElement): { name: string; pa
   });
 }
 
-function readWorkbookParts(data: Uint8Array): Workbook {
+function readWorkbookParts(data: Uint8Array, visibleOnly: boolean): Workbook {
   const zip = openZip(data);
   const workbook = readPart(zip, 'xl/workbook.xml');
   if (!workbook) throw new XlsxFormatError('missing xl/workbook.xml');
   const context = { strings: readSharedStrings(zip), fills: readStyleFills(zip) };
-  const sheets = sheetTargets(zip, workbook).flatMap(({ name, path }) => {
+  const sheets = sheetTargets(zip, workbook, visibleOnly).flatMap(({ name, path }) => {
     const sheet = readSheet(zip, path, name, context);
     return sheet ? [sheet] : [];
   });
@@ -208,9 +213,9 @@ function readWorkbookParts(data: Uint8Array): Workbook {
  * Reads the worksheets of an .xlsx file: cell values (shared and inline strings, numbers,
  * booleans), solid fills and merged ranges. Formulas are read as their cached values.
  */
-export function readWorkbook(data: Uint8Array): Workbook {
+export function readWorkbook(data: Uint8Array, visibleOnly = false): Workbook {
   try {
-    return readWorkbookParts(data);
+    return readWorkbookParts(data, visibleOnly);
   } catch (error) {
     if (error instanceof ZipFormatError || error instanceof XmlFormatError) {
       throw new XlsxFormatError(error.message, { cause: error });

@@ -217,9 +217,7 @@ export function recordOf(change: IssueRecord): IssueEventKind {
   return RECORD_OF[change];
 }
 
-export function issueCode(number: number): string {
-  return `INC-${String(number).padStart(3, '0')}`;
-}
+export { issueCode } from '@/shared/lib/record-labels';
 
 /** Every photo of the incidencia, the report's first. */
 export function photosOf(issue: Pick<Issue, 'events'>): IssuePhoto[] {
