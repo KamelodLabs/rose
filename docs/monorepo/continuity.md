@@ -127,6 +127,12 @@ discard newer local edits. Concurrent changes from another writer still require 
 
 ## Finding and verifying work
 
+In Dosp, ask “¿Cómo vamos?” and narrow the result with “¿Y cómo va mi frente?”.
+With a team profile, check that only its assignments contribute. Without a profile,
+select an activity. Ask “¿En qué te basas?” and open the cited entries. The source
+IDs must match the earlier answer even if a newer report arrived in the meantime.
+A missing record must never be replaced by an unrelated recent one.
+
 In the paired web shell, open **Buscar en la obra** or press Ctrl+K (Cmd+K on macOS).
 The results are scoped to the active project and include actions, assignments, report notes,
 attachments, decisions, team members and documents. Use arrows and Enter to navigate, or

@@ -1,5 +1,11 @@
 import { inspectionAnswer, inspectionSources } from '@rose/plan-review/inspection';
-import { asksDelay, comparesPlan, planAnswer } from '@rose/plan-review/progress';
+import {
+  asksOwnFront,
+  asksForSources as isFollowUp,
+  asksDelay,
+  comparesPlan,
+  planAnswer,
+} from '@rose/plan-review/progress';
 import { progressAt } from '@/shared/continuity/calendar';
 import { booking } from '@/shared/continuity/calendar';
 import {
@@ -95,10 +101,6 @@ function words(value: string) {
   );
 }
 const progress = /avance|progreso|c[oó]mo (?:vamos|va\b|avanza)/i;
-const asksSource = /^(?:de donde (?:sale|viene)(?: eso)?|fuentes?|ver fuente)$/;
-function isFollowUp(prompt: string) {
-  return asksSource.test(words(prompt.normalize('NFD').replace(/\p{M}/gu, '')).trim());
-}
 function source(p: SharedProject, prompt: string, task?: Activity) {
   if (/recordatorio|alerta/i.test(prompt)) return;
   if (isFollowUp(prompt)) {
@@ -257,8 +259,7 @@ function front(p: SharedProject, prompt: string, selected: string, member?: stri
   };
 }
 export function respond(p: SharedProject, prompt: string, selected: string, member?: string): Turn {
-  if (/^(?:solo |sólo )?mi frente$/.test(words(prompt).trim()))
-    return front(p, prompt, selected, member);
+  if (asksOwnFront(prompt)) return front(p, prompt, selected, member);
   const task = context(p, prompt, selected);
   const proposal = prepare(p, prompt, task);
   if (proposal) return proposal;

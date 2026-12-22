@@ -1,3 +1,4 @@
+import { asksForSources } from '@rose/plan-review/progress';
 import { sequence } from '@rose/plan-review/sequence';
 import { validAudit } from '@rose/plan-review';
 import { validMonitor } from './monitor';
@@ -353,8 +354,7 @@ function blockingNote(project: Project, task: Task) {
   return latest ? task.title + ': ' + latest.note : task.title;
 }
 const progress = /avance|progreso|c[oó]mo (?:vamos|va\b|avanza)/i;
-export const asksSource =
-  /^[¿\s]*(?:de d[oó]nde (?:sale|viene)(?: eso)?|fuentes?|ver fuente)[?.\s]*$/i;
+
 function scopedReports(p: Project, query: string) {
   const all = /\bobra\b/i.test(query);
   const target = impactTask(p, query);
@@ -386,7 +386,7 @@ function priorSources(p: Project) {
 export function sourceReports(p: Project, query: string) {
   if (asksIncidents(query)) return incidentRows(scopedReports(p, query));
   if (/recordatorio|alerta/i.test(query)) return [];
-  if (asksSource.test(query)) return priorSources(p);
+  if (asksForSources(query)) return priorSources(p);
   if (/impacto|consecuencia|retras[ao]|incidencia/i.test(query)) {
     const task = impactTask(p, query);
     return p.reports.filter((r) => sameTask(r, task) && holds(r));
@@ -490,7 +490,7 @@ function projectDecision(p: Project, query: string) {
   return costAnswer(p, query, scope) ?? decisions(p, query, scope);
 }
 export function answer(p: Project, query: string) {
-  if (asksSource.test(query)) {
+  if (asksForSources(query)) {
     const rows = sourceReports(p, query);
     if (rows.length > 1) return breakdown(rows);
     const record = rows[0];

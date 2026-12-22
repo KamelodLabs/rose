@@ -97,6 +97,12 @@ it('uses team ownership for my front and never assumes an identity', () => {
     ...project,
     tasks: project.tasks.map((t, i) => ({ ...t, owner: i ? 'Luis' : 'Ana' })),
   };
+  const first = respond(p, '¿Y cómo va mi frente?', '', 'Ana');
+  expect(first.body).toContain('Actividades de Ana');
+  const cited = respond({ ...p, turns: [first] }, '¿En qué te basas?', '');
+  expect(cited.body).toContain('45 m²');
+  expect(cited.reportId).toBe(first.reportId);
+  expect(respond(p, '¿Cómo va mi frente?', '', 'Luis').reportId).toBeUndefined();
   expect(respond(p, 'Solo mi frente', '', 'Ana').body).toContain('45 m²');
   expect(respond(p, 'Solo mi frente', 'task-001', 'Luis').reportId).toBeUndefined();
   expect(respond(p, 'Solo mi frente', '').body).toContain('Selecciona');

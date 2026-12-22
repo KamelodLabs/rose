@@ -157,3 +157,26 @@ export function planAnswer<R>(
 export function asksDelay(prompt: string) {
   return /impacto|consecuencia|retras[ao]/i.test(prompt) && !comparesPlan(prompt);
 }
+
+function followUpText(prompt: string) {
+  return prompt
+    .normalize('NFD')
+    .toLowerCase()
+    .replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .replace(/^(?:y |por favor )/, '')
+    .replace(/ por favor$/, '');
+}
+
+export function asksOwnFront(prompt: string) {
+  return /^(?:(?:solo|solamente|unicamente|como va|como vamos en|como vamos con|muestrame|muestrame solo|avance de|el avance de) )?mi frente$/.test(
+    followUpText(prompt),
+  );
+}
+
+export function asksForSources(prompt: string) {
+  return /^(?:de donde (?:sale|viene|sacaste)(?: eso| ese dato| esa cifra| ese numero)?|en que te basas|cual es la fuente|(?:ver |muestrame |muestrame la |muestrame las )?fuentes?)$/.test(
+    followUpText(prompt),
+  );
+}

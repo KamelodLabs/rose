@@ -1,5 +1,5 @@
 import { inspectionAnswer, inspectionSources } from '@rose/plan-review/inspection';
-import { comparesPlan, planAnswer } from '@rose/plan-review/progress';
+import { asksForSources, asksOwnFront, comparesPlan, planAnswer } from '@rose/plan-review/progress';
 import { progressAt, booking } from './planning';
 import {
   resourceSummary,
@@ -23,7 +23,6 @@ import {
   update,
   totalsQuery,
   sourceReports,
-  asksSource,
   priorTurn,
   impactTask,
   type Project,
@@ -138,7 +137,7 @@ function citations(p: Project, kind: Kind, prompt: string) {
   const source = kind === 'consulta' ? records[0] : undefined;
   return {
     sourceIds:
-      source && (totalsQuery(prompt) || /de d[oó]nde|fuente/i.test(prompt))
+      source && (totalsQuery(prompt) || asksForSources(prompt))
         ? records.flatMap((r) => r.reportId ?? [])
         : undefined,
     sourceId: source?.reportId,
@@ -160,7 +159,7 @@ function entryTask(site: Project, kind: Kind, prompt: string) {
 }
 function replyDetails(p: Project, kind: Kind, prompt: string, body?: string) {
   if (kind === 'consulta') {
-    const answer = asksSource.test(prompt)
+    const answer = asksForSources(prompt)
       ? inspectionSources(p.threads, priorTurn(p)?.inspectionIds)
       : inspectionAnswer(
           p.threads,
@@ -221,8 +220,7 @@ function makeEntry(site: Project, kind: Kind, prompt: string, body?: string): En
   return item;
 }
 export function consultation(site: Project, prompt: string, member?: string): Entry {
-  if (!/^[¿\s]*(?:s[oó]lo )?mi frente[?.\s]*$/i.test(prompt))
-    return makeEntry(site, 'consulta', prompt);
+  if (!asksOwnFront(prompt)) return makeEntry(site, 'consulta', prompt);
   const tasks = site.tasks.filter((t, i) => (member ? t.owner === member : i === site.selected));
   const reports = site.reports.filter((r) => tasks.some((t) => sameTask(r, t)));
   const result = makeEntry(

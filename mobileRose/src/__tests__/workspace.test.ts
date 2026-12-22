@@ -184,6 +184,12 @@ it('keeps a private source for the assigned front without changing the project',
   const p = createProject(initial, 'Torre', 'Colado').projects[0]!;
   p.tasks[0]!.owner = 'Ana';
   p.reports = [{ ...p.tasks[0]!, reportId: 'a', date: '2026-12-20', quantity: '45', unit: 'm²' }];
+  const own = consultation(p, '¿Y cómo va mi frente?', 'Ana');
+  expect(own.body).toContain('Actividades de Ana');
+  expect(consultation({ ...p, history: [own] }, '¿En qué te basas?', 'Ana').sourceIds).toEqual([
+    'a',
+  ]);
+  expect(consultation(p, '¿Cómo va mi frente?', 'Luis').sourceId).toBeUndefined();
   const first = consultation(p, 'Solo mi frente', 'Ana');
   expect(first.body).toContain('45 m²');
   expect(consultation({ ...p, history: [first] }, '¿De dónde sale?', 'Ana').sourceId).toBe('a');
