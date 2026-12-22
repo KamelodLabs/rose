@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isAlive, parseCliResult, portIsFree } from './lib.mjs';
 
+import { launcherWait, matchesPair, pairedSite } from './readiness.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const stateDir = path.join(root, '.dev');
 const logDir = path.join(stateDir, 'logs');
@@ -104,9 +105,9 @@ function markMobileMetadataStopped() {
   }
 }
 
-async function findFreePort(start) {
+async function findFreePort(start, host) {
   for (let port = start; port < start + 200; port += 1) {
-    if (await portIsFree(port)) return port;
+    if (await portIsFree(port, host)) return port;
   }
   throw new Error(`no free TCP port found from ${start} to ${start + 199}`);
 }
@@ -193,10 +194,15 @@ function mobileStatus(metadata) {
   return 'ready';
 }
 
-async function serviceStatus(name, service) {
+async function serviceStatus(name, service, pairedOrigin) {
   if (!isAlive(service.pid)) return 'stopped';
-  if (name === 'mobile')
-    return mobileStatus(readMobileMetadata()) === 'ready' ? 'ready' : 'degraded';
+  if (name === 'mobile') {
+    const meta = readMobileMetadata();
+    if (pairedOrigin && (!matchesPair(meta, pairedOrigin) || meta.expoGoUrl !== service.url))
+      return 'degraded';
+    return mobileStatus(meta) === 'ready' ? 'ready' : 'degraded';
+  }
+  if (name === 'web' && pairedOrigin && !(await pairedSite(pairedOrigin))) return 'degraded';
   const probe = await probeHttp(service.health);
   if (name === 'api') {
     return probe.status >= 200 && probe.status < 300 ? 'ready' : 'degraded';
@@ -210,7 +216,11 @@ async function refreshStatuses(registry) {
     serviceNames.map(async (name) => {
       const service = registry.services[name];
       if (!service) return;
-      service.status = await serviceStatus(name, service);
+      service.status = await serviceStatus(
+        name,
+        service,
+        registry.emulator ? registry.services.web?.url : undefined,
+      );
     }),
   );
   return registry;
@@ -255,6 +265,36 @@ function output(registry, json) {
   if (mobile?.qrPath) process.stdout.write(`qr: ${mobile.qrPath}\n`);
 }
 
+function connectEmulator(serial, port, remove = false) {
+  if (!/^emulator-\d+$/.test(serial)) throw new Error('Expected an Android emulator serial');
+  const adb = (...args) =>
+    execFileSync('adb', ['-s', serial, ...args], {
+      encoding: 'utf8',
+      timeout: 10000,
+      windowsHide: true,
+    });
+  if (adb('emu', 'avd', 'name').split(/\r?\n/)[0].trim() !== 'Duspine')
+    throw new Error('Only the Duspine emulator can use the local development workspace.');
+  const target = 'tcp:' + port;
+  const mapped = adb('reverse', '--list')
+    .split(/\r?\n/)
+    .some((row) => row.trim().endsWith(' ' + target + ' ' + target));
+  if (remove && mapped) adb('reverse', '--remove', target);
+  if (!remove && !mapped) adb('reverse', '--no-rebind', target, target);
+  return !mapped;
+}
+
+function releasePorts(registry) {
+  for (const port of registry.reversePorts ?? []) {
+    try {
+      connectEmulator(registry.emulator, port, true);
+    } catch {
+      // A stopped emulator already dropped its forwarding rules.
+    }
+  }
+  delete registry.reversePorts;
+}
+
 async function start(flags) {
   mkdirSync(logDir, { recursive: true });
 
@@ -264,11 +304,26 @@ async function start(flags) {
     await refreshStatuses(existing);
     writeRegistry(existing);
     output(existing, flags.json);
+    if (process.env.DUSPINE_EMULATOR && process.env.DUSPINE_EMULATOR !== existing.emulator) {
+      process.stderr.write('Stop the existing services before selecting a different emulator.\n');
+      return 1;
+    }
+    if (
+      existing.emulator &&
+      serviceNames.some((name) => existing.services[name]?.status !== 'ready')
+    ) {
+      process.stderr.write(
+        'The running paired workspace is not ready. Check dev:status before restarting.\n',
+      );
+      return 1;
+    }
     return 0;
   }
 
   const apiPort = await findFreePort(8080);
-  const webPort = await findFreePort(3000);
+  const webPort = await findFreePort(3000, '127.0.0.1');
+  const emulator = process.env.DUSPINE_EMULATOR;
+  const reversePorts = emulator && connectEmulator(emulator, webPort) ? [webPort] : [];
   const apiUrl = `http://127.0.0.1:${apiPort}`;
   const webUrl = `http://127.0.0.1:${webPort}`;
   const baseEnv = {
@@ -285,12 +340,29 @@ async function start(flags) {
   });
   const webPid = spawnDetached(
     'web',
-    `pnpm --filter @rose/webRose exec next dev -p ${webPort}`,
-    baseEnv,
+    `pnpm --filter @rose/webRose exec next dev -H 127.0.0.1 -p ${webPort}`,
+    emulator
+      ? {
+          ...baseEnv,
+          DUSPINE_LOCAL_ORIGIN: webUrl,
+          DUSPINE_VOICE_DIR: path.join(stateDir, 'voice'),
+        }
+      : baseEnv,
   );
-  const mobilePid = spawnDetached('mobile', 'pnpm --filter @rose/mobileRose start', baseEnv);
+  const mobilePid = spawnDetached(
+    'mobile',
+    emulator
+      ? 'pnpm --filter @rose/mobileRose start:localhost'
+      : 'pnpm --filter @rose/mobileRose start',
+    {
+      ...baseEnv,
+      ROSE_RESERVED_API_PORT: String(apiPort),
+      ...(emulator ? { EXPO_PUBLIC_DUSPINE_ORIGIN: webUrl } : {}),
+    },
+  );
 
   const registry = {
+    ...(emulator && { emulator, reversePorts }),
     startedAt: new Date().toISOString(),
     services: {
       api: {
@@ -323,13 +395,22 @@ async function start(flags) {
   writeRegistry(registry);
 
   const apiCheck = httpCheck(registry.services.api.health, 'api');
-  const webCheck = httpCheck(registry.services.web.health, 'web');
+  const checkWeb = httpCheck(registry.services.web.health, 'web');
+  const webCheck = async () => {
+    const result = await checkWeb();
+    if (!result.ok || !emulator) return result;
+    if (result.status !== 200 || !(await pairedSite(webUrl)))
+      return { ok: false, detail: 'Duspine origin not ready' };
+    return result;
+  };
   const mobileCheck = () => {
     const metadata = readMobileMetadata();
     if (!metadata) return { ok: false, detail: 'metadata pending' };
     if (previousMobile?.startedAt && metadata.startedAt === previousMobile.startedAt) {
       return { ok: false, detail: 'metadata is stale' };
     }
+    if (emulator && !matchesPair(metadata, webUrl))
+      return { ok: false, detail: 'Expo origin does not match Duspine' };
     const status = mobileStatus(metadata);
     if (status === 'ready') return { ok: true, metadata };
     return { ok: false, detail: `metadata ${status}` };
@@ -337,14 +418,24 @@ async function start(flags) {
 
   const [apiResult, webResult, mobileResult] = await Promise.all([
     waitUntil(apiPid, apiCheck, 90_000),
-    waitUntil(webPid, webCheck, 90_000),
-    waitUntil(mobilePid, mobileCheck, 120_000),
+    waitUntil(webPid, webCheck, emulator ? launcherWait : 90_000),
+    waitUntil(mobilePid, mobileCheck, launcherWait),
   ]);
 
   const results = { api: apiResult, web: webResult, mobile: mobileResult };
+  if (emulator && mobileResult.ok) {
+    const { port } = mobileResult.metadata;
+    try {
+      if (connectEmulator(emulator, port)) reversePorts.push(port);
+    } catch (error) {
+      results.mobile = { ok: false, detail: 'Expo port forwarding: ' + error.message };
+      markMobileMetadataStopped();
+    }
+  }
   const failed = serviceNames.find((name) => !results[name].ok);
 
   if (failed) {
+    releasePorts(registry);
     for (const name of serviceNames) {
       const service = registry.services[name];
       killTree(service.pid);
@@ -411,6 +502,7 @@ function stop(flags) {
     service.status = 'stopped';
     delete service.error;
   }
+  releasePorts(registry);
   registry.stoppedAt = new Date().toISOString();
   markMobileMetadataStopped();
   writeRegistry(registry);

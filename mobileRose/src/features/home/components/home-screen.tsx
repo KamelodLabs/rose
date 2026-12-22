@@ -1,223 +1,301 @@
-import { Link } from 'expo-router';
-import { Pressable, View } from 'react-native';
-import {
-  bitacora,
-  criticalAlert,
-  project,
-  quickActions,
-  syncStatus,
-  user,
-} from '@/shared/fixtures/demo-data';
+import { SiteSearch } from './site-search';
+import { ProgressBoard } from '@/shared/ui/progress-board';
+import { Input } from '@/shared/ui/input';
+import { Button } from '@/shared/ui/button';
+import { Sheet } from '@/shared/ui/picker';
+import { useState, useMemo } from 'react';
+import { Orb } from '@/shared/ui/orb';
 import { useTheme } from '@/shared/theme/theme-provider';
+import { useRouter } from 'expo-router';
+import { FlatList, Pressable, View } from 'react-native';
+import { Agenda } from './agenda';
+import { WorkspacePanes, Screen, Stack } from '@/shared/ui/screen';
 import { AppText } from '@/shared/ui/text';
-import { Badge } from '@/shared/ui/badge';
-import { Card } from '@/shared/ui/card';
-import { Icon } from '@/shared/ui/icon';
-import { PageHeader } from '@/shared/ui/page-header';
-import { Progress } from '@/shared/ui/progress';
-import { Screen } from '@/shared/ui/screen';
+import { Choices, Mast, Row, dateLabel } from '@/shared/ui/section';
 import { SectionTitle } from '@/shared/ui/section-title';
+import { Icon } from '@/shared/ui/icon';
+import { useWorkspace } from '@/shared/workspace/provider';
+import { nextDate, today } from '@/shared/workspace/agent';
+import { recentReports, update, type Task } from '@/shared/workspace/model';
 
-function ProjectCard() {
-  const theme = useTheme();
-  return (
-    <Card>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: 8,
-        }}
-      >
-        <View style={{ flex: 1 }}>
-          <AppText variant="title">{project.name}</AppText>
-          <AppText variant="small" tone="muted" style={{ marginTop: 2 }}>
-            {project.location} · {project.phase} · {project.updated}
-          </AppText>
-        </View>
-        <Badge tone="danger">En riesgo</Badge>
-      </View>
-
-      <View style={{ flexDirection: 'row', gap: theme.spacing.lg, marginTop: theme.spacing.lg }}>
-        <View style={{ flex: 1 }}>
-          <AppText variant="label" tone="muted">
-            Físico
-          </AppText>
-          <AppText variant="title" tone="chartPhysical" numeric>
-            {project.physical}%
-          </AppText>
-        </View>
-        <View style={{ flex: 1 }}>
-          <AppText variant="label" tone="muted">
-            Financiero
-          </AppText>
-          <AppText variant="title" tone="accent" numeric>
-            {project.financial}%
-          </AppText>
-        </View>
-        <View style={{ flex: 1 }}>
-          <AppText variant="label" tone="muted">
-            Brecha
-          </AppText>
-          <AppText variant="title" tone="danger" numeric>
-            {project.deviation} pp
-          </AppText>
-        </View>
-      </View>
-
-      <View style={{ gap: theme.spacing.md, marginTop: theme.spacing.lg }}>
-        <Progress label="Avance físico" value={project.physical} />
-        <Progress label="Avance financiero" value={project.financial} tone="accent" />
-      </View>
-    </Card>
+import { Coordination } from './coordination';
+function Brief() {
+  const { colors } = useTheme();
+  const title = useSessionTitle();
+  const { project, task, projects, focus, commit } = useWorkspace();
+  const router = useRouter();
+  const day = today();
+  const pending = project.tasks.filter((t) => !t.done);
+  const blocked = pending.find((t) => t.blocked);
+  const current = task.done ? pending[0] : task;
+  const overdue = pending.filter((t) => t.due && t.due < day);
+  const earliest = overdue.reduce<Task | undefined>(
+    (first, t) => (!first || t.due < first.due ? t : first),
+    undefined,
   );
-}
-
-function SyncCard() {
-  const theme = useTheme();
+  const brief = blocked
+    ? 'Revisa el bloqueo de ' + blocked.title
+    : overdue.length
+      ? 'Plazos vencidos: ' + overdue.length
+      : current
+        ? 'Continúa con ' + current.title
+        : 'Revisar el cierre de obra';
   return (
-    <Card tone="raised">
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }}>
-        <View
-          style={{
-            width: 38,
-            height: 38,
-            borderRadius: theme.radii.control,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: theme.colors.surface,
-          }}
-        >
-          <Icon name="wifi-off" size={18} color={theme.colors.warning} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <AppText style={{ fontWeight: '600' }}>{syncStatus.state}</AppText>
-          <AppText variant="small" tone="muted">
-            {syncStatus.detail} · {syncStatus.queue}
-          </AppText>
-        </View>
-        <Badge tone="warning">Local</Badge>
-      </View>
-    </Card>
-  );
-}
-
-function AlertCard() {
-  const theme = useTheme();
-  return (
-    <Card tone="danger">
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Icon name="alert-triangle" size={15} color={theme.colors.danger} />
-        <AppText variant="label" tone="danger">
-          {criticalAlert.severity} · {criticalAlert.time}
-        </AppText>
-      </View>
-      <AppText variant="heading" style={{ marginTop: theme.spacing.sm }}>
-        {criticalAlert.title}
-      </AppText>
-      <AppText variant="small" tone="muted" style={{ marginTop: 2 }}>
-        {criticalAlert.body}
-      </AppText>
-      <Link href="/asistente" asChild>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel="Abrir el resumen de la alerta en el asistente"
-          style={{ minHeight: theme.layout.minTarget, justifyContent: 'center', marginTop: 4 }}
-        >
-          <AppText variant="label" tone="primary">
-            Ver detalle en asistente
-          </AppText>
-        </Pressable>
-      </Link>
-    </Card>
-  );
-}
-
-function QuickActions() {
-  const theme = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
-      {quickActions.map((action) => (
-        <Link key={action.label} href={action.href} asChild>
+    <Mast
+      destination
+      subtitle={new Date()
+        .toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })
+        .toUpperCase()}
+      title={project.name}
+      action={
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <SiteSearch />
           <Pressable
-            accessibilityRole="link"
-            accessibilityLabel={action.label}
-            style={({ pressed }) => ({
-              width: '48%',
-              minHeight: 88,
-              borderRadius: theme.radii.container,
-              borderWidth: 1,
-              borderColor: theme.colors.line,
-              backgroundColor: theme.colors.surface,
-              padding: theme.spacing.md,
-              justifyContent: 'space-between',
-              opacity: pressed ? 0.78 : 1,
-            })}
+            accessibilityRole="button"
+            onPress={projects}
+            style={{ minHeight: 44, justifyContent: 'center', padding: 8 }}
           >
-            <View
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: theme.radii.control,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: theme.colors.context,
-              }}
-            >
-              <Icon name={action.icon} size={16} color={theme.colors.onContext} />
-            </View>
-            <AppText variant="small" style={{ fontWeight: '600' }}>
-              {action.label}
+            <AppText variant="label" style={{ color: colors.focus }}>
+              {title}
             </AppText>
           </Pressable>
-        </Link>
-      ))}
-    </View>
+        </View>
+      }
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Consultar a Dosp"
+        onPress={() => {
+          const target = blocked ?? earliest ?? current ?? task;
+          commit((s) => update(s, { selected: project.tasks.indexOf(target) }));
+          focus(-1);
+          router.push('/asistente');
+        }}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          gap: 12,
+          padding: 16,
+          backgroundColor: colors.raised,
+          borderRadius: 18,
+          alignItems: 'center',
+          opacity: pressed ? 0.7 : 1,
+        })}
+      >
+        <Orb size={68} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <AppText variant="label" style={{ color: colors.focus }}>
+            Dosp
+          </AppText>
+          <AppText variant="heading" style={{ color: colors.ink }}>
+            {brief}
+          </AppText>
+        </View>
+        <Icon name="arrow-right" color={colors.ink} />
+      </Pressable>
+    </Mast>
   );
 }
 
-function BitacoraCard() {
-  return (
-    <Card>
-      <SectionTitle title="Bitácora reciente" trailing={<Badge tone="neutral">3 entradas</Badge>} />
-      <View style={{ marginTop: 12, gap: 12 }}>
-        {bitacora.map((entry) => (
-          <View key={entry.id} style={{ gap: 2 }}>
-            <AppText variant="small" style={{ fontWeight: '600' }}>
-              {entry.author} · {entry.time}
-            </AppText>
-            <AppText variant="small" tone="muted">
-              {entry.body}
-            </AppText>
-            <AppText variant="label" tone="primary">
-              {entry.capture}
-            </AppText>
-          </View>
-        ))}
-      </View>
-    </Card>
-  );
+function taskAction(t: Task) {
+  if (t.done) return 'Ver plan';
+  return t.note || t.files.length || t.quantity ? 'Retomar' : 'Registrar';
 }
 
-export function HomeScreen() {
-  return (
-    <Screen>
-      <PageHeader
-        meta="Turno de campo · 29 nov 2026"
-        title={`Buenos días, ${user.firstName}`}
-        description="Resumen operativo de la obra. Los datos son locales de demostración."
-        trailing={<Badge tone="danger">Offline</Badge>}
+function period(task: Task, day: string, end: string) {
+  if (task.done) return 'Terminadas';
+  if (task.blocked || !task.due || task.due <= day) return 'Pendientes';
+  return task.due <= end ? '7 días' : '';
+}
+
+type Entry = { t: Task; i: number };
+function compareWork(a: Entry, b: Entry) {
+  if (a.t.blocked !== b.t.blocked) return a.t.blocked ? -1 : 1;
+  const left = a.t.due || 'z';
+  const right = b.t.due || 'z';
+  return left === right ? 0 : left < right ? -1 : 1;
+}
+function normalize(value: string) {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+function Priorities({ work, day, title }: { work: Entry[]; day: string; title: string }) {
+  const { commit } = useWorkspace();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  function row({ t, i }: Entry) {
+    return (
+      <Row
+        key={i}
+        icon={t.blocked ? 'alert-triangle' : 'layers'}
+        label={t.title}
+        detail={[t.done ? 'Terminada' : t.blocked ? 'Bloqueada' : dateLabel(t.due), t.owner]
+          .filter(Boolean)
+          .join(' · ')}
+        alert={!t.done && (t.blocked || (!!t.due && t.due < day))}
+        end={
+          <AppText tone="primary" variant="label">
+            {taskAction(t)}
+          </AppText>
+        }
+        onPress={() => {
+          setOpen(false);
+          commit((s) => update(s, { selected: i }));
+          router.push(t.done ? '/programa' : '/campo');
+        }}
       />
-      <SyncCard />
-      <ProjectCard />
-      <AlertCard />
-      <SectionTitle title="Acciones rápidas" />
-      <QuickActions />
-      <BitacoraCard />
-      <AppText variant="small" tone="muted" style={{ textAlign: 'center' }}>
-        Duspine · datos locales de demostración
-      </AppText>
-    </Screen>
+    );
+  }
+  return (
+    <>
+      {work.slice(0, 3).map(row)}
+      {work.length > 3 && (
+        <Button
+          variant="secondary"
+          label={'Ver las ' + work.length + ' actividades'}
+          onPress={() => setOpen(true)}
+        />
+      )}
+      {open && (
+        <Sheet virtualized title={title} close={() => setOpen(false)}>
+          <WorkList work={work} row={row} />
+        </Sheet>
+      )}
+    </>
   );
+}
+function WorkList({ work, row }: { work: Entry[]; row: (entry: Entry) => React.ReactElement }) {
+  const [query, set] = useState('');
+  const index = useMemo(
+    () =>
+      work.map((entry) => ({
+        ...entry,
+        text: normalize(entry.t.title + ' ' + (entry.t.owner ?? '')),
+      })),
+    [work],
+  );
+  const term = normalize(query);
+  const matches = index.filter((e) => e.text.includes(term));
+  return (
+    <>
+      <View>
+        <Input
+          label="Actividad o responsable"
+          value={query}
+          onChangeText={set}
+          returnKeyType="search"
+        />
+      </View>
+      <AppText tone="muted" accessibilityLiveRegion="polite">
+        {matches.length} de {work.length}
+      </AppText>
+      <FlatList
+        key={term}
+        data={matches}
+        renderItem={({ item }) => row(item)}
+        keyExtractor={(e) => String(e.i)}
+        keyboardShouldPersistTaps="handled"
+        initialNumToRender={9}
+        windowSize={5}
+        contentContainerStyle={{ paddingBottom: 48 }}
+        ListEmptyComponent={<AppText>Sin coincidencias. Prueba con otro nombre.</AppText>}
+      />
+    </>
+  );
+}
+export function HomeScreen() {
+  const { project, task, openRecord } = useWorkspace();
+  const router = useRouter();
+  const [view, select] = useState('Pendientes');
+  const day = today();
+  const end = nextDate(day, 7);
+  const work = useMemo(
+    () =>
+      project.tasks
+        .map((t, i) => ({ t, i }))
+        .filter(({ t }) => period(t, day, end) === view)
+        .sort(compareWork),
+    [project.tasks, day, end, view],
+  );
+  const latest = useMemo(() => recentReports(project.reports), [project.reports]);
+  const priorities = (
+    <>
+      <Brief />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <SectionTitle title="Jornada" />
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/programa')}
+          style={{ minHeight: 44, justifyContent: 'center' }}
+        >
+          <AppText tone="primary">Plan · {project.tasks.length}</AppText>
+        </Pressable>
+      </View>
+      <View>
+        <Choices options={['Pendientes', '7 días', 'Terminadas']} value={view} select={select} />
+        <AppText tone="muted" variant="label" style={{ paddingVertical: 12 }}>
+          {view === '7 días'
+            ? 'Vencimientos hasta el ' + dateLabel(end)
+            : view === 'Pendientes'
+              ? 'Bloqueos, vencimientos hasta hoy y actividades sin fecha'
+              : 'Actividades completadas'}{' '}
+          · {work.length}
+        </AppText>
+        {!work.length && <AppText tone="muted">Sin actividades en esta vista.</AppText>}
+        <Priorities key={view} work={work} day={day} title={view} />
+      </View>
+    </>
+  );
+  const support = (
+    <>
+      <ProgressBoard />
+      <Coordination />
+      <Agenda />
+      <Stack>
+        <SectionTitle title="Bitácora" />
+        {!project.reports.length && (
+          <AppText tone="muted">
+            Registra el primer avance de {task.title} para iniciar la bitácora.
+          </AppText>
+        )}
+        {latest.map((r) => (
+          <Row
+            key={r.reportId ?? r.date}
+            icon="file-text"
+            label={r.title}
+            detail={dateLabel(r.date) + ' · ' + r.note}
+            end={
+              <AppText variant="mono" tone="primary">
+                {r.quantity ? r.quantity + ' ' + r.unit : 'Ver'}
+              </AppText>
+            }
+            onPress={() => {
+              openRecord(r.reportId ?? r.date);
+              router.push('/drive');
+            }}
+          />
+        ))}
+      </Stack>
+    </>
+  );
+  return (
+    <WorkspacePanes
+      support={support}
+      compact={
+        <Screen>
+          {priorities}
+          {support}
+        </Screen>
+      }
+    >
+      <Screen>{priorities}</Screen>
+    </WorkspacePanes>
+  );
+}
+
+function useSessionTitle() {
+  const { state } = useWorkspace();
+  return state.access === 'guest' ? (state.profiles?.[state.active] ?? 'Mi perfil') : 'Obras';
 }

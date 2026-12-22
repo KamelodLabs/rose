@@ -7,6 +7,7 @@ requested.
 | Script           | Command                                                      | What it does                                                               |
 | ---------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
 | `dev.mjs`        | `node docs/scripts/dev.mjs <start\|status\|stop\|logs>`      | Starts, probes, stops, and tails detached dev services (api, web, mobile)  |
+| `readiness.mjs`  | `pnpm test:launcher`                                         | Tests pairing metadata and cold-start limits without starting services     |
 | `doctor`         | `node docs/scripts/doctor.mjs`                               | Checks Node/pnpm versions, tools, ports, dev state, Expo metadata, and git |
 | `clean`          | `node docs/scripts/clean.mjs [--yes]`                        | Lists (dry run) or removes generated caches                                |
 | `repo-status`    | `node docs/scripts/repo-status.mjs`                          | Branch, sync state, dirty files, services, Expo URL, PR, review and checks |
@@ -107,7 +108,7 @@ pnpm promote release-1 --resume --yes --self-reviewed  # maintainer after self-r
 
 `pnpm dev` still runs the services in the foreground through Turborepo. `dev:start` is the detached
 alternative: it writes `.dev/services.json`, logs to `.dev/logs/<service>.out.log` and
-`.err.log`, and picks free ports starting at 8080 (api), 3000 (web), and 8081 (mobile). Mobile
+`.err.log`, and picks free ports starting at 8080 (api), 3000 (web), and 8081 (mobile). Expo skips the reserved API port even while the API is starting. Mobile
 readiness comes from `mobileRose/.expo/rose-dev.json` and its `expoGoUrl` uses the `exp://` scheme.
 
 ## JSON output

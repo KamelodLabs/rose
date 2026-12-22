@@ -7,10 +7,10 @@
     "icon": "./assets/images/placeholder-icon.png",
     "scheme": "duspine",
     "userInterfaceStyle": "automatic",
-    "primaryColor": "#E4002B",
+    "primaryColor": "#1C1C1E",
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#F1F3F4",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/placeholder-mark.png",
         "monochromeImage": "./assets/images/placeholder-mark.png"
       },
@@ -23,13 +23,34 @@
     "plugins": [
       "expo-router",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Duspine usa la cámara para adjuntar fotos a tus registros de obra.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Duspine usa el micrófono solo cuando dictas una nota o consulta."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Duspine usa el micrófono solo cuando dictas una nota o consulta.",
+          "speechRecognitionPermission": "Convierte tu voz en texto editable antes de guardar o enviar."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F1F3F4",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/images/placeholder-mark.png",
           "imageWidth": 104,
           "dark": {
-            "backgroundColor": "#191C1D",
+            "backgroundColor": "#000000",
             "image": "./assets/images/placeholder-mark.png"
           }
         }

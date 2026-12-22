@@ -1,68 +1,41 @@
-import type { CSSProperties } from 'react';
 import { cn } from '@/shared/lib/cn';
+import { glyphs, type GlyphName } from './glyphs';
 
-export const iconNames = [
-  'dashboard',
-  'layers',
-  'file-text',
-  'folder',
-  'bell',
-  'workflow',
-  'search',
-  'menu',
-  'x',
-  'chevron-down',
-  'arrow-right',
-  'circle-check',
-  'alert-triangle',
-  'info',
-  'clock',
-  'refresh-cw',
-  'download',
-  'upload',
-  'plus',
-  'pencil',
-  'shield-check',
-  'wifi-off',
-  'user',
-  'users',
-  'image',
-  'chart-line',
-  'table',
-  'filter',
-  'settings',
-] as const;
-
-export type IconName = (typeof iconNames)[number];
+export type IconName = GlyphName;
 
 type IconProps = {
   name: IconName;
   size?: number;
   className?: string;
   label?: string;
+  /** Plays the glyph's motion on mount instead of waiting for its control to be hovered. */
+  play?: boolean;
 };
 
-export function Icon({ name, size = 20, className, label }: IconProps) {
-  const style: CSSProperties = {
-    width: size,
-    height: size,
-    maskImage: `url('/icons/${name}.svg')`,
-    WebkitMaskImage: `url('/icons/${name}.svg')`,
-    maskRepeat: 'no-repeat',
-    WebkitMaskRepeat: 'no-repeat',
-    maskPosition: 'center',
-    WebkitMaskPosition: 'center',
-    maskSize: 'contain',
-    WebkitMaskSize: 'contain',
-  };
-
+/**
+ * An inline glyph from glyphs.tsx, drawn in `currentColor`. Its parts move when the link or
+ * button holding it is hovered or focused, and once when a navigation link becomes current.
+ */
+export function Icon({ name, size = 20, className, label, play }: IconProps) {
   return (
-    <span
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
       role={label ? 'img' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
-      className={cn('inline-block shrink-0 bg-current align-middle', className)}
-      style={style}
-    />
+      focusable="false"
+      data-glyph={name}
+      data-play={play ? '' : undefined}
+      className={cn('glyph inline-block shrink-0 align-middle', className)}
+    >
+      {glyphs[name]}
+    </svg>
   );
 }

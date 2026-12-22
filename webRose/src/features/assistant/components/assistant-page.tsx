@@ -1,29 +1,19 @@
-import {
-  assistantSources,
-  bitacoraEntries,
-  delayPatterns,
-  operationalInsights,
-} from '@/shared/fixtures/demo-data';
-import { Badge, type BadgeTone } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/badge';
 import { Card } from '@/shared/ui/card';
 import { DemoAction } from '@/shared/ui/demo-action';
 import { Icon } from '@/shared/ui/icon';
 import { PageHeader } from '@/shared/ui/page-header';
+import {
+  trendLabel,
+  trendTone,
+  type Briefing,
+  type DelayPattern,
+  type Insight,
+  type LogEntry,
+} from '../model/briefing';
 import { PromptComposer } from './prompt-composer';
 
-const trendTone: Record<string, BadgeTone> = {
-  up: 'danger',
-  steady: 'warning',
-  down: 'success',
-};
-
-const trendLabel: Record<string, string> = {
-  up: 'Aumenta',
-  steady: 'Estable',
-  down: 'Baja',
-};
-
-function SummaryCard() {
+function SummaryCard({ insights, entries }: { insights: Insight[]; entries: LogEntry[] }) {
   return (
     <Card className="p-5 sm:p-6" aria-labelledby="resumen-bitacora-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -45,7 +35,7 @@ function SummaryCard() {
       </p>
 
       <ul className="mt-4 grid gap-3 border-t border-line/80 pt-4">
-        {operationalInsights.map((insight) => (
+        {insights.map((insight) => (
           <li key={insight.id} className="flex items-start gap-2.5">
             <Icon name="circle-check" size={15} className="mt-0.5 shrink-0 text-on-context" />
             <div>
@@ -59,7 +49,7 @@ function SummaryCard() {
       <div className="mt-5 border-t border-line/80 pt-4">
         <h3 className="text-xs font-semibold text-ink">Entradas que sustentan el resumen</h3>
         <ul className="mt-2 divide-y divide-line/80">
-          {bitacoraEntries.slice(0, 3).map((entry) => (
+          {entries.slice(0, 3).map((entry) => (
             <li key={entry.id} className="py-2.5 first:pt-0 last:pb-0">
               <p className="text-[12px] leading-relaxed text-ink">{entry.body}</p>
               <p className="mt-1 text-[10px] text-muted">
@@ -76,7 +66,7 @@ function SummaryCard() {
   );
 }
 
-function DelayPatternsCard() {
+function DelayPatternsCard({ patterns }: { patterns: DelayPattern[] }) {
   return (
     <Card className="p-5" aria-labelledby="patrones-title">
       <div className="flex items-start justify-between gap-3">
@@ -86,10 +76,10 @@ function DelayPatternsCard() {
           </h2>
           <p className="mt-1 text-xs text-muted">Señales recurrentes del programa y la bitácora.</p>
         </div>
-        <Badge tone="warning">3 patrones</Badge>
+        <Badge tone="warning">{patterns.length} patrones</Badge>
       </div>
       <ul className="mt-4 divide-y divide-line/80">
-        {delayPatterns.map((pattern) => (
+        {patterns.map((pattern) => (
           <li key={pattern.id} className="py-3.5 first:pt-0 last:pb-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[13px] font-semibold text-ink">{pattern.title}</p>
@@ -160,7 +150,7 @@ function ExecutiveReportCard() {
   );
 }
 
-function SourcesCard() {
+function SourcesCard({ sources }: { sources: string[] }) {
   return (
     <Card className="p-5" aria-labelledby="fuentes-title">
       <h2 id="fuentes-title" className="text-base font-semibold text-ink">
@@ -168,7 +158,7 @@ function SourcesCard() {
       </h2>
       <p className="mt-1 text-xs text-muted">Datos locales que alimentan las tarjetas estáticas.</p>
       <ul className="mt-3 divide-y divide-line/80">
-        {assistantSources.map((source) => (
+        {sources.map((source) => (
           <li key={source} className="flex items-center gap-2.5 py-2.5 text-xs">
             <Icon name="file-text" size={14} className="text-muted" />
             <span className="text-ink">{source}</span>
@@ -183,12 +173,11 @@ function SourcesCard() {
   );
 }
 
-export function AssistantPage() {
+export function AssistantPage({ briefing }: { briefing: Briefing }) {
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       <PageHeader
         title="Asistente de obra"
-        description="Resumen de bitácora, patrones de retraso y borrador ejecutivo. Todo el contenido es estático y local; no hay IA conectada."
         meta={
           <span className="inline-flex items-center gap-1.5">
             <Icon name="chart-line" size={13} />
@@ -199,13 +188,13 @@ export function AssistantPage() {
 
       <div className="grid gap-6 xl:grid-cols-12">
         <div className="flex flex-col gap-6 xl:col-span-7">
-          <SummaryCard />
-          <DelayPatternsCard />
+          <SummaryCard insights={briefing.insights} entries={briefing.logEntries} />
+          <DelayPatternsCard patterns={briefing.delayPatterns} />
           <ExecutiveReportCard />
         </div>
         <div className="flex flex-col gap-6 xl:col-span-5">
-          <PromptComposer />
-          <SourcesCard />
+          <PromptComposer suggestions={briefing.promptSuggestions} />
+          <SourcesCard sources={briefing.sources} />
         </div>
       </div>
     </div>

@@ -1,0 +1,55 @@
+import type { Schedule } from '../model/schedule';
+
+export const scheduleFixture: Schedule = {
+  curve: [
+    { label: 'S1', physical: 2.1, financial: 1.6 },
+    { label: 'S2', physical: 5.4, financial: 4.8 },
+    { label: 'S3', physical: 9.8, financial: 8.9 },
+    { label: 'S4', physical: 14.3, financial: 13.1 },
+    { label: 'S5', physical: 19.7, financial: 18.2 },
+    { label: 'S6', physical: 25.2, financial: 23.9 },
+    { label: 'S7', physical: 31.8, financial: 30.4 },
+    { label: 'S8', physical: 38.4, financial: 36.9 },
+    { label: 'S9', physical: 44.9, financial: 42.4 },
+    { label: 'S10', physical: 50.6, financial: 47.8 },
+    { label: 'S11', physical: 55.1, financial: 51.9 },
+    { label: 'S12', physical: 58.7, financial: 55.1 },
+    { label: 'S13', physical: 61.2, financial: 57.4 },
+    { label: 'S14', physical: 62.8, financial: 59.2 },
+    { label: 'S15', physical: 63.7, financial: 60.2 },
+  ],
+  criticalPath: [
+    {
+      id: 'cp-01',
+      activity: 'Cimbra y colado de losa N-04, nivel 6',
+      owner: 'Cuadrilla 4, estructura',
+      window: 'Vence 02 dic',
+      impact: 'Retrasa instalación hidráulica 2 d',
+      status: 'Crítico',
+    },
+    {
+      id: 'cp-02',
+      activity: 'Curado húmedo de concreto, eje C',
+      owner: 'Selene Cárdenas',
+      window: 'Inicia en 6 h',
+      impact: 'Libera cimbra el 18 dic',
+      status: 'En curso',
+    },
+    {
+      id: 'cp-03',
+      activity: 'Montaje de fachada poniente',
+      owner: 'Héctor Villalobos',
+      window: 'Vence 06 dic',
+      impact: 'Acceso norte restringido',
+      status: 'En riesgo',
+    },
+    {
+      id: 'cp-04',
+      activity: 'Prueba hidráulica, núcleo de servicio',
+      owner: 'Cuadrilla 7, instalaciones',
+      window: 'Vence 11 dic',
+      impact: 'Sin holgura disponible',
+      status: 'Crítico',
+    },
+  ],
+};

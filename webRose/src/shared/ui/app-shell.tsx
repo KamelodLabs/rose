@@ -1,291 +1,216 @@
 'use client';
-
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
-import { primaryNavigation } from '@/shared/config/navigation';
-import { alerts, alertSeverityLabel, projects } from '@/shared/fixtures/demo-data';
-import { cn } from '@/shared/lib/cn';
-import { Badge } from '@/shared/ui/badge';
-import { BrandMark } from '@/shared/ui/brand-mark';
-import { Icon, type IconName } from '@/shared/ui/icon';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useRef, Suspense, type ReactNode } from 'react';
+import { primaryNavigation, sectionLabel, type NavigationItem } from '@/shared/config/navigation';
+import { Icon } from './icon';
+import { BrandMark } from './brand-mark';
 
-function isActive(pathname: string, href: string): boolean {
-  return href === '/' ? pathname === '/' : pathname.startsWith(href);
-}
-
-function SidebarLink({ href, label, icon }: { href: string; label: string; icon: IconName }) {
+type AppShellProps = {
+  children: ReactNode;
+  projectSwitcher?: ReactNode;
+  notifications?: ReactNode;
+  agent?: ReactNode;
+  view?: string;
+  navBadges?: Partial<Record<string, ReactNode>>;
+};
+function NavItem({
+  item,
+  badge,
+  view,
+}: {
+  view?: string;
+  item: NavigationItem;
+  badge?: ReactNode;
+}) {
   const pathname = usePathname();
-  const active = isActive(pathname, href);
+  const active =
+    item.href === '/'
+      ? pathname === '/' || pathname === '/asistente'
+      : pathname.startsWith(item.href) && !view;
   return (
-    <Link
-      href={href}
-      aria-current={active ? 'page' : undefined}
-      className={cn(
-        'flex min-h-10 items-center gap-3 rounded-control px-3 text-sm font-medium transition-colors duration-200',
-        active ? 'bg-context text-on-context' : 'text-muted hover:bg-raised hover:text-ink',
+    <Link href={item.href} aria-current={active ? 'page' : undefined}>
+      {item.icon === 'agent' ? (
+        <svg
+          width="21"
+          height="21"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d="M2 10v4m5-8v12m5-15v18m5-15v12m5-8v4" />
+        </svg>
+      ) : (
+        <Icon name={item.icon} size={20} />
       )}
-    >
-      <Icon name={icon} size={18} />
-      {label}
+      <span>{item.label}</span>
+      {badge ? <span className="site-count">{badge}</span> : null}
     </Link>
   );
 }
-
-function ProjectSwitcher({ compact = false }: { compact?: boolean }) {
-  const [selected, setSelected] = useState(projects[0]?.id ?? '');
-  return (
-    <div className={cn('relative min-w-0', compact ? 'max-w-[8.5rem]' : 'max-w-[15rem]')}>
-      <label htmlFor={compact ? 'active-project-mobile' : 'active-project'} className="sr-only">
-        Proyecto activo
-      </label>
-      <select
-        id={compact ? 'active-project-mobile' : 'active-project'}
-        value={selected}
-        onChange={(event) => setSelected(event.target.value)}
-        className="h-9 w-full appearance-none truncate rounded-control border border-control-line bg-raised pl-3 pr-8 text-[13px] font-medium text-ink transition-colors duration-200 hover:border-focus"
-      >
-        {projects.map((project) => (
-          <option key={project.id} value={project.id}>
-            {project.name}
-          </option>
-        ))}
-      </select>
-      <Icon
-        name="chevron-down"
-        size={13}
-        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted"
-      />
-    </div>
+const areas = new Map([
+  ['control', 'Control'],
+  ['equipo', 'Equipo'],
+  ['archivos', 'Archivos'],
+  ['costos', 'Costos'],
+]);
+function Area(props: AppShellProps) {
+  const key = useSearchParams().get('vista') ?? '';
+  return <Frame {...props} view={areas.get(key)} />;
+}
+export function AppShell(props: AppShellProps) {
+  const path = usePathname();
+  return path === '/resumen' ? (
+    <Suspense fallback={<Frame {...props} />}>
+      <Area {...props} />
+    </Suspense>
+  ) : (
+    <Frame {...props} />
   );
 }
-
-function Notifications() {
-  const openAlerts = alerts.filter((alert) => alert.status !== 'Resuelta').slice(0, 3);
+function Management({ view }: { view?: string }) {
   return (
-    <details className="group relative">
-      <summary
-        aria-label={`Notificaciones, ${openAlerts.length} abiertas`}
-        className="relative flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-control border border-transparent text-muted transition-colors duration-200 hover:border-line hover:bg-raised hover:text-ink [&::-webkit-details-marker]:hidden"
-      >
-        <Icon name="bell" size={19} />
-        <span className="numeric absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-canvas">
-          {openAlerts.length}
-        </span>
-      </summary>
-      <div className="absolute right-0 top-12 z-40 w-[min(21rem,calc(100vw-2rem))] rounded-container border border-line bg-surface p-4 shadow-raised">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-ink">Alertas recientes</h2>
-          <Badge tone="neutral">Demo local</Badge>
-        </div>
-        <ul className="mt-3 divide-y divide-line/80">
-          {openAlerts.map((alert) => (
-            <li key={alert.id} className="py-3 first:pt-1 last:pb-0">
-              <p className="text-[13px] font-medium leading-snug text-ink">{alert.title}</p>
-              <p className="mt-1 text-[11px] text-muted">
-                {alertSeverityLabel[alert.severity]} · {alert.time}
-              </p>
-            </li>
-          ))}
-        </ul>
+    <>
+      {(
+        [
+          ['archivos', 'folder'],
+          ['costos', 'table'],
+          ['control', 'workflow'],
+        ] as const
+      ).map(([key, icon]) => (
         <Link
-          href="/alertas"
-          className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-on-context hover:underline"
+          key={key}
+          aria-current={view === areas.get(key) ? 'page' : undefined}
+          href={'/resumen?vista=' + key}
         >
-          Ver todas las alertas
-          <Icon name="arrow-right" size={13} />
+          <Icon name={icon} />
+          {areas.get(key)}
         </Link>
-      </div>
-    </details>
+      ))}
+    </>
   );
 }
-
-function MobileSearch() {
-  const [open, setOpen] = useState(false);
+function WorkspaceMenu({ view, children }: { view?: string; children: ReactNode }) {
+  const panel = useRef<HTMLDialogElement>(null);
   return (
     <>
       <button
         type="button"
-        aria-label={open ? 'Cerrar búsqueda' : 'Abrir búsqueda'}
-        aria-expanded={open}
-        aria-controls="mobile-workspace-search"
-        onClick={() => setOpen((current) => !current)}
-        className="flex h-10 w-10 items-center justify-center rounded-control text-muted hover:bg-raised hover:text-ink md:hidden"
+        className="workspace-trigger"
+        aria-label="Menú de obra"
+        aria-haspopup="dialog"
+        onClick={() => panel.current?.showModal()}
       >
-        <Icon name={open ? 'x' : 'search'} size={19} />
+        <Icon name="menu" />
       </button>
-      {open ? (
-        <div id="mobile-workspace-search" className="border-t border-line px-4 py-2.5 md:hidden">
-          <label htmlFor="workspace-search-mobile" className="sr-only">
-            Buscar en la obra
-          </label>
-          <div className="relative">
-            <Icon
-              name="search"
-              size={16}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
-            />
-            <input
-              id="workspace-search-mobile"
-              type="search"
-              autoFocus
-              placeholder="Buscar en la obra…"
-              className="h-10 w-full rounded-control border border-control-line bg-raised pl-9 pr-3 text-base text-ink placeholder:text-muted/80"
-            />
-          </div>
+      <dialog ref={panel} className="workspace-menu" aria-label="Menú de obra">
+        <div className="flex items-center justify-between border-b border-line pb-3">
+          <strong>Menú de obra</strong>
+          <form method="dialog">
+            <button aria-label="Cerrar menú" className="grid size-11 place-items-center">
+              <Icon name="x" />
+            </button>
+          </form>
         </div>
-      ) : null}
+        <nav
+          aria-label="Secciones de obra"
+          onClick={(event) => {
+            if (event.target instanceof Element && event.target.closest('a'))
+              panel.current?.close();
+          }}
+        >
+          {children}
+          <p>Gestión</p>
+          <Management view={view} />
+          <Link
+            aria-current={view === areas.get('equipo') ? 'page' : undefined}
+            href="/resumen?vista=equipo"
+          >
+            <Icon name="users" />
+            Perfil y equipo
+          </Link>
+        </nav>
+      </dialog>
     </>
   );
 }
-
-export function AppShell({ children }: { children: ReactNode }) {
+function Frame({
+  children,
+  view,
+  projectSwitcher,
+  notifications,
+  navBadges = {},
+  agent,
+}: AppShellProps) {
   const pathname = usePathname();
-
+  const links = primaryNavigation.map((item) => (
+    <NavItem view={view} key={item.href} item={item} badge={navBadges[item.href]} />
+  ));
   return (
-    <div className="min-h-dvh bg-canvas">
+    <div className={pathname === '/' ? 'bg-canvas' : 'module-ground'}>
       <a
         href="#contenido"
-        className="fixed left-2 top-2 z-50 -translate-y-24 rounded-control bg-primary px-3 py-2 text-sm font-semibold text-on-primary transition-transform duration-200 focus:translate-y-0"
+        className="fixed left-2 top-2 z-50 transition-none -translate-y-24 rounded-control bg-primary px-3 py-2 text-on-primary focus:translate-y-0"
       >
         Saltar al contenido
       </a>
-
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-line bg-surface lg:flex">
-        <div className="flex h-16 items-center gap-3 border-b border-line px-5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-control bg-context text-on-context">
-            <BrandMark size={24} />
-          </span>
-          <span className="min-w-0">
-            <span className="block font-display text-[17px] font-semibold leading-none tracking-[-0.03em] text-ink">
-              Duspine
-            </span>
-            <span className="mt-1 block text-[11px] leading-none text-muted">
-              Obra bajo control
-            </span>
-          </span>
-        </div>
-
-        <nav aria-label="Navegación principal" className="flex-1 overflow-y-auto px-3 py-4">
-          <ul className="flex flex-col gap-1">
-            {primaryNavigation.map((item) => (
-              <li key={item.href}>
-                <SidebarLink href={item.href} label={item.label} icon={item.icon} />
-              </li>
-            ))}
-          </ul>
+      <aside aria-label="Espacio de trabajo" className="site-index">
+        <Link href="/" className="site-logo">
+          <BrandMark size={32} />
+          <span>Duspine</span>
+        </Link>
+        <nav aria-label="Navegación principal">
+          <p>Espacio de trabajo</p>
+          {links.slice(0, 2)}
+          <p>Operación</p>
+          {links.slice(2)}
+          <p>Gestión</p>
+          <Management view={view} />
         </nav>
-
-        <div className="border-t border-line p-3">
-          <div className="rounded-container border border-line bg-raised p-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-ink">
-              <Icon name="info" size={14} className="text-info" />
-              Modo demo
-            </div>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
-              Los datos son locales. No hay conexión con apiRose.
-            </p>
-          </div>
-          <div className="mt-3 flex items-center gap-2.5 px-1 py-1">
-            <span
-              aria-hidden="true"
-              className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-line bg-context text-xs font-semibold text-on-context"
-            >
-              MQ
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-[13px] font-medium text-ink">
-                Mariana Quiroz
-              </span>
-              <span className="block truncate text-[11px] text-muted">Gerencia de obra</span>
-            </span>
-          </div>
-        </div>
-      </aside>
-
-      <div className="lg:pl-[248px]">
-        <header className="sticky top-0 z-20 bg-surface/95 backdrop-blur">
-          <div className="flex h-16 items-center gap-2 border-b border-line px-4 sm:gap-3 sm:px-6 lg:px-8">
-            <span className="flex items-center gap-2 lg:hidden">
-              <span className="flex h-8 w-8 items-center justify-center rounded-control bg-context text-on-context">
-                <BrandMark size={20} />
-              </span>
-            </span>
-
-            <ProjectSwitcher compact />
-
-            <div className="hidden min-w-0 flex-1 md:block">
-              <label htmlFor="workspace-search" className="sr-only">
-                Buscar en la obra
-              </label>
-              <div className="relative max-w-[26rem]">
-                <Icon
-                  name="search"
-                  size={16}
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
-                />
-                <input
-                  id="workspace-search"
-                  type="search"
-                  placeholder="Buscar en la obra…"
-                  className="h-10 w-full rounded-control border border-control-line bg-raised pl-9 pr-3 text-sm text-ink placeholder:text-muted/80 transition-colors duration-200 hover:border-focus"
-                />
-              </div>
-            </div>
-
-            <div className="ml-auto flex items-center gap-1 sm:gap-2">
-              <span className="hidden items-center gap-1.5 pr-2 text-[11px] text-muted xl:flex">
-                <Icon name="refresh-cw" size={13} className="text-success" />
-                Sincronizado 09:42
-              </span>
-              <MobileSearch />
-              <Notifications />
-              <span
-                aria-hidden="true"
-                className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-line bg-context text-xs font-semibold text-on-context"
-              >
-                MQ
-              </span>
-              <span className="sr-only">Sesión de Mariana Quiroz, gerencia de obra</span>
-            </div>
-          </div>
-        </header>
-
-        <main
-          id="contenido"
-          className="mx-auto w-full max-w-[1440px] px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8"
+        <Link
+          aria-current={view === areas.get('equipo') ? 'page' : undefined}
+          href="/resumen?vista=equipo"
+          className="site-profile"
         >
+          <Icon name="user" />
+          <span>
+            Mi espacio<small>Perfil y equipo</small>
+          </span>
+          <Icon name="settings" size={17} />
+        </Link>
+      </aside>
+      <div className="site-body">
+        <header className="site-bar">
+          <WorkspaceMenu view={view}>{links}</WorkspaceMenu>
+          <span className="hidden text-sm text-muted sm:inline">Obra</span>
+          <div className="min-w-0">{projectSwitcher}</div>
+          <span className="hidden gap-4 text-sm font-semibold md:flex">
+            <span aria-hidden className="font-normal text-muted">
+              /
+            </span>
+            {view ?? sectionLabel(pathname) ?? 'Dosp'}
+          </span>
+          <div className="ml-auto">{notifications}</div>
+          <Link
+            aria-current={view === areas.get('equipo') ? 'page' : undefined}
+            href="/resumen?vista=equipo"
+            className="p-2"
+            aria-label="Equipo de obra"
+          >
+            <Icon name="users" />
+          </Link>
+        </header>
+        <main id="contenido" className="site-main">
           {children}
         </main>
       </div>
-
-      <nav
-        aria-label="Navegación móvil"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
-      >
-        <ul className="mx-auto flex max-w-[1440px] items-stretch gap-0.5 px-1.5 py-1.5">
-          {primaryNavigation.map((item) => {
-            const active = isActive(pathname, item.href);
-            return (
-              <li key={item.href} className="min-w-0 flex-1">
-                <Link
-                  href={item.href}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'flex min-h-14 flex-col items-center justify-center gap-1 rounded-control text-[9.5px] font-medium leading-none transition-colors duration-200',
-                    active
-                      ? 'bg-context text-on-context'
-                      : 'text-muted hover:bg-raised hover:text-ink',
-                  )}
-                >
-                  <Icon name={item.icon} size={18} />
-                  <span className="truncate">{item.label}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+      <nav className="site-tabs" aria-label="Navegación móvil">
+        {links}
       </nav>
+      {agent}
     </div>
   );
 }
