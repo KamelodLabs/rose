@@ -150,21 +150,24 @@ twice. Check the source ID, author and quantity, not just the report count.
   browser speech API when available; the browser may process speech online.
 - Expo Go lacks the native speech extension. In paired development only, the
   emulator can send one M4A recording (at most 1 MiB) over adb reverse to the
-  Next loopback process. Install ffmpeg on PATH and prepare the local worker
+  Next loopback process. Prepare the local worker
   before starting the paired services. No cloud token or Go changes are needed.
 
 From the repository root on Windows (Python 3.13):
 
 ```powershell
 python -m venv .dev/voice/venv
-.dev/voice/venv/Scripts/python.exe -m pip install vosk==0.3.45
+.dev/voice/venv/Scripts/python.exe -m pip install vosk==0.3.45 av==19.1.0
 $url = 'https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip'
 Invoke-WebRequest $url -OutFile .dev/voice/spanish.zip
 if ((Get-FileHash .dev/voice/spanish.zip).Hash -ne '09B239888F633EF2F0B4E09736E3D9936ACFD810BC65D53FAD45261762C6511F') { throw 'Unexpected model' }
 Expand-Archive .dev/voice/spanish.zip .dev/voice
 ```
 
-The worker decodes a pipe, never writes a transcript or audio file, and
+Run `.dev/voice/venv/Scripts/python.exe -B -m unittest discover -s webRose/scripts -p test_voice.py`
+to exercise both M4A index layouts with synthetic audio.
+
+The worker uses PyAV to seek in memory, never writes a transcript or audio file, and
 rejects overlapping requests. Expo removes the temporary recording after
 processing or cancellation. Missing tools do not disable typed notes.
 
