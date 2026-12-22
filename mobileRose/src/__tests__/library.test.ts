@@ -79,3 +79,13 @@ it('distinguishes file contents even when original names and sizes agree', () =>
   expect(compareBytes(Uint8Array.of(4, 8), Uint8Array.of(8, 4))).toContain('distinto');
   expect(compareBytes(Uint8Array.of(), Uint8Array.of())).toContain('Faltan');
 });
+
+it('finds the same field photo by camera filename and activity label', () => {
+  const camera = { ...photo, name: '137613e4-eb55-46c1-a3d5-881c797f140d.jpg' };
+  const state = finish(changeTask(s, { mode: 'Evidencia', files: [camera] }));
+  const [item] = indexFiles(state.projects[0]!);
+  expect(item!.label).toBe('Foto de Colado');
+  expect(item!.terms).toContain('foto de colado');
+  expect(item!.terms).toContain(camera.name);
+  expect(item!.file.name).toBe(camera.name);
+});

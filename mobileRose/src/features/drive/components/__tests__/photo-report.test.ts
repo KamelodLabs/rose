@@ -2,6 +2,7 @@ import { photoReport } from '../photo-report';
 const file = { name: 'acero.jpg', image: true, uri: 'local' };
 const item = {
   file,
+  label: file.name,
   date: '',
   owners: [],
   terms: '',
