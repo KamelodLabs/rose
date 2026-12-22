@@ -1,3 +1,4 @@
+import { reconcile, type Replica } from '../replica-cache';
 import { it, expect, vi, afterEach } from 'vitest';
 import { enqueue, exchange } from '../use-projects';
 const headers = { 'x-duspine': 'continuity-v1' };
@@ -121,4 +122,50 @@ it('rebases only confirmed invalid snapshots and preserves uncertain changes', a
   const next = await exchange(second);
   expect(next?.pending).toEqual([{ ...second.pending[1], base: 0 }]);
   expect(next?.rejected).toBeUndefined();
+});
+
+it.each([true, false])('preserves both same-project edits across tabs (paired %s)', (paired) => {
+  const original: Replica = { projects: [{ version: 3, project }], pending: [] };
+  const a = enqueue(original, { ...project, name: 'Inés' }, paired);
+  const b = enqueue(original, { ...project, name: 'Laura' }, paired);
+  const recovered = reconcile(a, original, b, paired);
+  expect(recovered.projects[0]?.project.name).toBe('Laura');
+  expect(recovered.recoveries?.map((r) => r.project.name)).toEqual(['Inés']);
+  expect(recovered.pending).toEqual(b.pending);
+  const next = enqueue(b, { ...project, name: 'Laura 2' }, paired);
+  expect(reconcile(recovered, b, next, paired).recoveries).toEqual(recovered.recoveries);
+});
+it.each([true, false])(
+  'keeps independent project edits without creating extra copies (paired %s)',
+  (paired) => {
+    const other = { ...project, id: 'q' };
+    const initial: Replica = {
+      projects: [
+        { version: 2, project },
+        { version: 1, project: other },
+      ],
+      pending: [],
+    };
+    const first = enqueue(initial, { ...project, name: 'Norte' }, paired);
+    const last = enqueue(initial, { ...other, name: 'Sur' }, paired);
+    const merged = reconcile(first, initial, last, paired);
+    expect(merged.projects.map((s) => s.project.name).sort()).toEqual(['Norte', 'Sur']);
+    expect(merged.pending).toEqual([...last.pending, ...first.pending]);
+    expect(merged.recoveries).toHaveLength(0);
+  },
+);
+it('keeps an offline update during a background refresh, including after a confirmed rejection', () => {
+  const base: Replica = { projects: [{ version: 3, project }], pending: [] };
+  const a = enqueue(base, { ...project, name: 'Offline' }, true);
+  const fresh: Replica = {
+    projects: [{ version: 4, project: { ...project, name: 'Online' } }],
+    pending: [],
+  };
+  const next = reconcile(a, base, fresh, true);
+  expect(next.projects).toEqual(a.projects);
+  expect(next.pending).toEqual(a.pending);
+  const rejected = reconcile({ ...a, pending: [], rejected: ['p'] }, base, fresh, true);
+  expect(rejected.rejected).toEqual(['p']);
+  expect(rejected.projects).toEqual(a.projects);
+  expect(rejected.pending).toEqual([]);
 });

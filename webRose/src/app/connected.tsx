@@ -290,6 +290,82 @@ export function Connected(props: ConnectedProps) {
     />
   );
 }
+function ChangedActivities({ project, copy }: { project: SharedProject; copy: SharedProject }) {
+  const current = new Map(project.tasks.map((t) => [t.id, t]));
+  const changes = copy.tasks.filter((t) => {
+    const row = current.get(t.id);
+    return !row || row.title !== t.title || row.due !== t.due || row.owner !== t.owner;
+  });
+  return (
+    <ul>
+      {changes.slice(0, 4).map((t) => (
+        <li key={t.id}>
+          {t.title} · {t.owner || 'Sin responsable'} · {displayDate(t.due)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TabRecovery({
+  project,
+  source,
+  paired,
+  restricted,
+}: {
+  project?: SharedProject | null;
+  source: ReturnType<typeof useProjects>;
+  paired: boolean;
+  restricted: boolean;
+}) {
+  const [created, setCreated] = useState(false);
+  if (restricted || !project) return null;
+  if (created)
+    return (
+      <div role="status" className="mx-4 flex flex-wrap items-center gap-2 text-sm">
+        Copia disponible en Mis obras. La obra original sigue abierta.
+        <Button variant="ghost" onClick={() => setCreated(false)}>
+          Entendido
+        </Button>
+      </div>
+    );
+  const entries = source.recoveries?.filter((r) => r.project.id === project.id);
+  if (!entries?.length) return null;
+  return (
+    <details className="mx-4 my-3 rounded-control border border-line bg-canvas p-3 text-sm">
+      <summary className="cursor-pointer font-medium">
+        Cambios de otra pestaña · {entries.length}
+      </summary>
+      <p className="my-2">
+        Guardamos otra versión de esta obra en el navegador. Puedes crear una copia sin sustituir la
+        obra actual.
+      </p>
+      {entries.map((r) => (
+        <div key={r.key} className="grid gap-2 border-t border-line py-3">
+          <strong>
+            {r.project.name} · {displayDate(r.date)}
+          </strong>
+          <p>
+            {r.project.tasks.length} actividades · {r.project.reports.length} reportes ·{' '}
+            {r.project.documents.length} documentos
+          </p>
+          <ChangedActivities project={project} copy={r.project} />
+          <Button
+            variant="secondary"
+            className="justify-self-start"
+            onClick={() => {
+              source.restore(r.key);
+              setCreated(true);
+            }}
+          >
+            {paired ? 'Crear y compartir copia' : 'Crear copia en este navegador'}
+          </Button>
+        </div>
+      ))}
+    </details>
+  );
+}
+
 function RejectedNotice({
   project,
   rejected,
@@ -383,6 +459,13 @@ function OpenWorkspace({
         notifications={<WorkspaceTools project={project} status={status} />}
         agent={project ? <DospNotch key={project.id} replies={answers(project)} /> : null}
       >
+        <TabRecovery
+          key={choice}
+          restricted={!!member}
+          paired={paired}
+          project={project}
+          source={source}
+        />
         <RejectedNotice project={project} rejected={source.rejected} />
         {conflict && (
           <div role="alert" className="p-4">

@@ -3,28 +3,8 @@ import { exchangeQueue } from './exchange-queue';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Change, SharedProject, Snapshot } from '@/shared/continuity/project';
 
-type Replica = { rejected?: string[]; session?: string; projects: Snapshot[]; pending: Change[] };
+import { cache, type Replica } from './replica-cache';
 const headers = { 'x-duspine': 'continuity-v1', 'Content-Type': 'application/json' };
-function cache(paired: boolean, write?: Replica) {
-  return new Promise<Replica>((resolve, reject) => {
-    const db = indexedDB.open(paired ? 'duspine-workspace' : 'duspine-browser', 1);
-    db.onerror = () => reject(db.error);
-    db.onupgradeneeded = () => db.result.createObjectStore('replica');
-    db.onsuccess = () => {
-      const tx = db.result.transaction('replica', write ? 'readwrite' : 'readonly');
-      const store = tx.objectStore('replica');
-      const op = write ? store.put(write, 'current') : store.get('current');
-      tx.oncomplete = () => {
-        db.result.close();
-        resolve(write ?? op.result ?? { projects: [], pending: [] });
-      };
-      tx.onabort = () => {
-        db.result.close();
-        reject(tx.error);
-      };
-    };
-  });
-}
 const revisions = new WeakMap<Replica, number>();
 function syncHeaders(state: Replica) {
   if (!state.session) return headers;
@@ -126,12 +106,13 @@ async function sendPending(state: Replica, change: Change) {
     pending: state.pending.slice(1),
   };
 }
-function copyReplica({ projects, pending, rejected }: Replica): Replica {
+function copyReplica({ projects, pending, rejected, recoveries }: Replica): Replica {
   const first = pending[0]!.project.id;
   const latest = projects.find((s) => s.project.id === first)!.project;
   const project = { ...latest, id: crypto.randomUUID(), name: latest.name + ' · Copia local' };
   return {
     rejected,
+    recoveries,
     projects: [...projects.filter((s) => s.project.id !== first), { version: 0, project }],
     pending: [
       ...pending.filter((c) => c.project.id !== first),
@@ -146,6 +127,7 @@ export function enqueue(replica: Replica, project: SharedProject, paired: boolea
   const base = version + pending.filter((p) => p.project.id === project.id).length;
   const change = { operation: crypto.randomUUID(), base, project };
   const next = {
+    recoveries: replica.recoveries,
     rejected: replica.rejected?.filter((id) => id !== project.id),
     session: replica.session,
     projects: previous
@@ -163,25 +145,40 @@ function syncStatus(state: Replica) {
   return 'Al día';
 }
 
-export function useProjects(paired: boolean) {
+function useReplica(paired: boolean) {
   const [replica, setReplica] = useState<Replica>({ projects: [], pending: [] });
   const [status, setStatus] = useState(paired ? 'Conectando' : 'Abriendo obras');
   const current = useRef(replica);
-  const queue = useRef<ReturnType<typeof exchangeQueue> | null>(null);
-  const [conflict, setConflict] = useState(false);
-  const [ready, setReady] = useState(false);
   const replace = useCallback(
-    (next: Replica) => {
+    (change: Replica) => {
+      const next = { ...change, token: crypto.randomUUID() };
+      const since = revisions.get(change);
+      if (since !== undefined) revisions.set(next, since);
+      const prior = current.current;
       current.current = next;
       setReplica(next);
-      void cache(paired, next)
-        .then(() => {
-          if (!paired && current.current === next) setStatus('Guardado en este navegador');
+      void cache(paired, next, prior)
+        .then((saved) => {
+          if (current.current !== next) return;
+          if (saved !== next) {
+            current.current = saved;
+            setReplica(saved);
+          }
+          if (!paired) setStatus('Guardado en este navegador');
         })
         .catch(() => setStatus('No se pudo guardar en este navegador'));
     },
-    [paired],
+    [paired, current, setReplica, setStatus],
   );
+
+  return { replica, setReplica, status, setStatus, current, replace };
+}
+export function useProjects(paired: boolean) {
+  const { replica, setReplica, status, setStatus, current, replace } = useReplica(paired);
+  const queue = useRef<ReturnType<typeof exchangeQueue> | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [ready, setReady] = useState(false);
+
   useEffect(() => {
     let stopped = false;
     const sync = exchangeQueue(tick, () => current.current.pending.length > 0);
@@ -225,7 +222,7 @@ export function useProjects(paired: boolean) {
       queue.current = null;
       sync.stop();
     };
-  }, [replace, paired]);
+  }, [replace, paired, current, setReplica, setStatus]);
   function update(project: SharedProject) {
     replace(enqueue(current.current, project, paired));
     setStatus('Guardando');
@@ -236,6 +233,28 @@ export function useProjects(paired: boolean) {
     queue.current?.request();
     setConflict(false);
   }
-  const { projects, rejected } = replica;
-  return { projects, rejected, update, status, conflict, preserveCopy, ready };
+  function restore(key: string) {
+    const next = restoreCopy(current.current, key, paired);
+    if (!next) return;
+    replace(next);
+    setStatus('Guardando');
+    queue.current?.request();
+  }
+  const { projects, rejected, recoveries } = replica;
+  return { projects, rejected, recoveries, restore, update, status, conflict, preserveCopy, ready };
+}
+
+function restoreCopy(previous: Replica, key: string, paired: boolean) {
+  const found = previous.recoveries?.find((r) => r.key === key);
+  if (!found) return;
+  const id = key;
+  const project = {
+    ...found.project,
+    id,
+    name: found.project.name.slice(0, 70) + ' · Copia recuperada ' + id.slice(0, 4),
+  };
+  const next = enqueue(previous, project, paired);
+  next.recoveries = previous.recoveries?.filter((r) => r.key !== key);
+  if (paired) next.pending[next.pending.length - 1]!.operation = key;
+  return next;
 }

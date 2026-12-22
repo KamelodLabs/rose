@@ -27,8 +27,12 @@ writes retry from local state. A concurrent project revision suspends replacemen
 
 In paired development the web shell opens the connected workspace. Programa edits responsibility,
 date and blocking status; Campo posts quantities and evidence. Evidence reviews and reminder status
-return to the mobile workspace. The browser queues writes in IndexedDB for this exact origin. Keep
-one editing tab; simultaneous changes are not silently merged. Preserve a conflicting web edit as
+return to the mobile workspace. The browser queues writes in IndexedDB for this exact origin. A transactional
+revision check protects edits from other tabs on the same origin. Changes to different
+projects can coexist. If two offline tabs edit the same project, the earlier local
+snapshot remains in “Cambios de otra pestaña” for the personal profile. Creating
+a separate copy requires an explicit action. In paired mode the copy then enters
+the normal sync queue. This protects saved changes, not text still inside a form. Preserve a conflicting web edit as
 a separate copy before recovering the shared version. Use the project selector to access previous
 local web work without matching by name. Those previous records remain separate and unmodified.
 
