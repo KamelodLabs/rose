@@ -1,4 +1,4 @@
-import { AccessibilityInfo, Animated, Dimensions } from 'react-native';
+import { AppState, AccessibilityInfo, Animated, Dimensions } from 'react-native';
 import { propose, nextDate, today, transition } from '@/shared/workspace/agent';
 import { useFocusEffect } from 'expo-router';
 import { Dictate, type Session, type Listener } from '@/shared/ui/dictate';
@@ -115,6 +115,40 @@ it('recovers the edited dictation when a retry stalls and ignores late results',
     expect(insert).toHaveBeenCalledWith('Losa lista');
   } finally {
     jest.useRealTimers();
+  }
+});
+
+it('permits the Android permission dialog and cancels an actual background recording', async () => {
+  const prior = AppState.currentState;
+  const cancel = jest.fn();
+  let background!: () => void;
+  const listen = jest.spyOn(AppState, 'addEventListener').mockImplementation((_, fn) => {
+    background = () => fn('background');
+    return { remove: jest.fn() };
+  });
+  try {
+    AppState.currentState = 'active';
+    jest.mocked(recordLocal).mockImplementationOnce(async (listener) => {
+      const allowed = await listener.authorize(async () => {
+        AppState.currentState = 'background';
+        background();
+        AppState.currentState = 'active';
+        return { granted: true };
+      });
+      if (!allowed) throw Error('No permission');
+      return { cancel, stop: jest.fn() };
+    });
+    await render(<Dictate value="" limit={100} onChange={jest.fn()} />);
+    await fireEvent.press(screen.getByText('Dictar nota'));
+    await fireEvent.press(screen.getByText('Iniciar dictado'));
+    expect(screen.getByText('Detener dictado')).toBeTruthy();
+    expect(cancel).not.toHaveBeenCalled();
+    await act(async () => background());
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Dictado interrumpido.')).toBeTruthy();
+  } finally {
+    listen.mockRestore();
+    AppState.currentState = prior;
   }
 });
 

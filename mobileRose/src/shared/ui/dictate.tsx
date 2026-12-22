@@ -12,7 +12,9 @@ import { recordLocal } from './local-dictation';
 type Props = { value: string; limit: number; onChange: (value: string) => void; tint?: string };
 type Stage = 'ready' | 'starting' | 'listening' | 'processing' | 'review';
 export type Session = { cancel: () => void; stop: () => void };
+type PermissionRequest = () => Promise<{ granted: boolean }>;
 export type Listener = {
+  authorize: (request: PermissionRequest) => Promise<boolean>;
   result: (text: string) => void;
   error: (text: string) => void;
   partial: (text: string) => void;
@@ -26,9 +28,8 @@ async function recognize(
   listener: Listener,
   signal: AbortSignal,
 ): Promise<Session> {
-  const permission = await engine.requestPermissionsAsync();
-  if (!permission.granted)
-    throw Error('Permite el micrófono y el reconocimiento de voz para dictar.');
+  const granted = await listener.authorize(() => engine.requestPermissionsAsync());
+  if (!granted) throw Error('Permite el micrófono y el reconocimiento de voz para dictar.');
   if (!engine.isRecognitionAvailable() || !engine.supportsOnDeviceRecognition())
     throw Error(
       'Instala el reconocimiento de voz en español sin conexión en los ajustes del dispositivo.',
@@ -60,7 +61,32 @@ async function recognize(
   return { stop: () => engine.stop(), cancel: () => signal.removeEventListener('abort', cancel) };
 }
 
+function foreground() {
+  return AppState.currentState === 'active';
+}
+
+// Android temporarily backgrounds Expo Go while the system permission sheet is open.
+async function authorize(
+  request: PermissionRequest,
+  controller: AbortController,
+  dialog: { current: AbortController | null },
+) {
+  if (controller.signal.aborted || !foreground()) throw Error('Dictado interrumpido.');
+  dialog.current = controller;
+  try {
+    const { granted } = await request();
+    if (!granted) return false;
+    // The permission result can arrive just before the activity resumes.
+    for (let i = 0; i < 20 && !foreground() && !controller.signal.aborted; i++)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    if (controller.signal.aborted || !foreground()) throw Error('Dictado interrumpido.');
+    return true;
+  } finally {
+    if (dialog.current === controller) dialog.current = null;
+  }
+}
 function useListener() {
+  const dialog = useRef<AbortController | null>(null);
   const [stage, phase] = useState<Stage>('ready');
   const [text, write] = useState('');
   const [error, fail] = useState('');
@@ -89,7 +115,7 @@ function useListener() {
   }
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'background' && job.current) {
+      if (s === 'background' && job.current && job.current !== dialog.current) {
         recover('Dictado interrumpido.');
       }
     });
@@ -130,6 +156,7 @@ function useListener() {
       phase('review');
     }
     const listener: Listener = {
+      authorize: (request) => authorize(request, controller, dialog),
       result: (s) => finish(s),
       partial: (s) => {
         if (!controller.signal.aborted) write(s);

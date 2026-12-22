@@ -25,8 +25,8 @@ export async function recordLocal(listener: Listener, signal: AbortSignal): Prom
   const { url, headers } = await paired(signal).catch(() => {
     throw Error('No se pudo conectar al dictado local. Puedes escribir la nota.');
   });
-  const access = await AudioModule.requestRecordingPermissionsAsync();
-  if (!access.granted) throw Error('Permite el micrófono para dictar.');
+  const granted = await listener.authorize(() => AudioModule.requestRecordingPermissionsAsync());
+  if (!granted) throw Error('Permite el micrófono para dictar.');
   if (signal.aborted) throw Error();
   const recorder = createRecorder(AudioModule);
   let closing = false;
