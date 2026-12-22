@@ -1,12 +1,11 @@
 'use client';
 
 import { useId, useState, type FormEvent } from 'react';
-import { promptSuggestions } from '@/shared/fixtures/demo-data';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 
-export function PromptComposer() {
+export function PromptComposer({ suggestions }: { suggestions: string[] }) {
   const fieldId = useId();
   const [prompt, setPrompt] = useState('');
   const [status, setStatus] = useState('');
@@ -50,7 +49,7 @@ export function PromptComposer() {
         <div>
           <p className="text-[11px] font-medium text-muted">Consultas sugeridas</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {promptSuggestions.map((suggestion) => (
+            {suggestions.map((suggestion) => (
               <button
                 key={suggestion}
                 type="button"

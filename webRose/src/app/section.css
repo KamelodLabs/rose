@@ -1,0 +1,804 @@
+/* Section — open spreads for decisions, technical rows for the underlying records. */
+:root {
+  --section-gap: clamp(1.6rem, 3vw, 3.25rem);
+  scrollbar-gutter: stable;
+}
+.site-main:has(.daily) {
+  padding-top: 1rem;
+}
+.site-main .studio-command {
+  width: 100%;
+  padding-block: 0.375rem;
+  margin: 0 0 var(--section-gap);
+  border-color: var(--line);
+}
+.studio-command > div > strong {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  letter-spacing: -0.03em;
+}
+.studio-command button {
+  font-size: 13px;
+}
+.daily {
+  display: grid;
+  grid-template-columns: minmax(0, 1.76fr) minmax(280px, 1fr);
+  gap: var(--section-gap);
+}
+.daily-side {
+  min-width: 0;
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: var(--section-gap);
+}
+.ledger-dates {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+}
+.daily-intro {
+  text-align: center;
+  padding-top: clamp(1rem, 4vh, 3rem);
+}
+
+.daily-deck,
+.site-create {
+  margin-inline: auto;
+}
+.daily-facts {
+  justify-content: center;
+}
+.daily-main [data-conversation='opening'] > .sticky {
+  position: relative;
+  bottom: auto;
+  max-width: 44rem;
+  margin-inline: auto;
+  width: 100%;
+}
+.daily-main [data-conversation='thread'] .daily-intro {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  text-align: left;
+  padding: 0;
+}
+.daily-main [data-conversation='thread'] .daily-intro h1 {
+  font-size: 1.5rem;
+  margin: 0;
+}
+[data-conversation='thread'] .daily-facts {
+  justify-content: flex-start;
+  margin-top: 0.4rem;
+}
+[data-conversation='thread'] .daily-deck {
+  display: none;
+}
+.dosp-skyline {
+  height: clamp(5rem, 11vh, 7.5rem);
+  margin-top: 1rem;
+  overflow: hidden;
+}
+.daily .grain-horizon[data-render] {
+  opacity: 0.8;
+  max-height: none;
+}
+.daily-main:has(.dosp-skyline) > .ledger {
+  margin-top: 1.35rem;
+}
+.daily .daily-intro h1,
+.work-report h1 {
+  font: 600 clamp(1.85rem, 2.65vw, 2.7rem)/1.08 var(--font-display);
+  margin: 0.85rem 0 0.75rem;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.daily-deck {
+  color: var(--muted);
+  max-width: 52ch;
+  text-wrap: pretty;
+  line-height: 1.55;
+  font-size: clamp(1rem, 1.23vw, 1.2rem);
+}
+.daily-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-top: 1.15rem;
+}
+.daily-facts button {
+  font-weight: 550;
+  font-size: 14px;
+  color: var(--primary);
+}
+.daily-facts button:hover,
+.ledger-title a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.daily-create {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.8rem 1.2rem;
+  border-radius: 10px;
+  color: var(--on-primary);
+  background: var(--primary);
+  font-weight: 600;
+  margin-top: 1.5rem;
+}
+.daily-art {
+  overflow: hidden;
+  border-radius: 14px;
+  background: #16191b;
+}
+.drawing {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.daily-main,
+.daily [data-conversation] {
+  min-width: 0;
+  max-width: none;
+}
+.daily [data-conversation] > .sticky {
+  margin-top: 1.65rem;
+}
+.daily .composer {
+  border-radius: 21px;
+  box-shadow:
+    0 9px 28px #00000009,
+    0 2px 4px #00000008,
+    inset 0 0 0 1px var(--line);
+}
+.daily .composer:focus-within {
+  box-shadow:
+    0 0 0 1px var(--focus),
+    0 0 0 4px var(--context);
+}
+.daily .composer textarea {
+  font-size: 16px;
+  padding-top: 1.1rem;
+  min-height: 4.25rem;
+}
+.daily .composer button[type='submit']:enabled {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.daily [aria-label='Consultas sugeridas'] {
+  display: flex;
+  justify-content: center;
+  mask-image: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-inline: 0;
+}
+.daily [aria-label='Consultas sugeridas'] button {
+  border-radius: 999px;
+  min-height: 40px;
+  font-weight: 550;
+  padding-inline: 12px;
+  background: var(--surface);
+}
+.daily [aria-label='Consultas sugeridas'] button:hover {
+  color: var(--primary);
+  background: var(--context);
+}
+.ledger {
+  margin-top: var(--section-gap);
+  font-size: 14px;
+}
+.ledger:first-child {
+  margin-top: 0;
+}
+.ledger-title,
+.ledger-row,
+.ledger-dates {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.ledger-title {
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.ledger h2 {
+  font: 600 1.25rem/1.3 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.ledger > h2 {
+  margin-bottom: 0.75rem;
+}
+.ledger-title a {
+  font-size: 13px;
+  color: var(--primary);
+  font-weight: 600;
+}
+.ledger-row {
+  padding: 1rem 0;
+  min-height: 56px;
+  border-top: 1px solid var(--line);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+}
+.ledger-row > span {
+  flex: 1;
+  min-width: 100px;
+}
+.ledger-row svg {
+  color: var(--primary);
+}
+.ledger-row:hover {
+  color: var(--primary);
+  background: var(--raised);
+}
+.ledger-row small {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+.ledger-row strong {
+  font-size: 12px;
+  letter-spacing: 0.025em;
+}
+.ledger-dates {
+  padding-bottom: 0.5rem;
+  font: 500 11px var(--font-mono);
+  letter-spacing: 0.01em;
+  color: var(--muted);
+}
+.ledger-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 5px;
+  background: var(--line);
+  overflow: hidden;
+}
+.ledger-track > div {
+  height: 100%;
+  min-width: 3px;
+  background: var(--primary);
+  border-radius: 5px;
+}
+@media (max-width: 55rem) {
+  .daily {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .daily-side {
+    border: none;
+    padding: 0;
+  }
+  .daily-art {
+    max-width: 460px;
+  }
+}
+@media (max-width: 30rem) {
+  .studio-command button {
+    padding-inline: 0.375rem;
+  }
+  .daily [aria-label='Consultas sugeridas'] button {
+    flex: 1;
+    justify-content: center;
+    font-size: 0.78rem;
+  }
+  .daily-intro {
+    padding-top: 0.5rem;
+  }
+  .daily-intro > .agent-orb {
+    zoom: 0.78;
+  }
+  .dosp-skyline {
+    height: 4.7rem;
+  }
+  .daily .composer textarea {
+    min-height: 3.4rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ledger-row,
+  .site-index nav a,
+  .daily-create {
+    transition:
+      color 0.18s ease,
+      background-color 0.18s ease;
+  }
+  .ledger-track > div {
+    animation: draw-plan 0.45s ease-out;
+    transform-origin: left;
+  }
+  @keyframes draw-plan {
+    from {
+      transform: scaleX(0);
+    }
+  }
+}
+.site-main .studio-command > div > strong {
+  font-size: 0.875rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.site-main .studio-command > div > strong svg {
+  color: var(--primary);
+}
+@media (max-width: 35rem) {
+  .site-main .studio-command > div > strong {
+    display: none;
+  }
+  .site-main .studio-command > div:first-child {
+    justify-content: space-between;
+  }
+}
+.site-create {
+  max-width: 34rem;
+  margin-top: 2rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--line);
+}
+.site-create .field {
+  padding: 0.5rem 0.875rem;
+}
+.site-create input {
+  min-height: 26px;
+  font-size: 16px;
+}
+.site-create .arm {
+  height: 46px;
+  padding: 0 1.4rem;
+  font-size: 15px;
+  border-radius: 0.7rem;
+}
+.site-create .arm[data-ready] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.daily .composer textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.today-axis {
+  position: relative;
+  height: 1.75rem;
+  margin-inline: 1rem;
+}
+.today-axis span {
+  position: absolute;
+  transform: translateX(-50%);
+  background: var(--context);
+  color: var(--on-context);
+  font-size: 11px;
+  border-radius: 4px;
+  padding: 0.1rem 0.35rem;
+  font-weight: 650;
+}
+.ledger-track {
+  position: relative;
+  overflow: visible;
+}
+.today-pin {
+  position: absolute;
+  top: -4px;
+  height: 14px;
+  width: 2px;
+  background: var(--ink);
+  outline: 1px solid var(--surface);
+}
+.report-section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 1.5rem 0;
+  border-top: 1px solid var(--line);
+}
+.work-report .work-readings {
+  background: var(--site-ink);
+  color: var(--site-white);
+  border: none;
+}
+.work-report .work-readings button {
+  border-color: var(--site-rule);
+}
+.work-report .work-readings button:hover {
+  background: var(--site-rule);
+}
+.work-report .work-readings button span {
+  color: var(--site-white);
+}
+.work-report .work-readings strong,
+.daily .ledger-title a {
+  color: var(--site-accent);
+}
+@media (min-width: 64rem) {
+  .site-body .ops-tabs {
+    display: none;
+  }
+}
+@media (max-width: 40rem) {
+  .daily .studio-result {
+    scroll-margin-top: 6rem;
+  }
+  .daily [data-conversation] > .sticky {
+    position: relative;
+    bottom: 0;
+  }
+  .site-main .studio-command {
+    position: relative;
+  }
+  .work-report button {
+    padding: 0.65rem;
+    font-size: 13px;
+  }
+  .site-create {
+    margin-top: 1.25rem;
+  }
+}
+@media print {
+  .work-report .work-readings :is(strong, button span) {
+    color: var(--ink);
+  }
+}
+.site-index .site-profile[aria-current] {
+  background: var(--site-rule);
+}
+.site-bar {
+  background: var(--canvas);
+}
+@media (hover: hover) {
+  .site-index nav a:hover:not([aria-current]),
+  .site-profile:hover {
+    background: color-mix(in srgb, var(--line) 60%, transparent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.operations, .studio-command, .daily, .site-index) :is(button, a):not(:disabled) {
+    transition:
+      background-color 160ms cubic-bezier(0.2, 0, 0, 1),
+      color 160ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 160ms cubic-bezier(0.2, 0, 0, 1),
+      scale 160ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  :is(.operations, .studio-command, .daily, .site-index) :is(button, a):not(:disabled):active {
+    scale: 0.985;
+    transition-duration: 70ms;
+  }
+}
+/* Keep short commands close to their trigger, not in the document flow. */
+.site-main .studio-command {
+  overflow: visible;
+  max-height: none;
+}
+.studio-command .command-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: min(100%, 27rem);
+  padding: 0.85rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  box-shadow:
+    0 3px 6px #00000006,
+    0 18px 45px #00000017;
+  max-height: min(60dvh, 30rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  transform-origin: top right;
+}
+.command-panel a {
+  padding: 0.6rem 0.25rem;
+}
+.command-panel li + li {
+  border-top: 1px solid var(--line);
+}
+.command-panel button {
+  text-align: left;
+  color: var(--ink);
+}
+.dosp-notch__window [aria-label='Consultas sugeridas'] {
+  flex-wrap: wrap;
+  overflow: visible;
+  mask-image: none;
+}
+.dosp-notch__window [aria-label='Consultas sugeridas'] button {
+  max-width: 100%;
+  white-space: normal;
+}
+.dosp-notch [role='log'] > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.dosp-notch .studio-input {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 40rem) {
+  .site-main:has(.daily) {
+    padding-top: 0.25rem;
+  }
+  .site-main .studio-command {
+    margin-bottom: 0.85rem;
+    padding-block: 0.15rem;
+  }
+  .daily .daily-intro h1 {
+    margin: 0.5rem 0;
+  }
+  .daily [data-conversation='opening'] > .sticky {
+    margin-top: 1rem;
+  }
+  .daily [aria-label='Consultas sugeridas'] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.375rem;
+    overflow: visible;
+    margin-top: 0.5rem;
+  }
+  .daily [aria-label='Consultas sugeridas'] button {
+    min-width: 0;
+    min-height: 40px;
+    justify-content: center;
+    white-space: normal;
+    padding-inline: 0.375rem;
+    gap: 0.35rem;
+    line-height: 1.25;
+    font-size: 0.8125rem;
+  }
+  .daily [aria-label='Consultas sugeridas'] button:only-child {
+    grid-column: 1/-1;
+  }
+  .daily-main > .ledger .ledger-row {
+    padding-block: 0.625rem;
+  }
+  .daily-main > .ledger .ledger-title {
+    margin-bottom: 0.5rem;
+  }
+  .daily .daily-deck {
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+  .daily .daily-facts button {
+    font-size: 0.8125rem;
+    min-height: 1.65rem;
+  }
+  .daily .daily-facts {
+    margin-top: 0.35rem;
+  }
+  .daily-main .daily-intro {
+    padding-top: 0.2rem;
+  }
+  .daily-main:has(.dosp-skyline) > .ledger {
+    margin-top: 0.75rem;
+  }
+  .dosp-skyline {
+    height: 3.2rem;
+    margin-top: 0.2rem;
+  }
+}
+@media (max-width: 23rem) {
+  .daily [aria-label='Consultas sugeridas'] svg {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .command-panel {
+    animation: command-open 165ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes command-open {
+    from {
+      opacity: 0;
+      transform: translateY(-3px) scale(0.985);
+    }
+  }
+}
+
+:root {
+  --work-target: 36px;
+  --site-compact-width: 88px;
+}
+@media (pointer: coarse) {
+  :root {
+    --work-target: 48px;
+  }
+}
+.workspace-trigger {
+  display: none;
+}
+.workspace-menu {
+  margin: auto 0 0;
+  padding: 16px 20px max(20px, env(safe-area-inset-bottom));
+  width: 100%;
+  max-width: 100%;
+  max-height: 92dvh;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 22px 22px 0 0;
+  overscroll-behavior: contain;
+}
+.workspace-menu::backdrop {
+  background: rgb(0 0 0 / 38%);
+}
+.workspace-menu nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 12px;
+}
+.workspace-menu nav p {
+  grid-column: 1/-1;
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 12px;
+}
+.workspace-menu nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  min-height: 54px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+}
+.workspace-menu nav a[aria-current] {
+  border-color: currentColor;
+  color: var(--primary);
+  font-weight: 600;
+}
+.workspace-menu nav svg {
+  flex: none;
+}
+@media screen and (width < 48rem) {
+  .site-bar .workspace-trigger {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    margin-left: -10px;
+  }
+  .site-bar > a[aria-label='Equipo de obra'] {
+    display: none;
+  }
+}
+@media screen and (48rem <= width < 64rem) {
+  .site-body {
+    margin-left: var(--site-compact-width);
+  }
+  .site-tabs {
+    display: none;
+  }
+  .site-index {
+    display: flex;
+    width: var(--site-compact-width);
+  }
+  .site-index .site-logo {
+    justify-content: center;
+    padding: 0;
+    min-height: 66px;
+  }
+  .site-index .site-logo span,
+  .site-index nav p,
+  .site-index .site-profile small,
+  .site-index .site-profile svg:last-child {
+    display: none;
+  }
+  .site-index nav {
+    padding: 0 6px;
+  }
+  .site-index nav a,
+  .site-index .site-profile {
+    position: relative;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 60px;
+    gap: 5px;
+    padding: 6px 0;
+    font-size: 12px;
+  }
+  .site-index .site-count {
+    position: absolute;
+    right: 4px;
+    top: 2px;
+  }
+  .site-index nav a[href*='vista=archivos'] {
+    margin-top: 16px;
+  }
+  .site-body .ops-tabs {
+    display: none;
+  }
+}
+
+@media (max-height: 46rem) and (min-width: 32rem) {
+  .daily-main [data-conversation='opening'] .daily-intro {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: start;
+    gap: 1rem;
+    padding: 0;
+  }
+  [data-conversation='opening'] .daily-intro > .agent-orb {
+    zoom: 0.55;
+  }
+  .daily .daily-intro h1 {
+    margin: 0;
+    font-size: 1.45rem;
+  }
+  .daily .daily-facts {
+    justify-content: flex-start;
+    margin-top: 0.25rem;
+  }
+  .daily-main [data-conversation='opening'] > .sticky {
+    margin-top: 0.75rem;
+  }
+}
+@media (max-height: 32rem) and (min-width: 32rem) {
+  .daily .dosp-history:not([open]) {
+    width: auto;
+  }
+  .daily [data-conversation='opening'] .daily-intro > .agent-orb {
+    zoom: 0.32;
+  }
+  .daily .daily-intro > div:last-child {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .daily .daily-intro h1 {
+    font-size: 1.1rem;
+  }
+  .daily .composer textarea {
+    height: auto;
+    min-height: 2.75rem;
+    max-height: 25dvh;
+    padding-block: 0.45rem;
+  }
+}
+@media (max-height: 32rem) and (min-width: 32rem) {
+  .daily [aria-label='Consultas sugeridas'] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(6.75rem, 1fr));
+    gap: 0.375rem;
+    margin-top: 0.5rem;
+  }
+  .daily [aria-label='Consultas sugeridas'] button {
+    min-width: 0;
+    justify-content: center;
+    white-space: normal;
+    padding-inline: 0.25rem;
+  }
+}
+@media (max-height: 32rem) {
+  .daily [data-conversation='thread'] [role='log'] {
+    margin-top: 0.5rem;
+    gap: 0.75rem;
+  }
+}
+@media (max-width: 47.99rem) {
+  .daily [role='log'] .studio-result {
+    scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* The bottom navigation stays visible while the document scrolls. */
+@media screen and (width < 48rem) {
+  html:has(.site-tabs) {
+    scroll-padding-block-end: calc(5rem + env(safe-area-inset-bottom));
+  }
+  .site-main :focus-visible {
+    scroll-margin-block-end: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+.site-main label:has(input[type='file']:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}

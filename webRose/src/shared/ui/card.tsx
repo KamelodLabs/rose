@@ -7,11 +7,12 @@ type CardProps = HTMLAttributes<HTMLElement> & {
   children: ReactNode;
 };
 
+// `panel` (globals.css) is the default card: white on light, raised graphite on the dark modules.
 const toneStyles = {
-  surface: 'border-line bg-surface',
-  raised: 'border-line bg-raised',
-  soft: 'border-line bg-context',
-  accent: 'border-chart-financial/25 bg-context',
+  surface: 'panel',
+  raised: 'border-line bg-raised shadow-raised',
+  soft: 'border-line bg-context shadow-raised',
+  accent: 'border-chart-financial/25 bg-context shadow-raised',
 };
 
 export function Card({
@@ -23,10 +24,7 @@ export function Card({
 }: CardProps) {
   const Tag = as;
   return (
-    <Tag
-      className={cn('rounded-container border shadow-raised', toneStyles[tone], className)}
-      {...rest}
-    >
+    <Tag className={cn('rounded-container border', toneStyles[tone], className)} {...rest}>
       {children}
     </Tag>
   );

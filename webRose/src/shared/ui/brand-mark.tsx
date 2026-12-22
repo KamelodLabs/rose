@@ -1,27 +1,17 @@
-type BrandMarkProps = {
-  className?: string;
-  size?: number;
-};
-
-export function BrandMark({ className, size = 28 }: BrandMarkProps) {
+/** Stacked slabs of the Duspine section mark. */
+export function BrandMark({ className, size = 30 }: { className?: string; size?: number }) {
   return (
     <svg
+      aria-hidden="true"
       viewBox="0 0 32 32"
       width={size}
       height={size}
       className={className}
-      fill="none"
-      aria-hidden="true"
-      focusable="false"
+      fill="currentColor"
     >
-      <path
-        d="M5 14.2 16 4.5l11 9.7"
-        stroke="currentColor"
-        strokeWidth="2.4"
-        strokeLinejoin="round"
-      />
-      <path d="M8.8 13.4v13.1h14.4V13.4" stroke="currentColor" strokeWidth="2.4" />
-      <path d="M12.6 22.3h6.8" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M2 7 15 1l15 7-13 6-7-3 12-4-7-2-9 4Z" />
+      <path d="M2 11 16 17v6L2 17zm0 9 14 6 14-7v5l-14 7-14-6z" />
+      <path d="m19 16 11-5v5l-11 5z" opacity=".72" />
     </svg>
   );
 }

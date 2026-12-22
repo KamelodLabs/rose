@@ -11,11 +11,15 @@ type StyleOptions = {
   className?: string;
 };
 
+/**
+ * Three weights, one shape: primary is the one filled action, secondary an outline over whatever
+ * it sits on (never a darker box than its card), ghost only its text until the pointer comes.
+ */
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
     'border-transparent bg-primary text-on-primary hover:bg-primary-hover active:translate-y-px active:bg-primary-pressed',
   secondary:
-    'border-control-line bg-surface text-ink hover:border-focus hover:bg-context active:translate-y-px',
+    'border-line bg-transparent text-ink hover:border-control-line hover:bg-ink/8 active:translate-y-px',
   ghost: 'border-transparent bg-transparent text-muted hover:bg-raised hover:text-ink',
   danger: 'border-danger bg-transparent text-danger hover:bg-danger-bg active:translate-y-px',
 };

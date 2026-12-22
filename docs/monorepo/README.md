@@ -5,6 +5,8 @@ workspace is wired and how to use it end to end without guessing.
 
 ## Quick path
 
+For paired Duspine development, see [Local workspace continuity](./continuity.md).
+
 1. `pnpm install` from the repo root (never inside a project). It also runs `prepare`, which installs
    the Husky Git hooks; `.npmrc` sets `engine-strict=true`, so a wrong Node version fails the install.
 2. `pnpm dev` to start the web app, the API, and the mobile app in parallel (Expo defaults to port

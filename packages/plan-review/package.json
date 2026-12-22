@@ -1,0 +1,19 @@
+{
+  "name": "@rose/plan-review",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./budget": "./budget.ts",
+    "./inspection": "./inspection.ts",
+    "./agenda": "./agenda.ts",
+    "./filing": "./filing.ts",
+    "./csv": "./csv.ts",
+    "./sequence": "./sequence.ts",
+    "./progress": "./progress.ts"
+  },
+  "scripts": {
+    "test": "node --test __tests__/*.test.mjs"
+  }
+}
